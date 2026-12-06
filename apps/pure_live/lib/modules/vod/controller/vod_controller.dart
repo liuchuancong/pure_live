@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -141,7 +141,9 @@ final class VodController extends Notifier<VodState> {
       final bool hasMore;
       switch (kind) {
         case VodSearchKind.video:
-          final answer = await client.search(query, page: page, order: _order, duration: _duration);
+          final answer = await client
+              .search(query, page: page, order: _order, duration: _duration)
+              .timeout(kVodFetchTimeout);
           hasMore = answer.hasMore;
           if (!ref.mounted || generation != _generation) return;
           final videos = _merged(state.videos, answer.videos, page == 1, (video) => video.bvid ?? video.id);
@@ -158,7 +160,9 @@ final class VodController extends Notifier<VodState> {
           );
         case VodSearchKind.bangumi:
         case VodSearchKind.cinema:
-          final answer = await client.searchMedia(query, bangumi: kind == VodSearchKind.bangumi, page: page);
+          final answer = await client
+              .searchMedia(query, bangumi: kind == VodSearchKind.bangumi, page: page)
+              .timeout(kVodFetchTimeout);
           hasMore = answer.hasMore;
           if (!ref.mounted || generation != _generation) return;
           final seasons = _merged(state.seasons, answer.seasons, page == 1, (season) => '${season.seasonId}');
@@ -174,7 +178,7 @@ final class VodController extends Notifier<VodState> {
             error: null,
           );
         case VodSearchKind.user:
-          final answer = await client.searchUsers(query, page: page);
+          final answer = await client.searchUsers(query, page: page).timeout(kVodFetchTimeout);
           hasMore = answer.hasMore;
           if (!ref.mounted || generation != _generation) return;
           final users = _merged(state.users, answer.users, page == 1, (user) => '${user.mid}');
@@ -233,6 +237,12 @@ final class VodController extends Notifier<VodState> {
 
 /// The vod source's client over the shared transport.
 ///
+/// The bound one station read carries: the transport sets no default timeout
+/// of its own, and a source that accepts the socket and goes quiet would
+/// hold a pull-to-refresh's awaited flight open forever (the download
+/// paths' fetch bound keeps the same line).
+const Duration kVodFetchTimeout = Duration(seconds: 20);
+
 /// One pipeline serves the whole module — the `api` profile fits Bilibili's
 /// fixed endpoints (bounded retries, caching only where a call opts in) —
 /// and the transport stays behind [LiveHttp], so proxies and cookies remain
@@ -261,7 +271,7 @@ final FutureProviderFamily<VodUser?, int> vodUploaderCardProvider = FutureProvid
   mid,
 ) async {
   try {
-    return await ref.watch(vodClientProvider).user(mid);
+    return await ref.watch(vodClientProvider).user(mid).timeout(kVodFetchTimeout);
   } on Object {
     return null;
   }
@@ -374,13 +384,15 @@ final class VodFeedController extends Notifier<Map<String, VodFeedState>> {
       final VodVideoPage answer;
       switch (parts.first) {
         case 'recommend':
-          final pageAnswer = await client.recommend(page: page);
+          final pageAnswer = await client.recommend(page: page).timeout(kVodFetchTimeout);
           answer = VodVideoPage(videos: pageAnswer.videos, hasMore: pageAnswer.videos.isNotEmpty);
         case 'region':
-          answer = await client.regionFeed(tid: int.tryParse(parts.length > 1 ? parts[1] : '') ?? 0, page: page);
+          answer = await client
+              .regionFeed(tid: int.tryParse(parts.length > 1 ? parts[1] : '') ?? 0, page: page)
+              .timeout(kVodFetchTimeout);
         default:
           // Again the client's own window for the popular list.
-          answer = await client.popular(page: page);
+          answer = await client.popular(page: page).timeout(kVodFetchTimeout);
       }
       if (!ref.mounted || generation != _generation) return;
       final open = state[key];
@@ -549,7 +561,7 @@ final class VodUploaderController extends Notifier<VodUploaderState> {
       final number = int.tryParse(mid) ?? 0;
       final answer = number <= 0
           ? const VodSearchPage(videos: [])
-          : await ref.read(vodClientProvider).spaceVideos(number, page: page);
+          : await ref.read(vodClientProvider).spaceVideos(number, page: page).timeout(kVodFetchTimeout);
       if (!ref.mounted || generation != _generation || state.mid != mid) return;
       _failedPage = null;
       final merged = page == 1 ? [...answer.videos] : [...state.videos];
@@ -591,8 +603,36 @@ const int kVodSearchHistoryLimit = 20;
 /// The queries the viewer searched, newest first — the reference's
 /// 搜索历史, the same list the other stations keep about themselves.
 final class VodSearchHistoryController extends Notifier<List<String>> {
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
   List<String> build() {
+    // A second window (or a backup restore) writing the key directly must
+    // refresh this trail instead of being flattened by the next record()'s
+    // wholesale write — the library shelf's watch keeps the same line, and
+    // its doc comment names this exact shape.
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(kVodSearchHistoryKey)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the trail on its last read; the
+        // next record() writes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _read();
+  }
+
+  List<String> _read() {
     try {
       final raw = StoragePrefs.getString(kVodSearchHistoryKey);
       if (raw == null || raw.isEmpty) return const [];
@@ -605,7 +645,15 @@ final class VodSearchHistoryController extends Notifier<List<String>> {
         for (final entry in json)
           if (entry is String && entry.trim().isNotEmpty) entry,
       ].take(kVodSearchHistoryLimit).toList(growable: false);
-    } on Object {
+    } on Object catch (error) {
+      // A document-level failure reads as an empty trail — and the next
+      // record()'s _save would overwrite this key with no word of why the
+      // viewer's search history went away. The entry gates above keep
+      // their own silence; only the file's verdict speaks (the write side
+      // and iptv_recent's read keep the same line).
+      appLog
+          .forCategory('vod.library')
+          .warning('the search history unreadable; reading as empty', fields: {'error': '$error'});
       return const [];
     }
   }

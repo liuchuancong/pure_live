@@ -391,12 +391,18 @@ final class VodHistoryController extends Notifier<List<VodHistoryEntry>> {
   /// the debounced in-memory refresh can lag behind queued checkpoint writes.
   Future<void> _prune() async {
     final entries = _read(enforceLimit: false);
+    var lost = 0;
     for (final entry in entries.skip(kVodHistoryLimit)) {
       try {
         await StoragePrefs.remove('$kVodProgressPrefix${entry.video.bvid}');
       } on Object {
-        // A preference; a closed store loses it.
+        lost++;
       }
+    }
+    // A prune that always fails is undiagnosable beside the save that
+    // speaks — one line for the batch, not one per key (clear's shape).
+    if (lost > 0) {
+      appLog.forCategory('vod.library').warning('the history prune lost rows', fields: {'lost': '$lost'});
     }
   }
 
@@ -535,7 +541,11 @@ final class VodHistoryController extends Notifier<List<VodHistoryEntry>> {
       final title = json['title'];
       if (title is! String || title.isEmpty) return null;
       final duration = (json['durationSeconds'] as num?)?.toDouble();
-      final updatedAt = (json['updatedAt'] as num?)?.toInt();
+      // A stamp past DateTime's span would throw at the constructor and the
+      // row-level catch would drop the whole entry — the saved video's
+      // fromJson keeps the same bounds, so a unit-bugged backup cannot take
+      // the row with it.
+      final updatedAt = (json['updatedAt'] as num?)?.toInt().clamp(-8640000000000000, 8640000000000000);
       return VodHistoryEntry(
         video: VodSavedVideo(
           bvid: bvid,
@@ -746,12 +756,18 @@ final class VodSeasonProgressController extends Notifier<List<VodSeasonProgress>
   /// the store rather than its debounced in-memory reflection.
   Future<void> _prune() async {
     final entries = _read(enforceLimit: false);
+    var lost = 0;
     for (final entry in entries.skip(kVodSeasonProgressLimit)) {
       try {
         await StoragePrefs.remove('$kVodSeasonProgressPrefix${entry.seasonId}');
       } on Object {
-        // A preference; a closed store loses it.
+        lost++;
       }
+    }
+    // The history prune's line — a prune that always fails must not sit
+    // silent beside the save that speaks.
+    if (lost > 0) {
+      appLog.forCategory('vod.library').warning('the season prune lost rows', fields: {'lost': '$lost'});
     }
   }
 
@@ -796,7 +812,9 @@ final class VodSeasonProgressController extends Notifier<List<VodSeasonProgress>
       final title = json['title'];
       final index = json['episodeIndex'];
       if (seasonId.isEmpty || title is! String || title.isEmpty || index is! num) return null;
-      final updatedAt = (json['updatedAt'] as num?)?.toInt();
+      // The history row's bounds — an out-of-range stamp must not drop the
+      // series' only checkpoint at the constructor.
+      final updatedAt = (json['updatedAt'] as num?)?.toInt().clamp(-8640000000000000, 8640000000000000);
       return VodSeasonProgress(
         seasonId: seasonId,
         title: title,

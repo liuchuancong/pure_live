@@ -1,8 +1,10 @@
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart';
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 
 /// One piece a Bilibili card draws. The cards' layout is fixed — the live
 /// module's cover ink, the counts in capsules at the cover foot's start, the
@@ -100,8 +102,35 @@ const String kVodCardPrefsKey = 'interface.vodCard';
 
 /// Owns the browse cards' visibility under `interface.vodCard`.
 final class VodCardSettingsController extends Notifier<VodCardVisibility> {
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
   VodCardVisibility build() {
+    // A second window (or a backup restore) writing the key directly must
+    // refresh this snapshot instead of being overwritten by it on the next
+    // set — the library shelf's watch keeps the same line.
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(kVodCardPrefsKey)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the set on its last read; the next
+        // set() writes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _read();
+  }
+
+  VodCardVisibility _read() {
     final String? raw;
     try {
       raw = StoragePrefs.getString(kVodCardPrefsKey);
@@ -111,7 +140,14 @@ final class VodCardSettingsController extends Notifier<VodCardVisibility> {
     if (raw == null || raw.trim().isEmpty) return VodCardVisibility.standard;
     try {
       return VodCardVisibility.fromJson(jsonDecode(raw));
-    } on Object {
+    } on Object catch (error) {
+      // A corrupted document reads as the standard set — and the next
+      // set()'s write would overwrite this key with no word of why the
+      // viewer's choices went away (iptv_recent's read keeps the same
+      // line).
+      appLog
+          .forCategory('vod.library')
+          .warning('the card settings unreadable; reading as standard', fields: {'error': '$error'});
       return VodCardVisibility.standard;
     }
   }

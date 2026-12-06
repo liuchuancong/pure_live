@@ -712,6 +712,11 @@ final class _SearchIdleHistory extends ConsumerWidget {
       child: Text(t.vod.searchHistoryClear, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
     return ListView(
+      // The results grid beside this view keeps its own bucket, so the idle
+      // wall keeps one too: picking a word unmounts this list, and clearing
+      // the field remounts it — without a key the wall always reopens at the
+      // top (the huya search idle wall keeps the same shape).
+      key: const PageStorageKey('vod-search-history'),
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         // The wall reads as one column on a wide window — the clear verb

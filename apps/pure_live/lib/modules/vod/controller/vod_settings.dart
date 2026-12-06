@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
@@ -61,8 +61,35 @@ const String _qualityPref = 'vod.quality.qn';
 /// The station's starting-quality preference, read at boot and written on
 /// every change; the video page asks the source for it when it opens a part.
 final class VodQualityController extends Notifier<VodQualityChoice> {
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
   VodQualityChoice build() {
+    // A second window (or a backup restore) writing the key directly must
+    // refresh this snapshot instead of being overwritten by it on the next
+    // select — the library shelf's watch keeps the same line.
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(_qualityPref)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the choice on its last read; the
+        // next select writes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _read();
+  }
+
+  VodQualityChoice _read() {
     try {
       final qn = StoragePrefs.getInt(_qualityPref);
       for (final choice in VodQualityChoice.values) {

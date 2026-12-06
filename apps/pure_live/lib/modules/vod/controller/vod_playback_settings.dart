@@ -1,3 +1,5 @@
+import 'dart:async' show StreamSubscription, Timer, unawaited;
+
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
@@ -188,8 +190,37 @@ const String kVodSeekPreviewPrefsKey = 'vod.playback.seekPreview';
 
 /// Owns the station's playback choices.
 final class VodPlaybackSettingsController extends Notifier<VodPlaybackSettings> {
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
-  VodPlaybackSettings build() => VodPlaybackSettings(
+  VodPlaybackSettings build() {
+    // A second window (or a backup restore) writing these keys directly must
+    // refresh this snapshot instead of being overwritten by it on the next
+    // toggle — the library shelf's watch keeps the same line.
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.any((key) => key.startsWith(_prefsPrefix))) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the choices on their last read; the
+        // next toggle writes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _read();
+  }
+
+  static const String _prefsPrefix = 'vod.playback.';
+
+  VodPlaybackSettings _read() => VodPlaybackSettings(
     speed: _readSpeed(),
     finish: _readFinish(),
     showDetails: _readDetails(),

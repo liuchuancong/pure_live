@@ -113,9 +113,11 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> with 
     final replay = ref.watch(huyaReplayProvider);
     final replayController = ref.read(huyaReplayProvider.notifier);
     final uploader = state.uploader;
+    // The count reads the way the profile block below reads the same number —
+    // a raw digit run stretches the tab strip where the block says 123.4万.
     final videosLabel = uploader == null || uploader.videoCount <= 0
         ? t.huya.tabVideos
-        : '${t.huya.tabVideos}(${uploader.videoCount})';
+        : '${t.huya.tabVideos}(${AudienceFormat.format(uploader.videoCount)})';
     return PageSurface(
       child: Scaffold(
         body: Column(

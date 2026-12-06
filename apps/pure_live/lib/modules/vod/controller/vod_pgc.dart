@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 import 'package:live_vod/live_vod.dart';
 
-import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/modules/vod/controller/vod_controller.dart' show kVodFetchTimeout, vodClientProvider;
 
 /// The cinema's six catalogues, in the reference's tab order: Bilibili's own
 /// season types — anime, movie, documentary, guochuang, tv, variety.
@@ -106,7 +106,7 @@ final class VodPgcController extends Notifier<Map<int, VodSeasonFeedState>> {
     final generation = _generation;
     state = {...state, type: _with(of(type), loading: true, clearError: true)};
     try {
-      final answer = await ref.read(vodClientProvider).pgcFeed(type: type, cursor: cursor);
+      final answer = await ref.read(vodClientProvider).pgcFeed(type: type, cursor: cursor).timeout(kVodFetchTimeout);
       if (!ref.mounted || generation != _generation) return;
       final open = state[type];
       if (open == null) return;
@@ -160,5 +160,5 @@ final FutureProviderFamily<VodSeasonDetail, int> vodSeasonDetailProvider = Futur
   ref,
   seasonId,
 ) {
-  return ref.watch(vodClientProvider).seasonDetail(seasonId: seasonId);
+  return ref.watch(vodClientProvider).seasonDetail(seasonId: seasonId).timeout(kVodFetchTimeout);
 });
