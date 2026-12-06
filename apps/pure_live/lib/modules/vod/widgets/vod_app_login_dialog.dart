@@ -4,11 +4,12 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
-import 'package:live_vod/live_vod.dart' show BilibiliTvLogin;
+import 'package:live_vod/live_vod.dart' show BilibiliTvLogin, VodTvLoginFailure;
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:pure_live/app/app.dart' show networkFactoryProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/vod/controller/vod_app_login.dart';
+import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// Opens the TV sign-in dialog; the app interface's token is stored when the
@@ -75,6 +76,12 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
     _timer = Timer.periodic(_pollInterval, (_) => unawaited(_poll(attempt)));
   }
 
+  /// The failure's viewer line: the login's own verdicts speak for
+  /// themselves, and a transport failure gets the network's sentence — not
+  /// the diagnostic its `toString` wears (the failure-text layer's rule;
+  /// `failureText`'s raw fallback is for logs).
+  String _failureLine(Object error) => error is VodTvLoginFailure ? error.message : networkFailureText(error);
+
   Future<void> _issue(int attempt) async {
     try {
       final qr = await _login.requestQr(deviceId: _deviceId);
@@ -88,7 +95,7 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
       // No code ever arrived to poll: the timer would only spin on a null
       // answer until the dialog closed. The retry button re-arms it.
       _timer?.cancel();
-      setState(() => _failure = _login.failureText(error));
+      setState(() => _failure = _failureLine(error));
     }
   }
 
@@ -118,7 +125,7 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
             // hands the field to the failure veil — the step back the words
             // above promise.
             _scanned = false;
-            _failure = _login.failureText(error);
+            _failure = _failureLine(error);
           });
           return;
         }
@@ -141,7 +148,7 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
       _pollMisses++;
       if (_pollMisses >= 5) {
         _timer?.cancel();
-        setState(() => _failure = _login.failureText(error));
+        setState(() => _failure = _failureLine(error));
       }
     } finally {
       if (attempt == _attempt) _polling = false;
@@ -195,6 +202,10 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
             Text(
               t.vod.appLoginFailed(message: failure),
               textAlign: TextAlign.center,
+              // The veil's copy has the same ceiling: a long transport line
+              // must not push the dialog past a small window.
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
               style: theme.typography.small.copyWith(color: colors.danger.text),
             ),
           if (_expired || _failure != null)

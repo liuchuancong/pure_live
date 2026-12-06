@@ -15,6 +15,7 @@ import 'package:pure_live/modules/vod/controller/vod_pgc.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show VodSeasonCard, kVodSeasonCardInfoExtent, kVodSeasonTileAspect, vodPosterExtentForWidth;
+import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// The cinema's six catalogues with the platform's own names — Bilibili's
@@ -169,10 +170,12 @@ final class _PgcFeedView extends ConsumerWidget {
       hasMore: feed.hasMore,
       onLoadMore: () => controller.loadMore(type),
       itemFilter: (season) => inlineFilterKeeps(filter, [season.title, season.subtitle]),
-      error: feed.error?.message,
+      // The failure's viewer line: a typed transport failure reads as
+      // the network's sentence, not the diagnostic its toString wears.
+      error: feed.error == null ? null : vodFailureText(feed.error),
       onRetry: () => controller.retry(type),
       onRefresh: () => controller.refresh(type),
-      refreshError: feed.error?.message,
+      refreshError: feed.error == null ? null : vodFailureText(feed.error),
       emptyIcon: DsIcons.clapperboard,
       emptyTitle: t.common.empty,
       emptyDescription: filter != null && feed.seasons.isNotEmpty

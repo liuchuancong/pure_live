@@ -27,6 +27,7 @@ import 'package:pure_live/app/app.dart';
 import 'package:pure_live/app/windows/tray/tray_playback_binding.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/huya/controller/huya_downloads.dart';
 import 'package:pure_live/modules/huya/controller/huya_video.dart';
 import 'package:pure_live/modules/huya/controller/huya_video_playback.dart';
@@ -1366,7 +1367,10 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   Widget _pageAtWidth(BuildContext context, HuyaVideoDetail? detail, double width, PlaybackLayout layout) {
     final t = context.t;
     final related = ref.watch(huyaRelatedProvider(widget.id));
-    final inset = LiveWindow.pageInset(width);
+    // The shell's fact, not the window's: a side-by-side layout's page
+    // area is narrower than the window, and the inset answers to the area
+    // (the vod player page's own resolution).
+    final inset = PageLayoutScope.insetOf(context);
     final wide = layout.containerClass == PlaybackWindowClass.wide;
     final video = detail?.video;
     final info = _Info(
@@ -1385,6 +1389,10 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     );
     if (!wide) {
       return SingleChildScrollView(
+        // The body's reading position outlives the subtree: a provider
+        // refresh or a class flip rebuilds it, and a fresh State would
+        // reopen at the head (the vod player body's own slot).
+        key: const PageStorageKey('huya-video-body'),
         padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2530,7 +2538,11 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       onTogglePin: () {
         final next = !ref.read(playbackSettingsProvider).windowsPipAlwaysOnTop;
         unawaited(ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: next));
-        unawaited(ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next));
+        // A refused pin is the window backend's event to report, not the
+        // toggle's (the pause verb's net above is the rule) — the setting is
+        // already committed either way (the vod player's own toggle keeps
+        // the same net).
+        unawaited(ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next).catchError((Object _) {}));
       },
       pinned: pinTop,
     );

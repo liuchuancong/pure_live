@@ -2692,7 +2692,9 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     final handle = _playableHandle;
     if (handle != null) {
       _holdSound();
-      unawaited(handle.play());
+      // The engine reports its own failures; a refused play here must not
+      // land in the zone and strand the press's word (_togglePlay's rule).
+      unawaited(handle.play().catchError((Object _) {}));
       return;
     }
     final episodes = ref.read(vodSeasonDetailProvider(widget.seasonId)).value?.episodes ?? const <VodEpisode>[];
@@ -3538,7 +3540,10 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       },
       onClose: () {
         _wake();
-        unawaited(_playableHandle?.pause());
+        // A refused pause is the engine's event to report, not the close's
+        // (the sleep timer's fire is the same shape); the window closes
+        // either way.
+        unawaited(_playableHandle?.pause().catchError((Object _) {}) ?? Future<void>.value());
         final close = ref.read(roomLeaveProvider);
         if (close != null) {
           unawaited(close());
@@ -4090,7 +4095,9 @@ final class _EpisodesSectionState extends ConsumerState<_EpisodesSection> {
     final mainSpacing = browse.mainSpacing;
     final episodes = widget.episodes;
     final groups = (episodes.length + kVodEpisodeGroup - 1) ~/ kVodEpisodeGroup;
-    final group = _group.clamp(0, groups - 1);
+    // An empty shelf has no groups to clamp into — the callers keep this
+    // branch away today, and the guard keeps a future caller honest.
+    final group = groups == 0 ? 0 : _group.clamp(0, groups - 1);
     final first = group * kVodEpisodeGroup;
     final shown = episodes.skip(first).take(kVodEpisodeGroup).toList();
     final last = first + shown.length;

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:live_vod/live_vod.dart' show VodDetail, VodVideo;
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 
 /// The preference the video station's collected archives are kept under.
 const String kVodFavouritesKey = 'vod.favourites';
@@ -369,8 +370,11 @@ final class VodHistoryController extends Notifier<List<VodHistoryEntry>> {
           if (completed) 'completed': true,
         }),
       );
-    } on Object {
-      // A preference; a closed store loses it.
+    } on Object catch (error) {
+      // A preference; a closed store loses it — the checkpoint is the
+      // viewer's resume point, so the loss at least speaks (info, not
+      // warning: this write rides every checkpoint cadence).
+      appLog.forCategory('vod.library').info('the checkpoint failed to persist', fields: {'error': '$error'});
     }
     await _prune();
   }
@@ -425,8 +429,11 @@ final class VodHistoryController extends Notifier<List<VodHistoryEntry>> {
         '$kVodSkipPrefix$bvid$suffix',
         jsonEncode({'head': headSeconds?.round(), 'tail': tailSeconds?.round()}),
       );
-    } on Object {
-      // A preference; a closed store loses it.
+    } on Object catch (error) {
+      // A preference; a closed store loses it — but the points are the
+      // viewer's own edit, so the loss at least speaks (the download
+      // queue's persist keeps the same line).
+      appLog.forCategory('vod.library').warning('the skip points failed to persist', fields: {'error': '$error'});
     }
   }
 
@@ -441,8 +448,10 @@ final class VodHistoryController extends Notifier<List<VodHistoryEntry>> {
     final key = '$kVodProgressPrefix$bvid';
     try {
       await StoragePrefs.remove(key);
-    } on Object {
-      // A preference; a closed store loses it.
+    } on Object catch (error) {
+      // The removal must still land on disk, or the entry walks back in at
+      // the next read — the loss at least speaks.
+      appLog.forCategory('vod.library').warning('the history entry failed to remove', fields: {'error': '$error'});
     }
   }
 
@@ -462,16 +471,22 @@ final class VodHistoryController extends Notifier<List<VodHistoryEntry>> {
         if (key.startsWith(kVodProgressPrefix)) key.substring(kVodProgressPrefix.length),
     };
     final now = DateTime.now();
+    var lost = 0;
     for (final bvid in bvids) {
       _tombstones[bvid] = now;
       try {
         await StoragePrefs.remove('$kVodProgressPrefix$bvid');
       } on Object {
-        // A preference; a closed store loses it.
+        lost++;
       }
     }
+    // The wipe must still land on disk, or the entries walk back in at the
+    // next read — one line for the batch, not one per key.
+    if (lost > 0) {
+      appLog.forCategory('vod.library').warning('the history clear lost rows', fields: {'lost': '$lost'});
+    }
     _reload?.cancel();
-    state = const [];
+    if (ref.mounted) state = const [];
   });
 
   Future<T> _enqueue<T>(Future<T> Function() action) {
@@ -710,8 +725,11 @@ final class VodSeasonProgressController extends Notifier<List<VodSeasonProgress>
           'updatedAt': written.updatedAt.millisecondsSinceEpoch,
         }),
       );
-    } on Object {
-      // A preference; a closed store loses it.
+    } on Object catch (error) {
+      // A preference; a closed store loses it — but the checkpoint is the
+      // shelf's resume point, so the loss at least speaks (the download
+      // queue's persist keeps the same line).
+      appLog.forCategory('vod.library').warning('the season checkpoint failed to persist', fields: {'error': '$error'});
     }
     await _prune();
   }
@@ -719,7 +737,7 @@ final class VodSeasonProgressController extends Notifier<List<VodSeasonProgress>
   /// Drops the oldest checkpoints once the shelf passes its limit, reading
   /// the store rather than its debounced in-memory reflection.
   Future<void> _prune() async {
-    final entries = _read();
+    final entries = _read(enforceLimit: false);
     for (final entry in entries.skip(kVodSeasonProgressLimit)) {
       try {
         await StoragePrefs.remove('$kVodSeasonProgressPrefix${entry.seasonId}');
@@ -734,12 +752,14 @@ final class VodSeasonProgressController extends Notifier<List<VodSeasonProgress>
     _tombstones[seasonId] = DateTime.now();
     try {
       await StoragePrefs.remove('$kVodSeasonProgressPrefix$seasonId');
-    } on Object {
-      // A preference; a closed store loses it.
+    } on Object catch (error) {
+      // The removal must still land on disk, or the entry walks back in at
+      // the next read — the loss at least speaks.
+      appLog.forCategory('vod.library').warning('the season checkpoint failed to remove', fields: {'error': '$error'});
     }
   }
 
-  static List<VodSeasonProgress> _read() {
+  static List<VodSeasonProgress> _read({bool enforceLimit = true}) {
     final List<VodSeasonProgress> entries;
     try {
       entries = [
@@ -753,8 +773,10 @@ final class VodSeasonProgressController extends Notifier<List<VodSeasonProgress>
     // The cap is the shelf's invariant, not just a write-side prune: a
     // backup restored straight into the store can carry more, and the
     // newest-first sort says which to keep (the history read below keeps
-    // the same gate).
-    return entries.length > kVodSeasonProgressLimit ? entries.sublist(0, kVodSeasonProgressLimit) : entries;
+    // the same gate). The prune asks for the uncapped list — a capped one
+    // never outgrows the limit, so its skip would drop nothing.
+    if (enforceLimit && entries.length > kVodSeasonProgressLimit) return entries.sublist(0, kVodSeasonProgressLimit);
+    return entries;
   }
 
   static VodSeasonProgress? _parse(String key, Object? value) {

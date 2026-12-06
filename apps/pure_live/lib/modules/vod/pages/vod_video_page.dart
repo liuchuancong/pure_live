@@ -3475,10 +3475,13 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       // The part's own line: how far it has run, with the drag seeking.
       progress: progress,
       // The window's pin: live on the host, remembered for the next entry.
+      // A refused pin is the window backend's event to report, not the
+      // toggle's (the pause verb's net above is the rule) — the setting is
+      // already committed either way.
       onTogglePin: () {
         final next = !ref.read(playbackSettingsProvider).windowsPipAlwaysOnTop;
         unawaited(ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: next));
-        unawaited(ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next));
+        unawaited(ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next).catchError((Object _) {}));
       },
       pinned: pinned,
     );

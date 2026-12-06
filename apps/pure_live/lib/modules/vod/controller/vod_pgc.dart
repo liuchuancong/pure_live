@@ -18,7 +18,10 @@ typedef VodSeasonFeedState = ({
   bool hasMore,
   bool loading,
   bool loaded,
-  VodFailure? error,
+
+  /// The failure as it was raised; the reader asks the failure text layer
+  /// for the viewer's line.
+  Object? error,
 });
 
 /// The empty page before a catalogue is read — the one shape both the
@@ -126,12 +129,15 @@ final class VodPgcController extends Notifier<Map<int, VodSeasonFeedState>> {
       _failedCursors[type] = cursor;
       state = {
         ...state,
-        type: _with(open, loading: false, error: failure is VodFailure ? failure : VodFailure(failure.toString())),
+        // The failure keeps the type it was raised with (the search state's
+        // rule — wrapping trades the transport's typed sentence for a
+        // diagnostic string).
+        type: _with(open, loading: false, error: failure),
       };
     }
   }
 
-  VodSeasonFeedState _with(VodSeasonFeedState from, {bool? loading, VodFailure? error, bool clearError = false}) => (
+  VodSeasonFeedState _with(VodSeasonFeedState from, {bool? loading, Object? error, bool clearError = false}) => (
     seasons: from.seasons,
     cursor: from.cursor,
     hasMore: from.hasMore,

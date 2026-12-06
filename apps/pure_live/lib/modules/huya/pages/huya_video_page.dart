@@ -152,6 +152,9 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
     ref.listen(huyaBatchProvider, (previous, next) {
       final failure = next.error;
       if (failure == null || identical(failure, previous?.error)) return;
+      // The sibling listen below owns the same gate: a listen removed in
+      // the same frame as its fire still sees a context on its way out.
+      if (!mounted) return;
       showDsToast(
         context: context,
         title: t.huya.exchangeFailed,

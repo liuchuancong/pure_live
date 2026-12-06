@@ -24,6 +24,7 @@ import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
         kVodSeasonTileAspect,
         vodUserRowExtent,
         vodVideoRowExtent;
+import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// The kind's tab words, the four search kinds this module carries.
@@ -559,6 +560,10 @@ final class _SearchResults extends StatelessWidget {
     // lands on a fresh slot instead of the old answer's depth (the pgc
     // page's 'vod-pgc-$type' shape).
     final storage = 'vod-search-${state.kind.name}-${state.query}-$sort-$duration';
+    // The failure's viewer line, asked once for the three walls: a typed
+    // transport failure reads as the network's sentence, not the diagnostic
+    // its toString wears (the uploader page's own mapping).
+    final errorLine = state.error == null ? null : vodFailureText(state.error);
     switch (state.kind) {
       case VodSearchKind.video:
         return PagedCardGrid<VodVideo>(
@@ -575,10 +580,10 @@ final class _SearchResults extends StatelessWidget {
           isLoading: state.loading,
           hasMore: state.hasMore,
           onLoadMore: controller.loadMore,
-          error: state.error?.message,
+          error: errorLine,
           onRetry: retry,
           onRefresh: onRefresh,
-          refreshError: state.error?.message,
+          refreshError: errorLine,
           emptyIcon: DsIcons.searchX,
           emptyTitle: t.vod.noResultsTitle,
           emptyDescription: t.vod.noResultsDescription,
@@ -598,10 +603,10 @@ final class _SearchResults extends StatelessWidget {
           isLoading: state.loading,
           hasMore: state.hasMore,
           onLoadMore: controller.loadMore,
-          error: state.error?.message,
+          error: errorLine,
           onRetry: retry,
           onRefresh: onRefresh,
-          refreshError: state.error?.message,
+          refreshError: errorLine,
           emptyIcon: DsIcons.clapperboard,
           emptyTitle: t.vod.noResultsTitle,
           emptyDescription: t.vod.noResultsDescription,
@@ -620,10 +625,10 @@ final class _SearchResults extends StatelessWidget {
           isLoading: state.loading,
           hasMore: state.hasMore,
           onLoadMore: controller.loadMore,
-          error: state.error?.message,
+          error: errorLine,
           onRetry: retry,
           onRefresh: onRefresh,
-          refreshError: state.error?.message,
+          refreshError: errorLine,
           emptyIcon: DsIcons.user,
           emptyTitle: t.vod.noResultsTitle,
           emptyDescription: t.vod.noResultsDescription,

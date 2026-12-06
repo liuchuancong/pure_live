@@ -238,10 +238,12 @@ final class _VodFeedView extends ConsumerWidget {
       isLoading: state.loading,
       hasMore: state.hasMore,
       onLoadMore: () => controller.loadMore(feedKey),
-      error: state.error?.message,
+      // The failure's viewer line: a typed transport failure reads as
+      // the network's sentence, not the diagnostic its toString wears.
+      error: state.error == null ? null : vodFailureText(state.error),
       onRetry: () => controller.retry(feedKey),
       onRefresh: () => controller.refresh(feedKey),
-      refreshError: state.error?.message,
+      refreshError: state.error == null ? null : vodFailureText(state.error),
       emptyIcon: DsIcons.film,
       // A search miss and an empty browse feed are different answers, and
       // the split lives in the description like the pgc/regions/personal
@@ -370,7 +372,7 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
           child: DsEmptyState(
             icon: const DsIcon(DsIcons.rss),
             title: Text(t.vod.dynamicsFailed),
-            description: Text(state.error!.message),
+            description: Text(vodFailureText(state.error)),
             actions: [
               DsButton(
                 variant: DsButtonVariant.secondary,
@@ -414,7 +416,7 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
                               status: DsStatus.danger,
                               announce: true,
                               title: Text(t.vod.dynamicsFailed),
-                              description: Text(failure.message),
+                              description: Text(vodFailureText(failure)),
                             ),
                           DsButton(
                             variant: DsButtonVariant.secondary,

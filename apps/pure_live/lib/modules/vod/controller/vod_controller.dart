@@ -42,7 +42,11 @@ typedef VodState = ({
   int nextPage,
   bool hasMore,
   bool loading,
-  VodFailure? error,
+
+  /// The failure as it was raised — a [VodFailure] keeps its own sentence,
+  /// a transport failure keeps its type, and the reader asks the failure
+  /// text layer for the viewer's line.
+  Object? error,
 });
 
 VodState _initial(VodSearchKind kind) => (
@@ -193,7 +197,10 @@ final class VodController extends Notifier<VodState> {
         nextPage: state.nextPage,
         hasMore: page != 1 && state.hasMore,
         loading: false,
-        error: failure is VodFailure ? failure : VodFailure(failure.toString()),
+        // The failure keeps the type it was raised with: wrapping it here
+        // would trade the transport's typed sentence for a diagnostic
+        // string (the uploader's raw-error rule).
+        error: failure,
       );
     }
   }
@@ -264,7 +271,7 @@ final vodProvider = NotifierProvider<VodController, VodState>(VodController.new)
 enum VodFeedKind { recommend, popular, region }
 
 /// One feed's videos, the next page it asks, and its load state.
-typedef VodFeedState = ({List<VodVideo> videos, int nextPage, bool hasMore, bool loading, VodFailure? error});
+typedef VodFeedState = ({List<VodVideo> videos, int nextPage, bool hasMore, bool loading, Object? error});
 
 /// The empty feed before it is read — the one shape both the controller's
 /// accessor and the pages' own fallbacks answer from, so the two never drift.
@@ -398,7 +405,10 @@ final class VodFeedController extends Notifier<Map<String, VodFeedState>> {
           open,
           loading: false,
           hasMore: (page != 1 || open.videos.isNotEmpty) && open.hasMore,
-          error: failure is VodFailure ? failure : VodFailure(failure.toString()),
+          // The failure keeps the type it was raised with (the search
+          // state's rule — wrapping trades the transport's typed sentence
+          // for a diagnostic string).
+          error: failure,
         ),
       };
     }
@@ -410,7 +420,7 @@ final class VodFeedController extends Notifier<Map<String, VodFeedState>> {
     int? nextPage,
     bool? hasMore,
     bool? loading,
-    VodFailure? error,
+    Object? error,
     bool clearError = false,
   }) => (
     videos: videos ?? from.videos,
@@ -623,8 +633,11 @@ final class VodSearchHistoryController extends Notifier<List<String>> {
   Future<void> _save() async {
     try {
       await StoragePrefs.setString(kVodSearchHistoryKey, jsonEncode(state));
-    } on Object {
-      // A preference; a closed store loses it.
+    } on Object catch (error) {
+      // A preference; a closed store loses it — but the wall is the
+      // viewer's own search trail, so the loss at least speaks (the
+      // download queue's persist keeps the same line).
+      appLog.forCategory('vod.library').warning('the search history failed to persist', fields: {'error': '$error'});
     }
   }
 }

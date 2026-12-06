@@ -27,7 +27,10 @@ typedef VodFollowingState = ({
   bool hasMore,
   bool loading,
   bool loaded,
-  VodFailure? error,
+
+  /// The failure as it was raised; the reader asks the failure text layer
+  /// for the viewer's line.
+  Object? error,
 });
 
 VodFollowingState _followingInitial() =>
@@ -135,7 +138,10 @@ final class VodFollowingController extends Notifier<VodFollowingState> {
         hasMore: state.loaded && state.hasMore,
         loading: false,
         loaded: true,
-        error: failure is VodFailure ? failure : VodFailure(failure.toString()),
+        // The failure keeps the type it was raised with (the search
+        // state's rule — wrapping trades the transport's typed sentence
+        // for a diagnostic string).
+        error: failure,
       );
     }
   }
@@ -153,7 +159,10 @@ typedef VodDynamicsState = ({
   bool hasMore,
   bool loading,
   bool loaded,
-  VodFailure? error,
+
+  /// The failure as it was raised; the reader asks the failure text layer
+  /// for the viewer's line.
+  Object? error,
 });
 
 VodDynamicsState _dynamicsInitial() =>
@@ -262,7 +271,10 @@ final class VodDynamicsController extends Notifier<VodDynamicsState> {
         hasMore: state.loaded && state.hasMore,
         loading: false,
         loaded: true,
-        error: failure is VodFailure ? failure : VodFailure(failure.toString()),
+        // The failure keeps the type it was raised with (the search
+        // state's rule — wrapping trades the transport's typed sentence
+        // for a diagnostic string).
+        error: failure,
       );
     }
   }
@@ -279,7 +291,10 @@ typedef VodCommentsState = ({
   bool hasMore,
   bool loading,
   int sort,
-  VodFailure? error,
+
+  /// The failure as it was raised; the reader asks the failure text layer
+  /// for the viewer's line.
+  Object? error,
 });
 
 VodCommentsState _commentsInitial() =>
@@ -392,10 +407,7 @@ final class VodCommentsController extends Notifier<Map<int, VodCommentsState>> {
       final open = state[aid];
       if (open == null || open.sort != sort) return;
       _failedPages[aid] = page;
-      state = {
-        ...state,
-        aid: _with(open, loading: false, error: failure is VodFailure ? failure : VodFailure(failure.toString())),
-      };
+      state = {...state, aid: _with(open, loading: false, error: failure)};
     }
   }
 
@@ -407,7 +419,7 @@ final class VodCommentsController extends Notifier<Map<int, VodCommentsState>> {
     bool? hasMore,
     bool? loading,
     int? sort,
-    VodFailure? error,
+    Object? error,
     bool clearError = false,
   }) => (
     comments: comments ?? from.comments,
@@ -502,7 +514,11 @@ final class VodLikeController extends Notifier<VodLikeState> {
       state = (liked: previous, loading: false);
       rethrow;
     } finally {
-      if (generation == _generation) _writing = false;
+      // The flag serializes writes, it does not arbitrate verdicts: a flip
+      // a `reload` superseded is done writing all the same, and gating the
+      // release on the generation would strand the flag — every later
+      // toggle dies at the busy return for the provider's lifetime.
+      _writing = false;
     }
   }
 }
@@ -579,7 +595,9 @@ final class VodFollowUpController extends Notifier<VodFollowUpState> {
       state = (followed: previous, loading: false);
       rethrow;
     } finally {
-      if (generation == _generation) _writing = false;
+      // The like flip's rule: the flag serializes writes, it does not
+      // arbitrate verdicts — a superseded flip releases it all the same.
+      _writing = false;
     }
   }
 }

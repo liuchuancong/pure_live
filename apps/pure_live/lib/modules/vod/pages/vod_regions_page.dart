@@ -12,6 +12,7 @@ import 'package:pure_live/modules/vod/controller/vod_controller.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show VodVideoCard, VodVideoRow, kVodCardInfoExtent, vodVideoRowExtent;
+import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// The regions the 分区 page offers: the channel ids (1xxx) the region feed
@@ -206,10 +207,12 @@ final class _RegionFeedView extends ConsumerWidget {
       hasMore: state.hasMore,
       onLoadMore: () => controller.loadMore(feedKey),
       itemFilter: (video) => inlineFilterKeeps(filter, [video.title, ?video.uploader]),
-      error: state.error?.message,
+      // The failure's viewer line: a typed transport failure reads as
+      // the network's sentence, not the diagnostic its toString wears.
+      error: state.error == null ? null : vodFailureText(state.error),
       onRetry: () => controller.retry(feedKey),
       onRefresh: () => controller.refresh(feedKey),
-      refreshError: state.error?.message,
+      refreshError: state.error == null ? null : vodFailureText(state.error),
       emptyIcon: DsIcons.film,
       emptyTitle: t.common.empty,
       emptyDescription: filter != null && state.videos.isNotEmpty ? t.vod.noResultsDescription : emptyHint,

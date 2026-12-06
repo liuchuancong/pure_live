@@ -104,19 +104,25 @@ final class VodGestureTip extends StatelessWidget {
                     ),
                   ),
                   if (percent != null)
-                    SizedBox(
-                      width: 112,
-                      height: 4,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(2),
-                        child: Stack(
-                          children: [
-                            const Positioned.fill(child: ColoredBox(color: OnVideoColors.track)),
-                            FractionallySizedBox(
-                              widthFactor: (percent / 100).clamp(0.0, 1.0),
-                              child: ColoredBox(color: DsTheme.colorsOf(context).accent),
-                            ),
-                          ],
+                    // The floor-less chip's own rule reaches its bar: on a
+                    // stage narrow enough that the chip yields, the bar
+                    // yields with it (112 is the roomy-stage answer, not a
+                    // demand a tiny pip window must overflow for).
+                    LayoutBuilder(
+                      builder: (context, budget) => SizedBox(
+                        width: budget.maxWidth < 112 ? budget.maxWidth : 112,
+                        height: 4,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(2),
+                          child: Stack(
+                            children: [
+                              const Positioned.fill(child: ColoredBox(color: OnVideoColors.track)),
+                              FractionallySizedBox(
+                                widthFactor: (percent / 100).clamp(0.0, 1.0),
+                                child: ColoredBox(color: DsTheme.colorsOf(context).accent),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

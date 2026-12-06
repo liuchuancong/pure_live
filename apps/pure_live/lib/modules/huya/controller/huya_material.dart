@@ -16,9 +16,6 @@ final huyaMaterialApiProvider = Provider<HuyaMaterialApi>((ref) {
   return HuyaMaterialApi(http);
 });
 
-/// A readable failure from anything a controller caught.
-VodFailure _materialFailure(Object failure) => failure is VodFailure ? failure : VodFailure('$failure');
-
 /// What the material page holds: the stands, the shelf on stage and its rows.
 ///
 /// The library walks no pages and its pool is what its one page renders, so a
@@ -51,10 +48,10 @@ final class HuyaMaterialState {
   final bool loading;
 
   /// The last failure.
-  final VodFailure? error;
+  final Object? error;
 
   /// Copies with the fields a load replaces.
-  HuyaMaterialState withShelf({required List<HuyaVideo> videos, required bool loading, VodFailure? error}) =>
+  HuyaMaterialState withShelf({required List<HuyaVideo> videos, required bool loading, Object? error}) =>
       HuyaMaterialState(
         channels: channels,
         channelId: channelId,
@@ -155,7 +152,9 @@ final class HuyaMaterialController extends Notifier<HuyaMaterialState> {
       state = state.withShelf(videos: videos, loading: false);
     } on Object catch (failure) {
       if (serial != _shelfSerial || !ref.mounted || state.word != word || state.channelId != channelId) return;
-      state = state.withShelf(videos: const <HuyaVideo>[], loading: false, error: _materialFailure(failure));
+      // The failure keeps the type it was raised with (the browse walk's
+      // rule — wrapping trades the transport's typed sentence for a string).
+      state = state.withShelf(videos: const <HuyaVideo>[], loading: false, error: failure);
     }
   }
 }

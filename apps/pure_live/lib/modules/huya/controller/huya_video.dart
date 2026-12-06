@@ -20,11 +20,8 @@ final huyaVideoApiProvider = Provider<HuyaVideoApi>((ref) {
   return HuyaVideoApi(http);
 });
 
-/// A readable failure from anything a controller caught.
-VodFailure _failure(Object failure) => failure is VodFailure ? failure : VodFailure('$failure');
-
 /// The home's shelves, its loading flag and the last failure.
-typedef HuyaHomeState = ({HuyaVideoHome? home, bool loading, VodFailure? error});
+typedef HuyaHomeState = ({HuyaVideoHome? home, bool loading, Object? error});
 
 /// The station's home: one page of shelves, read once and kept across tabs.
 final class HuyaVideoHomeController extends Notifier<HuyaHomeState> {
@@ -46,7 +43,11 @@ final class HuyaVideoHomeController extends Notifier<HuyaHomeState> {
       state = (home: home, loading: false, error: null);
     } on Object catch (failure) {
       if (!ref.mounted) return;
-      state = (home: state.home, loading: false, error: _failure(failure));
+      state = (
+        home: state.home, loading: false, // The failure keeps the type it was raised with (the browse
+        // walk's rule — wrapping trades the typed sentence for a string).
+        error: failure,
+      );
     }
   }
 }
@@ -83,7 +84,7 @@ typedef HuyaListState = ({
   bool hasMore,
   bool loading,
   bool loaded,
-  VodFailure? error,
+  Object? error,
 });
 
 const HuyaListState _emptyList = (
@@ -136,7 +137,7 @@ final class HuyaBrowseState {
   final Map<String, HuyaListState> lists;
 
   /// The last failure of the groups or of the listing on screen.
-  final VodFailure? error;
+  final Object? error;
 
   /// The listing on screen.
   HuyaListRequest get request => HuyaListRequest(channelId: channelId, setId: setId, order: order);
@@ -157,7 +158,7 @@ final class HuyaBrowseState {
     int? setId,
     HuyaVideoOrder? order,
     Map<String, HuyaListState>? lists,
-    VodFailure? error,
+    Object? error,
     bool clearError = false,
   }) => HuyaBrowseState(
     groups: groups ?? this.groups,
@@ -204,7 +205,11 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
       await openList();
     } on Object catch (failure) {
       if (!ref.mounted) return;
-      state = state.copyWith(groupsLoading: false, error: _failure(failure));
+      state = state.copyWith(
+        groupsLoading: false, // The failure keeps the type it was raised with (the browse
+        // walk's rule — wrapping trades the typed sentence for a string).
+        error: failure,
+      );
     }
   }
 
@@ -323,7 +328,10 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
       if (!ref.mounted) return;
       final open = state.lists[request.key];
       if (open == null) return;
-      final failureOf = _failure(failure);
+      // The failure keeps the type it was raised with: the pages render
+      // through the failure text layer, and a wrapper here would trade the
+      // transport's typed sentence for a diagnostic string.
+      final failureOf = failure;
       state = state.copyWith(
         lists: {
           ...state.lists,
@@ -398,7 +406,7 @@ final class HuyaRankState {
   final DateTime? updatedAt;
 
   /// The last failure.
-  final VodFailure? error;
+  final Object? error;
 
   /// A copy with the named fields replaced.
   HuyaRankState copyWith({
@@ -411,7 +419,7 @@ final class HuyaRankState {
     bool? boardsLoaded,
     bool? videosAsked,
     DateTime? updatedAt,
-    VodFailure? error,
+    Object? error,
     bool clearError = false,
     bool clearUpdatedAt = false,
   }) => HuyaRankState(
@@ -457,7 +465,12 @@ final class HuyaRankController extends Notifier<HuyaRankState> {
         );
       } on Object catch (failure) {
         if (!ref.mounted) return;
-        state = state.copyWith(loading: false, hasMore: false, error: _failure(failure));
+        state = state.copyWith(
+          loading: false,
+          hasMore: false, // The failure keeps the type it was raised with (the browse
+          // walk's rule — wrapping trades the typed sentence for a string).
+          error: failure,
+        );
         return;
       }
     }
@@ -529,7 +542,7 @@ final class HuyaRankController extends Notifier<HuyaRankState> {
       state = state.copyWith(
         loading: false,
         hasMore: state.hasMore,
-        error: _failure(failure),
+        error: failure,
         videosAsked: page == 1 ? true : null,
       );
     }
@@ -558,7 +571,7 @@ final class HuyaSearchState {
   final bool loading;
 
   /// The last failure.
-  final VodFailure? error;
+  final Object? error;
 }
 
 /// The station's search: one answer per word, no paging.
@@ -592,7 +605,11 @@ final class HuyaSearchController extends Notifier<HuyaSearchState> {
       state = HuyaSearchState(query: trimmed, videos: answer.videos, total: answer.total);
     } on Object catch (failure) {
       if (!ref.mounted || state.query != trimmed) return;
-      state = HuyaSearchState(query: trimmed, error: _failure(failure));
+      state = HuyaSearchState(
+        query: trimmed, // The failure keeps the type it was raised with (the browse
+        // walk's rule — wrapping trades the typed sentence for a string).
+        error: failure,
+      );
     }
   }
 }
@@ -616,10 +633,13 @@ final class HuyaSearchHistoryController extends Notifier<List<String>> {
       if (raw == null || raw.isEmpty) return const [];
       final json = jsonDecode(raw);
       if (json is! List) return const [];
+      // The limit is the list's invariant, not just a write-side trim: a
+      // backup restored straight into the store can carry more (the vod
+      // search history's own read rule).
       return [
         for (final entry in json)
           if (entry is String && entry.trim().isNotEmpty) entry,
-      ];
+      ].take(kHuyaSearchHistoryLimit).toList(growable: false);
     } on Object {
       return const [];
     }
@@ -772,7 +792,7 @@ final class HuyaUploaderState {
   final bool loading;
 
   /// The last failure.
-  final VodFailure? error;
+  final Object? error;
 }
 
 /// One uploader's videos, paged.
@@ -844,7 +864,7 @@ final class HuyaUploaderController extends Notifier<HuyaUploaderState> {
         recommended: state.recommended,
         nextPage: state.nextPage,
         hasMore: state.hasMore,
-        error: _failure(failure),
+        error: failure,
       );
     }
   }
@@ -893,7 +913,7 @@ final class HuyaReplayState {
   final bool loading;
 
   /// The last failure.
-  final VodFailure? error;
+  final Object? error;
 
   /// The recordings as the grid's video rows, so a replay opens through the
   /// same page an uploaded video does.
@@ -994,7 +1014,7 @@ final class HuyaReplayController extends Notifier<HuyaReplayState> {
         page: state.page,
         hasMore: state.hasMore,
         loaded: true,
-        error: _failure(failure),
+        error: failure,
       );
     }
   }
@@ -1039,7 +1059,7 @@ final class HuyaBatchState {
   final bool loading;
 
   /// The last failure.
-  final VodFailure? error;
+  final Object? error;
 }
 
 /// Exchanges one game's home feed for a fresh batch of its hot videos.
@@ -1082,13 +1102,7 @@ final class HuyaBatchController extends Notifier<HuyaBatchState> {
       );
     } on Object catch (failure) {
       if (!ref.mounted || state.channelId != channelId || state.setId != setId) return;
-      state = HuyaBatchState(
-        channelId: channelId,
-        setId: setId,
-        videos: kept,
-        page: keptPage,
-        error: _failure(failure),
-      );
+      state = HuyaBatchState(channelId: channelId, setId: setId, videos: kept, page: keptPage, error: failure);
     }
   }
 }
