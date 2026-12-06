@@ -71,7 +71,15 @@ final class LiveAlertTracker {
           ..endedAt = null;
         if (!quiet) started.add(room);
       } else {
-        seen.startedAt ??= room.broadcast.startedAt;
+        // The same broadcast by the reconnect window can still carry a new
+        // start time (the platform restarted its clock at the resume).
+        // Adopting it keeps the next check's `_restarted` honest: the old
+        // start would age past the window and re-announce a broadcast this
+        // window already chose to stay quiet about. The ended moment goes
+        // with it — the drop is history once the room is back.
+        seen
+          ..startedAt = room.broadcast.startedAt ?? seen.startedAt
+          ..endedAt = null;
       }
     }
     return started;
@@ -175,6 +183,13 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
   /// must reach the watch file, not sit stale until the next interval, so
   /// the in-flight pass's finally re-arms it once.
   bool _pendingQuietCheck = false;
+
+  /// Whether this enabled stretch has asked for the notification
+  /// permission: the ask belongs to the moment alerts become relevant
+  /// (the helper's own contract) — once per arm at the start, and once at
+  /// every off→on edge — not to every resume, where a denied ask would
+  /// nag the viewer each time the app came back.
+  bool _permissionAsked = false;
   late final LiveAlertTapHandler _tapHandler = _openAlertedRoom;
   late final LiveAlertObserver _refreshObserver = _observeRefresh;
 
@@ -235,13 +250,17 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
       _timer?.cancel();
       _timer = null;
       _seeded = false;
+      _permissionAsked = false;
       _tracker.forget();
       final file = _watchFile();
       if (file != null) unawaited(file.clear());
       unawaited(scheduleLiveAlertCheck(on: false, filePath: ''));
       return;
     }
-    unawaited(requestUserNotificationPermission());
+    if (!_permissionAsked) {
+      _permissionAsked = true;
+      unawaited(requestUserNotificationPermission());
+    }
     // The background check carries the same schedule the app keeps: the
     // system runs it while the app is frozen or gone.
     final file = _watchFile();

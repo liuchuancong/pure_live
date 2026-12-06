@@ -237,6 +237,10 @@ class FollowsController extends Notifier<FollowsState> {
     final repository = ref.read(followRepositoryProvider).value;
     if (repository == null) return false;
     await repository.remove(identityKey);
+    // A follow that is gone has no refresh to cool down: the entry would
+    // only leak, and a re-follow of the same room would sit out the old
+    // failure's minutes before its first refresh.
+    _refreshFailedAt.remove(identityKey);
     await _recordSyncDelete(identityKey);
     return true;
   }

@@ -93,9 +93,20 @@ final class _HistoryLimitDialogState extends State<HistoryLimitDialog> {
   /// Any positive whole number becomes the draft at once; a partial or
   /// nonsensical one waits for the save, which explains it.
   void _customChanged(String text) {
-    final value = int.tryParse(text.trim());
+    final word = text.trim();
+    final value = int.tryParse(word);
     setState(() {
-      _customLive = text.trim().isNotEmpty;
+      if (word.isEmpty) {
+        // An emptied field takes the typing back: the draft returns to the
+        // cap the dialog opened with and the chips say so again — a confirm
+        // on the emptied field must not quietly save the deleted number
+        // while nothing on the dialog reads as chosen.
+        _customLive = false;
+        _draft = widget.limit;
+        _invalid = false;
+        return;
+      }
+      _customLive = true;
       if (value != null && value > 0) {
         _draft = value;
         _invalid = false;

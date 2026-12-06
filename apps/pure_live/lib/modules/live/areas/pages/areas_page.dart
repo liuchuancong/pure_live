@@ -426,15 +426,25 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
     final next = order[(index + delta) % order.length];
     if (next == current) return;
     widget.onCategoryChanged(next);
-    if (widget.scrollController?.hasClients ?? false) widget.scrollController!.jumpTo(0);
   }
 
   @override
   void didUpdateWidget(_PlatformAreas oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.query != widget.query) {
+    // Both feeds start at their head from here, not at the change's site:
+    // the jump must land after the grid has swapped to the new feed's
+    // storage key, or the synchronous jump of a chips press or a swipe
+    // would file its zero under the feed being left and wipe the place
+    // that feed remembered (the search word's jump is the same story — a
+    // cleared word must not zero the browse feed it covers).
+    if (oldWidget.category != widget.category) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && (widget.scrollController?.hasClients ?? false)) widget.scrollController!.jumpTo(0);
+      });
+    } else if (oldWidget.query != widget.query && (widget.query?.isNotEmpty ?? false)) {
       // A new word starts its results at their head, as the room search's
-      // feed does.
+      // feed does; a cleared word hands back to the browse feed, whose
+      // own place the restore keeps.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && (widget.scrollController?.hasClients ?? false)) widget.scrollController!.jumpTo(0);
       });
@@ -560,11 +570,10 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
                     value: category,
                     semanticLabel: context.t.areas.categoriesFilter,
                     onChanged: (value) {
+                      // The head jump is didUpdateWidget's, after the feed
+                      // has swapped to its own storage key — a jump here
+                      // would file the zero under the feed being left.
                       widget.onCategoryChanged(value);
-                      // A new category starts at its head, as the swipe's
-                      // _stepCategory does — the storage-key restore would
-                      // otherwise hand the new feed the old one's offset.
-                      if (widget.scrollController?.hasClients ?? false) widget.scrollController!.jumpTo(0);
                     },
                     options: [
                       DsChipOption(value: '', label: Text(context.t.areas.categoryAll)),
@@ -600,9 +609,11 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
             // without one every platform switch lands back at the top. The
             // category rides in the key, so a feed's offset answers to its
             // own category — a jump the chips or the swipe made cannot
-            // overwrite the "all" feed's remembered place.
+            // overwrite the "all" feed's remembered place. The searched
+            // word rides too: a word's head start is its own bucket, and
+            // leaving the search hands the browse feed its place back.
             child: KeyedSubtree(
-              key: PageStorageKey('areas-${widget.platform}-$category'),
+              key: PageStorageKey('areas-${widget.platform}-${searching ? 'search-$query' : category}'),
               child: PagedCardGrid<LiveArea>(
                 key: ValueKey('areas-${widget.platform}-$category-${searching ? query : ''}'),
                 scrollController: widget.scrollController,
@@ -692,14 +703,37 @@ final class _FollowedAreas extends ConsumerWidget {
         ),
       );
     }
-    // A store write that refuses says so (the catalogue's heart rule).
+    // A store write that refuses says so (the catalogue's heart rule). The
+    // shelf is the one view that cannot browse back to the area, so a
+    // landed removal hands an undo verb: the heart's press elsewhere is a
+    // toggle (the room stays put), the shelf's press makes the card leave.
     Future<void> unfollow(LiveArea area) async {
       try {
         await ref.read(followedAreasProvider.notifier).remove(area.identityKey);
       } on Object {
         if (!context.mounted) return;
         showDsToast(context: context, title: context.t.areas.followFailed, status: DsStatus.danger);
+        return;
       }
+      if (!context.mounted) return;
+      // The undo re-follows whole (add replaces, so a re-follow made from
+      // the catalogue in the meantime cannot be undone away). The toast can
+      // outlive this pane — the guard keeps a dead ref out of the verb.
+      showDsToast(
+        context: context,
+        title: context.t.areas.unfollowedDone,
+        actionLabel: context.t.common.undo,
+        onAction: () {
+          if (!context.mounted) return;
+          unawaited(
+            ref.read(followedAreasProvider.notifier).add(area).catchError((Object _) {
+              if (context.mounted) {
+                showDsToast(context: context, title: context.t.areas.followFailed, status: DsStatus.danger);
+              }
+            }),
+          );
+        },
+      );
     }
 
     Widget cardBuilder(BuildContext context, LiveArea area) => _FollowedAreaCard(

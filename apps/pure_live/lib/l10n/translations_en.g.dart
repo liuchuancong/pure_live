@@ -197,6 +197,7 @@ class _Translations$areas$en extends Translations$areas$zh_CN {
 	@override String get followedEmptyHint => 'Right-click or long-press an area card and choose to follow it';
 	@override String get noPlatforms => 'No platform to browse';
 	@override String get unfollow => 'Unfollow';
+	@override String get unfollowedDone => 'Area unfollowed';
 	@override String get categoryAll => 'All categories';
 	@override String get categoriesFilter => 'Area categories';
 	@override String get iconTop => 'Icon on top';
@@ -614,6 +615,7 @@ class _Translations$common$en extends Translations$common$zh_CN {
 	@override String get loadFailed => 'The video did not load';
 	@override String get close => 'Close';
 	@override String get cancel => 'Cancel';
+	@override String get undo => 'Undo';
 	@override String inlineFilterShowing({required Object word}) => 'Showing only results with "${word}"';
 	@override String get confirm => 'Confirm';
 	@override String get minimize => 'Minimize';
@@ -5382,6 +5384,7 @@ extension on TranslationsEn {
 			'areas.followedEmptyHint' => 'Right-click or long-press an area card and choose to follow it',
 			'areas.noPlatforms' => 'No platform to browse',
 			'areas.unfollow' => 'Unfollow',
+			'areas.unfollowedDone' => 'Area unfollowed',
 			'areas.categoryAll' => 'All categories',
 			'areas.categoriesFilter' => 'Area categories',
 			'areas.iconTop' => 'Icon on top',
@@ -5778,9 +5781,9 @@ extension on TranslationsEn {
 			'bilimusic.errorTitle' => 'Playback failed',
 			'bilimusic.opening' => 'Loading audio stream…',
 			'bilimusic.previous' => 'Previous',
-			'bilimusic.next' => 'Next',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.next' => 'Next',
 			'bilimusic.modeSequential' => 'Sequential',
 			'bilimusic.modeRepeatAll' => 'Repeat all',
 			'bilimusic.modeRepeatOne' => 'Repeat one',
@@ -5918,6 +5921,7 @@ extension on TranslationsEn {
 			'common.loadFailed' => 'The video did not load',
 			'common.close' => 'Close',
 			'common.cancel' => 'Cancel',
+			'common.undo' => 'Undo',
 			'common.inlineFilterShowing' => ({required Object word}) => 'Showing only results with "${word}"',
 			'common.confirm' => 'Confirm',
 			'common.minimize' => 'Minimize',
@@ -6291,10 +6295,10 @@ extension on TranslationsEn {
 			'hongguo.retryLower' => ({required Object height}) => 'Try ${height}P',
 			'hongguo.backToEpisodes' => 'Back to episodes',
 			'hongguo.stopAutoRetry' => 'Stop auto-retry',
-			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => 'Retrying ${attempt}/3 in ${seconds}s',
-			'hongguo.autoRetryStopped' => 'Auto-retry stopped. Retry by hand or pick a lower quality.',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => 'Retrying ${attempt}/3 in ${seconds}s',
+			'hongguo.autoRetryStopped' => 'Auto-retry stopped. Retry by hand or pick a lower quality.',
 			'hongguo.retryExhausted' => 'Three automatic retries did not help. Retry by hand or pick a lower quality.',
 			'hongguo.waitingForNetwork' => 'No network right now · playback resumes where it stopped once it is back',
 			'hongguo.decoderLessons' => 'Decoder notes',
@@ -6805,10 +6809,10 @@ extension on TranslationsEn {
 			'music.deeplinkInvalidLink' => 'Not a link this app can read',
 			'music.deeplinkBadPayload' => 'The data inside the link could not be read',
 			'music.deeplinkUnknownSource' => ({required Object source}) => 'Unknown music source: ${source}',
-			'music.deeplinkNoMatch' => ({required Object query}) => 'No song matched “${query}”',
-			'music.deeplinkSonglistOpenUnsupported' => 'Opening a songlist page from a link is not supported yet',
 			_ => null,
 		} ?? switch (path) {
+			'music.deeplinkNoMatch' => ({required Object query}) => 'No song matched “${query}”',
+			'music.deeplinkSonglistOpenUnsupported' => 'Opening a songlist page from a link is not supported yet',
 			'music.deeplinkSourceNoSonglists' => 'This source serves no songlists',
 			'music.deeplinkSonglistEmpty' => 'This songlist has no songs',
 			'music.settingsPlayback' => 'Source and playback',
@@ -7319,10 +7323,10 @@ extension on TranslationsEn {
 			'music.eqMyPresets' => 'My presets',
 			'music.eqSavePreset' => 'Save current as preset',
 			'music.eqPresetNameLabel' => 'Preset name',
-			'music.eqPresetNameHint' => 'Name the curve you are hearing now',
-			'music.eqMyPresetsEmpty' => 'No custom presets yet',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqPresetNameHint' => 'Name the curve you are hearing now',
+			'music.eqMyPresetsEmpty' => 'No custom presets yet',
 			'music.eqTagPop' => 'Pop / vocal',
 			'music.eqTagRock' => 'Rock / hard rock',
 			'music.eqTagClassical' => 'Classical / light',
@@ -7833,10 +7837,10 @@ extension on TranslationsEn {
 			'recorder.recordChatGiftsDesc' => 'Writes gift messages, in the text the platform gives, into the same danmaku file; the chat alone is the default.',
 			'recorder.recordChatTitle' => 'Record chat',
 			'recorder.recordChatDescription' => 'Save live chat beside each video in the formats chosen under Danmaku → Danmaku save formats; needs a platform with remote chat',
-			'recorder.defaultQualityTitle' => 'Default recording quality',
-			'recorder.defaultQualityDesc' => 'Ask the platform for this quality when a recording starts; when it is unavailable, the current playback line is used.',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.defaultQualityTitle' => 'Default recording quality',
+			'recorder.defaultQualityDesc' => 'Ask the platform for this quality when a recording starts; when it is unavailable, the current playback line is used.',
 			'recorder.cacheTitle' => 'Recording cache',
 			'recorder.liveCheckGroup' => 'Live check',
 			'recorder.cacheLimitEnabled' => 'Limit the recording cache',
@@ -8347,10 +8351,10 @@ extension on TranslationsEn {
 			'settings.windowHeight' => 'Height',
 			'settings.windowSizeRangeHint' => 'Width 400–16384, height 300–16384 (logical pixels).',
 			'settings.windowSizeOutOfRange' => 'Out of range: width 400–16384, height 300–16384.',
-			'settings.windowSizeApplyFailed' => 'The window size could not be applied.',
-			'settings.windowSizeApplied' => 'Window size applied.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.windowSizeApplyFailed' => 'The window size could not be applied.',
+			'settings.windowSizeApplied' => 'Window size applied.',
 			'settings.startup' => 'Start at login',
 			'settings.startupDesc' => 'Opens the app after you sign in.',
 			'settings.startupFailed' => 'The login setting could not be changed',
@@ -8861,10 +8865,10 @@ extension on TranslationsEn {
 			'settings.playerOutputLockedByPreset' => 'Locked by the current preset',
 			'settings.hardwareDecoder' => 'Hardware decoder (--hwdec)',
 			'settings.hardwareDecoderDesc' => 'mpv\'s hardware decoder, while custom output is on.',
-			'settings.hardwareDecoderSoftware' => 'no (software decoding, most compatible)',
-			'settings.hardwareDecoderAuto' => 'auto (any hw path, may glitch)',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hardwareDecoderSoftware' => 'no (software decoding, most compatible)',
+			'settings.hardwareDecoderAuto' => 'auto (any hw path, may glitch)',
 			'settings.hardwareDecoderAutoSafe' => 'auto-safe (whitelisted, recommended)',
 			'settings.hardwareDecoderAutoUnsafe' => 'auto-unsafe (skips the safety check)',
 			'settings.hardwareDecoderYes' => 'yes (force hw, fails loudly)',
@@ -9375,10 +9379,10 @@ extension on TranslationsEn {
 			'settings.tagSavedToast' => ({required String name}) => 'Saved the tag “${name}”',
 			'settings.tagDeletedToast' => ({required String name}) => 'Deleted the tag “${name}”',
 			'settings.tagDeleteTitle' => ({required String name}) => 'Permanently delete the tag “${name}”?',
-			'settings.tagDeleteRoomsHint' => ({required int count}) => '${count} followed rooms will leave this tag; the rooms stay followed.',
-			'settings.tagDeleteBody' => 'No room is using this tag yet.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.tagDeleteRoomsHint' => ({required int count}) => '${count} followed rooms will leave this tag; the rooms stay followed.',
+			'settings.tagDeleteBody' => 'No room is using this tag yet.',
 			'settings.tagEmptyTitle' => 'No custom tags yet',
 			'settings.tagEmptyHint' => 'Tag rooms from the card menu on Follows.',
 			'settings.tagSortTip' => 'Drag the handle on the left to reorder; the favorites page shows its tag strip in this order.',
@@ -9889,10 +9893,10 @@ extension on TranslationsEn {
 			'toolbox.logsScrollBottom' => 'Scroll to bottom',
 			'toolbox.logsCopied' => 'Log copied',
 			'toolbox.logsCopyEmpty' => 'No logs to copy',
-			'toolbox.logsOpenFolder' => 'Open the folder',
-			'toolbox.logsLevelLabel' => 'Level',
 			_ => null,
 		} ?? switch (path) {
+			'toolbox.logsOpenFolder' => 'Open the folder',
+			'toolbox.logsLevelLabel' => 'Level',
 			'toolbox.logsSave' => 'Save to file',
 			'toolbox.logsSaved' => 'Log saved',
 			'toolbox.logsSaveFailed' => 'Could not save the log',

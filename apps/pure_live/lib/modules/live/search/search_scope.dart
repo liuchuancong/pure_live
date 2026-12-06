@@ -288,8 +288,12 @@ final class _SearchScopePanelState extends State<_SearchScopePanel> {
               '${t.search.scopeHint}\n${t.search.scopeTagsHint}',
               style: theme.typography.body.copyWith(color: colors.textMuted, height: 1.5),
             ),
-            Row(
+            // Wrap, not a bare Row: at large text scales a single label can
+            // outgrow the phone panel, and the failure banner's buttons take
+            // the same shape for the same reason.
+            Wrap(
               spacing: DsSpace.s8,
+              runSpacing: DsSpace.s4,
               children: [
                 DsButton(
                   variant: DsButtonVariant.ghost,

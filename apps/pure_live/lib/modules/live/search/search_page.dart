@@ -545,8 +545,10 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
           ),
         // The banner rides above the empty state too: a zero-hit answer with
         // platforms still unanswered is exactly the one that would misread
-        // as the full answer.
-        if (search.query.isNotEmpty && failed.isNotEmpty && _dismissedFailures != failureKey)
+        // as the full answer. A whole ask that failed keeps one surface:
+        // the results' error state speaks for it, and the "partial" wording
+        // would lie for a scope where nothing succeeded.
+        if (search.query.isNotEmpty && search.error == null && failed.isNotEmpty && _dismissedFailures != failureKey)
           Padding(
             padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
             child: LayoutBuilder(
@@ -615,16 +617,24 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
         if (_showSuggestions(search))
           Padding(
             padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s8),
-            child: DsListSection(
-              header: Text(context.t.search.suggestionsTitle),
-              children: [
-                for (final word in search.suggestions.take(_maxSuggestionsShown))
-                  DsListRow(
-                    leading: const DsIcon(DsIcons.search),
-                    title: Text(word),
-                    onPressed: () => _onSuggestionPicked(word),
-                  ),
-              ],
+            // The completions' cap is the history's: five rows plus the
+            // header still squeeze the page's rest out of a short window,
+            // so the section scrolls inside the same height bound.
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.45),
+              child: SingleChildScrollView(
+                child: DsListSection(
+                  header: Text(context.t.search.suggestionsTitle),
+                  children: [
+                    for (final word in search.suggestions.take(_maxSuggestionsShown))
+                      DsListRow(
+                        leading: const DsIcon(DsIcons.search),
+                        title: Text(word),
+                        onPressed: () => _onSuggestionPicked(word),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         // The scope's sentence (the reference's scope line): "all" counts the
@@ -818,9 +828,11 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
 
   /// Whether the history panel shows: the field is empty and nothing has
   /// been searched yet — an empty page over a committed search keeps its
-  /// own empty state instead of the history jumping back in.
+  /// own empty state instead of the history jumping back in. The field's
+  /// own text decides, not the trimmed draft: a whitespace-only field is
+  /// not empty, and its history would cover typed-over content.
   bool _showHistory(SearchState search) {
-    return _draft.isEmpty && search.query.isEmpty;
+    return _field.text.trim().isEmpty && search.query.isEmpty;
   }
 
   /// The drawn view and the inputs it answers to: a rebuild that changed
@@ -1020,21 +1032,25 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
       if (names.isEmpty) return t.search.scopeSummary(count: '0');
       return t.search.anchorPlatforms(sites: names.join(localeListJoiner));
     }
-    final chosen = [
+    // The sentence's world is the platforms that can answer this target at
+    // all, as the anchors' line above already reads: a platform the adapter
+    // cannot carry is not "excluded" — that word names the viewer's own
+    // choice, and counting unsupported platforms into it would claim
+    // exclusions the scope panel never had.
+    final capable = [
       for (final id in platformIds)
-        // The sentence counts what the ask will ask: the adapter's own
-        // target support, the same source the fan-out reads — a target only
-        // some platforms answer (anchors aside, areas most loudly) would
-        // otherwise quote the whole wall while three adapters carry it.
-        if (!excluded.contains(id) &&
-            (search.target == LiveSearchTarget.anchors
-                ? SearchCapabilities.of(id).anchors
-                : ref.read(searchProvider.notifier).supportedTargetsOf(id).contains(search.target)))
+        if (search.target == LiveSearchTarget.anchors
+            ? SearchCapabilities.of(id).anchors
+            : ref.read(searchProvider.notifier).supportedTargetsOf(id).contains(search.target))
           id,
     ];
-    final left = platformIds.length - chosen.length;
+    final chosen = [
+      for (final id in capable)
+        if (!excluded.contains(id)) id,
+    ];
+    final left = capable.length - chosen.length;
     return left > 0
-        ? t.search.scopeSummaryExcluded(count: '${chosen.length}', total: '${platformIds.length}', excluded: '$left')
+        ? t.search.scopeSummaryExcluded(count: '${chosen.length}', total: '${capable.length}', excluded: '$left')
         : t.search.scopeSummary(count: '${chosen.length}');
   }
 
@@ -1417,11 +1433,7 @@ final class _SearchResults extends ConsumerWidget {
               : () => unawaited(openRoom(context, platform: platform, roomId: roomId));
           return _AnchorCard(
             anchor: anchor,
-            onOpen:
-                openRoomById ??
-                (profile.isEmpty
-                    ? null
-                    : () => unawaited(launchUrl(Uri.parse(profile), mode: LaunchMode.externalApplication))),
+            onOpen: openRoomById ?? (profile.isEmpty ? null : () => unawaited(_openAnchorProfile(context, profile))),
           );
         },
         hasMore: search.hasMore,
@@ -1433,6 +1445,29 @@ final class _SearchResults extends ConsumerWidget {
       ),
       LiveSearchTarget.areas => _AreaResults(search: search),
     };
+  }
+}
+
+/// The anchor row's profile hop leaves the app. The URL comes from the
+/// platform adapter free-form, so a malformed string can throw out of
+/// `Uri.parse` and a platform with no handler throws too — the tap must say
+/// so (the web search page's external-open rule), not fail silently.
+Future<void> _openAnchorProfile(BuildContext context, String profile) async {
+  final uri = Uri.tryParse(profile);
+  if (uri == null) {
+    if (context.mounted) {
+      showDsToast(context: context, title: context.t.search.webSearchExternalFailed, status: DsStatus.danger);
+    }
+    return;
+  }
+  var opened = false;
+  try {
+    opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } on Object {
+    opened = false;
+  }
+  if (!opened && context.mounted) {
+    showDsToast(context: context, title: context.t.search.webSearchExternalFailed, status: DsStatus.danger);
   }
 }
 

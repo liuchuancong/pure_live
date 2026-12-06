@@ -37,6 +37,12 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
   /// Progress of the visible refresh (0..1); null when none is shown.
   double? _progress;
 
+  /// When the bar last painted a step: the pass reports once per room, and
+  /// a few-hundred-follow refresh would rebuild the whole page once per
+  /// room for a 4px line — the bar coalesces to a few steps a second, with
+  /// the last one always painted.
+  DateTime? _progressPaintedAt;
+
   /// The grid's position, so a new slice starts at its top.
   final ScrollController _gridScroll = ScrollController();
 
@@ -178,7 +184,10 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
     if (_refreshing) return;
     setState(() {
       _refreshing = true;
-      if (showProgress) _progress = 0;
+      if (showProgress) {
+        _progress = 0;
+        _progressPaintedAt = null;
+      }
     });
     try {
       final failed = await ref
@@ -213,6 +222,7 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
         setState(() {
           _refreshing = false;
           _progress = null;
+          _progressPaintedAt = null;
         });
       }
     }
@@ -220,6 +230,10 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
 
   void _onRefreshProgress(int done, int total) {
     if (!mounted) return;
+    final at = DateTime.now();
+    final last = _progressPaintedAt;
+    if (last != null && done < total && at.difference(last) < const Duration(milliseconds: 200)) return;
+    _progressPaintedAt = at;
     setState(() => _progress = total == 0 ? 1 : done / total);
   }
 

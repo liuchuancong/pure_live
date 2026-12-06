@@ -4,6 +4,7 @@ import 'dart:convert' show jsonDecode, jsonEncode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
+import 'package:pure_live/app/app.dart';
 import 'package:pure_live/modules/live/favorites/data/follow_repository.dart' show followsProvider;
 
 /// The longest tag name the editor takes (the reference's `TagStore.maxNameLength`).
@@ -159,7 +160,16 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
     // The rooms lose the dead id only once the removal landed: on the
     // reverted path the tag survived, so its membership is still the rooms'
     // own record — stripping there would empty a tag that never left.
-    await ref.read(followsProvider.notifier).stripTag(id);
+    try {
+      await ref.read(followsProvider.notifier).stripTag(id);
+    } on Object catch (error) {
+      // The deletion is committed and visible; only the rooms' sweep of the
+      // now-dead id missed. Saying "save failed" here would lie about a tag
+      // the pane is already showing gone, and the leftover id is inert — it
+      // can never resolve again (a recreated tag mints a fresh id), so no
+      // surface ever shows it. The log keeps the miss diagnosable.
+      appLog.forCategory('favorites.tags').warning('tag removed; stripping rooms failed', fields: {'error': '$error'});
+    }
   }
 
   /// Moves the item at [from] to [to] in the list's order (the favorites'

@@ -317,7 +317,10 @@ final class SearchController extends Notifier<SearchState> {
       final capability = ref.read(sitesProvider).getById(scope)?.capability<LiveSuggestCapability>();
       if (capability != null) {
         try {
-          completions = await capability.suggestions(word);
+          // The same fixed window the asks keep: a hung suggest endpoint
+          // must not hold the round trip open forever — the timeout lands
+          // in the catch below and the panel just loses its completions.
+          completions = await capability.suggestions(word).timeout(_searchRequestTimeout);
         } on Object catch (error) {
           // Still never an error state, but a persistently failing suggest
           // round trip is otherwise unobservable.
@@ -428,6 +431,12 @@ final class SearchController extends Notifier<SearchState> {
           : capability.search(requestOf());
       answer = await ask.timeout(_searchRequestTimeout);
     } on TimeoutException catch (error) {
+      // This walk's own token: a newer ask has already cancelled it through
+      // [_searchCancel], so the cut here only closes the hung transport of
+      // a timeout nothing replaced — the "all" walk shares one token across
+      // its parallel asks and must not cut its siblings, so it keeps the
+      // natural end.
+      cancel.cancel();
       answer = left(LiveSiteError.network(siteId: site.manifest.id, message: kSearchTimedOutMessage, cause: error));
     } on Object catch (error) {
       answer = left(LiveSiteError.network(siteId: site.manifest.id, message: '$error', cause: error));

@@ -120,11 +120,18 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
         showDsToast(context: context, title: t.favorites.tagExists);
         return true;
       }
+      // Already on the room: the word asked for membership, not a toggle —
+      // naming it again must not pull the tag off (the checkbox's verb is
+      // the toggle, this field's verb is "the room carries it after this").
+      if (_selectedOf(ref.read(followsProvider).rooms).contains(tag.id)) {
+        _field.clear();
+        return true;
+      }
       // The typed name survives a failed join: the danger toast tells the
       // viewer the join refused, so emptying the field would make them retype
       // what never landed.
       final joined = await _join(tag.id);
-      if (joined) _field.clear();
+      if (joined && mounted) _field.clear();
       return joined;
     });
   }
@@ -178,7 +185,9 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
                     Expanded(
                       child: DsCheckbox(
                         value: selected.contains(tag.id),
-                        onChanged: (_) => unawaited(_toggle(tag.id)),
+                        // The busy window answers every verb the same way:
+                        // visibly out of reach, not silently swallowed.
+                        onChanged: _busy ? null : (_) => unawaited(_toggle(tag.id)),
                         label: Text(tag.name),
                       ),
                     ),
@@ -220,13 +229,13 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
                     clearable: true,
                     maxLength: kFollowTagNameMaxLength,
                     placeholder: t.favorites.tagFieldHint,
-                    onSubmitted: (_) => unawaited(_add()),
+                    onSubmitted: _busy ? null : (_) => unawaited(_add()),
                   ),
                 ),
                 DsButton(
                   variant: DsButtonVariant.tinted,
                   leading: const DsIcon(DsIcons.plus, size: 16),
-                  onPressed: () => unawaited(_add()),
+                  onPressed: _busy ? null : () => unawaited(_add()),
                   child: Text(t.favorites.addTag),
                 ),
               ],

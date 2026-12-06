@@ -220,6 +220,15 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
     final wide = PageLayoutScope.isPaging(context);
     final lastPage = (shown.length + _pageSize - 1) ~/ _pageSize;
     final page = _asked.clamp(1, lastPage);
+    if (page != _asked) {
+      // The removals shrank the page count under a parked _asked: the pager
+      // showed the clamped number while the field kept the old one, and the
+      // next record would have jumped the page back past the shrink. The
+      // writeback lands after the frame, out of this build.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _asked = page);
+      });
+    }
     final start = wide ? (page - 1) * _pageSize : 0;
     final end = math.min(shown.length, wide ? start + _pageSize : _revealed * _pageSize);
     final slice = shown.sublist(start, end);
@@ -239,7 +248,13 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
         // the delegate drew, which squeezed the rows.
         final content = math.max(0, constraints.maxWidth - 2 * inset).toDouble();
         final listRow = layout == CardLayout.list;
-        final extent = browseSettingsExtentForWidth(content, settings, crossSpacing: crossSpacing);
+        // A compact window's list row holds one full-width column — the
+        // shared _listDelegate's rule, and the one the skeleton above (and
+        // every other feed's rows) already reads: splitting this page's own
+        // delegate from it would reflow the page when the records land.
+        final extent = listRow && content > 0 && content < LiveWindow.compact
+            ? columnExtentForWidth(content, 1, crossSpacing)
+            : browseSettingsExtentForWidth(content, settings, crossSpacing: crossSpacing);
         final columns = math.max(1, (content / (extent + crossSpacing)).ceil());
         final tileWidth = content > 0 ? (content - crossSpacing * (columns - 1)) / columns : 0.0;
         final tileExtent = listRow
@@ -329,7 +344,10 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
           // whole list, so the gate bumps only while a block is still owed,
           // judged against the live counter, not the build's snapshot of it.
           final owed = shown.length > _revealed * _pageSize;
-          if (owed && notification.metrics.pixels >= notification.metrics.maxScrollExtent - 600) {
+          // The feed's own lead, not a private number: the shared constant
+          // keeps this page's tail from asking later than the grids do.
+          if (owed &&
+              notification.metrics.pixels >= notification.metrics.maxScrollExtent - kCardFeedLoadMoreThreshold) {
             setState(() => _revealed++);
           }
           return false;

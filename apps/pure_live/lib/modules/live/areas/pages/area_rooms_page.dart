@@ -116,7 +116,9 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> with RouteA
     final wallpaper = BackgroundActiveScope.isActiveOf(context);
     final settings = ref.watch(browseSettingsProvider);
     // The parent's name rides along when the area knows it: a partition
-    // jumped to from a room reads "网游 · 英雄联盟", not a bare leaf.
+    // jumped to from a room reads "网游 · 英雄联盟", not a bare leaf. The
+    // platform rides after it as the caption: several platforms carry an
+    // area of the same name, and the followed cards name theirs.
     final area = state?.area;
     final parent = (area?.parentAreaName ?? '').trim();
     final leaf = (area?.areaName ?? '').trim();
@@ -125,6 +127,8 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> with RouteA
         : parent.isEmpty || parent == leaf
         ? leaf
         : '$parent · $leaf';
+    final site = ref.watch(sitesProvider).getById(state?.site.manifest.id ?? widget.platform);
+    final caption = site == null ? null : localizedSiteName(site);
     final controller = ref.read(areaRoomsProvider.notifier);
     // The display page size is the platform's own area window (the
     // controller seeds and slices it); nothing re-measures a page here.
@@ -315,6 +319,7 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> with RouteA
           // a mouse is not a pulling thumb.
           PageHeader(
             title: title,
+            caption: caption,
             actions: [
               if (state != null) _AreaFollowButton(area: state.area),
               const LayoutToggle(),

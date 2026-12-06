@@ -421,6 +421,10 @@ final class _GridTileState extends State<_GridTile> with CoverPreviewDwell<_Grid
     final visibility = widget.visibility;
     final showsType = visibility.shows(RoomCardElement.coverType) && widget.area.isNotEmpty;
     final showsAudience = visibility.shows(RoomCardElement.audience) && widget.figure != null;
+    // The merged card reads as one block, so a label only repeats what the
+    // card's own text already says: the cover names the title for the
+    // reader when no title text sits under it.
+    final showsTitle = visibility.shows(RoomCardElement.title) && widget.title.isNotEmpty;
     final showsPlatform =
         visibility.shows(RoomCardElement.platformBadge) &&
         (widget.platformName.isNotEmpty || widget.platformIcon != null);
@@ -442,7 +446,9 @@ final class _GridTileState extends State<_GridTile> with CoverPreviewDwell<_Grid
                     DsImage(
                       image: widget.image,
                       aspectRatio: kRoomCardCoverRatio,
-                      semanticLabel: widget.title,
+                      // The info block's title text already reads; labelling
+                      // the picture with it too would say the line twice.
+                      semanticLabel: showsTitle ? null : widget.title,
                       fallback: CoverFallback(title: widget.title),
                       style: DsImageStyle(borderRadius: BorderRadius.vertical(top: Radius.circular(theme.radii.card))),
                     ),
@@ -568,6 +574,11 @@ final class _GridInfo extends StatelessWidget {
     final colors = theme.colors;
     final showsTitle = visibility.shows(RoomCardElement.title) && title.isNotEmpty;
     final showsAnchor = visibility.shows(RoomCardElement.anchorName) && anchorName.isNotEmpty;
+    // The avatar's label names what its initials stand for, but only when
+    // the same words are not already a line beside it.
+    final avatarLabel = (anchorName.isEmpty ? showsTitle : showsAnchor)
+        ? null
+        : (anchorName.isEmpty ? title : anchorName);
     return Padding(
       // The title sits close under the cover: the card reads as one block.
       // The vertical pair stays within the feed's fixed information extent.
@@ -580,7 +591,7 @@ final class _GridInfo extends StatelessWidget {
               initials: avatarInitials(anchorName.isEmpty ? title : anchorName),
               image: avatarUrl.isEmpty ? null : cachedImage(avatarUrl, policy: ImageCachePolicies.avatar),
               size: DsSize.md,
-              semanticLabel: anchorName.isEmpty ? title : anchorName,
+              semanticLabel: avatarLabel,
             ),
           Expanded(
             child: Column(
@@ -656,6 +667,11 @@ final class _ListRow extends StatelessWidget {
     final showsAudience = visibility.shows(RoomCardElement.audience) && figure != null;
     final showsNote = cornerNote != null;
     final hasMeta = showsAudience || showsNote || showsState;
+    // The avatar's label names what its initials stand for, but only when
+    // the same words are not already a line beside it.
+    final avatarLabel = (anchorName.isEmpty ? showsTitle : showsAnchor)
+        ? null
+        : (anchorName.isEmpty ? title : anchorName);
     final caption = theme.typography.caption.copyWith(color: colors.textSubtle);
     final dot = Text('·', style: caption);
     return DsCard(
@@ -675,7 +691,7 @@ final class _ListRow extends StatelessWidget {
                   initials: avatarInitials(anchorName.isEmpty ? title : anchorName),
                   image: avatarUrl.isEmpty ? null : cachedImage(avatarUrl, policy: ImageCachePolicies.avatar),
                   size: DsSize.lg,
-                  semanticLabel: anchorName.isEmpty ? title : anchorName,
+                  semanticLabel: avatarLabel,
                 ),
               Expanded(
                 child: Column(

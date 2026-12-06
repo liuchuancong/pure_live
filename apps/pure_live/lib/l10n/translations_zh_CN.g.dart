@@ -430,6 +430,9 @@ class Translations$areas$zh_CN {
 	/// zh-CN: '取消关注'
 	String get unfollow => '取消关注';
 
+	/// zh-CN: '已取消关注分区'
+	String get unfollowedDone => '已取消关注分区';
+
 	/// zh-CN: '全部分类'
 	String get categoryAll => '全部分类';
 
@@ -1621,6 +1624,9 @@ class Translations$common$zh_CN {
 
 	/// zh-CN: '取消'
 	String get cancel => '取消';
+
+	/// zh-CN: '撤销'
+	String get undo => '撤销';
 
 	/// zh-CN: '只显示含「{word}」的结果'
 	String inlineFilterShowing({required Object word}) => '只显示含「${word}」的结果';
@@ -15261,6 +15267,7 @@ extension on Translations {
 			'areas.followedEmptyHint' => '在分区卡片上右键或长按，选择关注即可',
 			'areas.noPlatforms' => '没有可浏览的平台',
 			'areas.unfollow' => '取消关注',
+			'areas.unfollowedDone' => '已取消关注分区',
 			'areas.categoryAll' => '全部分类',
 			'areas.categoriesFilter' => '分区分类',
 			'areas.iconTop' => '图标在上',
@@ -15657,9 +15664,9 @@ extension on Translations {
 			'bilimusic.errorTitle' => '播放失败',
 			'bilimusic.opening' => '正在加载音频流…',
 			'bilimusic.previous' => '上一首',
-			'bilimusic.next' => '下一首',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.next' => '下一首',
 			'bilimusic.modeSequential' => '顺序播放',
 			'bilimusic.modeRepeatAll' => '列表循环',
 			'bilimusic.modeRepeatOne' => '单曲循环',
@@ -15797,6 +15804,7 @@ extension on Translations {
 			'common.loadFailed' => '视频信息加载失败',
 			'common.close' => '关闭',
 			'common.cancel' => '取消',
+			'common.undo' => '撤销',
 			'common.inlineFilterShowing' => ({required Object word}) => '只显示含「${word}」的结果',
 			'common.confirm' => '确定',
 			'common.minimize' => '最小化',
@@ -16170,10 +16178,10 @@ extension on Translations {
 			'hongguo.retryLower' => ({required Object height}) => '尝试 ${height}P',
 			'hongguo.backToEpisodes' => '返回选集',
 			'hongguo.stopAutoRetry' => '停止自动重试',
-			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => '即将重试 ${attempt}/3 · ${seconds} 秒后',
-			'hongguo.autoRetryStopped' => '已停止自动重试。可手动重试或切换清晰度。',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => '即将重试 ${attempt}/3 · ${seconds} 秒后',
+			'hongguo.autoRetryStopped' => '已停止自动重试。可手动重试或切换清晰度。',
 			'hongguo.retryExhausted' => '已自动重试 3 次，仍无法播放。可手动重试或切换清晰度。',
 			'hongguo.waitingForNetwork' => '当前没有网络 · 联网后会自动接着播',
 			'hongguo.decoderLessons' => '设备解码记录',
@@ -16684,10 +16692,10 @@ extension on Translations {
 			'music.deeplinkInvalidLink' => '无法识别的链接',
 			'music.deeplinkBadPayload' => '链接里的数据无法识别',
 			'music.deeplinkUnknownSource' => ({required Object source}) => '未知的音乐源：${source}',
-			'music.deeplinkNoMatch' => ({required Object query}) => '没有找到与「${query}」匹配的歌曲',
-			'music.deeplinkSonglistOpenUnsupported' => '暂不支持从链接打开歌单页',
 			_ => null,
 		} ?? switch (path) {
+			'music.deeplinkNoMatch' => ({required Object query}) => '没有找到与「${query}」匹配的歌曲',
+			'music.deeplinkSonglistOpenUnsupported' => '暂不支持从链接打开歌单页',
 			'music.deeplinkSourceNoSonglists' => '该音源不提供歌单',
 			'music.deeplinkSonglistEmpty' => '这个歌单还没有歌曲',
 			'music.settingsPlayback' => '音源与播放',
@@ -17198,10 +17206,10 @@ extension on Translations {
 			'music.eqMyPresets' => '我的预设',
 			'music.eqSavePreset' => '保存当前为预设',
 			'music.eqPresetNameLabel' => '预设名称',
-			'music.eqPresetNameHint' => '给当前正在使用的曲线起个名字',
-			'music.eqMyPresetsEmpty' => '还没有自定义预设',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqPresetNameHint' => '给当前正在使用的曲线起个名字',
+			'music.eqMyPresetsEmpty' => '还没有自定义预设',
 			'music.eqTagPop' => '流行 / 爵士乐',
 			'music.eqTagRock' => '摇滚 / 硬摇滚',
 			'music.eqTagClassical' => '古典 / 轻音乐',
@@ -17712,10 +17720,10 @@ extension on Translations {
 			'recorder.recordChatGiftsDesc' => '把礼物消息按平台给出的文字写进同一条弹幕文件；默认只记聊天。',
 			'recorder.recordChatTitle' => '同时录制弹幕',
 			'recorder.recordChatDescription' => '在录像旁存同名弹幕文件，格式见「弹幕 → 弹幕保存格式」；平台需已接入弹幕',
-			'recorder.defaultQualityTitle' => '默认录制画质',
-			'recorder.defaultQualityDesc' => '开始录制时优先请求这个清晰度；平台不提供时使用当前播放线路。',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.defaultQualityTitle' => '默认录制画质',
+			'recorder.defaultQualityDesc' => '开始录制时优先请求这个清晰度；平台不提供时使用当前播放线路。',
 			'recorder.cacheTitle' => '录制缓存',
 			'recorder.liveCheckGroup' => '开播检测',
 			'recorder.cacheLimitEnabled' => '限制录制缓存',
@@ -18226,10 +18234,10 @@ extension on Translations {
 			'settings.windowHeight' => '高度',
 			'settings.windowSizeRangeHint' => '宽 400–16384、高 300–16384（逻辑像素）。',
 			'settings.windowSizeOutOfRange' => '尺寸超出范围：宽 400–16384，高 300–16384。',
-			'settings.windowSizeApplyFailed' => '窗口尺寸应用失败。',
-			'settings.windowSizeApplied' => '窗口尺寸已应用。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.windowSizeApplyFailed' => '窗口尺寸应用失败。',
+			'settings.windowSizeApplied' => '窗口尺寸已应用。',
 			'settings.startup' => '开机启动',
 			'settings.startupDesc' => '登录系统后自动打开应用。',
 			'settings.startupFailed' => '开机启动设置失败',
@@ -18740,10 +18748,10 @@ extension on Translations {
 			'settings.playerOutputLockedByPreset' => '已由当前预设固定',
 			'settings.hardwareDecoder' => '硬件解码器 (--hwdec)',
 			'settings.hardwareDecoderDesc' => 'mpv 的硬解解码器，自定义输出时生效。',
-			'settings.hardwareDecoderSoftware' => 'no（软件解码，兼容性最好）',
-			'settings.hardwareDecoderAuto' => 'auto（任意硬解路径，兼容性有风险）',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hardwareDecoderSoftware' => 'no（软件解码，兼容性最好）',
+			'settings.hardwareDecoderAuto' => 'auto（任意硬解路径，兼容性有风险）',
 			'settings.hardwareDecoderAutoSafe' => 'auto-safe（白名单内安全硬解，推荐）',
 			'settings.hardwareDecoderAutoUnsafe' => 'auto-unsafe（不做安全校验）',
 			'settings.hardwareDecoderYes' => 'yes（强制硬解，失败即报错）',
@@ -19254,10 +19262,10 @@ extension on Translations {
 			'settings.tagSavedToast' => ({required String name}) => '已保存标签“${name}”',
 			'settings.tagDeletedToast' => ({required String name}) => '已删除标签“${name}”',
 			'settings.tagDeleteTitle' => ({required String name}) => '确定要永久删除标签“${name}”吗？',
-			'settings.tagDeleteRoomsHint' => ({required int count}) => '${count} 个直播间会移出该标签，不会被取消关注。',
-			'settings.tagDeleteBody' => '该标签还没有直播间在使用。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.tagDeleteRoomsHint' => ({required int count}) => '${count} 个直播间会移出该标签，不会被取消关注。',
+			'settings.tagDeleteBody' => '该标签还没有直播间在使用。',
 			'settings.tagEmptyTitle' => '暂无自定义标签',
 			'settings.tagEmptyHint' => '在关注页卡片的菜单里给房间加标签。',
 			'settings.tagSortTip' => '拖动左侧把手调整顺序，关注页的标签栏按这个顺序显示。',
@@ -19768,10 +19776,10 @@ extension on Translations {
 			'toolbox.logsScrollBottom' => '滚动到底部',
 			'toolbox.logsCopied' => '日志已复制',
 			'toolbox.logsCopyEmpty' => '没有可复制的日志',
-			'toolbox.logsOpenFolder' => '打开所在文件夹',
-			'toolbox.logsLevelLabel' => '级别',
 			_ => null,
 		} ?? switch (path) {
+			'toolbox.logsOpenFolder' => '打开所在文件夹',
+			'toolbox.logsLevelLabel' => '级别',
 			'toolbox.logsSave' => '保存到本地',
 			'toolbox.logsSaved' => '日志已保存',
 			'toolbox.logsSaveFailed' => '日志保存失败',

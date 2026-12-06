@@ -14,11 +14,17 @@ import 'package:pure_live/shared/widgets/chrome_icon_button.dart';
 /// The top safe area is the header's own business: a page hosts it as the
 /// first row of its body and keeps its scaffold bare of an app bar.
 final class PageHeader extends StatelessWidget {
-  /// The header for a page titled [title], its [actions] on the end side.
-  const PageHeader({required this.title, this.actions = const [], this.onBack, super.key});
+  /// The header for a page titled [title], its [caption] after the title,
+  /// its [actions] on the end side.
+  const PageHeader({required this.title, this.caption, this.actions = const [], this.onBack, super.key});
 
   /// What the page is called; one line, ellipsized.
   final String title;
+
+  /// A short word after the title ("抖音"): the page's platform, when the
+  /// name alone could come from several — the followed cards name theirs,
+  /// so a page opened from one reads the same.
+  final String? caption;
 
   /// The page's own verbs, in the order they stand at the header's end.
   final List<Widget> actions;
@@ -33,6 +39,7 @@ final class PageHeader extends StatelessWidget {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
+    final caption = this.caption;
     return SafeArea(
       bottom: false,
       child: DsPaneHeader(
@@ -46,11 +53,30 @@ final class PageHeader extends StatelessWidget {
             ),
             const SizedBox(width: DsSpace.s8),
             Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.title.copyWith(color: colors.text),
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.title.copyWith(color: colors.text),
+                    ),
+                  ),
+                  if (caption != null && caption.isNotEmpty) ...[
+                    const SizedBox(width: DsSpace.s8),
+                    // The caption keeps its own width: a long title shrinks
+                    // first, and the word after it stays readable.
+                    Flexible(
+                      child: Text(
+                        caption,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.caption.copyWith(color: colors.textMuted),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ],

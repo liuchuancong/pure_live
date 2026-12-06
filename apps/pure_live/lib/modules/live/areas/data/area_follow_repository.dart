@@ -27,12 +27,22 @@ final class AreaFollowRepository {
   /// Emits after every committed change.
   Stream<void> watch() => store.watch();
 
-  /// The followed areas, in storage order (insertion).
+  /// The followed areas, in storage order (insertion). A row whose fields
+  /// carry the wrong types — a hand edit, a half-written import — is
+  /// skipped, not fatal: one bad line must not blind the whole shelf, and
+  /// a retry that reopens the same store would answer the same bad row
+  /// forever (the store loader's skip-a-bad-line rule).
   List<LiveArea> list() {
-    return [
-      for (final value in store.values)
-        if (value is Map) _areaOf(Map<String, Object?>.from(value)),
-    ];
+    final areas = <LiveArea>[];
+    for (final value in store.values) {
+      if (value is! Map) continue;
+      try {
+        areas.add(_areaOf(Map<String, Object?>.from(value)));
+      } on Object {
+        // The row stays in the store; the shelf just cannot show it.
+      }
+    }
+    return areas;
   }
 
   /// Whether the area behind [identityKey] is followed.
@@ -182,6 +192,18 @@ final class FollowedAreasController extends Notifier<FollowedAreasState> {
     final repository = ref.read(areaFollowRepositoryProvider).value;
     if (repository == null) throw StateError('follow store not open');
     await repository.remove(identityKey);
+  }
+
+  /// Follows [area], whole.
+  ///
+  /// The shelf's undo toast is the verb's caller: an undo after a re-follow
+  /// made elsewhere lands the same entry again — [AreaFollowRepository.add]
+  /// replaces whole, so nothing doubles. A closed store throws like
+  /// [remove] does.
+  Future<void> add(LiveArea area) async {
+    final repository = ref.read(areaFollowRepositoryProvider).value;
+    if (repository == null) throw StateError('follow store not open');
+    await repository.add(area);
   }
 
   /// Follows the area when it is not, unfollows it when it is.

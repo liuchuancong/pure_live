@@ -58,6 +58,13 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
   /// reader, and a `late` initializer would wait for it.
   late final SearchSiteController _scopeNotifier;
 
+  /// The word this panel has asked the shared search for, null until its
+  /// own ask went out. The shared surface keeps the search page's last
+  /// word until then, and the panel's first frame must not retell it as
+  /// this panel's answer — stale hits, a stale failure banner, or a
+  /// "no results" verdict over an ask that never ran.
+  String? _asked;
+
   @override
   void initState() {
     super.initState();
@@ -73,6 +80,7 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
       // popular inline search's: the viewer's remembered tab on the search
       // page must not leave this panel searching anchors or areas — a feed
       // of rooms that can never fill.
+      _asked = widget.query.trim();
       unawaited(ref.read(searchProvider.notifier).search(widget.query, target: LiveSearchTarget.rooms));
     });
   }
@@ -99,6 +107,7 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
     // forced "all" on arrival. The room pin rides along (the opening ask's
     // rule).
     ref.read(searchSiteIdProvider.notifier).showTransient(id);
+    _asked = _field.text.trim();
     unawaited(ref.read(searchProvider.notifier).search(_field.text, target: LiveSearchTarget.rooms));
   }
 
@@ -111,6 +120,7 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
       showDsToast(context: context, title: context.t.search.inputRequired);
       return;
     }
+    _asked = word.trim();
     unawaited(ref.read(searchProvider.notifier).search(word, target: LiveSearchTarget.rooms));
   }
 
@@ -134,6 +144,10 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
     // banner rides above the empty state as well, since a zero-hit answer
     // with failures pending is exactly the one that misreads.
     final failed = ref.watch(searchFailuresProvider);
+    // The truth below is this panel's answer only once the shared state
+    // carries a word this panel asked: until then the grid keeps its
+    // skeleton instead of the last word's hits or the idle empty state.
+    final mine = _asked != null && search.query == _asked;
     final failureNames = [for (final id in failed) _platformName(id)].join(localeListJoiner);
     final settings = ref.watch(browseSettingsProvider);
     // The platform-display choice is a browse-wide choice: a switched-off
@@ -181,12 +195,7 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
               onSubmitted: _submit,
             )
           else
-            DsSearchField(
-              controller: _field,
-              autofocus: true,
-              placeholder: t.common.searchHint,
-              onSubmitted: _submit,
-            ),
+            DsSearchField(controller: _field, autofocus: true, placeholder: t.common.searchHint, onSubmitted: _submit),
           PlatformTabRow(
             platforms: platforms,
             current: scope,
@@ -196,7 +205,7 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
             showLayoutToggle: false,
             onChanged: _chooseScope,
           ),
-          if (failed.isNotEmpty)
+          if (mine && failed.isNotEmpty)
             DsAlert(
               title: Text(t.search.partialFailureTitle),
               description: Text(
@@ -214,9 +223,12 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
           Expanded(
             child: PagedCardGrid<LiveRoom>(
               scrollController: _scroll,
-              items: search.rooms,
-              hasMore: search.hasMore,
-              isLoading: search.loading,
+              // Before this panel's own ask lands, the shared state's last
+              // word must not show as the answer: an empty feed under
+              // isLoading keeps the grid's skeleton.
+              items: mine ? search.rooms : const [],
+              hasMore: mine && search.hasMore,
+              isLoading: mine && search.loading,
               onLoadMore: ref.read(searchProvider.notifier).loadMore,
               // The panel is narrower than a page: the rows read as list
               // cards, one room a line.
@@ -227,7 +239,7 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
               crossSpacing: settings.crossSpacing,
               mainSpacing: settings.mainSpacing,
               padding: const EdgeInsets.fromLTRB(DsSpace.s4, DsSpace.s4, DsSpace.s4, DsSpace.s16),
-              error: failureText,
+              error: mine ? failureText : null,
               onRetry: () => unawaited(ref.read(searchProvider.notifier).retry(target: LiveSearchTarget.rooms)),
               emptyIcon: DsIcons.searchX,
               emptyTitle: t.search.noResultsTitle,

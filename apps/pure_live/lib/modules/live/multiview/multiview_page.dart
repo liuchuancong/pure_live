@@ -25,7 +25,7 @@ import 'package:pure_live/modules/live/popular/popular_controller.dart' show pop
 import 'package:pure_live/modules/live/search/room_search_picker.dart' show showRoomSearchPicker;
 import 'package:pure_live/modules/live/search/search_controller.dart'
     show SearchSiteController, kSearchAllPlatforms, searchFailuresProvider, searchProvider, searchSiteIdProvider;
-import 'package:pure_live/modules/live/search/search_scope.dart' show localeListJoiner;
+import 'package:pure_live/modules/live/search/search_scope.dart' show localeListJoiner, searchFailureText;
 import 'package:pure_live/shared/shared.dart';
 
 part 'multiview_picker.dart';

@@ -669,7 +669,10 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
             child: DsEmptyState(
               icon: const DsIcon(DsIcons.cloudOff),
               title: Text(t.common.loadFailed),
-              description: Text(error.message),
+              // The controller's own verdicts are machine words ("no search
+              // capability"): the shared mapping reads them as sentences,
+              // the platforms' answers stay as they came.
+              description: Text(searchFailureText(t, error) ?? error.message),
               actions: [
                 DsButton(
                   onPressed: () => unawaited(ref.read(searchProvider.notifier).retry(target: LiveSearchTarget.rooms)),

@@ -509,7 +509,16 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
     // page still names what the grid holds, so the pager would otherwise sit
     // on the old number for the whole request.
     final shownPage = _askedPage ?? state.page;
-    final pages = pageCountOf(state);
+    // Count from the shown page, not the stored one (the search flow's rule
+    // below): a long jump's first request has not landed yet, so a stored-page
+    // count is smaller than the asked page and the kit's clamp would snap the
+    // pill back to a page nobody asked for.
+    final pages = roomPageCount(
+      page: shownPage,
+      roomCount: state.rooms.length,
+      pageSize: state.pageSize,
+      hasMore: state.hasMore,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
