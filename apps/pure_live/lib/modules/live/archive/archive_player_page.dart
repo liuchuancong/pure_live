@@ -1884,14 +1884,22 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
         child: Row(
           spacing: DsSpace.s8,
           children: [
-            PlayerCapsuleHead(
-              title: name,
-              onBack: () {
-                _wake();
-                if (Navigator.of(context).canPop()) Navigator.of(context).pop();
-              },
+            // The capsule folds before the row overflows: between the
+            // capsule's own 420 cap plus the cluster's width and the strip
+            // being narrower, a long title can outrun the row — the huya
+            // player's head keeps the same guard.
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: PlayerCapsuleHead(
+                  title: name,
+                  onBack: () {
+                    _wake();
+                    if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+                  },
+                ),
+              ),
             ),
-            const Spacer(),
             clusterPill,
           ],
         ),

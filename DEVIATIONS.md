@@ -1165,6 +1165,9 @@
    - 位置：`apps/pure_live/lib/modules/live/archive/pages/archive_player_page.dart:1887`。
    - 现象：与本轮 huya_video_player_page:2061 同型——胶囊自体 ConstrainedBox 420 非 flex 子件，条带宽落 420–cluster 窄带且标题够长时 RenderFlex overflow；本轮已修 huya 侧（Expanded+Align，season 页守卫形）。
    - 未自动修改的原因：文件属 live 模块 C 轮射程，留 C 轮照同款守卫形修。
+   - **✅ 已于轮次 G（第十三循环）收口**：非 immersive 顶条 Row 改 `Expanded+Align(centerStart)`
+     包 `PlayerCapsuleHead` 并去 `Spacer`（huya_video_player_page:2068 守卫形逐字同款），胶囊在
+     窄带先折叠标题，cluster pill 不再被挤出条带。
 
 3. **共享 `inline_filter_bar.dart` 清除钮 DsTooltip 同串缺 `excludeFromSemantics`（读屏双读孪生）**
    - 位置：`apps/pure_live/lib/shared/widgets/inline_filter_bar.dart:74-79`。
