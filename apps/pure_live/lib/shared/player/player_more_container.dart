@@ -22,14 +22,27 @@ typedef PlayerMoreContent = Widget Function(BuildContext context, {required bool
 Future<void> showPlayerMoreContainer(BuildContext context, {required PlayerMoreContent content}) {
   return showAppPanel<void>(
     context: context,
-    builder: (context) => AppPanel(
-      title: Text(context.t.common.more),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: DsSpace.s8,
-        children: [content(context, labeled: true)],
-      ),
-    ),
+    builder: (context) {
+      final theme = DsTheme.of(context);
+      return AppPanel(
+        title: Text(context.t.common.more),
+        child: DsListRowTheme(
+          // The player's lists run at the library's own measure — the same
+          // rule the choice panel below keeps: the app's settings-sized rows
+          // and flat sections stop at this subtree, and the settings group
+          // reads as the card the library draws it as.
+          data: DsListRowThemeData(style: DsListRow.defaultStyle(theme)),
+          child: DsListSectionTheme(
+            data: DsListSectionThemeData(style: DsListSection.defaultStyle(theme)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s8,
+              children: [content(context, labeled: true)],
+            ),
+          ),
+        ),
+      );
+    },
   );
 }
 
