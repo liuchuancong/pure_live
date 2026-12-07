@@ -960,6 +960,7 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
         player: playerWith(
           allowPortraitRestore: false,
           showTitleCaption: false,
+          onMoreOverride: () => openMore(onSurfaceVerbs: true),
           danmakuPadding: const EdgeInsetsDirectional.fromSTEB(0, DsSpace.s8, 0, DsSpace.s8),
         ),
       ),

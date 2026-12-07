@@ -18,7 +18,10 @@ extension _RoomPageLayouts on _RoomPageState {
   /// Edge-to-edge theater workspace for desktop wide & tablet landscape:
   /// full-bleed dark stage on the left, separated by a crisp 1px hairline from
   /// the collapsible right chat/recording panel. Zero outer gutters or nested
-  /// card chrome.
+  /// card chrome. The capture and lock verbs float at the picture's
+  /// right-middle edge, the same spot the compact stack and the portrait room
+  /// hang them — clear of the docked column, so they ride the picture's own
+  /// edge rather than the window's.
   Widget _buildTheaterWorkspace(BuildContext context, {required Widget player}) {
     final colors = DsTheme.colorsOf(context);
     final collapsed = ref.watch(chatCollapsedProvider);
@@ -31,28 +34,40 @@ extension _RoomPageLayouts on _RoomPageState {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final chatWidth = _theaterChatWidth(constraints.maxWidth);
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          return Stack(
             children: [
-              Expanded(
-                child: ColoredBox(color: kPlayerStageColor, child: player),
-              ),
-              if (showColumn)
-                SizedBox(
-                  width: chatWidth,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colors.surface,
-                      border: BorderDirectional(start: BorderSide(color: colors.border)),
+              Positioned.fill(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: ColoredBox(color: kPlayerStageColor, child: player),
                     ),
-                    child: showSwitcher
-                        ? RoomSwitcherPanel(
-                            current: current,
-                            onClose: ref.read(roomSwitcherDockedProvider.notifier).close,
-                          )
-                        : const RoomChatPanel(),
-                  ),
+                    if (showColumn)
+                      SizedBox(
+                        width: chatWidth,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.surface,
+                            border: BorderDirectional(start: BorderSide(color: colors.border)),
+                          ),
+                          child: showSwitcher
+                              ? RoomSwitcherPanel(
+                                  current: current,
+                                  onClose: ref.read(roomSwitcherDockedProvider.notifier).close,
+                                )
+                              : const RoomChatPanel(),
+                        ),
+                      ),
+                  ],
                 ),
+              ),
+              PositionedDirectional(
+                top: 0,
+                bottom: 0,
+                end: showColumn ? chatWidth + DsSpace.s8 : DsSpace.s8,
+                child: Center(child: _captureLockCluster(context)),
+              ),
             ],
           );
         },
@@ -162,8 +177,9 @@ extension _RoomPageLayouts on _RoomPageState {
   /// controls lock — as one cluster floating at the picture's right-middle
   /// edge, where the pointer reaches them without visiting any bar or sheet.
   /// The lock's own state turns its glyph, so the pill answers without
-  /// reopening anything. The portrait room and the compact landscape stack
-  /// both carry it; their more container lists neither row again.
+  /// reopening anything. The portrait room, the compact landscape stack and
+  /// the theater workspace all carry it; their more containers list neither
+  /// row again.
   Widget _captureLockCluster(BuildContext context) {
     final handle = ref.watch(roomProvider.select((state) => state.handle));
     return Column(
