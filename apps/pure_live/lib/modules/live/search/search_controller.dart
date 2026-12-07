@@ -138,7 +138,17 @@ final class SearchController extends Notifier<SearchState> {
     // The failure set and the anchor rooms belong to the old scope's word,
     // not to the blank state this rebuild lays down (the same rule the
     // blank [search] keeps; the next ask re-clears and refills them).
-    _resetFindings();
+    // The clear itself writes two sibling providers, and a building
+    // notifier may modify no other provider (Riverpod refuses the write
+    // while this one initializes — the room switcher's watch mounts this
+    // controller mid-frame), so the clear waits out the mount in a
+    // microtask, guarded for a scope that is gone by then. Answers ride
+    // later events, so nothing can refill the ledgers before it lands.
+    unawaited(
+      Future.microtask(() {
+        if (ref.mounted) _resetFindings();
+      }),
+    );
     // The notifier going away ends whatever this scope's search still had
     // in flight — through the field, not the build's own token: `_load`
     // swaps `_searchCancel` for every ask, and the tear-off would only
@@ -156,7 +166,9 @@ final class SearchController extends Notifier<SearchState> {
   /// Clears the pass's side ledgers with the results: the failure set and
   /// the anchor rooms a previous word learned belong to that word, not to
   /// the blank state a reset lays down. The replace path in [_load] does
-  /// the same before its answers land.
+  /// the same before its answers land. Legal only outside this notifier's
+  /// own initialization — the build path reaches it through the deferred
+  /// microtask above.
   void _resetFindings() {
     ref.read(searchFailuresProvider.notifier).clear();
     _everywhereFailed.clear();
