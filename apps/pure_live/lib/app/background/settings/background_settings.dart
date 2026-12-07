@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 import 'dart:io' show File;
 import 'dart:typed_data' show Uint8List;
 
@@ -295,8 +295,21 @@ final class BackgroundSettingsController extends Notifier<BackgroundSettings> {
   // keeps the viewer's glass exactly as they left it.
   static const _legacyGlassKey = 'background.glass';
 
+  /// One drag of any of the pane's four sliders lands here per tick; one
+  /// sweep is one 15-key transaction at rest, not up to sixty (the danmaku
+  /// style writer's same rule).
+  Timer? _saveDebounce;
+  BackgroundSettings? _pendingSave;
+
   @override
   BackgroundSettings build() {
+    ref.onDispose(() {
+      final timer = _saveDebounce;
+      _saveDebounce = null;
+      timer?.cancel();
+      final pending = _pendingSave;
+      if (pending != null) _writeNow(pending);
+    });
     try {
       final kind = BackgroundKind.values.firstWhere(
         (value) => value.name == StoragePrefs.getString(_kindKey),
@@ -605,7 +618,20 @@ final class BackgroundSettingsController extends Notifier<BackgroundSettings> {
   }
 
   void _persist() {
+    // The state is already current for the surface; the store takes one
+    // beat, so a slider sweep coalesces into one transaction at rest.
     final value = state;
+    _pendingSave = value;
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 300), () {
+      _saveDebounce = null;
+      final pending = _pendingSave;
+      _pendingSave = null;
+      if (pending != null) _writeNow(pending);
+    });
+  }
+
+  void _writeNow(BackgroundSettings value) {
     unawaited(
       StoragePrefs.setPrefs({
         _kindKey: value.kind.name,

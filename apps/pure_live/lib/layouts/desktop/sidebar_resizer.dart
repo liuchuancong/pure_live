@@ -146,6 +146,13 @@ final class _SidebarResizerState extends State<SidebarResizer> {
     final t = context.t;
     return Semantics(
       label: t.common.sidebarWidth,
+      // The strip's width is a value a reader can act on: the keyboard walk
+      // (arrows, Shift coarsening) is already here, so the adjust actions
+      // hand the same verbs to assistive tech — a named strip with no
+      // action reads as a label that does nothing.
+      button: true,
+      onIncrease: () => _nudged(HardwareKeyboard.instance.isShiftPressed ? 32.0 : 8.0),
+      onDecrease: () => _nudged(HardwareKeyboard.instance.isShiftPressed ? -32.0 : -8.0),
       child: MouseRegion(
         cursor: SystemMouseCursors.resizeLeftRight,
         // The sidebar can fold under the pointer; the tracker still walks

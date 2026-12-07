@@ -1,3 +1,5 @@
+import 'dart:async' show TimeoutException;
+
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show immutable, kIsWeb;
@@ -622,11 +624,17 @@ final class BackgroundGuideChannel {
       return null;
     }
     try {
-      final map = await channel.invokeMethod<Map<Object?, Object?>>('status');
+      // A channel that never answers (a wedged platform thread) must not
+      // hold the pane's skeleton up forever — the timeout reads as the same
+      // unavailable answer a PlatformException gives (the startup service's
+      // bounded channel calls keep the same shape).
+      final map = await channel.invokeMethod<Map<Object?, Object?>>('status').timeout(const Duration(seconds: 6));
       return map == null ? null : BackgroundStatus.fromMap(map);
     } on PlatformException {
       return null;
     } on MissingPluginException {
+      return null;
+    } on TimeoutException {
       return null;
     }
   }
@@ -637,13 +645,19 @@ final class BackgroundGuideChannel {
       return -1;
     }
     try {
-      return await channel.invokeMethod<int>('open', {
-            'pages': [for (final page in pages) page.toMap()],
-          }) ??
+      // Same bound as [status]: a wedged channel must not leave the pane's
+      // opening gate shut forever with every row silently dead.
+      return await channel
+              .invokeMethod<int>('open', {
+                'pages': [for (final page in pages) page.toMap()],
+              })
+              .timeout(const Duration(seconds: 6)) ??
           -1;
     } on PlatformException {
       return -1;
     } on MissingPluginException {
+      return -1;
+    } on TimeoutException {
       return -1;
     }
   }

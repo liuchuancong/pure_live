@@ -373,12 +373,18 @@ final class DownloadTaskCard extends StatelessWidget {
                     onPressed: controller.toggle,
                     builder: (context, states, _) {
                       final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-                      return Padding(
-                        padding: const EdgeInsets.all(DsSpace.s4),
-                        child: DsIcon(
-                          DsIcons.ellipsisVertical,
-                          size: theme.sizes.iconSm,
-                          color: lit ? colors.text : colors.textSubtle,
+                      // The pressable fills a touch-sized square (the row
+                      // verb button's 44px seat); the icon stays small and
+                      // centered — a 16px glyph inside 4px padding alone
+                      // draws a target too fine for a thumb.
+                      return SizedBox.square(
+                        dimension: 44,
+                        child: Center(
+                          child: DsIcon(
+                            DsIcons.ellipsisVertical,
+                            size: theme.sizes.iconSm,
+                            color: lit ? colors.text : colors.textSubtle,
+                          ),
                         ),
                       );
                     },

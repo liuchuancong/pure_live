@@ -1056,6 +1056,7 @@
   "audiencePageDescription": "The card figure, the concurrent-viewer preference and its platforms.",
   "searchSections": "Sections",
   "searchRows": "Settings",
+  "searchRowsMore": "{count} more not shown",
   "audienceMetric": "Audience figure",
   "audienceMetricDesc": "The figure cards lead with on popular and followed rooms.",
   "audienceAutomatic": "Platform default",

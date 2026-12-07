@@ -4261,6 +4261,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get audiencePageDescription => 'The card figure, the concurrent-viewer preference and its platforms.';
 	@override String get searchSections => 'Sections';
 	@override String get searchRows => 'Settings';
+	@override String searchRowsMore({required Object count}) => '${count} more not shown';
 	@override String get audienceMetric => 'Audience figure';
 	@override String get audienceMetricDesc => 'The figure cards lead with on popular and followed rooms.';
 	@override String get audienceAutomatic => 'Platform default';
@@ -9581,6 +9582,7 @@ extension on TranslationsEn {
 			'settings.audiencePageDescription' => 'The card figure, the concurrent-viewer preference and its platforms.',
 			'settings.searchSections' => 'Sections',
 			'settings.searchRows' => 'Settings',
+			'settings.searchRowsMore' => ({required Object count}) => '${count} more not shown',
 			'settings.audienceMetric' => 'Audience figure',
 			'settings.audienceMetricDesc' => 'The figure cards lead with on popular and followed rooms.',
 			'settings.audienceAutomatic' => 'Platform default',
@@ -10027,9 +10029,9 @@ extension on TranslationsEn {
 			'shield.title' => 'Danmaku shield',
 			'shield.description' => 'Keep live-room danmaku out by keyword, user or near-duplicate text; the rules live on this device.',
 			'shield.masterTitle' => 'Master switch',
-			'shield.enabled' => 'Enable the shield',
 			_ => null,
 		} ?? switch (path) {
+			'shield.enabled' => 'Enable the shield',
 			'shield.enabledDescription' => 'Off pauses every rule.',
 			'shield.similarityTitle' => 'Similar danmaku filter',
 			'shield.similarityEnabled' => 'Similar danmaku filter',

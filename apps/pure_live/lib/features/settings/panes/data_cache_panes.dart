@@ -309,6 +309,7 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
               leading: const DsIcon(DsIcons.database),
               title: Text(t.settings.storageFolderData),
               description: DsTooltip(
+                excludeFromSemantics: true,
                 message: '${folders.data.path} · ${t.settings.storageFolderDataDesc}',
                 child: Text(folders.data.path, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core/media_core.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
 
 /// What a cover preview plays: the resolved source and, when the address
@@ -161,8 +162,12 @@ final class _CoverPreviewPlayerState extends ConsumerState<CoverPreviewPlayer> {
       // could not be played leaves the cover alone.
       return _failed
           ? const SizedBox.shrink()
-          : const Center(
-              child: IgnorePointer(child: DsSpinner(style: DsSpinnerStyle(size: 20))),
+          : Center(
+              // A named spinner: the resolving state is a wait the reader
+              // should hear named (the buffering spinner's same label).
+              child: IgnorePointer(
+                child: DsSpinner(style: const DsSpinnerStyle(size: 20), semanticLabel: context.t.common.loading),
+              ),
             );
     }
     // The card's tap opens the content: the preview is a picture only,

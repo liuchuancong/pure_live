@@ -352,23 +352,29 @@ final class _WallpaperVideoPlayerState extends ConsumerState<WallpaperVideoPlaye
     final kernel = PlayerKernel()..registerBackend(const MediaKitAdapterFactory().registration());
     _kernel = kernel;
     try {
-      final handle = await kernel.create(
-        config: PlayerConfig(
-          name: 'wallpaper-preview',
-          autoPlay: true,
-          loop: widget.loop,
-          muted: _muted,
-          enableRecovery: false,
-        ),
-        source: PlayerSource.of(
-          id: SourceId('wallpaper-preview:${widget.uri.toString().hashCode}'),
-          uri: widget.uri,
-          type: widget.uri.scheme == 'file' ? SourceType.file : SourceType.remote,
-          protocol: SourceProtocol.fromScheme(widget.uri.scheme),
-          format: SourceFormat.fromUri(widget.uri),
-          title: 'wallpaper-preview',
-        ),
-      );
+      // A decoder that never opens its file (a dead network share, a codec
+      // the box lacks) must not pin the stage on the phase spinner forever —
+      // the timeout lands on the failure path below, where retry stays
+      // possible (background_thumbnails' open keeps the same bound).
+      final handle = await kernel
+          .create(
+            config: PlayerConfig(
+              name: 'wallpaper-preview',
+              autoPlay: true,
+              loop: widget.loop,
+              muted: _muted,
+              enableRecovery: false,
+            ),
+            source: PlayerSource.of(
+              id: SourceId('wallpaper-preview:${widget.uri.toString().hashCode}'),
+              uri: widget.uri,
+              type: widget.uri.scheme == 'file' ? SourceType.file : SourceType.remote,
+              protocol: SourceProtocol.fromScheme(widget.uri.scheme),
+              format: SourceFormat.fromUri(widget.uri),
+              title: 'wallpaper-preview',
+            ),
+          )
+          .timeout(const Duration(seconds: 20));
       if (_disposed) {
         await _release(kernel, handle);
         return;

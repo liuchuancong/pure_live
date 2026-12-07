@@ -174,7 +174,11 @@ final class _ClipboardRoomWatcherState extends ConsumerState<ClipboardRoomWatche
     final room = clipboardRoomOf(text);
     if (room == null) return;
     final key = '${room.platform}:${room.roomId}';
-    if (!_handled.add(key) || !mounted) return;
+    // The mounted gate comes first: marking the link handled and only then
+    // finding the watcher deactivated would swallow every later prompt for
+    // a link the viewer never saw.
+    if (!mounted) return;
+    if (!_handled.add(key)) return;
     // The watcher sits above the router (it wraps the app in DsApp's
     // builder), so its own context has neither a Navigator nor a GoRouter
     // below this app's tree. The root navigator's context does, and the
@@ -194,7 +198,13 @@ final class _ClipboardRoomWatcherState extends ConsumerState<ClipboardRoomWatche
       cancelLabel: t.common.cancel,
     );
     if (open && mounted) {
-      await container.read(appRouterProvider).push(RoomRoute(platform: room.platform, roomId: room.roomId).location);
+      try {
+        await container.read(appRouterProvider).push(RoomRoute(platform: room.platform, roomId: room.roomId).location);
+      } on Object {
+        // The watcher runs outside the widget tree; a router that refuses
+        // the push must not become an unhandled zone error in an unawaited
+        // check cycle.
+      }
     }
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async' show StreamSubscription, Timer, unawaited;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
@@ -16,8 +18,38 @@ const Duration kLiveAlertCheckInterval = Duration(minutes: 15);
 
 /// Owns the live-alert switch and its tag filter.
 final class LiveAlertSettingsController extends Notifier<LiveAlertSettings> {
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
   LiveAlertSettings build() {
+    // A second window (or a backup restore) writing the tag list directly
+    // must refresh this snapshot instead of being overwritten by it on the
+    // next edit — the whole-list overwrite would otherwise erase the other
+    // window's tags without a trace (the sites display watch keeps the
+    // same line). The switch is a scalar the file's own writes keep
+    // current, so the tag key alone gates.
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(_tagsKey)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the set on its last read; the next
+        // write goes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _read();
+  }
+
+  LiveAlertSettings _read() {
     try {
       return (
         enabled: StoragePrefs.getBool(_enabledKey) ?? false,

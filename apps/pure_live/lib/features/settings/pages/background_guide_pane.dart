@@ -86,7 +86,13 @@ final class _BackgroundGuidePaneState extends ConsumerState<BackgroundGuidePane>
         onRetry: () => ref.invalidate(backgroundStatusProvider),
       ),
       data: (value) => value == null
-          ? _Unavailable(text: t.settings.backgroundGuideUnavailable)
+          // An unavailable native side (a swallowed PlatformException reads
+          // as null) gets the same retry door as the error branch — without
+          // one the pane waits for the next resume to look again.
+          ? _Unavailable(
+              text: t.settings.backgroundGuideUnavailable,
+              onRetry: () => ref.invalidate(backgroundStatusProvider),
+            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: DsSpace.s16,

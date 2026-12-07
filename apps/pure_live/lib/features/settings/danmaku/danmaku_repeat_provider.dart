@@ -1,3 +1,5 @@
+import 'dart:async' show StreamSubscription, Timer, unawaited;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart';
 
@@ -15,8 +17,36 @@ const int kDanmakuRepeatWindowMax = 30;
 
 /// Owns those two choices, persisted under `danmaku.repeat.*`.
 final class DanmakuRepeatController extends Notifier<DanmakuRepeatSettings> {
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
   DanmakuRepeatSettings build() {
+    // A second window (or a backup restore) writing the pair directly must
+    // refresh this snapshot instead of being overwritten by it on the next
+    // flip — the pair transaction would otherwise erase the other window's
+    // choice without a trace (the sites display watch keeps the same line).
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains('danmaku.repeat.collapse') && !keys.contains('danmaku.repeat.windowSeconds')) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the pair on its last read; the
+        // next write goes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _read();
+  }
+
+  DanmakuRepeatSettings _read() {
     try {
       final seconds = StoragePrefs.getInt('danmaku.repeat.windowSeconds');
       return (

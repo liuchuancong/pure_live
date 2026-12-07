@@ -211,8 +211,10 @@ final class _WallpaperDownloadDetail extends ConsumerWidget {
             Positioned.fill(child: ColoredBox(color: colors.hover)),
           // The centre disc mirrors the row thumb's rule: a play glyph only
           // where playing is what the preview does — a picture or a paint has
-          // no play to offer, and the disc claimed otherwise.
-          if (task.kind == WallpaperDownloadKind.video)
+          // no play to offer, and the disc claimed otherwise. A video with
+          // no poster yet previews as little as a picture does (the press is
+          // disabled above), so the disc waits with it.
+          if (task.kind == WallpaperDownloadKind.video && poster != null)
             Center(
               child: Container(
                 width: 56,

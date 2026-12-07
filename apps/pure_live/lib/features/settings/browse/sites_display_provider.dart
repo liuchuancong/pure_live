@@ -1,3 +1,5 @@
+import 'dart:async' show StreamSubscription, Timer, unawaited;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart';
 import 'package:live_storage/live_storage.dart';
@@ -15,8 +17,37 @@ final class SitesDisplayController extends Notifier<Set<String>> {
   /// non-empty list there held the *shown* ids, read once and translated.
   static const String legacyKey = 'sites.display';
 
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
   Set<String> build() {
+    // A second window (or a backup restore) writing the key directly must
+    // refresh this snapshot instead of being overwritten by it on the next
+    // toggle — the whole-list overwrite would otherwise erase the other
+    // window's hidden platforms without a trace (the vod card settings'
+    // watch keeps the same line).
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(hiddenKey)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _readHidden();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the set on its last read; the next
+        // write goes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _readHidden();
+  }
+
+  Set<String> _readHidden() {
     try {
       final stored = StoragePrefs.getStringList(hiddenKey);
       if (stored != null) return stored.toSet();
@@ -152,9 +183,41 @@ final class SitesOrderController extends Notifier<SitesOrder> {
   /// Where the preferred platform's id lives in the settings store.
   static const String preferredKey = 'sites.display.preferred';
 
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
   SitesOrder build() {
-    final ids = [for (final site in ref.watch(sitesProvider).all) site.manifest.id];
+    // The registry stays a live dependency: a platform joining or leaving
+    // rebuilds the order around it (the sanitize rule below).
+    ref.watch(sitesProvider);
+    // A second window (or a backup restore) writing the order directly must
+    // refresh this snapshot instead of being overwritten by it on the next
+    // drag — the whole-list overwrite would otherwise erase the other
+    // window's arrangement without a trace. The preference is a scalar the
+    // file's own writes keep current, so the order key alone gates.
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(orderKey)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the order on its last read; the
+        // next write goes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _read();
+  }
+
+  SitesOrder _read() {
+    final ids = [for (final site in ref.read(sitesProvider).all) site.manifest.id];
     List<String>? storedOrder;
     String? storedPreferred;
     try {

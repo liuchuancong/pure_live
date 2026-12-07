@@ -1056,6 +1056,7 @@
   "audiencePageDescription": "卡片人数口径、真实在线优先与平台开关。",
   "searchSections": "分区",
   "searchRows": "具体设置",
+  "searchRowsMore": "还有 {count} 条未显示",
   "audienceMetric": "观众数显示",
   "audienceMetricDesc": "热门、关注等卡片优先展示的观众指标。",
   "audienceAutomatic": "跟随平台",

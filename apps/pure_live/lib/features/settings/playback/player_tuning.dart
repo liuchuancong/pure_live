@@ -1,3 +1,4 @@
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
@@ -536,8 +537,40 @@ PlayerTuning _decodeTuning(String? raw) {
 final class PlayerTuningController extends Notifier<PlayerTuning> {
   static const String _key = 'player.tuning';
 
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
   PlayerTuning build() {
+    // One key carries the whole tuning as one JSON document, so a second
+    // window (or a backup restore) writing it directly must refresh this
+    // snapshot instead of being overwritten by it on the next slider rest —
+    // the whole-document overwrite would otherwise erase the other window's
+    // fields without a trace (the vod card settings' watch keeps the same
+    // line).
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(_key)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) {
+            try {
+              state = _decodeTuning(StoragePrefs.getString(_key));
+            } on Object {
+              state = kDefaultPlayerTuning;
+            }
+          }
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the tuning on its last read; the
+        // next write goes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
     try {
       return _decodeTuning(StoragePrefs.getString(_key));
     } on Object {

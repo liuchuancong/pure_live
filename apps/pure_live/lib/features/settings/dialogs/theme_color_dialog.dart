@@ -207,104 +207,116 @@ final class _ThemeColorDialogState extends State<_ThemeColorDialog> {
     final system = _named == null && _custom == null;
     return AppDialog(
       title: Text(t.settings.themeColorTitle),
-      description: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: DsSpace.s16,
-        children: [
-          DsListSection(
+      // The preset list, chips, hex row and the HSV field together tower over
+      // a phone in landscape; the box caps the description so the actions
+      // stay on screen and the content scrolls (the config preview's own
+      // rule, the prefer-platform dialog's same shape).
+      description: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 420),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s16,
             children: [
-              DsListRow(
-                leading: const DsIcon(DsIcons.monitor),
-                title: Text(t.settings.themeSeedSystem),
-                selected: system,
-                trailing: system ? const DsIcon(DsIcons.check) : null,
-                onPressed: _selectSystem,
+              DsListSection(
+                children: [
+                  DsListRow(
+                    leading: const DsIcon(DsIcons.monitor),
+                    title: Text(t.settings.themeSeedSystem),
+                    selected: system,
+                    trailing: system ? const DsIcon(DsIcons.check) : null,
+                    onPressed: _selectSystem,
+                  ),
+                ],
+              ),
+              Text(t.settings.themeColorPresets, style: sectionStyle),
+              Wrap(
+                spacing: DsSpace.s8,
+                runSpacing: DsSpace.s8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (final (name, seed) in kNamedSeeds)
+                    DsChip(
+                      label: Text(themeSeedToneLabel(t, name)),
+                      leading: _SeedDot(seed: seed),
+                      selected: _named == name,
+                      onChanged: (on) {
+                        if (on) _selectNamed(name, seed);
+                      },
+                    ),
+                  for (final color in kThemeColorPresets)
+                    _PresetSwatch(
+                      // Compare through the seed, not raw sRGB: the stored pick
+                      // round-trips sRGB→OKLCH→sRGB on reopen and is not
+                      // guaranteed bit-exact, so an exact Color equality would
+                      // drop the check mark off the swatch that is in force.
+                      color: color,
+                      selected: _custom != null && DsSeed.color(_custom!) == DsSeed.color(color),
+                      onPressed: () => _selectColor(color),
+                    ),
+                ],
+              ),
+              Text(t.settings.themeColorCustom, style: sectionStyle),
+              Row(
+                spacing: DsSpace.s12,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: preview,
+                      borderRadius: BorderRadius.circular(theme.radii.card / 2),
+                      border: Border.all(color: colors.borderField),
+                    ),
+                  ),
+                  Expanded(
+                    // A TV build reads the field as text until OK: a live field
+                    // would eat the remote's arrows for caret moves, and the box
+                    // may never raise a soft keyboard (the TvInputField contract).
+                    // The hex gate keeps announcing through the line below.
+                    child: Consumer(
+                      builder: (context, ref, _) {
+                        final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+                        return tv
+                            ? TvInputField(
+                                controller: _hex,
+                                placeholder: '#RRGGBB',
+                                semanticLabel: t.settings.themeColorHex,
+                                onChanged: _onHexChanged,
+                                onSubmitted: (_) {
+                                  if (!_hexInvalid) _apply();
+                                },
+                              )
+                            : DsTextField(
+                                controller: _hex,
+                                placeholder: '#RRGGBB',
+                                clearable: true,
+                                semanticLabel: t.settings.themeColorHex,
+                                error: _hexInvalid,
+                                onChanged: _onHexChanged,
+                                onSubmitted: (_) {
+                                  if (!_hexInvalid) _apply();
+                                },
+                              );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              if (_hexInvalid)
+                Text(
+                  t.settings.themeColorHexInvalid,
+                  style: theme.typography.small.copyWith(color: colors.danger.text),
+                ),
+              ColorPickerField(hsv: _hsv, onChanged: _pickHsv, semanticLabel: t.settings.themeColorSaturation),
+              ColorPickerHueBar(
+                hue: _hsv.hue,
+                onChanged: (hue) => _pickHsv(_hsv.withHue(hue)),
+                semanticLabel: t.settings.themeColorHue,
               ),
             ],
           ),
-          Text(t.settings.themeColorPresets, style: sectionStyle),
-          Wrap(
-            spacing: DsSpace.s8,
-            runSpacing: DsSpace.s8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (final (name, seed) in kNamedSeeds)
-                DsChip(
-                  label: Text(themeSeedToneLabel(t, name)),
-                  leading: _SeedDot(seed: seed),
-                  selected: _named == name,
-                  onChanged: (on) {
-                    if (on) _selectNamed(name, seed);
-                  },
-                ),
-              for (final color in kThemeColorPresets)
-                _PresetSwatch(
-                  // Compare through the seed, not raw sRGB: the stored pick
-                  // round-trips sRGB→OKLCH→sRGB on reopen and is not
-                  // guaranteed bit-exact, so an exact Color equality would
-                  // drop the check mark off the swatch that is in force.
-                  color: color,
-                  selected: _custom != null && DsSeed.color(_custom!) == DsSeed.color(color),
-                  onPressed: () => _selectColor(color),
-                ),
-            ],
-          ),
-          Text(t.settings.themeColorCustom, style: sectionStyle),
-          Row(
-            spacing: DsSpace.s12,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: preview,
-                  borderRadius: BorderRadius.circular(theme.radii.card / 2),
-                  border: Border.all(color: colors.borderField),
-                ),
-              ),
-              Expanded(
-                // A TV build reads the field as text until OK: a live field
-                // would eat the remote's arrows for caret moves, and the box
-                // may never raise a soft keyboard (the TvInputField contract).
-                // The hex gate keeps announcing through the line below.
-                child: Consumer(
-                  builder: (context, ref, _) {
-                    final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
-                    return tv
-                        ? TvInputField(
-                            controller: _hex,
-                            placeholder: '#RRGGBB',
-                            semanticLabel: t.settings.themeColorHex,
-                            onChanged: _onHexChanged,
-                            onSubmitted: (_) {
-                              if (!_hexInvalid) _apply();
-                            },
-                          )
-                        : DsTextField(
-                            controller: _hex,
-                            placeholder: '#RRGGBB',
-                            clearable: true,
-                            semanticLabel: t.settings.themeColorHex,
-                            error: _hexInvalid,
-                            onChanged: _onHexChanged,
-                            onSubmitted: (_) {
-                              if (!_hexInvalid) _apply();
-                            },
-                          );
-                  },
-                ),
-              ),
-            ],
-          ),
-          if (_hexInvalid)
-            Text(t.settings.themeColorHexInvalid, style: theme.typography.small.copyWith(color: colors.danger.text)),
-          ColorPickerField(hsv: _hsv, onChanged: _pickHsv, semanticLabel: t.settings.themeColorSaturation),
-          ColorPickerHueBar(
-            hue: _hsv.hue,
-            onChanged: (hue) => _pickHsv(_hsv.withHue(hue)),
-            semanticLabel: t.settings.themeColorHue,
-          ),
-        ],
+        ),
       ),
       style: const DsDialogStyle(width: 560),
       actions: [

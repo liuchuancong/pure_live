@@ -316,6 +316,10 @@ List<SettingsSection> _matchingSections(Translations t, String query, List<Setti
 /// The search's answer on a desktop pane: matching sections first, then the
 /// rows those sections carry whose own words (or keywords) match. Either row
 /// takes the viewer to its section.
+
+/// The rows the answer renders before a count line names the rest.
+const int _kSearchRowCap = 50;
+
 final class _SectionSearchResults extends StatelessWidget {
   const _SectionSearchResults({required this.sections, required this.hits, required this.onOpen});
 
@@ -359,7 +363,11 @@ final class _SectionSearchResults extends StatelessWidget {
             DsListSection(
               header: Text(t.settings.searchRows),
               children: [
-                for (final hit in hits)
+                // The catalogue holds a few hundred rows and a common word
+                // matches dozens; the list shows the first batch and names
+                // the rest instead of rebuilding every match per keystroke
+                // inside this scroll view.
+                for (final hit in hits.take(_kSearchRowCap))
                   DsListRow(
                     leading: DsIcon(hit.section.icon),
                     title: Text(hit.title),
@@ -367,6 +375,8 @@ final class _SectionSearchResults extends StatelessWidget {
                     showChevron: true,
                     onPressed: () => onOpen(hit.section),
                   ),
+                if (hits.length > _kSearchRowCap)
+                  DsListRow(title: Text(t.settings.searchRowsMore(count: hits.length - _kSearchRowCap))),
               ],
             ),
         ],

@@ -74,49 +74,58 @@ final class _TwitchLanguagesDialogState extends State<_TwitchLanguagesDialog> {
           child: Text(t.common.save),
         ),
       ],
-      description: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: DsSpace.s12,
-        children: [
-          Text(t.settings.twitchLanguagesHint, style: theme.typography.small.copyWith(color: colors.textMuted)),
-          Wrap(
-            spacing: DsSpace.s8,
-            runSpacing: DsSpace.s8,
+      // The hint and fifteen language buttons together tower over a small
+      // window at large text; the box caps the description so the actions
+      // stay on screen and the content scrolls (the config preview's own
+      // rule, the theme color dialog's same shape).
+      description: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 420),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: DsSpace.s12,
             children: [
-              DsButton(
-                variant: DsButtonVariant.secondary,
-                size: DsSize.sm,
-                onPressed: () => setState(_selected.clear),
-                child: Text(t.settings.twitchAllLanguages),
+              Text(t.settings.twitchLanguagesHint, style: theme.typography.small.copyWith(color: colors.textMuted)),
+              Wrap(
+                spacing: DsSpace.s8,
+                runSpacing: DsSpace.s8,
+                children: [
+                  DsButton(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    onPressed: () => setState(_selected.clear),
+                    child: Text(t.settings.twitchAllLanguages),
+                  ),
+                  DsButton(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    onPressed: () => setState(
+                      () => _selected
+                        ..clear()
+                        ..addAll(kTwitchLegacyLanguages),
+                    ),
+                    child: Text(t.settings.twitchLegacyLanguages),
+                  ),
+                ],
               ),
-              DsButton(
-                variant: DsButtonVariant.secondary,
-                size: DsSize.sm,
-                onPressed: () => setState(
-                  () => _selected
-                    ..clear()
-                    ..addAll(kTwitchLegacyLanguages),
-                ),
-                child: Text(t.settings.twitchLegacyLanguages),
+              Wrap(
+                spacing: DsSpace.s8,
+                runSpacing: DsSpace.s8,
+                children: [
+                  for (final code in kTwitchLanguageCodes)
+                    DsButton(
+                      variant: _selected.contains(code) ? DsButtonVariant.primary : DsButtonVariant.secondary,
+                      size: DsSize.sm,
+                      onPressed: () => setState(() {
+                        if (!_selected.remove(code)) _selected.add(code);
+                      }),
+                      child: Text(twitchLanguageLabel(t, code)),
+                    ),
+                ],
               ),
             ],
           ),
-          Wrap(
-            spacing: DsSpace.s8,
-            runSpacing: DsSpace.s8,
-            children: [
-              for (final code in kTwitchLanguageCodes)
-                DsButton(
-                  variant: _selected.contains(code) ? DsButtonVariant.primary : DsButtonVariant.secondary,
-                  size: DsSize.sm,
-                  onPressed: () => setState(() {
-                    if (!_selected.remove(code)) _selected.add(code);
-                  }),
-                  child: Text(twitchLanguageLabel(t, code)),
-                ),
-            ],
-          ),
-        ],
+        ),
       ),
       style: const DsDialogStyle(width: 520),
     );

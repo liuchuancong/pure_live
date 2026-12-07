@@ -1,3 +1,5 @@
+import 'dart:async' show StreamSubscription, Timer, unawaited;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart'
     show
@@ -153,8 +155,38 @@ final audienceMetricProvider = NotifierProvider<AudienceMetricController, Audien
 /// `browse.realOnlinePlatforms`; the cards and the audience sort read them
 /// live.
 final class AudiencePolicyController extends Notifier<AudiencePolicy> {
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
   AudiencePolicy build() {
+    // A second window (or a backup restore) writing the platform list
+    // directly must refresh this snapshot instead of being overwritten by
+    // it on the next toggle — the whole-list overwrite would otherwise
+    // erase the other window's picks without a trace (the sites display
+    // watch keeps the same line). The on/off switch is a scalar the file's
+    // own writes keep current, so the platform key alone gates.
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(kRealOnlinePlatformsPref)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the set on its last read; the next
+        // write goes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _read();
+  }
+
+  AudiencePolicy _read() {
     try {
       final stored = StoragePrefs.getStringList(kRealOnlinePlatformsPref);
       return AudiencePolicy(

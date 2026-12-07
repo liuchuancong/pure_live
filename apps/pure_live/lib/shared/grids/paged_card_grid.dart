@@ -219,6 +219,11 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
         // the parent's rebuilt widget arrives with the next frame.
         await WidgetsBinding.instance.endOfFrame;
         if (!mounted || widget.items.length <= before) return;
+      } on Object {
+        // The source refused the next block; the page stays where it is and
+        // the controller's own error state names the refusal. Without this
+        // catch the throw would escape the pager's unawaited call as an
+        // unhandled zone error (the grid's error-face contract).
       } finally {
         if (mounted) setState(() => _turningPage = false);
       }

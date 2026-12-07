@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart' show TextScaler;
@@ -53,8 +53,23 @@ double normalizeTextScaleFactor(double? value) {
 
 /// The app-wide text multiplier, applied above every route.
 final class TextScaleController extends Notifier<double> {
+  /// The factor slider lands here per drag tick; one sweep is one write at
+  /// rest, not up to sixty SQLite upserts (the danmaku style writer's same
+  /// rule — the state is already current for the root).
+  Timer? _saveDebounce;
+  double? _pendingSave;
+
   @override
   double build() {
+    ref.onDispose(() {
+      final timer = _saveDebounce;
+      _saveDebounce = null;
+      timer?.cancel();
+      final pending = _pendingSave;
+      if (pending != null) {
+        unawaited(StoragePrefs.setDouble(kTextScalePrefsKey, pending).catchError((Object _) => false));
+      }
+    });
     try {
       return normalizeTextScaleFactor(StoragePrefs.getDouble(kTextScalePrefsKey));
     } on Object {
@@ -70,10 +85,19 @@ final class TextScaleController extends Notifier<double> {
     final normalized = normalizeTextScaleFactor(value);
     if (state == normalized) return;
     state = normalized;
-    // The write's own failure (a closed store) lands here, not in a zone —
-    // the sibling splash/dynamic-color/keep-screen-on setters take the same
-    // shape, and the slider rewrites on every drag tick.
-    unawaited(StoragePrefs.setDouble(kTextScalePrefsKey, normalized).catchError((Object _) => false));
+    _pendingSave = normalized;
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 300), () {
+      _saveDebounce = null;
+      final pending = _pendingSave;
+      _pendingSave = null;
+      if (pending != null) {
+        // The write's own failure (a closed store) lands here, not in a
+        // zone — the sibling splash/dynamic-color/keep-screen-on setters
+        // take the same shape.
+        unawaited(StoragePrefs.setDouble(kTextScalePrefsKey, pending).catchError((Object _) => false));
+      }
+    });
   }
 }
 

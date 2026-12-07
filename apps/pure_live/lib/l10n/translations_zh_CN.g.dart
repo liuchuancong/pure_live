@@ -12293,6 +12293,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '具体设置'
 	String get searchRows => '具体设置';
 
+	/// zh-CN: '还有 {count} 条未显示'
+	String searchRowsMore({required Object count}) => '还有 ${count} 条未显示';
+
 	/// zh-CN: '观众数显示'
 	String get audienceMetric => '观众数显示';
 
@@ -19734,6 +19737,7 @@ extension on Translations {
 			'settings.audiencePageDescription' => '卡片人数口径、真实在线优先与平台开关。',
 			'settings.searchSections' => '分区',
 			'settings.searchRows' => '具体设置',
+			'settings.searchRowsMore' => ({required Object count}) => '还有 ${count} 条未显示',
 			'settings.audienceMetric' => '观众数显示',
 			'settings.audienceMetricDesc' => '热门、关注等卡片优先展示的观众指标。',
 			'settings.audienceAutomatic' => '跟随平台',
@@ -20180,9 +20184,9 @@ extension on Translations {
 			'shield.title' => '弹幕屏蔽',
 			'shield.description' => '按关键词、用户与相似度过滤直播间弹幕，规则保存在本机。',
 			'shield.masterTitle' => '总开关',
-			'shield.enabled' => '启用屏蔽',
 			_ => null,
 		} ?? switch (path) {
+			'shield.enabled' => '启用屏蔽',
 			'shield.enabledDescription' => '关闭后所有规则暂停。',
 			'shield.similarityTitle' => '相似弹幕过滤',
 			'shield.similarityEnabled' => '相似弹幕过滤',

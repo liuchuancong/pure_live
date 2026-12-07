@@ -472,8 +472,11 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
     final onLoadMore = widget.onLoadMore;
     if (_asking || onLoadMore == null || !widget.hasMore || widget.isLoading) return;
     _asking = true;
+    // Future.sync keeps the reset attached even when the callback throws
+    // before returning a future — a throw left _asking set and this feed
+    // would never page again.
     unawaited(
-      onLoadMore().whenComplete(() {
+      Future.sync(onLoadMore).whenComplete(() {
         if (mounted) setState(() => _asking = false);
       }),
     );
@@ -1345,8 +1348,11 @@ final class _CardListState<T> extends State<CardList<T>> {
       return false;
     }
     _asking = true;
+    // Future.sync keeps the reset attached even when the callback throws
+    // before returning a future — a throw left _asking set and this feed
+    // would never page again.
     unawaited(
-      onLoadMore().whenComplete(() {
+      Future.sync(onLoadMore).whenComplete(() {
         if (mounted) setState(() => _asking = false);
       }),
     );

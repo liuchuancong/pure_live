@@ -1,8 +1,10 @@
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart';
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 
 /// One piece a card can draw. The card and row designs are fixed; a choice
 /// only decides whether the piece appears.
@@ -188,8 +190,38 @@ const String kRoomCardDesktopPrefsKey = 'interface.roomCard.desktop';
 /// One set serves phones, desktops and TVs alike: the designs are the same
 /// card and row everywhere, so a choice made on one device holds on the next.
 final class RoomCardSettingsController extends Notifier<RoomCardAppearance> {
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
   RoomCardAppearance build() {
+    // A second window (or a backup restore) writing the key directly must
+    // refresh this snapshot instead of being overwritten by it on the next
+    // set — the vod card settings' watch keeps the same line. The legacy
+    // keys are read-only (never written again), so the live key alone gates.
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(kRoomCardPrefsKey)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) {
+            state =
+                _read(kRoomCardPrefsKey) ??
+                _read(kRoomCardDesktopPrefsKey) ??
+                _read(kRoomCardMobilePrefsKey) ??
+                RoomCardAppearance.standard;
+          }
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the set on its last read; the next
+        // set() writes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
     try {
       return _read(kRoomCardPrefsKey) ??
           _read(kRoomCardDesktopPrefsKey) ??
@@ -211,7 +243,11 @@ final class RoomCardSettingsController extends Notifier<RoomCardAppearance> {
     if (raw == null || raw.trim().isEmpty) return null;
     try {
       return RoomCardAppearance.fromJson(jsonDecode(raw));
-    } on Object {
+    } on Object catch (error) {
+      // A corrupted document reads as null — and the next set()'s write
+      // would overwrite this key with no word of why the viewer's choices
+      // went away (vod_card_settings' read keeps the same line).
+      appLog.forCategory('room.card').warning('the card settings unreadable', fields: {'key': key, 'error': '$error'});
       return null;
     }
   }

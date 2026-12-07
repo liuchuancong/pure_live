@@ -1,3 +1,5 @@
+import 'dart:async' show StreamSubscription, Timer, unawaited;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
@@ -29,8 +31,37 @@ const String kTwitchLanguagesKey = 'sites.twitch.languages';
 
 /// Owns the Twitch directory filter; an empty list means every language.
 final class TwitchLanguagesController extends Notifier<List<String>> {
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
   List<String> build() {
+    // A second window (or a backup restore) writing the list directly must
+    // refresh this snapshot instead of being overwritten by it on the next
+    // toggle — the whole-list overwrite would otherwise erase the other
+    // window's picks without a trace (the sites display watch keeps the
+    // same line).
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(kTwitchLanguagesKey)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the list on its last read; the
+        // next write goes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _read();
+  }
+
+  List<String> _read() {
     try {
       final stored = StoragePrefs.getStringList(kTwitchLanguagesKey) ?? const [];
       return [
