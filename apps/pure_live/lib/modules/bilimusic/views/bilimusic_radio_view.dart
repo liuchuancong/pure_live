@@ -54,13 +54,26 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
 
   BilibiliVodClient get _client => ref.read(vodClientProvider);
 
+  /// The board's own scroll: a 换一批 replaces it under the viewer, and the
+  /// jump after it needs a handle (the charts board's same handle).
+  final ScrollController _boardScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _boardScroll.dispose();
+    super.dispose();
+  }
+
   /// Picks the radio's seed: the song on air, else the last played one,
   /// else the region feed's head (advancing a page each 换一批). Then loads
   /// the seed's related videos.
   Future<void> _syncSeed({required bool reshuffle}) async {
-    // The seed read is network work too: without this the first entry (no
-    // playback, no recent song) spends the fetch showing the empty state and
-    // with its refresh/retry buttons live — a double-tap fires it twice.
+    // The seed read is network work too: without the flag the first entry
+    // (no playback, no recent song) spends the fetch showing the empty
+    // state with its refresh/retry buttons live — and without the gate a
+    // tap in that window advances the seed cursor or the feed page twice
+    // (the charts loader's same entry rule).
+    if (_loading) return;
     if (mounted) {
       setState(() {
         _loading = true;
@@ -124,10 +137,23 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
       if (mounted) setState(() => _loading = false);
       return;
     }
-    await _load(seedBvid, seedTitle);
+    final landed = await _load(seedBvid, seedTitle);
+    // 换一批 replaces the whole board with a different seed: the scroll
+    // goes with the new board, or the offset parked in the old one lands
+    // inside rows it never chose (the songlists index's landed gate). A
+    // song-change re-seed keeps the viewer's place — the board re-grows
+    // around their listening, not at their request.
+    if (reshuffle && landed) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || !_boardScroll.hasClients) return;
+      _boardScroll.jumpTo(0);
+    }
   }
 
-  Future<void> _load(String bvid, String title) async {
+  /// Answers whether the board actually landed: the reshuffle caller jumps
+  /// only on a landed board — a refused ask keeps the old one and moves
+  /// nothing (the songlists rule).
+  Future<bool> _load(String bvid, String title) async {
     // The newest ask owns the board: stepping here retires a feed answer
     // still in flight (its continuation re-checks below) and any older
     // load's landing.
@@ -141,17 +167,19 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
     });
     try {
       final list = await _client.related(bvid);
-      if (!mounted || gen != _requestGen || _seedBvid != bvid) return;
+      if (!mounted || gen != _requestGen || _seedBvid != bvid) return false;
       setState(() {
         _list = list.take(12).toList();
         _loading = false;
       });
+      return true;
     } on Object catch (error) {
-      if (!mounted || gen != _requestGen || _seedBvid != bvid) return;
+      if (!mounted || gen != _requestGen || _seedBvid != bvid) return false;
       setState(() {
         _loading = false;
         _error = vodFailureText(error);
       });
+      return false;
     }
   }
 
@@ -159,7 +187,12 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
   Widget build(BuildContext context) {
     final t = context.t;
     final inset = PageLayoutScope.insetOf(context);
-    final playback = ref.watch(biliMusicPlaybackProvider);
+    // The board reads one thing from the playback — the song on air's
+    // bvid (the live listen below carries the song changes): a transport
+    // tick rewrites nothing this page needs, and a full watch would
+    // rebuild it per tick while a song plays (the playlist page's same
+    // select rule).
+    final playingBvid = ref.watch(biliMusicPlaybackProvider.select((state) => state.song?.bvid));
     final downloads = ref.watch(biliMusicDownloadsProvider);
 
     // Follow the song the listener moves to: the radio re-grows from it.
@@ -174,6 +207,7 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
       // The switcher unmounts the tab's State, so the scroll offset lives
       // here — the sibling views' own keys keep the same rule.
       key: const PageStorageKey('bili-radio'),
+      controller: _boardScroll,
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         MusicSectionHead(
@@ -246,7 +280,7 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
                         ref,
                         t,
                         video,
-                        playing: playback.song?.bvid == (video.bvid ?? video.id),
+                        playing: playingBvid == (video.bvid ?? video.id),
                         offline: biliVideoOffline(downloads, video),
                         contextList: _list,
                       ),

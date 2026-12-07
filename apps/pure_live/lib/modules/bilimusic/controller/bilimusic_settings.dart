@@ -370,23 +370,47 @@ final biliMusicSettingsProvider = NotifierProvider<BiliMusicSettingsController, 
   BiliMusicSettingsController.new,
 );
 
-/// The DASH audio the play answer carries at this tier, or the nearest tier down —
-/// the one picker the player and the downloader share, so a playback at
-/// FLAC and a download at FLAC fall back the same way and neither ever
-/// claims a tier the answer did not hand over.
+/// The DASH audio the play answer carries at this tier, or the nearest tier
+/// down — the one picker the player and the downloader share, so a playback
+/// at FLAC and a download at FLAC fall back the same way and neither ever
+/// claims a tier the answer did not hand over. A standard tier the answer
+/// dropped walks the ladder down first (the metered line's own promise),
+/// then up, before the best-track last resort.
 extension BiliAudioQualityPick on BiliAudioQuality {
   VodDashAudio? pickFrom(VodPlayInfo info) => switch (this) {
     BiliAudioQuality.dolby => info.dolby ?? info.flac ?? _bestStandard(info),
     BiliAudioQuality.flac => info.flac ?? _bestStandard(info),
-    BiliAudioQuality.k192 || BiliAudioQuality.k132 || BiliAudioQuality.k64 =>
-      [
-            for (final audio in info.audios)
-              if (audio.id == dashId) audio,
-          ].firstOrNull ??
-          _bestStandard(info),
+    BiliAudioQuality.k192 => _pickStandard(info, const [
+      BiliAudioQuality.k192,
+      BiliAudioQuality.k132,
+      BiliAudioQuality.k64,
+    ]),
+    BiliAudioQuality.k132 => _pickStandard(info, const [
+      BiliAudioQuality.k132,
+      BiliAudioQuality.k64,
+      BiliAudioQuality.k192,
+    ]),
+    BiliAudioQuality.k64 => _pickStandard(info, const [
+      BiliAudioQuality.k64,
+      BiliAudioQuality.k132,
+      BiliAudioQuality.k192,
+    ]),
     BiliAudioQuality.auto => _bestStandard(info),
   };
 
+  /// Walks the ladder the ask names — down first, then up — taking the
+  /// first tier whose track the answer carries.
+  static VodDashAudio? _pickStandard(VodPlayInfo info, List<BiliAudioQuality> ladder) {
+    for (final tier in ladder) {
+      for (final audio in info.audios) {
+        if (audio.id == tier.dashId) return audio;
+      }
+    }
+    return _bestStandard(info);
+  }
+
+  /// The last resort when no ladder tier survives: the highest-bandwidth
+  /// track the answer carries (the honesty layer names what was served).
   static VodDashAudio? _bestStandard(VodPlayInfo info) {
     if (info.audios.isEmpty) return info.flac ?? info.dolby;
     final sorted = [...info.audios]..sort((a, b) => (b.bandwidth ?? 0).compareTo(a.bandwidth ?? 0));

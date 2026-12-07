@@ -62,6 +62,12 @@ typedef BiliLyricLine = VodSubtitleLine;
 /// over rather than resuming a song that was already done.
 const Duration _kResumeTail = Duration(seconds: 8);
 
+/// The read bound for every network ask on the open and lyric paths: the
+/// shared vod client applies no transport default, so an answer that never
+/// comes would hold the open's loading face — and the completed event's
+/// auto-next chain — forever (the huya playback ladder's 15s mirror).
+const Duration _kBiliFetchTimeout = Duration(seconds: 15);
+
 const String _kPlayModeKey = 'bilimusic.playMode.v1';
 
 /// The stored queue: the songs, where the walk stood, and how far the song
@@ -224,7 +230,10 @@ final class BiliMusicPlayback {
   /// Whether stepping forward has a target in the current [mode].
   bool get canStepNext {
     if (queue.isEmpty || index < 0) return false;
-    if (mode == BiliPlayMode.repeatOne) return true;
+    // Both repeat modes wrap at any queue length: one song looping under
+    // repeatAll must step and repeat through the completed branch's own
+    // wrap (the shuffle branch's length guard stays — its tail stands).
+    if (mode == BiliPlayMode.repeatOne || mode == BiliPlayMode.repeatAll) return true;
     if (queue.length > 1 && mode != BiliPlayMode.sequential) return true;
     return index + 1 < queue.length;
   }
@@ -232,7 +241,9 @@ final class BiliMusicPlayback {
   /// Whether stepping backward has a target in the current [mode].
   bool get canStepPrevious {
     if (queue.isEmpty || index < 0) return false;
-    if (mode == BiliPlayMode.repeatOne) return true;
+    // The wrap pair of canStepNext: previous()'s tail rule replays the one
+    // song under both repeat modes the same way.
+    if (mode == BiliPlayMode.repeatOne || mode == BiliPlayMode.repeatAll) return true;
     if (queue.length > 1 && mode != BiliPlayMode.sequential) return true;
     return index > 0;
   }
@@ -352,6 +363,15 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   /// is off-limits there (the queue snapshot's same mirror).
   ({double volume, bool muted})? _pendingVolume;
 
+  /// The loudness key's cross-window re-hydration: a backup restore or a
+  /// second window's slider must land here instead of being stamped back
+  /// over by this side's next persist (the settings/eq/library controllers'
+  /// same watch layer — dedupe against the last doc this side saw, debounce
+  /// the store's echo, and re-read only when the doc is not one's own).
+  StreamSubscription<Set<String>>? _volumeWatch;
+  Timer? _volumeRehydrate;
+  String? _volumeRawSeen;
+
   /// How far apart the transport's own progress writes sit: a kill mid-song
   /// resumes where listening stopped, not where the queue was last touched.
   /// While playing the store takes a beat at most every ten seconds; a pause
@@ -364,6 +384,8 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     final arbiter = ref.read(audioArbiterProvider.notifier);
     final kernel = ref.read(playerKernelProvider);
     ref.onDispose(() {
+      unawaited(_volumeWatch?.cancel() ?? Future<void>.value());
+      _volumeRehydrate?.cancel();
       unawaited(
         _teardown(
           releaseSound: (owner) => unawaited(
@@ -410,16 +432,49 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     var savedMuted = false;
     try {
       final raw = StoragePrefs.getString(_kVolumeKey);
-      if (raw != null) {
-        final separator = raw.indexOf(':');
-        if (separator > 0) {
-          final volume = double.tryParse(raw.substring(0, separator));
-          if (volume != null) savedVolume = volume.clamp(0.0, 1.0);
-          savedMuted = raw.substring(separator + 1) == '1';
-        }
+      _volumeRawSeen = raw;
+      final parsed = _volumeFromDoc(raw);
+      if (parsed != null) {
+        savedVolume = parsed.volume;
+        savedMuted = parsed.muted;
       }
     } on Object {
       // The defaults stand.
+    }
+    // The loudness key's watch mirror: an external write re-hydrates the
+    // bar instead of waiting to be stamped over by the next drag's persist
+    // (the settings controller's same shape — key gate, debounced re-read,
+    // seen-doc dedupe, closed-store silence).
+    try {
+      _volumeWatch = StoragePrefs.watch().listen(
+        (keys) {
+          if (!keys.contains(_kVolumeKey)) return;
+          _volumeRehydrate?.cancel();
+          _volumeRehydrate = Timer(const Duration(milliseconds: 800), () {
+            if (!ref.mounted) return;
+            String? raw;
+            try {
+              raw = StoragePrefs.getString(_kVolumeKey);
+            } on Object {
+              // A store that closed mid-session keeps the bar where it is;
+              // nothing was re-read, so there is nothing to re-apply.
+              return;
+            }
+            if (raw == _volumeRawSeen) return;
+            _volumeRawSeen = raw;
+            final parsed = _volumeFromDoc(raw);
+            if (parsed != null) {
+              state = state.copyWith(volume: parsed.volume, muted: parsed.muted);
+            }
+          });
+        },
+        onError: (Object _) {
+          // A watch stream that dies leaves the bar on its last read; the
+          // next drag writes through either way.
+        },
+      );
+    } on Object {
+      // No store, no mirror: the boot read above stands.
     }
     if (settings.queueRestore) {
       final restored = _restoredQueue(savedMode);
@@ -482,6 +537,17 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     }
   }
 
+  /// The loudness document's one reader — boot and watch re-hydration share
+  /// it, so a field past its range clamps the same way on both paths.
+  ({double volume, bool muted})? _volumeFromDoc(String? raw) {
+    if (raw == null) return null;
+    final separator = raw.indexOf(':');
+    if (separator <= 0) return null;
+    final volume = double.tryParse(raw.substring(0, separator));
+    if (volume == null) return null;
+    return (volume: volume.clamp(0.0, 1.0), muted: raw.substring(separator + 1) == '1');
+  }
+
   /// Persists the loudness debounced — a settled gesture lands one write,
   /// and the mute rides beside the slider's place (the queue save's same
   /// shape; the play mode write's same closed-store contract).
@@ -497,8 +563,13 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   Future<void> _persistVolume() async {
     final write = _pendingVolume;
     if (write == null) return;
+    final doc = '${write.volume}:${write.muted ? 1 : 0}';
     try {
-      await StoragePrefs.setString(_kVolumeKey, '${write.volume}:${write.muted ? 1 : 0}');
+      await StoragePrefs.setString(_kVolumeKey, doc);
+      // The mirror follows the write: this side's own echo must not read
+      // back as an external slider (the settings controller's same seen-doc
+      // rule).
+      _volumeRawSeen = doc;
     } on Object catch (error) {
       // A closed store loses the write, not the session's state — and the
       // loss speaks (the queue persist's same line).
@@ -1186,7 +1257,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     final client = ref.read(vodClientProvider);
     final VodPlayInfo info;
     try {
-      info = await client.playPart(bvid: song.bvid, cid: song.cid);
+      info = await client.playPart(bvid: song.bvid, cid: song.cid).timeout(_kBiliFetchTimeout);
     } on Object catch (error) {
       if (generation != _generation) return;
       state = state.copyWith(loading: false, playing: false, error: _messageOf(error));
@@ -1199,9 +1270,19 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       state = state.copyWith(loading: false, error: t.bilimusic.partNoAudioTrack);
       return;
     }
+    // A CDN answer that is not a URL must read as the missing-audio face,
+    // not as a FormatException flying out of the open chain: play() has
+    // already published loading, and the completed event's unawaited next()
+    // has no catcher — the parse is the one unguarded statement on this
+    // path (the scheme gate below is _openUri's own).
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme.isEmpty) {
+      state = state.copyWith(loading: false, error: t.bilimusic.audioUrlMissing);
+      return;
+    }
     await _openUri(
       song: song,
-      uri: Uri.parse(url),
+      uri: uri,
       headers: info.headers,
       generation: generation,
       served: picked == null ? BiliAudioQuality.auto : picked.tierOfDash(),
@@ -1342,17 +1423,17 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       // resolution `playPart` runs for the audio before this.
       var cid = song.cid;
       if (cid <= 0) {
-        final detail = await client.detail(song.bvid);
+        final detail = await client.detail(song.bvid).timeout(_kBiliFetchTimeout);
         if (generation != _generation) return;
         cid = detail.parts.isEmpty ? 0 : detail.parts.first.cid;
       }
       if (cid > 0) {
-        final extra = await client.playerExtra(bvid: song.bvid, cid: cid);
+        final extra = await client.playerExtra(bvid: song.bvid, cid: cid).timeout(_kBiliFetchTimeout);
         if (generation != _generation) return;
         final tracks = extra.subtitles;
         if (tracks.isNotEmpty) {
           final track = _pickTrack(tracks, settings.subtitlePreference);
-          final lines = await client.subtitleLines(track.url);
+          final lines = await client.subtitleLines(track.url).timeout(_kBiliFetchTimeout);
           if (generation != _generation) return;
           state = state.copyWith(lyrics: lines, lyricName: track.languageName, lyricSource: BiliLyricSource.bilibili);
           return;
@@ -1375,10 +1456,9 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     try {
       final lookup = LyricLookup(http);
       final query = LyricQuery.fromVideoTitle(song.title, uploader: song.up.isEmpty ? null : song.up);
-      final lyric = await lookup.search(
-        query,
-        duration: song.durationMs > 0 ? Duration(milliseconds: song.durationMs) : null,
-      );
+      final lyric = await lookup
+          .search(query, duration: song.durationMs > 0 ? Duration(milliseconds: song.durationMs) : null)
+          .timeout(_kBiliFetchTimeout);
       if (generation != _generation) return;
       final lines = parseBiliLrc(lyric);
       state = lines.isEmpty

@@ -46,7 +46,10 @@ final class BiliMusicSettingsPane extends ConsumerWidget {
     final t = context.t;
     final settings = ref.watch(biliMusicSettingsProvider);
     final controller = ref.read(biliMusicSettingsProvider.notifier);
-    final playback = ref.watch(biliMusicPlaybackProvider);
+    // The pane reads one field: a full watch would rebuild the whole page —
+    // account pane and thirty rows — on every transport tick a background
+    // song emits (the playlist page's same select rule).
+    final playbackMode = ref.watch(biliMusicPlaybackProvider.select((state) => state.mode));
     final playbackController = ref.read(biliMusicPlaybackProvider.notifier);
     final library = ref.watch(biliMusicLibraryProvider);
     final totalSavedSongs = library.all.fold<int>(0, (sum, list) => sum + list.songs.length);
@@ -63,7 +66,7 @@ final class BiliMusicSettingsPane extends ConsumerWidget {
               leading: const DsIcon(DsIcons.repeat),
               title: t.bilimusic.settingsDefaultPlayMode,
               description: t.bilimusic.settingsDefaultPlayModeDesc,
-              value: playback.mode,
+              value: playbackMode,
               options: [
                 for (final mode in BiliPlayMode.values) DsSelectOption(value: mode, label: biliPlayModeLabel(t, mode)),
               ],

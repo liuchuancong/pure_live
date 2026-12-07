@@ -51,7 +51,11 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
   /// The song the auto-reveal last answered for: the panel scrolls to the
   /// track on air when it opens and when the air changes — once per song,
   /// so a viewer browsing the queue is never yanked back. A filter pauses
-  /// it; the locate button is the way back (the music queue panel's rule).
+  /// it and takes the locate button down with it: the jump measures by the
+  /// full order's row place, which no longer matches the filtered list's
+  /// rendering — clearing the filter is the way back (the music queue
+  /// panel's own rule explains its press instead; that needs a sentence
+  /// this module has not grown yet).
   String _locatedFor = '';
 
   @override

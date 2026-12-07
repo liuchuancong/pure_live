@@ -37,7 +37,14 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
     final colors = DsTheme.colorsOf(context);
     final inset = PageLayoutScope.insetOf(context);
     final library = ref.watch(biliMusicLibraryProvider);
-    final playback = ref.watch(biliMusicPlaybackProvider);
+    // The song on air and the queue's shape are all this page reads: a
+    // transport tick rewrites neither (the state's copyWith keeps the same
+    // song reference and list instance), so the record selector keeps the
+    // whole table still while a song plays (the module page's own select
+    // rule).
+    final (:playingKey, :playQueue) = ref.watch(
+      biliMusicPlaybackProvider.select((state) => (playingKey: state.song?.key, playQueue: state.queue)),
+    );
     final downloads = ref.watch(biliMusicDownloadsProvider);
     final doneKeys = {
       for (final task in downloads)
@@ -293,7 +300,7 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
                                 BiliSongRow(
                                   song: song,
                                   leadingIndex: index + 1,
-                                  playing: playback.song?.key == song.key,
+                                  playing: playingKey == song.key,
                                   offline: doneKeys.contains(song.key),
                                   onPlay: () {
                                     unawaited(
@@ -320,8 +327,7 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
                                                   // happened (the queue
                                                   // row's playNextFromQueue
                                                   // gate is the same rule).
-                                                  final playback = ref.read(biliMusicPlaybackProvider);
-                                                  if (playback.queue.any((entry) => entry.key == song.key)) {
+                                                  if (playQueue.any((entry) => entry.key == song.key)) {
                                                     return;
                                                   }
                                                   unawaited(
@@ -386,8 +392,7 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
                                                 // Same gate as the menu's
                                                 // verb: a song the queue
                                                 // holds is a no-op.
-                                                final playback = ref.read(biliMusicPlaybackProvider);
-                                                if (playback.queue.any((entry) => entry.key == song.key)) return;
+                                                if (playQueue.any((entry) => entry.key == song.key)) return;
                                                 unawaited(
                                                   ref.read(biliMusicPlaybackProvider.notifier).playNext([song]),
                                                 );

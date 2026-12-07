@@ -206,7 +206,12 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
 
   Widget _recentPane(Translations t, double inset) {
     final library = ref.watch(biliMusicLibraryProvider);
-    final playback = ref.watch(biliMusicPlaybackProvider);
+    // The song on air and the queue's shape are all this pane reads: a
+    // transport tick rewrites neither, so the record selector keeps the
+    // whole list still while a song plays (the playlist page's same rule).
+    final (:playingKey, :playQueue) = ref.watch(
+      biliMusicPlaybackProvider.select((state) => (playingKey: state.song?.key, playQueue: state.queue)),
+    );
     final downloads = ref.watch(biliMusicDownloadsProvider);
     final doneKeys = {
       for (final task in downloads)
@@ -275,8 +280,7 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
                             // holds; a toast then would claim an insert that
                             // never happened (the queue row's playNextFrom
                             // Queue runs the same gate over its toast).
-                            final playback = ref.read(biliMusicPlaybackProvider);
-                            if (playback.queue.any((entry) => entry.key == song.key)) return;
+                            if (playQueue.any((entry) => entry.key == song.key)) return;
                             unawaited(ref.read(biliMusicPlaybackProvider.notifier).playNext([song]));
                             showDsToast(context: context, title: t.bilimusic.queuedNext);
                           },
@@ -326,8 +330,7 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
                           // Same gate as the menu's verb: a song the queue
                           // holds is a no-op, and the toast must not claim
                           // otherwise.
-                          final playback = ref.read(biliMusicPlaybackProvider);
-                          if (playback.queue.any((entry) => entry.key == song.key)) return;
+                          if (playQueue.any((entry) => entry.key == song.key)) return;
                           unawaited(ref.read(biliMusicPlaybackProvider.notifier).playNext([song]));
                           showDsToast(context: context, title: t.bilimusic.queuedNext);
                         },
@@ -372,7 +375,7 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
                   ];
             return BiliSongRow(
               song: song,
-              playing: playback.song?.key == song.key,
+              playing: playingKey == song.key,
               offline: isOffline,
               leadingIndex: index + 1,
               resumePositionMs: record.positionMs,

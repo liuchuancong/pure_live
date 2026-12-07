@@ -18,6 +18,17 @@ import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodCl
 /// The preference the BiliMusic download queue is kept under.
 const String kBiliMusicDownloadsKey = 'bilimusic.downloads.v1';
 
+/// The read bound for the resolve and sidecar-lyric asks: the shared vod
+/// client applies no transport default, and the download watchdog only
+/// arms after `_resolve` returns — a stalled ask would hold the worker
+/// lane forever with the row stuck running (the vod downloads' 20s
+/// mirror; the throw lands in `_run`'s failure path).
+const Duration _kBiliFetchTimeout = Duration(seconds: 20);
+
+/// The restore-only ceiling on the persisted queue: the boot reads at most
+/// this many rows (the playback queue's own restore cap is the same rule).
+const int kBiliMusicDownloadsRestoreCap = 500;
+
 /// Where a BiliMusic download stands.
 enum BiliDownloadPhase {
   /// Waiting its turn.
@@ -641,15 +652,15 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
     try {
       var cid = task.song.cid;
       if (cid <= 0) {
-        final detail = await client.detail(task.song.bvid);
+        final detail = await client.detail(task.song.bvid).timeout(_kBiliFetchTimeout);
         cid = detail.parts.isEmpty ? 0 : detail.parts.first.cid;
       }
       if (cid > 0) {
-        final extra = await client.playerExtra(bvid: task.song.bvid, cid: cid);
+        final extra = await client.playerExtra(bvid: task.song.bvid, cid: cid).timeout(_kBiliFetchTimeout);
         final tracks = extra.subtitles;
         if (tracks.isNotEmpty) {
           final track = biliPickSubtitleTrack(tracks, ref.read(biliMusicSettingsProvider).subtitlePreference);
-          final lines = await client.subtitleLines(track.url);
+          final lines = await client.subtitleLines(track.url).timeout(_kBiliFetchTimeout);
           final sheet = StringBuffer();
           for (final line in lines) {
             final words = line.text.trim();
@@ -667,10 +678,9 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
     try {
       final lookup = LyricLookup(http);
       final query = LyricQuery.fromVideoTitle(task.song.title, uploader: task.song.up.isEmpty ? null : task.song.up);
-      final lyric = await lookup.search(
-        query,
-        duration: task.song.durationMs > 0 ? Duration(milliseconds: task.song.durationMs) : null,
-      );
+      final lyric = await lookup
+          .search(query, duration: task.song.durationMs > 0 ? Duration(milliseconds: task.song.durationMs) : null)
+          .timeout(_kBiliFetchTimeout);
       final raw = lyric?.lyric.trim() ?? '';
       return raw.isEmpty ? null : raw;
     } finally {
@@ -688,7 +698,7 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
   /// file: AAC bytes under a `.flac` name would read as FLAC offline too.
   Future<(VodPlayInfo, BiliAudioQuality)> _resolve(BiliDownloadTask task) async {
     final client = ref.read(vodClientProvider);
-    final info = await client.playPart(bvid: task.song.bvid, cid: task.song.cid);
+    final info = await client.playPart(bvid: task.song.bvid, cid: task.song.cid).timeout(_kBiliFetchTimeout);
     final audio = task.quality.pickFrom(info);
     if (audio == null) {
       // The same words the player shows for the same answer (playback's
@@ -782,7 +792,11 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
         // The row is skipped.
       }
     }
-    return tasks;
+    // A restore cannot outgrow the queue the module can actually serve: a
+    // bloated document (an older writer, a hand-edited backup) must not pin
+    // the list and memory under it (the playback queue's restore cap is the
+    // same rule). The session's own list stays uncapped.
+    return tasks.take(kBiliMusicDownloadsRestoreCap).toList(growable: false);
   }
 }
 

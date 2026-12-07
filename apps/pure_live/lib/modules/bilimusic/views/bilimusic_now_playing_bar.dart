@@ -318,6 +318,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                 served: biliQualityLabel(t, playback.servedQuality!),
               )
             : biliQualityLabel(t, playback.servedQuality ?? playback.quality),
+        excludeFromSemantics: true,
         child: DsPressable(
           onPressed: menu.toggle,
           semanticLabel: t.bilimusic.qualityLabel,

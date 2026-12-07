@@ -47,7 +47,21 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
 
   BilibiliVodClient get _client => ref.read(vodClientProvider);
 
+  /// The board's own scroll: a refresh replaces it under the viewer, and
+  /// the jump after it needs a handle (the songlists index's landed gate).
+  final ScrollController _boardScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _boardScroll.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
+    // The two retry rows below stay enabled while a load runs; the gate
+    // here keeps a double-tap from racing two asks with no generation
+    // token to retire the loser (the songlists loader's same entry gate).
+    if (_loading) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -59,6 +73,12 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
         _list = list.take(20).toList();
         _loading = false;
       });
+      // A refresh replaces the board under the viewer: the scroll goes
+      // with the new reading (the discover picks' landed gate; a refused
+      // ask keeps the old board and moves nothing).
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || !_boardScroll.hasClients) return;
+      _boardScroll.jumpTo(0);
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -72,7 +92,11 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
   Widget build(BuildContext context) {
     final t = context.t;
     final inset = PageLayoutScope.insetOf(context);
-    final playback = ref.watch(biliMusicPlaybackProvider);
+    // The board reads one thing from the playback — the song on air's
+    // bvid: a transport tick rewrites nothing else this page needs, and a
+    // full watch would rebuild it per tick while a song plays (the
+    // playlist page's same select rule).
+    final playingBvid = ref.watch(biliMusicPlaybackProvider.select((state) => state.song?.bvid));
     final library = ref.watch(biliMusicLibraryProvider);
     final downloads = ref.watch(biliMusicDownloadsProvider);
     final doneBvids = {
@@ -84,6 +108,7 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
       // The page buckets per view already; the list body needs its own key
       // to ride that bucket instead of resetting on every view swap.
       key: const PageStorageKey('bili-charts'),
+      controller: _boardScroll,
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         MusicSectionHead(
@@ -149,9 +174,9 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
             ],
           )
         else ...[
-          _podium(context, t, playback, downloads),
+          _podium(context, t, playingBvid, downloads),
           const SizedBox(height: DsSpace.s16),
-          _boardBody(context, t, playback, library, doneBvids),
+          _boardBody(context, t, playingBvid, library, doneBvids),
         ],
       ],
     );
@@ -160,12 +185,7 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
   /// The top three on their podium: three 16:9 cover cards, the medal
   /// number standing on the cover's corner. Wide windows lay them side by
   /// side; a narrow one stacks them full width.
-  Widget _podium(
-    BuildContext context,
-    Translations t,
-    BiliMusicPlayback playback,
-    Iterable<BiliDownloadTask> downloads,
-  ) {
+  Widget _podium(BuildContext context, Translations t, String? playingBvid, Iterable<BiliDownloadTask> downloads) {
     final podium = _list.take(3).toList();
     if (podium.isEmpty) return const SizedBox.shrink();
     final colors = DsTheme.colorsOf(context);
@@ -176,7 +196,7 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
         ref,
         t,
         video,
-        playing: playback.song?.bvid == (video.bvid ?? video.id),
+        playing: playingBvid == (video.bvid ?? video.id),
         offline: biliVideoOffline(downloads, video),
         // The whole board rides along: playing the 1st place with only the
         // podium behind it while the 4th plays with twenty would make one
@@ -212,7 +232,7 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
   Widget _boardBody(
     BuildContext context,
     Translations t,
-    BiliMusicPlayback playback,
+    String? playingBvid,
     BiliMusicLibrary library,
     Set<String> doneBvids,
   ) {
@@ -242,7 +262,7 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
                   t,
                   rest[i],
                   index: i + 4,
-                  playback: playback,
+                  playingBvid: playingBvid,
                   library: library,
                   doneBvids: doneBvids,
                   contextList: _list,

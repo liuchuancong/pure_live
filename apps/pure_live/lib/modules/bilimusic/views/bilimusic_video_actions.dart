@@ -201,7 +201,10 @@ Widget biliVideoRow(
   Translations t,
   VodVideo video, {
   required int index,
-  required BiliMusicPlayback playback,
+  // The one field the row reads from the playback: callers watch it through
+  // a select, so a transport tick rebuilding the state does not rebuild the
+  // wall (the playlist page's same select rule).
+  required String? playingBvid,
   required BiliMusicLibrary library,
   required Set<String> doneBvids,
   required List<VodVideo> contextList,
@@ -214,7 +217,7 @@ Widget biliVideoRow(
   final isOffline = doneBvids.contains(song.bvid);
   return BiliSongRow(
     song: song,
-    playing: playback.song?.bvid == song.bvid,
+    playing: playingBvid == song.bvid,
     offline: isOffline,
     leadingIndex: index,
     rankAccent: rankAccent,

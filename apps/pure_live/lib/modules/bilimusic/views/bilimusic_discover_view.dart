@@ -62,6 +62,11 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
   /// answer land last and desync the page chip from the wall.
   int _picksGen = 0;
 
+  /// The landing's own scroll: a page load replaces the picks wall under
+  /// the viewer, and the jump after it needs a handle (the songlists
+  /// index's forced refresh runs the same landed gate).
+  final ScrollController _landingScroll = ScrollController();
+
   @override
   void initState() {
     super.initState();
@@ -94,6 +99,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
   @override
   void dispose() {
     _query.dispose();
+    _landingScroll.dispose();
     super.dispose();
   }
 
@@ -113,6 +119,14 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
         _picks = result.videos;
         _picksLoading = false;
       });
+      // A page load replaces the wall under the viewer: the scroll goes
+      // with the new reading, or the offset parked deep in the old page
+      // lands inside rows it never chose (the songlists index's forced
+      // refresh runs the same wait-and-jump; a refused ask keeps the old
+      // wall and moves nothing).
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || !_landingScroll.hasClients) return;
+      _landingScroll.jumpTo(0);
     } on Object catch (error) {
       if (!mounted || gen != _picksGen) return;
       setState(() {
@@ -254,7 +268,11 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
   Widget build(BuildContext context) {
     final t = context.t;
     final inset = PageLayoutScope.insetOf(context);
-    final playback = ref.watch(biliMusicPlaybackProvider);
+    // The landing reads one thing from the playback — the song on air's
+    // bvid: a transport tick rewrites nothing this page needs, and a full
+    // watch would rebuild the whole view per tick while a song plays (the
+    // playlist page's same select rule).
+    final playingBvid = ref.watch(biliMusicPlaybackProvider.select((state) => state.song?.bvid));
     final library = ref.watch(biliMusicLibraryProvider);
     final downloads = ref.watch(biliMusicDownloadsProvider);
     // A TV build reads the fields as text until OK: a live search field
@@ -312,7 +330,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
           ),
         Expanded(
           child: searching
-              ? _buildSearchBody(context, t, inset, playback, library, downloads)
+              ? _buildSearchBody(context, t, inset, playingBvid, library, downloads)
               : _buildDiscoverBody(context, t, inset),
         ),
       ],
@@ -336,6 +354,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
       // read the other's saved offset across a search step (music_discover
       // view's 'music-discovery' stands for the same reason).
       key: const PageStorageKey('bili-discover'),
+      controller: _landingScroll,
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         // The front door: the accent wash, the page's name, and the search
@@ -437,6 +456,22 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
               ),
             ],
           )
+        else if (_picks.isEmpty)
+          // A settled ask that answered with nothing: the wall otherwise
+          // reads as a blank gap under its own heading (the charts and
+          // radio empties stand for the same reason).
+          DsEmptyState(
+            icon: const DsIcon(DsIcons.music),
+            title: Text(t.bilimusic.biliRemoteEmpty),
+            actions: [
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                onPressed: _picksLoading ? null : () => unawaited(_loadPicks(page: _feedPage)),
+                child: Text(t.common.retry),
+              ),
+            ],
+          )
         else
           LayoutBuilder(
             builder: (context, constraints) {
@@ -447,7 +482,10 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
                   : 2;
               const spacing = DsSpace.s12;
               final tileWidth = (constraints.maxWidth - spacing * (cols - 1)) / cols;
-              final playback = ref.watch(biliMusicPlaybackProvider);
+              // The picks wall reads one thing from the playback — the
+              // song on air's bvid: a select keeps a transport tick from
+              // rebuilding the wall (the playlist page's same rule).
+              final playingBvid = ref.watch(biliMusicPlaybackProvider.select((state) => state.song?.bvid));
               final downloads = ref.watch(biliMusicDownloadsProvider);
               return Wrap(
                 spacing: spacing,
@@ -461,7 +499,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
                         ref,
                         t,
                         video,
-                        playing: playback.song?.bvid == (video.bvid ?? video.id),
+                        playing: playingBvid == (video.bvid ?? video.id),
                         offline: biliVideoOffline(downloads, video),
                         contextList: _picks,
                       ),
@@ -478,7 +516,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     BuildContext context,
     Translations t,
     double inset,
-    BiliMusicPlayback playback,
+    String? playingBvid,
     BiliMusicLibrary library,
     Iterable<BiliDownloadTask> downloads,
   ) {
@@ -644,7 +682,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
                           t,
                           _hits[hitIndex],
                           index: hitIndex + 1,
-                          playback: playback,
+                          playingBvid: playingBvid,
                           library: library,
                           doneBvids: doneBvids,
                           contextList: _hits,

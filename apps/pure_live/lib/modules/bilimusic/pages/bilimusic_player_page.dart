@@ -177,6 +177,12 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
   Future<void> _playNextRelated(VodVideo video) async {
     final songs = await biliExpandVideoToSongs(ref.read(vodClientProvider), video);
     if (!mounted || songs.isEmpty) return;
+    // playNext no-ops when the queue already holds every expanded song; the
+    // toast must not claim an insert that never happened (the playlist
+    // page's playNext gate is the same rule).
+    final playback = ref.read(biliMusicPlaybackProvider);
+    final existingKeys = {for (final entry in playback.queue) entry.key};
+    if (songs.every((song) => !existingKeys.add(song.key))) return;
     await ref.read(biliMusicPlaybackProvider.notifier).playNext(songs);
     if (mounted) showDsToast(context: context, title: context.t.bilimusic.queuedNext);
   }
@@ -653,17 +659,21 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
       padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, 0),
       // The bar's own width is the ruler: while it carries the six verbs on
       // one pill they ride together; below that the favorite and the queue
-      // keep their seats and the rest gather under the overflow; the
-      // narrowest bar keeps the favorite alone beside the overflow — and a
-      // window that draws caption buttons lets the menu take all the verbs,
-      // the caption's own width being part of the same line.
+      // keep their seats and the rest gather under the overflow — at every
+      // width a phone-sized stage reaches, that composition fits with room
+      // for the song's name (the buttons are fixed squares). A window that
+      // draws caption buttons goes further at the narrowest widths: the
+      // caption's own ~140px sits on this same line, so the menu takes all
+      // the verbs there.
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
           // A window that draws its caption buttons parks ~140px of fixed
           // chrome on this same line: the six-verb pill needs that much
           // more room before "all six on the line" fits, or the line
-          // overflows instead of folding into the overflow menu.
+          // overflows instead of folding into the overflow menu. The slim
+          // flag is a caption-window tier only — without the caption the
+          // mid composition still fits below 420.
           final full = width >= (drawsCaption ? 720 : 560);
           final slim = width < 420;
           return Row(
