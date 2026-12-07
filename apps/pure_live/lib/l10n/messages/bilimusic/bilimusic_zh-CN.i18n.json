@@ -155,6 +155,7 @@
   "queueSaved": "已保存 {count: int} 首到歌单「{name: String}」",
   "queueSearchHint": "筛选队列中的曲目…",
   "queueLocate": "定位当前",
+  "queueLocateHidden": "播放中的歌曲被筛选隐藏了",
   "queueClearPlayed": "清除已播",
   "queueClearAll": "清空队列",
   "queueClearConfirmTitle": "清空播放队列？",

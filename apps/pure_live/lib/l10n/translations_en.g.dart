@@ -568,6 +568,7 @@ class _Translations$bilimusic$en extends Translations$bilimusic$zh_CN {
 	@override String queueSaved({required int count, required String name}) => 'Saved ${count} tracks to "${name}"';
 	@override String get queueSearchHint => 'Filter tracks in queue…';
 	@override String get queueLocate => 'Locate current';
+	@override String get queueLocateHidden => 'The playing song is hidden by the filter';
 	@override String get queueClearPlayed => 'Clear played';
 	@override String get queueClearAll => 'Clear queue';
 	@override String get queueClearConfirmTitle => 'Clear play queue?';
@@ -6019,6 +6020,7 @@ extension on TranslationsEn {
 			'bilimusic.queueSaved' => ({required int count, required String name}) => 'Saved ${count} tracks to "${name}"',
 			'bilimusic.queueSearchHint' => 'Filter tracks in queue…',
 			'bilimusic.queueLocate' => 'Locate current',
+			'bilimusic.queueLocateHidden' => 'The playing song is hidden by the filter',
 			'bilimusic.queueClearPlayed' => 'Clear played',
 			'bilimusic.queueClearAll' => 'Clear queue',
 			'bilimusic.queueClearConfirmTitle' => 'Clear play queue?',
@@ -6430,9 +6432,9 @@ extension on TranslationsEn {
 			'hongguo.sleepMinutes' => ({required Object count}) => '${count} min left',
 			'hongguo.sleepThisEpisode' => 'After this episode',
 			'hongguo.sleepAfterEpisodes' => ({required Object count}) => 'After ${count} more',
-			'hongguo.sleepEpisodes' => ({required Object count}) => '${count} episodes left',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.sleepEpisodes' => ({required Object count}) => '${count} episodes left',
 			'hongguo.sleepStopped' => 'Sleep timer stopped playback · position saved · press play to continue',
 			'hongguo.retryNow' => 'Retry now',
 			'hongguo.retryLower' => ({required Object height}) => 'Try ${height}P',
@@ -6944,9 +6946,9 @@ extension on TranslationsEn {
 			'iptv.remindersTitle' => 'Programme reminders',
 			'iptv.remindersEmpty' => 'No programme reminders yet',
 			'iptv.remindersEmptyDescription' => 'Book a programme in the guide and this app reminds you before it starts.',
-			'iptv.recordedDuration' => ({required Object elapsed}) => 'Recorded ${elapsed}',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.recordedDuration' => ({required Object elapsed}) => 'Recorded ${elapsed}',
 			'iptv.reminderMissed' => ({required Object title}) => 'Missed “${title}” while the app was closed',
 			'iptv.reminderMissedMany' => ({required int count}) => '${count} reminders were missed while the app was closed',
 			'iptv.reminderAlreadyStarted' => 'The programme has already started',
@@ -7458,9 +7460,9 @@ extension on TranslationsEn {
 			'music.desktopLyricEnableDesc' => 'Float the current lyric over the desktop; turning it off keeps the style below.',
 			'music.desktopLyricLock' => 'Lock the lyrics',
 			'music.desktopLyricLockDesc' => 'A locked window lets clicks pass through to the app underneath.',
-			'music.desktopLyricStyleSection' => 'Style',
 			_ => null,
 		} ?? switch (path) {
+			'music.desktopLyricStyleSection' => 'Style',
 			'music.desktopLyricLayoutSection' => 'Layout',
 			'music.desktopLyricShow' => 'Show & lock',
 			'music.desktopLyricFontSize' => 'Font size',
@@ -7972,9 +7974,9 @@ extension on TranslationsEn {
 			'recorder.stateProcessing' => 'Processing',
 			'recorder.warningJoinFailed' => 'Join failed; the segments are kept in the folder',
 			'recorder.warningTranscodeFailed' => 'Transcode failed; the untranscoded MP4 is kept',
-			'recorder.warningFinalizeFailed' => 'Post-processing failed; the recording files are kept',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.warningFinalizeFailed' => 'Post-processing failed; the recording files are kept',
 			'recorder.warningStaleProcessing' => 'The last join/transcode did not finish; check the task folder',
 			'recorder.warningDiskLow' => 'Free space ran low and the recording stopped; the segments are kept',
 			'recorder.warningCanceled' => 'Post-processing was cancelled; the recording files are kept',
@@ -8486,9 +8488,9 @@ extension on TranslationsEn {
 			'search.partialFailureDescription' => ({required String platforms}) => 'The network or a proxy may have blocked these: ${platforms}',
 			'search.partialFailureRetry' => 'Retry',
 			'search.partialFailureScope' => 'Adjust scope',
-			'search.webView2MissingTitle' => 'WebView2 is missing',
 			_ => null,
 		} ?? switch (path) {
+			'search.webView2MissingTitle' => 'WebView2 is missing',
 			'search.webView2MissingBody' => 'This Windows has no WebView2; open the web search in the system browser, or install WebView2 first.',
 			'search.webView2Download' => 'Download WebView2',
 			'search.webVersion' => 'Open web version',
@@ -9000,9 +9002,9 @@ extension on TranslationsEn {
 			'settings.cacheDiskUnavailable' => 'The cache folder is unavailable; using memory and network only.',
 			'settings.cacheStatsFailed' => 'Could not read cache statistics',
 			'settings.cacheCategoryBreakdown' => 'By type',
-			'settings.cacheCategoryCover' => 'Covers',
 			_ => null,
 		} ?? switch (path) {
+			'settings.cacheCategoryCover' => 'Covers',
 			'settings.cacheCategoryAvatar' => 'Avatars',
 			'settings.cacheCategoryIcon' => 'Icons',
 			'settings.cacheCategoryEmote' => 'Emotes and badges',
@@ -9514,9 +9516,9 @@ extension on TranslationsEn {
 			'settings.downloadColumnTime' => 'Time',
 			'settings.downloadColumnActions' => 'Actions',
 			'settings.downloadSearchPlaceholder' => 'Search downloads',
-			'settings.downloadPercent' => ({required Object percent}) => 'Downloading ${percent}%',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadPercent' => ({required Object percent}) => 'Downloading ${percent}%',
 			'settings.downloadStatusPaused' => 'Paused',
 			'settings.downloadLoadedCount' => ({required Object shown, required Object total}) => 'Loaded ${shown} of ${total}',
 			'settings.downloadLoadingMore' => 'Loading more…',
@@ -10028,9 +10030,9 @@ extension on TranslationsEn {
 			'settings.searchNoResultsDesc' => 'Try another word — search covers names and groups.',
 			'shield.title' => 'Danmaku shield',
 			'shield.description' => 'Keep live-room danmaku out by keyword, user or near-duplicate text; the rules live on this device.',
-			'shield.masterTitle' => 'Master switch',
 			_ => null,
 		} ?? switch (path) {
+			'shield.masterTitle' => 'Master switch',
 			'shield.enabled' => 'Enable the shield',
 			'shield.enabledDescription' => 'Off pauses every rule.',
 			'shield.similarityTitle' => 'Similar danmaku filter',

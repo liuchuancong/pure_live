@@ -1502,6 +1502,9 @@ class Translations$bilimusic$zh_CN {
 	/// zh-CN: '定位当前'
 	String get queueLocate => '定位当前';
 
+	/// zh-CN: '播放中的歌曲被筛选隐藏了'
+	String get queueLocateHidden => '播放中的歌曲被筛选隐藏了';
+
 	/// zh-CN: '清除已播'
 	String get queueClearPlayed => '清除已播';
 
@@ -16174,6 +16177,7 @@ extension on Translations {
 			'bilimusic.queueSaved' => ({required int count, required String name}) => '已保存 ${count} 首到歌单「${name}」',
 			'bilimusic.queueSearchHint' => '筛选队列中的曲目…',
 			'bilimusic.queueLocate' => '定位当前',
+			'bilimusic.queueLocateHidden' => '播放中的歌曲被筛选隐藏了',
 			'bilimusic.queueClearPlayed' => '清除已播',
 			'bilimusic.queueClearAll' => '清空队列',
 			'bilimusic.queueClearConfirmTitle' => '清空播放队列？',
@@ -16585,9 +16589,9 @@ extension on Translations {
 			'hongguo.sleepMinutes' => ({required Object count}) => '${count} 分钟后',
 			'hongguo.sleepThisEpisode' => '本集播完',
 			'hongguo.sleepAfterEpisodes' => ({required Object count}) => '再播完 ${count} 集',
-			'hongguo.sleepEpisodes' => ({required Object count}) => '再播完 ${count} 集',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.sleepEpisodes' => ({required Object count}) => '再播完 ${count} 集',
 			'hongguo.sleepStopped' => '定时停止已生效 · 观看位置已保存 · 按播放可继续',
 			'hongguo.retryNow' => '立即重试',
 			'hongguo.retryLower' => ({required Object height}) => '尝试 ${height}P',
@@ -17099,9 +17103,9 @@ extension on Translations {
 			'iptv.remindersTitle' => '节目提醒',
 			'iptv.remindersEmpty' => '还没有节目提醒',
 			'iptv.remindersEmptyDescription' => '在节目单里预订想看的节目，开播前会提醒你。',
-			'iptv.recordedDuration' => ({required Object elapsed}) => '已录 ${elapsed}',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.recordedDuration' => ({required Object elapsed}) => '已录 ${elapsed}',
 			'iptv.reminderMissed' => ({required Object title}) => '已错过「${title}」的预约（应用关闭期间）',
 			'iptv.reminderMissedMany' => ({required int count}) => '${count} 个预约在应用关闭期间已错过',
 			'iptv.reminderAlreadyStarted' => '节目已开播，不能预约',
@@ -17613,9 +17617,9 @@ extension on Translations {
 			'music.desktopLyricEnableDesc' => '在桌面上悬浮显示当前歌词；关闭后保留下面的样式。',
 			'music.desktopLyricLock' => '锁定歌词',
 			'music.desktopLyricLockDesc' => '锁定后鼠标点击穿过歌词窗口，不会挡住下面的程序。',
-			'music.desktopLyricStyleSection' => '样式',
 			_ => null,
 		} ?? switch (path) {
+			'music.desktopLyricStyleSection' => '样式',
 			'music.desktopLyricLayoutSection' => '布局',
 			'music.desktopLyricShow' => '显示与锁定',
 			'music.desktopLyricFontSize' => '字号',
@@ -18127,9 +18131,9 @@ extension on Translations {
 			'recorder.stateSaved' => '已保存',
 			'recorder.stateProcessing' => '处理中',
 			'recorder.warningJoinFailed' => '合并失败，已保留分段；可打开文件夹检查',
-			'recorder.warningTranscodeFailed' => '转码失败，已保留未转码的 MP4',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.warningTranscodeFailed' => '转码失败，已保留未转码的 MP4',
 			'recorder.warningFinalizeFailed' => '收尾处理失败，录制文件已保留',
 			'recorder.warningStaleProcessing' => '上次合并/转码未完成，请检查任务目录',
 			'recorder.warningDiskLow' => '磁盘余量不足，已停止录制；分段已保留',
@@ -18641,9 +18645,9 @@ extension on Translations {
 			'search.partialFailureDescription' => ({required String platforms}) => '这些平台可能被网络或代理拦住了：${platforms}',
 			'search.partialFailureRetry' => '重试',
 			'search.partialFailureScope' => '调整范围',
-			'search.webView2MissingTitle' => '缺少内嵌网页组件',
 			_ => null,
 		} ?? switch (path) {
+			'search.webView2MissingTitle' => '缺少内嵌网页组件',
 			'search.webView2MissingBody' => '当前 Windows 没有 WebView2，网页搜索可以改用系统浏览器，或先安装 WebView2。',
 			'search.webView2Download' => '下载 WebView2',
 			'search.webVersion' => '打开网页版',
@@ -19155,9 +19159,9 @@ extension on Translations {
 			'settings.cacheDiskUnavailable' => '缓存目录不可用，当前仅使用内存与网络。',
 			'settings.cacheStatsFailed' => '读取缓存统计失败',
 			'settings.cacheCategoryBreakdown' => '按类型查看',
-			'settings.cacheCategoryCover' => '封面',
 			_ => null,
 		} ?? switch (path) {
+			'settings.cacheCategoryCover' => '封面',
 			'settings.cacheCategoryAvatar' => '头像',
 			'settings.cacheCategoryIcon' => '图标',
 			'settings.cacheCategoryEmote' => '表情与徽章',
@@ -19669,9 +19673,9 @@ extension on Translations {
 			'settings.downloadColumnTime' => '时间',
 			'settings.downloadColumnActions' => '操作',
 			'settings.downloadSearchPlaceholder' => '搜索下载记录',
-			'settings.downloadPercent' => ({required Object percent}) => '下载中 ${percent}%',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadPercent' => ({required Object percent}) => '下载中 ${percent}%',
 			'settings.downloadStatusPaused' => '已暂停',
 			'settings.downloadLoadedCount' => ({required Object shown, required Object total}) => '已加载 ${shown} / ${total}',
 			'settings.downloadLoadingMore' => '正在加载更多…',
@@ -20183,9 +20187,9 @@ extension on Translations {
 			'settings.searchNoResultsDesc' => '换个词试试，搜索覆盖名称和分组。',
 			'shield.title' => '弹幕屏蔽',
 			'shield.description' => '按关键词、用户与相似度过滤直播间弹幕，规则保存在本机。',
-			'shield.masterTitle' => '总开关',
 			_ => null,
 		} ?? switch (path) {
+			'shield.masterTitle' => '总开关',
 			'shield.enabled' => '启用屏蔽',
 			'shield.enabledDescription' => '关闭后所有规则暂停。',
 			'shield.similarityTitle' => '相似弹幕过滤',

@@ -155,6 +155,7 @@
   "queueSaved": "Saved {count: int} tracks to \"{name: String}\"",
   "queueSearchHint": "Filter tracks in queue…",
   "queueLocate": "Locate current",
+  "queueLocateHidden": "The playing song is hidden by the filter",
   "queueClearPlayed": "Clear played",
   "queueClearAll": "Clear queue",
   "queueClearConfirmTitle": "Clear play queue?",

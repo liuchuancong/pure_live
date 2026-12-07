@@ -51,11 +51,9 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
   /// The song the auto-reveal last answered for: the panel scrolls to the
   /// track on air when it opens and when the air changes — once per song,
   /// so a viewer browsing the queue is never yanked back. A filter pauses
-  /// it and takes the locate button down with it: the jump measures by the
-  /// full order's row place, which no longer matches the filtered list's
-  /// rendering — clearing the filter is the way back (the music queue
-  /// panel's own rule explains its press instead; that needs a sentence
-  /// this module has not grown yet).
+  /// it: the jump measures by the full order's row place, which no longer
+  /// matches the filtered list's rendering — the locate press says so
+  /// instead (the music queue panel's own rule).
   String _locatedFor = '';
 
   @override
@@ -67,6 +65,13 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
 
   void _revealPlaying(int positionInList) {
     if (!_scroll.hasClients || positionInList < 0) return;
+    // A filter hides the on-air row from the rendered list: the jump would
+    // measure a place the viewer cannot see, so the press says so instead
+    // of doing nothing (the music queue's locate keeps the same word).
+    if (_query.trim().isNotEmpty) {
+      showDsToast(context: context, title: context.t.bilimusic.queueLocateHidden, status: DsStatus.warning);
+      return;
+    }
     // The rows are the song row's own height; measuring by the row's
     // constant keeps the landing row on the air one as rows are tuned.
     final target = (positionInList * kBiliSongRowHeight - 90.0).clamp(0.0, _scroll.position.maxScrollExtent);
@@ -292,8 +297,10 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
         ),
         const Spacer(),
         // Hover names the glyphs the way the music queue's toolbar does; the
-        // words are the screen-reader labels'.
-        if (!filtering && currentOrderPos >= 0)
+        // words are the screen-reader labels'. The locate stays during a
+        // filter: its press answers where the on-air row went (the music
+        // queue's own rule) instead of vanishing mid-word.
+        if (currentOrderPos >= 0)
           DsTooltip(
             message: t.bilimusic.queueLocate,
             excludeFromSemantics: true,

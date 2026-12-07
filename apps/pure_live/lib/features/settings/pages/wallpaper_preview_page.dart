@@ -1299,6 +1299,10 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
           // same two layers the app paints behind its shell.
           blurSigma: _backgroundBlurSigma,
           overlay: AppBackgroundScrim(opacity: _scrimOpacity),
+          // The phone's transport line has no room for the skip pair — the
+          // seek layer's drag scrubs the same moments (the media preview's
+          // host passes the same verdict; the widget's own rule).
+          showSkip10: !LiveWindow.isCompact(AdaptiveLayoutScope.of(context).area.size.width),
         );
       }
       // The same provider the strip's tile and the size chip resolve: a
@@ -1326,8 +1330,31 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
                 child: DsSpinner(style: const DsSpinnerStyle(size: 28), semanticLabel: t.settings.backgroundImage),
               );
             },
-            errorBuilder: (context, error, stackTrace) =>
-                Center(child: DsIcon(DsIcons.imageOff, size: 28, color: DsTheme.colorsOf(context).textSubtle)),
+            errorBuilder: (context, error, stackTrace) {
+              final colors = DsTheme.colorsOf(context);
+              return Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: DsSpace.s8,
+                  children: [
+                    DsIcon(DsIcons.imageOff, size: 28, color: colors.textSubtle),
+                    // The stage's other failures carry a retry (the random
+                    // source's failure view, the clip's player); a picture
+                    // that failed to decode keeps the same door — a tap
+                    // evicts the poisoned cache entry and re-resolves.
+                    DsButton(
+                      variant: DsButtonVariant.secondary,
+                      size: DsSize.sm,
+                      onPressed: () {
+                        PaintingBinding.instance.imageCache.evict(imageProviderOf(item.url));
+                        setState(() {});
+                      },
+                      child: Text(t.common.retry),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
         ),
       );
