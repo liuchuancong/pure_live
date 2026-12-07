@@ -44,6 +44,7 @@ void main() {
     addTearDown(container.dispose);
     await container.read(recordingRepositoryProvider.future);
     final tasks = container.read(recordingTasksProvider.notifier);
+    final repository = await container.read(recordingRepositoryProvider.future);
     final task = RecordingTask(
       id: 'test:structure',
       platform: 'test',
@@ -57,7 +58,9 @@ void main() {
     final projection = recorderScopedTaskStructuresProvider(RecordingPageScope.live);
     final before = container.read(projection);
 
-    await tasks.setProgress(task.id, 2048, expectedStartedAt: task.startedAt, durationMs: 1000);
+    // The progress write is the repository's verb: the controller's own
+    // store-facing verbs (add/reload/remove/setEnabled) wrap it above.
+    await repository.setProgress(task.id, 2048, expectedStartedAt: task.startedAt, durationMs: 1000);
     await tasks.reload();
 
     expect(container.read(recordingTasksProvider).tasks.single.bytes, 2048);

@@ -28,21 +28,25 @@ void main() {
 
   DateTime daysAgo(int days) => DateTime.now().toUtc().subtract(Duration(days: days));
 
+  /// The watched rooms alone, newest watch first — the room half of
+  /// [HistoryRepository.entries].
+  List<LiveRoom> rooms() => [for (final (room, _) in repository.entries()) room];
+
   test('record lists newest first, watching again moves to the top', () async {
     await repository.record(roomOf('douyu', '1'), daysAgo(3));
     await repository.record(roomOf('huya', '2'), daysAgo(2));
     await repository.record(roomOf('douyu', '3'), daysAgo(1));
-    expect(repository.list().map((room) => room.identityKey).toList(), ['douyu:3', 'huya:2', 'douyu:1']);
+    expect(rooms().map((room) => room.identityKey).toList(), ['douyu:3', 'huya:2', 'douyu:1']);
 
     // The oldest room watched again: it moves to the top, no second row.
     await repository.record(roomOf('douyu', '1'), daysAgo(0));
-    expect(repository.list().map((room) => room.identityKey).toList(), ['douyu:1', 'douyu:3', 'huya:2']);
+    expect(rooms().map((room) => room.identityKey).toList(), ['douyu:1', 'douyu:3', 'huya:2']);
   });
 
   test('record merges the fresh read into the stored copy', () async {
     await repository.record(roomOf('douyu', '1', title: 'Old Title'), daysAgo(1));
     await repository.record(roomOf('douyu', '1', title: 'New Title'), daysAgo(0));
-    expect(repository.list().single.content.title, 'New Title');
+    expect(rooms().single.content.title, 'New Title');
   });
 
   test("entries answer their moments in the viewer's own timezone", () async {
@@ -56,17 +60,17 @@ void main() {
     expect(watchedAt.toUtc(), moment);
   });
 
-  test('updateRoom keeps the watch moment and takes the fresh fields', () async {
+  test('a one-room refresh keeps the watch moment and takes the fresh fields', () async {
     await repository.record(roomOf('douyu', '1', title: 'Old'), daysAgo(5));
     await repository.record(roomOf('douyu', '2'), daysAgo(1));
-    await repository.updateRoom(roomOf('douyu', '1', title: 'Fresh'));
+    await repository.updateAll([roomOf('douyu', '1', title: 'Fresh')]);
 
     final records = repository.entries();
     expect(records[0].$1.identityKey, 'douyu:2'); // the order never moved
     expect(records[1].$1.content.title, 'Fresh');
     // A room never watched is not added by a refresh.
-    await repository.updateRoom(roomOf('douyu', '9'));
-    expect(repository.list().length, 2);
+    await repository.updateAll([roomOf('douyu', '9')]);
+    expect(rooms().length, 2);
   });
 
   test('updateAll lands one write, keeps moments, skips strangers', () async {
@@ -83,7 +87,7 @@ void main() {
     ]);
     await pumpEventQueue();
     expect(events, 1);
-    final records = repository.list();
+    final records = rooms();
     expect(records.map((room) => room.content.title), ['Two Fresh', 'One Fresh']);
     // The order — and so the moments behind it — never moved.
     expect(records[1].identityKey, 'douyu:1');
@@ -94,11 +98,11 @@ void main() {
       await repository.record(roomOf('douyu', room), daysAgo(5 - index));
     }
     await repository.record(roomOf('huya', '6'), daysAgo(0), limit: 3);
-    expect(repository.list().map((room) => room.identityKey), ['huya:6', 'douyu:5', 'douyu:4']);
+    expect(rooms().map((room) => room.identityKey), ['huya:6', 'douyu:5', 'douyu:4']);
 
     // 不设上限: nothing leaves.
     await repository.record(roomOf('douyu', '1'), daysAgo(9), limit: 0);
-    expect(repository.list().length, 4);
+    expect(rooms().length, 4);
   });
 
   test('clear drops what was shown and spares what moved on', () async {
@@ -110,9 +114,9 @@ void main() {
     // the viewer looked at is not theirs to delete.
     await repository.record(roomOf('huya', '2'), daysAgo(0));
     await repository.clear(shown);
-    expect(repository.list().map((room) => room.identityKey), ['huya:2']);
+    expect(rooms().map((room) => room.identityKey), ['huya:2']);
     // A record never shown is a no-op.
     await repository.clear([(roomOf('douyu', '9'), daysAgo(0))]);
-    expect(repository.list().length, 1);
+    expect(rooms().length, 1);
   });
 }

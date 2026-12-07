@@ -26,15 +26,16 @@ void main() {
     test('maps keys to logical keys for accelerators', () {
       final arrow = MusicHotkeyCombo.parse('mod+alt+arrowleft')!;
       final activator = arrow.activator;
-      expect(activator.trigger, LogicalKeyboardKey.arrowLeft);
+      expect(activator, isNotNull); // a mappable key: the accelerator exists
+      expect(activator!.trigger, LogicalKeyboardKey.arrowLeft);
       expect(activator.control, isTrue);
       expect(activator.alt, isTrue);
 
       final f5 = MusicHotkeyCombo.parse('mod+alt+f5')!;
-      expect(f5.activator.trigger, LogicalKeyboardKey.f5);
+      expect(f5.activator!.trigger, LogicalKeyboardKey.f5);
 
       final digit = MusicHotkeyCombo.parse('mod+alt+0')!;
-      expect(digit.activator.trigger, LogicalKeyboardKey.digit0);
+      expect(digit.activator!.trigger, LogicalKeyboardKey.digit0);
     });
 
     test('equal combos compare equal regardless of input case', () {

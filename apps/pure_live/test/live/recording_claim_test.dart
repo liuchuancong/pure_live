@@ -52,7 +52,7 @@ void main() {
     expect(first, isNotNull);
     expect(await hasLiveFinalizeLock(folder), isTrue);
 
-    await releaseFinalizeLock(first, folder);
+    await releaseFinalizeLock(first);
     final marker = File('${folder.path}${Platform.pathSeparator}$kFinalizeLockName');
     expect(marker.existsSync(), isTrue);
     expect(await hasLiveFinalizeLock(folder), isFalse);
@@ -60,6 +60,6 @@ void main() {
 
     final again = await acquireFinalizeLock(folder);
     expect(again, isNotNull);
-    await releaseFinalizeLock(again, folder);
+    await releaseFinalizeLock(again);
   });
 }

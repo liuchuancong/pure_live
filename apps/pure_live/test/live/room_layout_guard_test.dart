@@ -6,7 +6,6 @@ import 'package:pure_live/modules/live/room/page/room_page.dart'
         RoomSurfaceKind,
         kCompactDesktopChromeHeight,
         kCompactStageMinHeight,
-        referenceRoomLandscapeBudget,
         resolveCompactLandscapeBudget,
         resolveRoomLayoutMode,
         roomSurfaceKindOf;
@@ -71,66 +70,73 @@ void main() {
     });
   });
 
-  group('the reference landscape budget', () {
+  group('the compact landscape budget', () {
     test('the information strip and messages leave the picture its floor', () {
-      final budget = referenceRoomLandscapeBudget(
+      final budget = resolveCompactLandscapeBudget(
+        width: 800,
         height: 400,
-        safeTop: 0,
-        safeBottom: 0,
-        hasComposer: true,
-        composerHeight: 76,
+        mediaAspectRatio: 16 / 9,
+        preferredInfoHeight: 48,
+        hasDesktopChrome: false,
       );
 
-      expect(budget.topContent, 56);
-      expect(budget.messagesHeight, 136);
-      expect(budget.composerMax, 76);
-      expect(budget.showInfo, isTrue);
-      expect(budget.showComposer, isTrue);
-      expect(400 - budget.topContent - budget.messagesHeight, greaterThanOrEqualTo(budget.pictureFloor));
+      expect(budget.showInfoBar, isTrue);
+      expect(budget.showChatPanel, isTrue);
+      expect(budget.stageHeight, greaterThanOrEqualTo(kCompactStageMinHeight));
+      expect(budget.stageHeight + budget.infoBarHeight + budget.chatHeight, lessThanOrEqualTo(400));
     });
 
-    test('a short window folds the identity before it crowds the picture', () {
-      final budget = referenceRoomLandscapeBudget(
-        height: 120,
-        safeTop: 0,
-        safeBottom: 0,
-        hasComposer: true,
-        composerHeight: 76,
+    test('a short window folds the identity bar before it crowds the picture', () {
+      // Tall enough for stage + chat but not the info strip: the strip goes
+      // first and the picture keeps its floor.
+      final budget = resolveCompactLandscapeBudget(
+        width: 640,
+        height: 280,
+        mediaAspectRatio: 16 / 9,
+        preferredInfoHeight: 48,
+        hasDesktopChrome: false,
       );
 
-      expect(budget.showInfo, isFalse);
-      expect(budget.topContent, 0);
-      expect(budget.showComposer, isTrue);
-      expect(budget.messagesHeight, 76);
+      expect(budget.showInfoBar, isFalse);
+      expect(budget.infoBarHeight, 0);
+      expect(budget.showChatPanel, isTrue);
+      expect(budget.stageHeight, greaterThanOrEqualTo(kCompactStageMinHeight));
     });
 
-    test('a composer too tall for the window is omitted rather than squeezed', () {
-      final budget = referenceRoomLandscapeBudget(
+    test('a window too short for stage and messages folds both rather than overflowing', () {
+      // Ultra-short with an open keyboard: stage alone, and the mobile
+      // column's chrome line is the first thing the stage pays.
+      final budget = resolveCompactLandscapeBudget(
+        width: 640,
         height: 60,
-        safeTop: 0,
-        safeBottom: 0,
-        hasComposer: true,
-        composerHeight: 268,
+        mediaAspectRatio: 16 / 9,
+        preferredInfoHeight: 268,
+        hasDesktopChrome: false,
+        keyboard: 268,
       );
 
-      expect(budget.showInfo, isFalse);
-      expect(budget.showComposer, isFalse);
-      expect(budget.composerMax, 60);
-      expect(budget.messagesHeight, 60);
+      expect(budget.showInfoBar, isFalse);
+      expect(budget.showChatPanel, isFalse);
+      expect(budget.stageHeight + budget.topChromeHeight, lessThanOrEqualTo(60));
     });
 
     test('safe areas are subtracted once before the budget is resolved', () {
-      final budget = referenceRoomLandscapeBudget(
+      final budget = resolveCompactLandscapeBudget(
+        width: 800,
         height: 400,
+        mediaAspectRatio: 16 / 9,
+        preferredInfoHeight: 48,
+        hasDesktopChrome: false,
         safeTop: 24,
-        safeBottom: 16,
-        hasComposer: false,
-        composerHeight: 0,
+        keyboard: 16,
       );
 
-      expect(budget.topContent + budget.messagesHeight + budget.pictureFloor, lessThanOrEqualTo(360));
-      expect(budget.showComposer, isFalse);
-      expect(budget.composerMax, 0);
+      // The usable column is 360: the stage and its panels fit inside it,
+      // and the picture never drops below its floor while anything shows.
+      expect(budget.stageHeight + budget.infoBarHeight + budget.chatHeight, lessThanOrEqualTo(360));
+      if (budget.showChatPanel || budget.showInfoBar) {
+        expect(budget.stageHeight, greaterThanOrEqualTo(kCompactStageMinHeight));
+      }
     });
   });
 

@@ -199,25 +199,27 @@ final class _FakePlaybackController extends MultiviewPlaybackController {
       1: _pane(1, paused: _pausedSlot == 1),
     },
     pendingRestore: false,
+    autoLowQuality: false,
+  );
+
+  MultiviewPanePlayback _pane(int slot, {required bool paused, LiveRoom? room}) => (
+    slot: slot,
+    identity: 'douyu:${slot + 1}',
+    room: room ?? _room('douyu', '${slot + 1}'),
+    stage: MultiviewPaneStage.playing,
+    handle: null,
+    error: null,
+    siteMessage: null,
+    qualities: const [],
+    quality: null,
+    switching: false,
+    lines: const [],
+    lineIndex: 0,
+    paused: paused,
+    volume: 1,
+    audible: slot == 0,
   );
 }
-
-MultiviewPanePlayback _pane(int slot, {required bool paused, LiveRoom? room}) => (
-  slot: slot,
-  identity: 'douyu:${slot + 1}',
-  room: room ?? _room('douyu', '${slot + 1}'),
-  stage: MultiviewPaneStage.playing,
-  handle: null,
-  error: null,
-  qualities: const [],
-  quality: null,
-  switching: false,
-  lines: const [],
-  lineIndex: 0,
-  paused: paused,
-  volume: 1,
-  audible: slot == 0,
-);
 
 LiveRoom _room(String platform, String id) => LiveRoom.normalized(
   platform: platform,

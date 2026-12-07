@@ -164,15 +164,17 @@ void main() {
       final result = await controller.addRoom(room('douyu', '$i'));
       expect(result.slot, i - 1);
       expect(result.upgraded, isFalse);
-      expect(result.alreadyOnWall, isFalse);
     }
     await pumpEventQueue();
     expect(container.read(multiviewProvider).layout, MultiviewLayout.quad);
 
-    // Adding a duplicate room is a no-op.
+    // Adding a duplicate room is a no-op: it answers the slot the room
+    // already holds and the wall never grows.
     final dup = await controller.addRoom(room('douyu', '2'));
-    expect(dup.alreadyOnWall, isTrue);
     expect(dup.slot, 1);
+    expect(dup.upgraded, isFalse);
+    expect(container.read(multiviewProvider).layout, MultiviewLayout.quad);
+    expect(container.read(multiviewProvider).slots.where((key) => key == 'douyu:2').length, 1);
 
     // Adding a 5th room auto-expands quad (4) -> six (6).
     final fifth = await controller.addRoom(room('huya', '5'));

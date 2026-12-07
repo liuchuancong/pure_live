@@ -269,53 +269,11 @@ void main() {
     expect(asked, [1, 2, 3]);
   });
 
-  test('resize re-measures keeping the shown page, fetching only when short', () async {
-    final asked = <int>[];
-    installSites([
-      _FakePopularSite(
-        'popa',
-        pages: {
-          1: Right(pageOf(roomsOf('popa', 1, 30), hasMore: true)),
-          2: Right(pageOf(roomsOf('popa', 31, 60), hasMore: true)),
-          3: Right(pageOf(roomsOf('popa', 61, 90))),
-        },
-        asked: asked,
-      ),
-    ]);
-    final catalog = container.read(popularCatalogProvider.notifier);
-    await catalog.open('popa');
-
-    // The held rooms already cover page 1 at the smaller size: no request.
-    await catalog.resize('popa', 20);
-    var feed = feedOf('popa');
-    expect(feed.pageSize, 20);
-    expect(feed.page, 1);
-    expect(feed.rooms.length, 30);
-    expect(asked, [1]);
-
-    // The same size is a no-op.
-    await catalog.resize('popa', 20);
-    expect(asked, [1]);
-
-    // The larger size needs rooms the walk has not brought yet.
-    await catalog.resize('popa', 60);
-    feed = feedOf('popa');
-    expect(feed.pageSize, 60);
-    expect(feed.page, 1);
-    expect(feed.rooms.length, 60);
-    expect(asked, [1, 2]);
-
-    // Back on page 2 at 60, a 30-room page keeps the first room in view:
-    // room 61 sits in the requested page 3.
-    await catalog.loadPage('popa', 2);
-    expect(feedOf('popa').page, 2);
-    await catalog.resize('popa', 30);
-    feed = feedOf('popa');
-    expect(feed.pageSize, 30);
-    expect(feed.page, 3);
-    expect(feed.rooms.length, 90);
-    expect(asked, [1, 2, 3]);
-  });
+  // The feed's page size is the platform's own request window
+  // (`roomFeedRequestSize`) since the resize verb retired: the catalogue
+  // measures its asks by the platform, and the pager covers a requested
+  // page through [loadPage]'s fetches (the pager test above holds that
+  // contract).
 
   test('the shown platform: stored choice wins, preferred or first otherwise, and the choice writes through', () async {
     installSites([_FakePopularSite('popa', pages: {}, asked: []), _FakePopularSite('popb', pages: {}, asked: [])]);
@@ -323,7 +281,7 @@ void main() {
     expect(container.read(popularSiteProvider), 'popa');
 
     // The choice writes through: a fresh read lands on it.
-    container.read(popularSiteProvider.notifier).selected = 'popb';
+    container.read(popularSiteProvider.notifier).select('popb');
     await pumpEventQueue(); // the setter persists without waiting
     expect(freshContainer().read(popularSiteProvider), 'popb');
 

@@ -36,10 +36,11 @@ final class _TestMultiviewPlayback extends MultiviewPlaybackController {
         stage: MultiviewPaneStage.opening,
         handle: null,
         error: null,
-        qualities: const [],
+        siteMessage: null,
+        qualities: const <LivePlayQuality>[],
         quality: null,
         switching: false,
-        lines: const [],
+        lines: const <LivePlayLine>[],
         lineIndex: 0,
         paused: false,
         volume: 1,
@@ -47,6 +48,7 @@ final class _TestMultiviewPlayback extends MultiviewPlaybackController {
       ),
     },
     pendingRestore: false,
+    autoLowQuality: false,
   );
 
   @override
@@ -256,9 +258,7 @@ void main() {
     await closeWall(tester);
   });
 
-  testWidgets('a narrow pane puts More between sound and clear; a wide pane keeps the verbs visible', (
-    tester,
-  ) async {
+  testWidgets('a narrow pane puts More between sound and clear; a wide pane keeps the verbs visible', (tester) async {
     await seedFollow(assign: true);
     final semantics = tester.ensureSemantics();
     for (final (size, narrow) in [
@@ -419,14 +419,16 @@ void main() {
     addTearDown(seeder.dispose);
     await seeder.read(followRepositoryProvider.future);
     for (var i = 1; i <= 3; i++) {
-      await seeder.read(followsProvider.notifier).add(
-        LiveRoom.normalized(
-          platform: 'douyu',
-          roomId: '$i',
-          content: RoomContent.of(title: 'Live $i'),
-          broadcast: RoomBroadcast.of(liveStatus: LiveStatus.live),
-        ),
-      );
+      await seeder
+          .read(followsProvider.notifier)
+          .add(
+            LiveRoom.normalized(
+              platform: 'douyu',
+              roomId: '$i',
+              content: RoomContent.of(title: 'Live $i'),
+              broadcast: RoomBroadcast.of(liveStatus: LiveStatus.live),
+            ),
+          );
     }
     await seeder.read(multiviewRepositoryProvider.future);
 

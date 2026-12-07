@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:live_storage/live_storage.dart';
 import 'package:pure_live/features/settings/playback/module_playback_settings.dart';
 import 'package:pure_live/features/settings/playback/playback_settings_providers.dart';
+import 'package:pure_live/l10n/translations.dart' show Translations;
 
 /// The playback preferences' arithmetic and its store: a saved tier by any
 /// of its older names, the tier's place mapped onto whatever qualities a
@@ -55,11 +56,12 @@ void main() {
 
   group('the sleep length', () {
     test('minutes under the hour, whole hours over it, halves as a decimal', () {
-      expect(asmrSleepDurationLabel(45), '45 min');
-      expect(asmrSleepDurationLabel(60), '1 h');
-      expect(asmrSleepDurationLabel(90), '1.5 h');
-      expect(asmrSleepDurationLabel(1440), '24 h');
-      expect(asmrSleepDurationLabel(50), '50 min'); // not on the half hour: minutes
+      final t = Translations();
+      expect(asmrSleepDurationLabel(t, 45), '45 分钟');
+      expect(asmrSleepDurationLabel(t, 60), '1 小时');
+      expect(asmrSleepDurationLabel(t, 90), '1.5 小时');
+      expect(asmrSleepDurationLabel(t, 1440), '24 小时');
+      expect(asmrSleepDurationLabel(t, 50), '50 分钟'); // not on the half hour: minutes
     });
   });
 
