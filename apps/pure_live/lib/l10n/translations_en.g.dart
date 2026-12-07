@@ -1094,6 +1094,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get categoryFilterMissing => 'The category filters are missing';
 	@override String get categoryNextBad => 'The category next-page info is malformed';
 	@override String get searchUnavailable => 'Search is unavailable right now';
+	@override String get searchQueryTooLong => 'The search word is too long — shorten it and try again';
 	@override String get searchItemsMalformed => 'The search results are malformed';
 	@override String get searchServiceUnavailable => 'Series search is unavailable right now';
 	@override String get episodeIdBad => 'The episode id is malformed';
@@ -6509,6 +6510,7 @@ extension on TranslationsEn {
 			'hongguo.categoryFilterMissing' => 'The category filters are missing',
 			'hongguo.categoryNextBad' => 'The category next-page info is malformed',
 			'hongguo.searchUnavailable' => 'Search is unavailable right now',
+			'hongguo.searchQueryTooLong' => 'The search word is too long — shorten it and try again',
 			'hongguo.searchItemsMalformed' => 'The search results are malformed',
 			'hongguo.searchServiceUnavailable' => 'Series search is unavailable right now',
 			'hongguo.episodeIdBad' => 'The episode id is malformed',
@@ -6942,9 +6944,9 @@ extension on TranslationsEn {
 			'iptv.remindersEmpty' => 'No programme reminders yet',
 			'iptv.remindersEmptyDescription' => 'Book a programme in the guide and this app reminds you before it starts.',
 			'iptv.recordedDuration' => ({required Object elapsed}) => 'Recorded ${elapsed}',
-			'iptv.reminderMissed' => ({required Object title}) => 'Missed “${title}” while the app was closed',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.reminderMissed' => ({required Object title}) => 'Missed “${title}” while the app was closed',
 			'iptv.reminderMissedMany' => ({required int count}) => '${count} reminders were missed while the app was closed',
 			'iptv.reminderAlreadyStarted' => 'The programme has already started',
 			'iptv.reminderCapReached' => 'The reminder list is full — clear the passed ones first',
@@ -7456,9 +7458,9 @@ extension on TranslationsEn {
 			'music.desktopLyricLock' => 'Lock the lyrics',
 			'music.desktopLyricLockDesc' => 'A locked window lets clicks pass through to the app underneath.',
 			'music.desktopLyricStyleSection' => 'Style',
-			'music.desktopLyricLayoutSection' => 'Layout',
 			_ => null,
 		} ?? switch (path) {
+			'music.desktopLyricLayoutSection' => 'Layout',
 			'music.desktopLyricShow' => 'Show & lock',
 			'music.desktopLyricFontSize' => 'Font size',
 			'music.desktopLyricFontSizeDesc' => 'The overlay’s text size.',
@@ -7970,9 +7972,9 @@ extension on TranslationsEn {
 			'recorder.warningJoinFailed' => 'Join failed; the segments are kept in the folder',
 			'recorder.warningTranscodeFailed' => 'Transcode failed; the untranscoded MP4 is kept',
 			'recorder.warningFinalizeFailed' => 'Post-processing failed; the recording files are kept',
-			'recorder.warningStaleProcessing' => 'The last join/transcode did not finish; check the task folder',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.warningStaleProcessing' => 'The last join/transcode did not finish; check the task folder',
 			'recorder.warningDiskLow' => 'Free space ran low and the recording stopped; the segments are kept',
 			'recorder.warningCanceled' => 'Post-processing was cancelled; the recording files are kept',
 			'recorder.cancelProcessing' => 'Cancel processing',
@@ -8484,9 +8486,9 @@ extension on TranslationsEn {
 			'search.partialFailureRetry' => 'Retry',
 			'search.partialFailureScope' => 'Adjust scope',
 			'search.webView2MissingTitle' => 'WebView2 is missing',
-			'search.webView2MissingBody' => 'This Windows has no WebView2; open the web search in the system browser, or install WebView2 first.',
 			_ => null,
 		} ?? switch (path) {
+			'search.webView2MissingBody' => 'This Windows has no WebView2; open the web search in the system browser, or install WebView2 first.',
 			'search.webView2Download' => 'Download WebView2',
 			'search.webVersion' => 'Open web version',
 			'search.webVersionTitle' => 'No in-app list here',
@@ -8998,9 +9000,9 @@ extension on TranslationsEn {
 			'settings.cacheStatsFailed' => 'Could not read cache statistics',
 			'settings.cacheCategoryBreakdown' => 'By type',
 			'settings.cacheCategoryCover' => 'Covers',
-			'settings.cacheCategoryAvatar' => 'Avatars',
 			_ => null,
 		} ?? switch (path) {
+			'settings.cacheCategoryAvatar' => 'Avatars',
 			'settings.cacheCategoryIcon' => 'Icons',
 			'settings.cacheCategoryEmote' => 'Emotes and badges',
 			'settings.cacheCategoryAlbum' => 'Album art',
@@ -9512,9 +9514,9 @@ extension on TranslationsEn {
 			'settings.downloadColumnActions' => 'Actions',
 			'settings.downloadSearchPlaceholder' => 'Search downloads',
 			'settings.downloadPercent' => ({required Object percent}) => 'Downloading ${percent}%',
-			'settings.downloadStatusPaused' => 'Paused',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadStatusPaused' => 'Paused',
 			'settings.downloadLoadedCount' => ({required Object shown, required Object total}) => 'Loaded ${shown} of ${total}',
 			'settings.downloadLoadingMore' => 'Loading more…',
 			'settings.downloadSettings' => 'Download settings',
@@ -10026,9 +10028,9 @@ extension on TranslationsEn {
 			'shield.description' => 'Keep live-room danmaku out by keyword, user or near-duplicate text; the rules live on this device.',
 			'shield.masterTitle' => 'Master switch',
 			'shield.enabled' => 'Enable the shield',
-			'shield.enabledDescription' => 'Off pauses every rule.',
 			_ => null,
 		} ?? switch (path) {
+			'shield.enabledDescription' => 'Off pauses every rule.',
 			'shield.similarityTitle' => 'Similar danmaku filter',
 			'shield.similarityEnabled' => 'Similar danmaku filter',
 			'shield.similarityEnabledDescription' => 'Hides near-duplicates posted moments apart.',

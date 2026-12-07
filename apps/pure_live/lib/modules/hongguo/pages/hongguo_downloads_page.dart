@@ -450,8 +450,6 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
     final tasks = ref.watch(hongguoDownloadsProvider);
     final controller = ref.read(hongguoDownloadsProvider.notifier);
     final directory = ref.watch(appPathsProvider).shortDramas.path;
-    // One stat per row per read, not one per cell: the same episode answers
-    // through the filter, the tab counts, its badge, its verb and its menu,
     // One stat per row per change of the done shelf, not per row per tick:
     // a running download republishes every 250ms, and the pane's stranded
     // read above gates on the same fingerprint for the same reason. A done

@@ -1834,6 +1834,10 @@ final class _ReservationsView extends ConsumerStatefulWidget {
 final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
   bool _online = true;
 
+  /// The shelf wall's own scroll position: the head verb's reload replaces
+  /// the rows in front of the viewer, and the scroll goes with it.
+  final ScrollController _wall = ScrollController();
+
   @override
   void initState() {
     super.initState();
@@ -1844,6 +1848,12 @@ final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
     });
   }
 
+  @override
+  void dispose() {
+    _wall.dispose();
+    super.dispose();
+  }
+
   /// Reads the account's reservations when no read has answered and none is
   /// running; the provider keeps what a rebuilt page would re-ask, and a
   /// read that answered empty does not ask again (the shelves' read flag).
@@ -1852,6 +1862,21 @@ final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
     final state = ref.read(hongguoReservationsProvider);
     if (state.loading || state.read) return;
     unawaited(ref.read(hongguoReservationsProvider.notifier).refresh());
+  }
+
+  /// The head verb's reload: a re-read shelf is a new listing — premieres
+  /// roll between the two halves and watched titles drop out — so the
+  /// scroll goes with it, and a viewer parked deep must not find different
+  /// titles under them. A refused ask keeps the old rows and moves nothing
+  /// (the rank board's own wait-and-jump; the grid's pull keeps the plain
+  /// precedent that only acts from the top).
+  Future<void> _readAgain() async {
+    await ref.read(hongguoReservationsProvider.notifier).refresh();
+    if (!mounted) return;
+    if (ref.read(hongguoReservationsProvider).error != null) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !_wall.hasClients) return;
+    _wall.jumpTo(0);
   }
 
   @override
@@ -1897,9 +1922,7 @@ final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
                   size: DsSize.sm,
                   variant: DsButtonVariant.secondary,
                   leading: const DsIcon(DsIcons.refreshCw, size: 14),
-                  onPressed: state.loading
-                      ? null
-                      : () => unawaited(ref.read(hongguoReservationsProvider.notifier).refresh()),
+                  onPressed: state.loading ? null : () => unawaited(_readAgain()),
                   child: Text(t.hongguo.refresh),
                 );
                 // A narrow page keeps the bar alone; the reload rides the
@@ -1950,6 +1973,7 @@ final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
                       // The grid's own key, per tab: the online and waiting
                       // shelves keep their pages apart.
                       key: PageStorageKey(_online ? 'hongguo-reservations-online' : 'hongguo-reservations-upcoming'),
+                      scrollController: _wall,
                       items: rows,
                       layout: ref.watch(browseLayoutProvider),
                       cardExtent: hongguoPosterExtentForWidth(

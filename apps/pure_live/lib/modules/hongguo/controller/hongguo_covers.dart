@@ -8,6 +8,7 @@ import 'package:heic_native/heic_native.dart';
 import 'package:live_cache/live_cache.dart';
 import 'package:path/path.dart' as p;
 
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/shared/shared.dart' show cachedImage, liveCacheManager;
 
 /// The platform serves its posters as HEIC (HEVC stills), which the engine's
@@ -25,6 +26,12 @@ final class HongguoCoverCache {
   static final HongguoCoverCache instance = HongguoCoverCache._();
 
   static final RegExp _heic = RegExp(r'\.heic(\?|$)', caseSensitive: false);
+
+  /// The native convert's own bound: a hung libheif run must not hold the
+  /// in-flight slot forever — a future that never settles keeps every later
+  /// rebuild deduping onto it, and that poster stays blank all session with
+  /// no retry (the recorder's own cover run carries the same 30s cap).
+  static const Duration _kConvertTimeout = Duration(seconds: 30);
 
   /// The signed source is only a stepping stone; the converted PNG is what
   /// later draws read.
@@ -64,9 +71,16 @@ final class HongguoCoverCache {
         // A graceful null (source gone, conversion refused) is a failure the
         // same way a throw is: without the memo every rebuild re-downloads
         // the same dead still.
-        if (file == null) _memoFailed(url);
+        if (file == null) {
+          appLog.forCategory('hongguo.cover').warning('cover conversion refused', fields: {'url': url});
+          _memoFailed(url);
+        }
         return file;
-      } on Object {
+      } on Object catch (error) {
+        // The memo already keeps a retry storm quiet; the log is the only
+        // face a broken HEIC pipeline on some device gets (the recorder's
+        // own cover capture speaks the same way).
+        appLog.forCategory('hongguo.cover').warning('cover conversion failed', fields: {'url': url, 'error': '$error'});
         _memoFailed(url);
         return null;
       } finally {
@@ -96,7 +110,7 @@ final class HongguoCoverCache {
       await scratch.delete();
     }
     try {
-      final converted = await HeicNative.convert(source.path, scratch.path);
+      final converted = await HeicNative.convert(source.path, scratch.path).timeout(_kConvertTimeout);
       if (!converted || !scratch.existsSync()) {
         return null;
       }

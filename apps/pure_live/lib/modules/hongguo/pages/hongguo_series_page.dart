@@ -53,6 +53,11 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
   bool _loading = true;
   String? _error;
 
+  /// One detail read at a time: a double-tapped retry would run two reads
+  /// whose state writes interleave (the player page's own `_loadInFlight`
+  /// keeps the same guard).
+  bool _loadInFlight = false;
+
   @override
   void initState() {
     super.initState();
@@ -62,6 +67,8 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
   }
 
   Future<void> _load() async {
+    if (_loadInFlight) return;
+    _loadInFlight = true;
     setState(() {
       _loading = true;
       _error = null;
@@ -82,6 +89,8 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
         _loading = false;
         _error = hongguoFailureText(error);
       });
+    } finally {
+      _loadInFlight = false;
     }
   }
 

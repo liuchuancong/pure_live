@@ -3008,6 +3008,9 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '搜索接口暂不可用'
 	String get searchUnavailable => '搜索接口暂不可用';
 
+	/// zh-CN: '搜索词过长，请缩短后再试'
+	String get searchQueryTooLong => '搜索词过长，请缩短后再试';
+
 	/// zh-CN: '搜索格式异常'
 	String get searchItemsMalformed => '搜索格式异常';
 
@@ -16660,6 +16663,7 @@ extension on Translations {
 			'hongguo.categoryFilterMissing' => '分类筛选条件缺失',
 			'hongguo.categoryNextBad' => '分类续页信息异常',
 			'hongguo.searchUnavailable' => '搜索接口暂不可用',
+			'hongguo.searchQueryTooLong' => '搜索词过长，请缩短后再试',
 			'hongguo.searchItemsMalformed' => '搜索格式异常',
 			'hongguo.searchServiceUnavailable' => '剧集搜索暂不可用',
 			'hongguo.episodeIdBad' => '分集编号异常',
@@ -17093,9 +17097,9 @@ extension on Translations {
 			'iptv.remindersEmpty' => '还没有节目提醒',
 			'iptv.remindersEmptyDescription' => '在节目单里预订想看的节目，开播前会提醒你。',
 			'iptv.recordedDuration' => ({required Object elapsed}) => '已录 ${elapsed}',
-			'iptv.reminderMissed' => ({required Object title}) => '已错过「${title}」的预约（应用关闭期间）',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.reminderMissed' => ({required Object title}) => '已错过「${title}」的预约（应用关闭期间）',
 			'iptv.reminderMissedMany' => ({required int count}) => '${count} 个预约在应用关闭期间已错过',
 			'iptv.reminderAlreadyStarted' => '节目已开播，不能预约',
 			'iptv.reminderCapReached' => '预约已满，请先清理已播过的预约',
@@ -17607,9 +17611,9 @@ extension on Translations {
 			'music.desktopLyricLock' => '锁定歌词',
 			'music.desktopLyricLockDesc' => '锁定后鼠标点击穿过歌词窗口，不会挡住下面的程序。',
 			'music.desktopLyricStyleSection' => '样式',
-			'music.desktopLyricLayoutSection' => '布局',
 			_ => null,
 		} ?? switch (path) {
+			'music.desktopLyricLayoutSection' => '布局',
 			'music.desktopLyricShow' => '显示与锁定',
 			'music.desktopLyricFontSize' => '字号',
 			'music.desktopLyricFontSizeDesc' => '桌面歌词的字体大小。',
@@ -18121,9 +18125,9 @@ extension on Translations {
 			'recorder.stateProcessing' => '处理中',
 			'recorder.warningJoinFailed' => '合并失败，已保留分段；可打开文件夹检查',
 			'recorder.warningTranscodeFailed' => '转码失败，已保留未转码的 MP4',
-			'recorder.warningFinalizeFailed' => '收尾处理失败，录制文件已保留',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.warningFinalizeFailed' => '收尾处理失败，录制文件已保留',
 			'recorder.warningStaleProcessing' => '上次合并/转码未完成，请检查任务目录',
 			'recorder.warningDiskLow' => '磁盘余量不足，已停止录制；分段已保留',
 			'recorder.warningCanceled' => '已取消处理，录制文件已保留',
@@ -18635,9 +18639,9 @@ extension on Translations {
 			'search.partialFailureRetry' => '重试',
 			'search.partialFailureScope' => '调整范围',
 			'search.webView2MissingTitle' => '缺少内嵌网页组件',
-			'search.webView2MissingBody' => '当前 Windows 没有 WebView2，网页搜索可以改用系统浏览器，或先安装 WebView2。',
 			_ => null,
 		} ?? switch (path) {
+			'search.webView2MissingBody' => '当前 Windows 没有 WebView2，网页搜索可以改用系统浏览器，或先安装 WebView2。',
 			'search.webView2Download' => '下载 WebView2',
 			'search.webVersion' => '打开网页版',
 			'search.webVersionTitle' => '这里没有内置列表',
@@ -19149,9 +19153,9 @@ extension on Translations {
 			'settings.cacheStatsFailed' => '读取缓存统计失败',
 			'settings.cacheCategoryBreakdown' => '按类型查看',
 			'settings.cacheCategoryCover' => '封面',
-			'settings.cacheCategoryAvatar' => '头像',
 			_ => null,
 		} ?? switch (path) {
+			'settings.cacheCategoryAvatar' => '头像',
 			'settings.cacheCategoryIcon' => '图标',
 			'settings.cacheCategoryEmote' => '表情与徽章',
 			'settings.cacheCategoryAlbum' => '专辑封面',
@@ -19663,9 +19667,9 @@ extension on Translations {
 			'settings.downloadColumnActions' => '操作',
 			'settings.downloadSearchPlaceholder' => '搜索下载记录',
 			'settings.downloadPercent' => ({required Object percent}) => '下载中 ${percent}%',
-			'settings.downloadStatusPaused' => '已暂停',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadStatusPaused' => '已暂停',
 			'settings.downloadLoadedCount' => ({required Object shown, required Object total}) => '已加载 ${shown} / ${total}',
 			'settings.downloadLoadingMore' => '正在加载更多…',
 			'settings.downloadSettings' => '下载设置',
@@ -20177,9 +20181,9 @@ extension on Translations {
 			'shield.description' => '按关键词、用户与相似度过滤直播间弹幕，规则保存在本机。',
 			'shield.masterTitle' => '总开关',
 			'shield.enabled' => '启用屏蔽',
-			'shield.enabledDescription' => '关闭后所有规则暂停。',
 			_ => null,
 		} ?? switch (path) {
+			'shield.enabledDescription' => '关闭后所有规则暂停。',
 			'shield.similarityTitle' => '相似弹幕过滤',
 			'shield.similarityEnabled' => '相似弹幕过滤',
 			'shield.similarityEnabledDescription' => '过滤短时间内高度相似的弹幕。',

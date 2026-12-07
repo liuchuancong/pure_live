@@ -295,10 +295,11 @@ final class BiliSongRow extends StatelessWidget {
                           ),
                         ),
                       if (trailing.isNotEmpty)
-                        // The row's one unprotected tail: a narrow host
-                        // (queue sheet on a phone) squeezes the title's
-                        // Expanded to nothing and still overflows — under a
-                        // Flexible the verbs fold instead of spilling.
+                        // The row's one unprotected tail: a Flexible only
+                        // gives the tail a yield order behind the title's
+                        // Expanded — the verbs themselves never fold here.
+                        // The folding lives at the callers, whose narrow
+                        // marks cut the list to the one overflow button.
                         Flexible(
                           child: Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s4, children: trailing),
                         ),

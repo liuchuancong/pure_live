@@ -230,6 +230,7 @@
   "categoryFilterMissing": "The category filters are missing",
   "categoryNextBad": "The category next-page info is malformed",
   "searchUnavailable": "Search is unavailable right now",
+  "searchQueryTooLong": "The search word is too long — shorten it and try again",
   "searchItemsMalformed": "The search results are malformed",
   "searchServiceUnavailable": "Series search is unavailable right now",
   "episodeIdBad": "The episode id is malformed",

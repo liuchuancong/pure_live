@@ -230,6 +230,7 @@
   "categoryFilterMissing": "分类筛选条件缺失",
   "categoryNextBad": "分类续页信息异常",
   "searchUnavailable": "搜索接口暂不可用",
+  "searchQueryTooLong": "搜索词过长，请缩短后再试",
   "searchItemsMalformed": "搜索格式异常",
   "searchServiceUnavailable": "剧集搜索暂不可用",
   "episodeIdBad": "分集编号异常",

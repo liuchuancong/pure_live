@@ -16,6 +16,11 @@ const String _kBase = 'https://hongguoduanju.com';
 const String _kLoginUa =
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
 
+/// The connect-phase bound, the same word the three transfer bounds below
+/// carry: one ask in this file may take one bounded window, not the OS's own
+/// SYN-retry schedule.
+const Duration _kConnectTimeout = Duration(seconds: 15);
+
 final class _LoginCookie {
   const _LoginCookie(this.name, this.value, this.expiresAt);
 
@@ -76,7 +81,11 @@ final class HongguoWebLogin {
   HttpClient _newClient() {
     final made = _clientFactory?.call();
     if (made != null) return made;
-    final client = HttpClient();
+    // The connect phase (DNS, TCP, TLS — through the app proxy when one is
+    // set) completes inside `openUrl`, ahead of the three bounded verbs this
+    // file wraps; an unbounded connect would stall the QR poll loop on a dead
+    // proxy host for as long as the OS keeps retrying SYN.
+    final client = HttpClient()..connectionTimeout = _kConnectTimeout;
     final proxy = this.proxy;
     if (proxy != null && proxy.contains(':')) {
       client.findProxy = (uri) => 'PROXY $proxy';

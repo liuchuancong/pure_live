@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter/foundation.dart' show immutable;
@@ -122,8 +122,25 @@ const String kHongguoDanmakuPrefsKey = 'hongguo.danmaku';
 
 /// Owns the comment settings.
 final class HongguoDanmakuSettingsController extends Notifier<HongguoDanmakuSettings> {
+  /// The write trails the last change: the size/opacity/speed sliders land
+  /// here on every drag tick, and one sweep is one preference write, not one
+  /// per frame (the music module's own EQ rule).
+  Timer? _saveDebounce;
+
+  /// The last published settings: the dispose flush writes this, not `state`
+  /// — by the time onDispose runs the state getter is off-limits (the
+  /// bilimusic EQ controller's same anchor).
+  HongguoDanmakuSettings? _pendingSave;
+
   @override
   HongguoDanmakuSettings build() {
+    ref.onDispose(() {
+      final timer = _saveDebounce;
+      _saveDebounce = null;
+      timer?.cancel();
+      final pending = _pendingSave;
+      if (pending != null) unawaited(_write(pending));
+    });
     try {
       final raw = StoragePrefs.getString(kHongguoDanmakuPrefsKey);
       if (raw == null || raw.isEmpty) return HongguoDanmakuSettings.standard;
@@ -137,37 +154,48 @@ final class HongguoDanmakuSettingsController extends Notifier<HongguoDanmakuSett
   /// Turns the comments on or off.
   Future<void> setEnabled({required bool value}) async {
     state = state.copyWith(enabled: value);
-    await _save();
+    _saveSoon();
   }
 
   /// Sets the text size; clamped to 14..40.
   Future<void> setFontSize(double value) async {
     state = state.copyWith(fontSize: value.clamp(14, 40).toDouble());
-    await _save();
+    _saveSoon();
   }
 
   /// Sets the text opacity; clamped to 0.2..1.
   Future<void> setOpacity(double value) async {
     state = state.copyWith(opacity: value.clamp(0.2, 1).toDouble());
-    await _save();
+    _saveSoon();
   }
 
   /// Sets the flying speed; clamped to 0.5×..2×.
   Future<void> setSpeed(double value) async {
     state = state.copyWith(speed: value.clamp(0.5, 2).toDouble());
-    await _save();
+    _saveSoon();
   }
 
   /// Sets how much of the picture the comments may cover.
   Future<void> setDensity(HongguoDanmakuDensity value) async {
     state = state.copyWith(density: value);
-    await _save();
+    _saveSoon();
   }
 
-  Future<void> _save() async {
+  void _saveSoon() {
+    _pendingSave = state;
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 300), () {
+      _saveDebounce = null;
+      final pending = _pendingSave;
+      _pendingSave = null;
+      if (pending != null) unawaited(_write(pending));
+    });
+  }
+
+  Future<void> _write(HongguoDanmakuSettings value) async {
     try {
       unawaited(
-        StoragePrefs.setString(kHongguoDanmakuPrefsKey, jsonEncode(state.toJson())).catchError((Object _) => false),
+        StoragePrefs.setString(kHongguoDanmakuPrefsKey, jsonEncode(value.toJson())).catchError((Object _) => false),
       );
     } on Object {
       // A preference; a closed store loses it.

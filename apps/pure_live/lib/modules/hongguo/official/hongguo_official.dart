@@ -476,6 +476,12 @@ base class HongguoOfficialClient {
 
   /// One series' detail and its episode vid list, from the public page.
   Future<HongguoSeriesDetail> detail(String seriesId) async {
+    // The id rides the first-party URL raw and a deep link hands it over
+    // unvetted — the siblings' own entry gates (`related`, `playbackLadder`)
+    // keep junk out of the query string.
+    if (!RegExp(r'^[0-9]{1,30}$').hasMatch(seriesId)) {
+      throw HongguoOfficialFailure(t.hongguo.episodeIdInvalid);
+    }
     final html = await _text(Uri.parse('$kHongguoSite/detail?series_id=$seriesId'));
     final detailPage = _routerOf(html)['detail_page'];
     final raw = detailPage is Map<String, Object?> ? detailPage['seriesDetail'] : null;
@@ -550,8 +556,15 @@ base class HongguoOfficialClient {
 
   /// The website's cross-category search page.
   Future<({List<HongguoSeries> items, bool hasMore})> websiteSearch(String keyword, {int page = 1}) async {
+    // The word is the one user-typed string that reaches the wire uncapped;
+    // the suggestions' own bound is the platform's convention for how long a
+    // word may be, and a refusal beats a 414's bare error code.
+    final clean = keyword.trim();
+    if (clean.length > 80) {
+      throw HongguoOfficialFailure(t.hongguo.searchQueryTooLong);
+    }
     final raw = await _text(
-      Uri.parse('$kHongguoSite/api/search/result?query=${Uri.encodeQueryComponent(keyword)}&page=$page'),
+      Uri.parse('$kHongguoSite/api/search/result?query=${Uri.encodeQueryComponent(clean)}&page=$page'),
       retry: true,
     );
     final section = _jsonBody(raw, emptyMessage: t.hongguo.searchResponseFormatChanged);
@@ -711,6 +724,13 @@ base class HongguoOfficialClient {
     // answer a comic.
     final tabType = genre == HongguoGenre.shortPlay ? 11 : 19;
     final page = cursor?.page ?? 1;
+    // The word rides the signed query raw; the website search's own bound is
+    // this word's ceiling too (the suggestions' 80), and the typed refusal
+    // reads better than the transport's bare code.
+    final clean = keyword.trim();
+    if (clean.length > 80) {
+      throw HongguoOfficialFailure(t.hongguo.searchQueryTooLong);
+    }
     final values = {
       ...HongguoVendor.device,
       'version_code': '72232',
@@ -718,7 +738,7 @@ base class HongguoOfficialClient {
       'update_version_code': '72232',
       'pv_player': '72232',
       'version_name': '7.2.2.32',
-      'query': keyword,
+      'query': clean,
       'count': '20',
       'offset': '${(page - 1) * 20}',
       'tab_type': '$tabType',

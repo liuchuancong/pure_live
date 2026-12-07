@@ -316,6 +316,11 @@ final class HongguoDeviceSession {
       // persist rule): only the log tells a re-register storm apart.
       appLog.forCategory('hongguo.device').warning('device identity failed to reset', fields: {'error': '$error'});
     }
+    // A profile ask that started inside the remove window read the row this
+    // forget was deleting and cached it; the row is gone now, so the cache
+    // goes with it — the next playback registers fresh (the drain above only
+    // covers registrations already in flight).
+    _profile = null;
   }
 
   static _Identity? _readStored() {

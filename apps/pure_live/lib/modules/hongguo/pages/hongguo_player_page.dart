@@ -2445,7 +2445,15 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
             ],
           ),
         if (figures.isNotEmpty)
-          Text(figures.join(' · '), style: theme.typography.caption.copyWith(color: colors.textMuted)),
+          // Seven segments can ride one line; a compact window holds two —
+          // the series head's own facts line carries the same cap, and an
+          // uncapped row would grow the watch head to push the stage down.
+          Text(
+            figures.join(' · '),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.typography.caption.copyWith(color: colors.textMuted),
+          ),
         Wrap(
           spacing: DsSpace.s8,
           runSpacing: DsSpace.s8,

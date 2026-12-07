@@ -333,8 +333,18 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       {
         final file = File(task.filePath(_baseDir));
         final scratch = File('${file.path}.part');
-        final sidecar = File(task.lyricPath(_baseDir));
-        for (final target in [file, scratch, sidecar]) {
+        final stem = BiliDownloadTask._safeName(task.song);
+        // The sidecar lyric has no tier in its name: two landed tiers of one
+        // song share the one `.lrc`. Only the last record leaving takes it —
+        // a sibling tier still downloaded keeps its pair (the settings pane's
+        // write-lyric contract), and a running one rewrites it on landing.
+        final sidecarKept = state.any(
+          (other) =>
+              other.id != task.id &&
+              other.phase == BiliDownloadPhase.done &&
+              BiliDownloadTask._safeName(other.song) == stem,
+        );
+        for (final target in [file, scratch, if (!sidecarKept) File(task.lyricPath(_baseDir))]) {
           try {
             if (target.existsSync()) await target.delete();
           } on Object {
@@ -345,7 +355,6 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
         // stem: the row only names the tier it ended at, so the siblings are
         // swept here by that shared prefix or they outlive the record that
         // owned them forever.
-        final stem = BiliDownloadTask._safeName(task.song);
         try {
           await for (final entry in Directory(_baseDir).list()) {
             if (entry is! File) continue;
