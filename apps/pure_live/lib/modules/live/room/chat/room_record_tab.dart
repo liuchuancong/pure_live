@@ -1,5 +1,4 @@
 import 'dart:async' show Timer, unawaited;
-import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -218,11 +217,13 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
 
   /// The capture's own card, built like a recorder's transport: the state
   /// line on top (a breathing dot when on air), the elapsed clock as the
-  /// hero figure with its size·rate line under it, the session's facts as
-  /// label:value tiles, the start/stop verb as one full-width block, and the
-  /// record-when-live switch as the card's foot — the recorder-page pattern
-  /// (OBS's own Start Recording block): the verb is a destination, not a
-  /// chip at the end of a row.
+  /// hero figure with its size·rate line under it, the quality picker, the
+  /// start/stop verb as one full-width block, and the record-when-live
+  /// switch as the card's foot — the recorder-page pattern (OBS's own Start
+  /// Recording block): the verb is a destination, not a chip at the end of
+  /// a row. The per-take statistics the tiles used to carry are the
+  /// recorder page's to answer; this card runs the take, it does not
+  /// report on it.
   Widget _statusCard({required RecordingTask? task, required LiveRoom? room, required bool armed}) {
     final t = context.t;
     final theme = DsTheme.of(context);
@@ -273,26 +274,6 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
             task.bytes,
             mediaTime > Duration.zero ? mediaTime : DateTime.now().difference(task.startedAt),
           );
-    // What the clock's line already says is not repeated in the tiles: size
-    // and rate ride under the hero figure, the tiles hold the per-take facts
-    // a viewer checks once — quality, danmaku, resolution, segments. A live
-    // danmaku count only while the capture runs; a take recorded without a
-    // chat file says nothing about one — "0 条" would read as a capture that
-    // lost every line.
-    // The live count is null while the chat writer is still opening (and
-    // when the take records without one at all): interpolating it would
-    // read the literal word "null" — the tile stays out instead, the same
-    // contract the engine's own doc states for the room card.
-    final entries = recording ? ref.read(recorderEngineProvider).chatEntries(task.id) : null;
-    final tiles = <(String, String)>[
-      if (task != null) (t.room.recordLabelQuality, task.quality.isEmpty ? t.recorder.qualityBest : task.quality),
-      if (entries != null) (t.room.recordLabelDanmaku, '$entries'),
-      if (task != null && task.videoWidth > 0 && task.videoHeight > 0)
-        (t.room.recordLabelResolution, '${task.videoWidth}×${task.videoHeight}'),
-      if (recording) (t.room.recordLabelSegment, t.room.recordSegmentN(index: task.segments < 1 ? 1 : task.segments)),
-      if (!recording && task != null && task.bytes > 0) (t.room.recordLabelSize, formatRecordingBytes(task.bytes)),
-    ];
-
     return DsListSection(
       children: [
         Padding(
@@ -349,17 +330,6 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
                   ),
                   style: theme.typography.small.copyWith(color: colors.textMuted),
                 ),
-              if (tiles.isNotEmpty)
-                for (final row in _chunk(tiles)) ...[
-                  Row(
-                    spacing: DsSpace.s8,
-                    children: [
-                      Expanded(child: _factTile(row.first, theme, colors)),
-                      if (row.length > 1) Expanded(child: _factTile(row.last, theme, colors)),
-                      if (row.length == 1) const Expanded(child: SizedBox()),
-                    ],
-                  ),
-                ],
               // Inline recording quality picker: lists the live room's real
               // qualities (or standard presets when offline).
               if (room != null) _qualityPickerRow(task: task, disabled: recording || joining),
@@ -429,32 +399,6 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
     );
   }
 
-  /// One fact tile: the label muted and small above the value plain and
-  /// strong — a place to look up, not a sentence to read.
-  Widget _factTile((String, String) fact, DsThemeData theme, DsColors colors) {
-    final (label, value) = fact;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
-      decoration: DsBoxDecoration(
-        color: colors.control,
-        borderRadius: BorderRadius.circular(theme.radii.nested(theme.radii.card, DsSpace.s5)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 2,
-        children: [
-          Text(label, style: theme.typography.caption.copyWith(color: colors.textSubtle)),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.typography.labelStrong.copyWith(color: colors.text),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// Inline quality dropdown so viewers can pick the exact stream quality
   /// before starting a live room recording (or for auto-record).
   Widget _qualityPickerRow({required RecordingTask? task, required bool disabled}) {
@@ -507,13 +451,6 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
         ),
       ],
     );
-  }
-
-  /// Splits the facts into rows of two, order kept.
-  Iterable<List<(String, String)>> _chunk(List<(String, String)> facts) sync* {
-    for (var i = 0; i < facts.length; i += 2) {
-      yield facts.sublist(i, math.min(i + 2, facts.length));
-    }
   }
 
   /// The files pane: this room's finished takes as playlist rows — the

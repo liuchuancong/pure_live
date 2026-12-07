@@ -8768,26 +8768,11 @@ class Translations$room$zh_CN {
 	/// zh-CN: '去登录'
 	String get replayLoginAction => '去登录';
 
-	/// zh-CN: '大小'
-	String get recordLabelSize => '大小';
-
 	/// zh-CN: '清晰度'
 	String get recordLabelQuality => '清晰度';
 
-	/// zh-CN: '弹幕'
-	String get recordLabelDanmaku => '弹幕';
-
 	/// zh-CN: '每 {seconds} 秒检查一次'
 	String recordCheckEvery({required Object seconds}) => '每 ${seconds} 秒检查一次';
-
-	/// zh-CN: '分辨率'
-	String get recordLabelResolution => '分辨率';
-
-	/// zh-CN: '分段'
-	String get recordLabelSegment => '分段';
-
-	/// zh-CN: '第 {index} 段'
-	String recordSegmentN({required Object index}) => '第 ${index} 段';
 
 	/// zh-CN: '录制文件'
 	String get recordFilesPane => '录制文件';
@@ -18541,13 +18526,8 @@ extension on Translations {
 			'room.areaUnavailable' => '没能找到这个分类',
 			'room.replayLoginHint' => '回放需要登录后才能看到完整内容，可以先去登录。',
 			'room.replayLoginAction' => '去登录',
-			'room.recordLabelSize' => '大小',
 			'room.recordLabelQuality' => '清晰度',
-			'room.recordLabelDanmaku' => '弹幕',
 			'room.recordCheckEvery' => ({required Object seconds}) => '每 ${seconds} 秒检查一次',
-			'room.recordLabelResolution' => '分辨率',
-			'room.recordLabelSegment' => '分段',
-			'room.recordSegmentN' => ({required Object index}) => '第 ${index} 段',
 			'room.recordFilesPane' => '录制文件',
 			'room.replayDownloadUnsupported' => '这条回放的格式暂不支持下载',
 			'room.siteCapabilityMissing' => '该站点没有房间或播放能力',
@@ -18621,13 +18601,13 @@ extension on Translations {
 			'search.webVersionDescription' => '可以在应用内打开该平台的网页版查看直播间。',
 			'search.coverageShortLiveOnly' => '只能搜到正在直播的房间',
 			'search.coverageShortLiveAndOffline' => '能搜到直播中和部分未开播的房间',
-			_ => null,
-		} ?? switch (path) {
 			'search.coverageShortChannelLookup' => '只能用频道链接或频道号查找',
 			'search.coverageShortRoomLookup' => '只能用房间号或直播链接查找',
 			'search.coverageShortShowcase' => '只在平台当前推荐的直播里按昵称筛选',
 			'search.coverageShortLocal' => '搜索本机已导入的频道',
 			'search.coverageShortUnavailable' => '暂不支持搜索',
+			_ => null,
+		} ?? switch (path) {
 			'search.noteKuaishou' => '快手：游客搜索可能受限；可在平台账号中登录后重试，或粘贴官方分享链接直接打开直播间。',
 			'search.noteKuaishouShort' => '游客搜索可能受限；支持官方分享短链，可登录后重试',
 			'search.noteAcfun' => 'AcFun：搜索作者，包含直播中和未开播作者；进入房间时重新确认开播状态，粉丝数不代表在线人数。',
@@ -19135,13 +19115,13 @@ extension on Translations {
 			'settings.cacheCategoryWallpaper' => '壁纸与背景',
 			'settings.cacheCategoryPreview' => '预览与搜索缩略图',
 			'settings.cacheCategoryOther' => '其他',
-			_ => null,
-		} ?? switch (path) {
 			'settings.cacheImagesSection' => '图片缓存',
 			'settings.cacheDiskEnabled' => '启用图片磁盘缓存',
 			'settings.cacheDiskEnabledDesc' => '关闭后图片只走内存。',
 			'settings.cacheFreshness' => '缓存策略',
 			'settings.cacheFreshnessDesc' => '更新优先换新封面，省流量。',
+			_ => null,
+		} ?? switch (path) {
 			'settings.cacheFreshnessFresh' => '更新优先',
 			'settings.cacheFreshnessBalanced' => '均衡',
 			'settings.cacheFreshnessThrifty' => '省流量',
@@ -19649,13 +19629,13 @@ extension on Translations {
 			'settings.downloadDetailPreview' => '点击进入预览',
 			'settings.downloadInfoPath' => '保存路径',
 			'settings.downloadInfoSize' => '文件大小',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadInfoTime' => '下载时间',
 			'settings.downloadSelectedCount' => ({required Object count}) => '已选 ${count} 项',
 			'settings.downloadDeleteSelected' => ({required Object count}) => '删除所选（${count}）',
 			'settings.downloadDeleteAll' => '全部删除',
 			'settings.downloadPause' => '暂停',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadResume' => '继续下载',
 			'settings.downloadSummary' => ({required Object total}) => '共 ${total} 项',
 			'settings.downloadSummaryMoving' => ({required Object total, required Object running}) => '共 ${total} 个任务 · ${running} 个正在下载',
@@ -20163,13 +20143,13 @@ extension on Translations {
 			'shield.similarityEnabledDescription' => '过滤短时间内高度相似的弹幕。',
 			'shield.similarityThreshold' => '相似度阈值',
 			'shield.similarityThresholdDescription' => '越高越严格。',
-			_ => null,
-		} ?? switch (path) {
 			'shield.similarityCacheDuration' => '缓存时间',
 			'shield.similarityCacheDurationDescription' => '这段时间内不重复显示。',
 			'shield.similarityMaxCacheSize' => '最大缓存数量',
 			'shield.similarityMaxCacheSizeDescription' => '缓存占用的内存上限。',
 			'shield.similaritySeconds' => ({required Object seconds}) => '${seconds} 秒',
+			_ => null,
+		} ?? switch (path) {
 			'shield.repeatTitle' => '重复弹幕过滤',
 			'shield.repeatEnabled' => '合并重复弹幕',
 			'shield.repeatEnabledDescription' => '相同内容只保留第一条。',

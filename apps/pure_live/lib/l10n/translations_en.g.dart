@@ -3074,13 +3074,8 @@ class _Translations$room$en extends Translations$room$zh_CN {
 	@override String get areaUnavailable => 'That category could not be found';
 	@override String get replayLoginHint => 'Replays show their full content once signed in; you can sign in first.';
 	@override String get replayLoginAction => 'Sign in';
-	@override String get recordLabelSize => 'Size';
 	@override String get recordLabelQuality => 'Quality';
-	@override String get recordLabelDanmaku => 'Danmaku';
 	@override String recordCheckEvery({required Object seconds}) => 'Checked every ${seconds} s';
-	@override String get recordLabelResolution => 'Resolution';
-	@override String get recordLabelSegment => 'Segments';
-	@override String recordSegmentN({required Object index}) => 'Segment ${index}';
 	@override String get recordFilesPane => 'Files';
 	@override String get replayDownloadUnsupported => 'This replay\'s format cannot be downloaded yet';
 	@override String get siteCapabilityMissing => 'This site has no room or playback capability';
@@ -8400,13 +8395,8 @@ extension on TranslationsEn {
 			'room.areaUnavailable' => 'That category could not be found',
 			'room.replayLoginHint' => 'Replays show their full content once signed in; you can sign in first.',
 			'room.replayLoginAction' => 'Sign in',
-			'room.recordLabelSize' => 'Size',
 			'room.recordLabelQuality' => 'Quality',
-			'room.recordLabelDanmaku' => 'Danmaku',
 			'room.recordCheckEvery' => ({required Object seconds}) => 'Checked every ${seconds} s',
-			'room.recordLabelResolution' => 'Resolution',
-			'room.recordLabelSegment' => 'Segments',
-			'room.recordSegmentN' => ({required Object index}) => 'Segment ${index}',
 			'room.recordFilesPane' => 'Files',
 			'room.replayDownloadUnsupported' => 'This replay\'s format cannot be downloaded yet',
 			'room.siteCapabilityMissing' => 'This site has no room or playback capability',
@@ -8480,13 +8470,13 @@ extension on TranslationsEn {
 			'search.webVersionDescription' => 'Open the platform\'s web version in the app to see its rooms.',
 			'search.coverageShortLiveOnly' => 'Finds live rooms only',
 			'search.coverageShortLiveAndOffline' => 'Finds live rooms and some offline ones',
-			_ => null,
-		} ?? switch (path) {
 			'search.coverageShortChannelLookup' => 'Channel id or link only',
 			'search.coverageShortRoomLookup' => 'Room id or live link only',
 			'search.coverageShortShowcase' => 'A nickname filter over the current showcase',
 			'search.coverageShortLocal' => 'Searches imported channels',
 			'search.coverageShortUnavailable' => 'Search is unavailable',
+			_ => null,
+		} ?? switch (path) {
 			'search.noteKuaishou' => 'Kuaishou: guest searches may be limited; sign in to a platform account and retry, or paste an official share link to open the room directly.',
 			'search.noteKuaishouShort' => 'Guest searches may be limited; official share links work — sign in and retry',
 			'search.noteAcfun' => 'AcFun: searches creators, live and offline; the live state is confirmed on entering the room, and follower counts are not viewers.',
@@ -8994,13 +8984,13 @@ extension on TranslationsEn {
 			'settings.cacheCategoryWallpaper' => 'Wallpapers',
 			'settings.cacheCategoryPreview' => 'Previews and search thumbnails',
 			'settings.cacheCategoryOther' => 'Other',
-			_ => null,
-		} ?? switch (path) {
 			'settings.cacheImagesSection' => 'Image cache',
 			'settings.cacheDiskEnabled' => 'Cache images on disk',
 			'settings.cacheDiskEnabledDesc' => 'Off, images stay in memory only.',
 			'settings.cacheFreshness' => 'Freshness',
 			'settings.cacheFreshnessDesc' => 'Refreshes favour new covers; data saved.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.cacheFreshnessFresh' => 'Update first',
 			'settings.cacheFreshnessBalanced' => 'Balanced',
 			'settings.cacheFreshnessThrifty' => 'Save data',
@@ -9508,13 +9498,13 @@ extension on TranslationsEn {
 			'settings.downloadDetailPreview' => 'Open the preview',
 			'settings.downloadInfoPath' => 'Save path',
 			'settings.downloadInfoSize' => 'File size',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadInfoTime' => 'Download time',
 			'settings.downloadSelectedCount' => ({required Object count}) => '${count} selected',
 			'settings.downloadDeleteSelected' => ({required Object count}) => 'Delete selected (${count})',
 			'settings.downloadDeleteAll' => 'Delete all',
 			'settings.downloadPause' => 'Pause',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadResume' => 'Resume',
 			'settings.downloadSummary' => ({required Object total}) => '${total} items',
 			'settings.downloadSummaryMoving' => ({required Object total, required Object running}) => '${total} tasks · ${running} downloading',
@@ -10022,13 +10012,13 @@ extension on TranslationsEn {
 			'shield.similarityEnabledDescription' => 'Hides near-duplicates posted moments apart.',
 			'shield.similarityThreshold' => 'Similarity threshold',
 			'shield.similarityThresholdDescription' => 'Higher is stricter.',
-			_ => null,
-		} ?? switch (path) {
 			'shield.similarityCacheDuration' => 'Cache duration',
 			'shield.similarityCacheDurationDescription' => 'No repeats within this window.',
 			'shield.similarityMaxCacheSize' => 'Maximum cache size',
 			'shield.similarityMaxCacheSizeDescription' => 'Caps the cache memory.',
 			'shield.similaritySeconds' => ({required Object seconds}) => '${seconds} seconds',
+			_ => null,
+		} ?? switch (path) {
 			'shield.repeatTitle' => 'Repeated danmaku filter',
 			'shield.repeatEnabled' => 'Collapse repeats',
 			'shield.repeatEnabledDescription' => 'Keep only the first copy.',
