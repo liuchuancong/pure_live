@@ -189,6 +189,19 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
   /// player instead of stopping the room.
   bool _leaveToFloating = false;
 
+  /// Whether the room would float on a leave, as build last laid the
+  /// scope-sourced facts down: the float setting, the window-close slot and
+  /// a normal presentation. Dispose reads this instead of ref — the element
+  /// is defunct there and Riverpod refuses the read.
+  bool _floatsEligible = false;
+
+  /// The playback facts build last saw (the room watch carries both), kept
+  /// for dispose's float decision for the same reason [_floatsEligible]
+  /// exists: the notifier's `state` is protected to the controller, and ref
+  /// is gone by then.
+  bool _roomHandleAlive = false;
+  bool _roomPlaying = false;
+
   /// Whether the room is being stopped by a small window's ✕. That close
   /// leaves the route like any other pop, so without this the page would read
   /// the still-playing room as a leave and hand it to the floating player.
@@ -490,30 +503,19 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
   /// own navigation (a sidebar `go` to another module or another room) takes
   /// this route away without a pop: Flutter completes and disposes the page
   /// straight off and `didPop` never runs, so this getter re-asks the same
-  /// facts for that leave. Reading them late fails closed when the owning
-  /// window's scope is already gone.
+  /// facts for that leave. It reads fields only — by dispose the element is
+  /// defunct and Riverpod refuses every ref read — failing closed whenever
+  /// the facts say the room is no longer there to hand off.
   bool get _floatsOnDispose {
-    // A `_leaveToFloating` pop short-circuits past the should-float probe, so
-    // it arrives here without proof ref is still alive: the pop that set the
-    // flag and this dispose can straddle the provider scope going away (a
-    // window teardown finalizes the whole tree), and dispose's handoff chain
-    // then reads the same provider bare. Probe before trusting the flag — a
-    // scope that is gone cannot host the handoff anyway, and failing closed
-    // lands the leave in the close branch, whose reads are all fields.
-    if (_leaveToFloating) {
-      try {
-        ref.read(roomProvider);
-        return true;
-      } on Object {
-        return false;
-      }
-    }
-    if (_closingRoom) return false;
-    try {
-      return _shouldFloatOnExit;
-    } on Object {
-      return false;
-    }
+    // ref is defunct by the time dispose runs — Riverpod refuses the read,
+    // and every bare read here used to throw, which is how the handoff died
+    // (loudly first, then silently behind the guard's try). This re-asks the
+    // facts from fields only: the flag didPop/leave decided while the page
+    // lived, and the snapshots build laid down (the scope facts and the
+    // playback facts of the last frame it drew).
+    if (_leaveToFloating) return _roomHandleAlive;
+    if (_closingRoom || !_floatsEligible) return false;
+    return _roomPlaying && _roomHandleAlive;
   }
 
   @override
@@ -561,12 +563,11 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     // close already emptied the state) still reads as `canShow` through its
     // leftover overlay entry, and a show() against that would return true
     // over an empty shell while the room behind the pages plays on.
-    // Order matters: `_floatsOnDispose` runs first because its own try wraps
-    // the defunct-`ref` reads — the bare `ref.read` at the end of this chain
-    // is only reached when that guard already proved the reads alive, and
-    // reordering the chain would put a throwing read in dispose (the
-    // should-float helper's own note above).
-    if (isCurrentOwner && _floatsOnDispose && FloatingRoomPlayer.canShow && ref.read(roomProvider).handle != null) {
+    // Every decision here is field-based: `_floatsOnDispose` folds the
+    // handle liveness in, so the chain carries no read at all — a bare
+    // `ref.read` in dispose throws (the element is defunct there), which is
+    // exactly how the handoff used to die.
+    if (isCurrentOwner && _floatsOnDispose && FloatingRoomPlayer.canShow) {
       // The room controller outlives this page; the overlay takes over its
       // handle until the viewer closes or re-enters the room. A handoff
       // that did not land (a same-frame hide won, the host is gone) stops
@@ -628,6 +629,9 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
         (state) => (state.handle, state.playback.playing, state.room?.ref.identityKey, state.mediaAspectRatio),
       ),
     );
+    // The dispose-time float decision reads no ref; park what this frame saw.
+    _roomHandleAlive = handle != null;
+    _roomPlaying = playing;
     final device = ref.watch(adaptiveDeviceProvider);
     final adaptiveFacts = AdaptiveLayoutScope.of(context);
     final windowSize = adaptiveFacts.window.size;
@@ -638,6 +642,14 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     _syncScreenWake(playing && ref.watch(keepScreenOnProvider));
     final presentation = ref.watch(roomPresentationProvider);
     _maybeAutoFullscreen(presentation);
+    // The dispose-time float decision reads no ref (the element is defunct
+    // there and Riverpod refuses the read), so build lays the scope-sourced
+    // facts down while they are legal: the setting, the window-close slot
+    // and the presentation the room would float from.
+    _floatsEligible =
+        ref.watch(playbackSettingsProvider.select((settings) => settings.floatPlay)) &&
+        ref.read(roomLeaveProvider) == null &&
+        presentation == PresentationMode.normal;
     _syncFloatingWindowArm(
       screen: windowSize,
       // The room must be what the viewer sees: leaving the app from settings
