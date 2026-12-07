@@ -1,6 +1,8 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:pure_live/app/windows/windows.dart' show WindowChromeState;
+import 'package:pure_live/layouts/desktop/title_bar.dart' show kTitleBarHeight;
 import 'package:pure_live/shared/widgets/app_dialog_host.dart' show appDialogHost;
 
 /// The room a sheet's content keeps even when it is a few rows: below it a
@@ -60,13 +62,22 @@ class AppPanel extends StatelessWidget {
             child: child,
           )
         : child;
+    // A window that draws its own caption strip keeps the panel below it:
+    // the library floats a panel 8px from every edge, and the strip's drag
+    // band and window buttons would stand on the panel's top corner. A
+    // caller's own style keeps its own margin (its fields win the merge).
+    final lifted = WindowChromeState.drawsStrip
+        ? const DsPanelStyle(
+            margin: EdgeInsets.fromLTRB(DsSpace.s8, kTitleBarHeight + DsSpace.s8, DsSpace.s8, DsSpace.s8),
+          ).merge(style)
+        : style;
     return DsPanel(
       title: title,
       footer: footer,
       showClose: showClose,
       scrollable: scrollable,
       semanticLabel: semanticLabel,
-      style: style,
+      style: lifted,
       child: floored,
     );
   }

@@ -1233,23 +1233,6 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                   // under the bars and panels, so choosing a quality while it is
                   // open still shows the catalogue.
                   ?widget.overlay,
-                  // The stream's own figures (the more panel's 播放统计): the
-                  // same overlay the other players hang, at the picture's
-                  // top-right, under the bars so a bar over it still reads.
-                  // A switch left on while no engine holds the picture waits:
-                  // the handle arrives, the figures return.
-                  if (ref.watch(playerStatsVisibleProvider) && handle != null)
-                    PositionedDirectional(
-                      // Under the notch like the top band: desktop's topInset is
-                      // zero, immersive phones pass the safe area's top, and a
-                      // layout that keeps its own band above the picture adds
-                      // its height. The end dodges a docked chat column the
-                      // same way the control bar does — the overlay sits above
-                      // that layer here.
-                      top: widget.topInset + widget.topBandInset + DsSpace.s8,
-                      end: widget.controlBarEndInset > 0 ? widget.controlBarEndInset + DsSpace.s12 : DsSpace.s12,
-                      child: PlayerStatsOverlay(handle: handle),
-                    ),
                   // The top band: the room's identity on the left and the tool
                   // cluster on the right, laid out in one row so the two can
                   // never stand on one another. The inline room's identity is

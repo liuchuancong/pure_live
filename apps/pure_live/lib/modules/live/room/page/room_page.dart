@@ -844,7 +844,6 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
           if (handle == null || !handle.canCaptureScreenshot) return;
           unawaited(takeRoomScreenshot(context, ref, handle));
         },
-        RoomShortcutAction.stats => () => ref.read(playerStatsVisibleProvider.notifier).toggle(),
         RoomShortcutAction.retry => () => unawaited(ref.read(roomProvider.notifier).retry()),
         RoomShortcutAction.help => () => unawaited(showRoomShortcuts(context, shortcuts)),
       };

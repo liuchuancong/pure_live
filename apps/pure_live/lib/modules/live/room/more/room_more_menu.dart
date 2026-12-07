@@ -112,7 +112,6 @@ final class _RoomMoreContent extends ConsumerWidget {
     final detail = room.room;
     final settings = ref.watch(playbackSettingsProvider);
     final sleepMinutes = ref.watch(sleepTimerProvider).minutes;
-    final statsVisible = ref.watch(playerStatsVisibleProvider);
     final shortcutsHelp = ref.watch(platformRuntimeProvider).environment.runtime.formFactor != FormFactor.phone;
     // The choice panels' pick closures run after the more panel is gone, so
     // they hold the notifiers, not this widget's ref.
@@ -184,18 +183,6 @@ final class _RoomMoreContent extends ConsumerWidget {
               label: room.audioOnly ? t.player.restoreVideo : t.player.audioOnlyMode,
               lit: room.audioOnly,
               onTap: () => unawaited(ref.read(roomProvider.notifier).setAudioOnly(value: !room.audioOnly)),
-            ),
-            PlayerMoreTile(
-              color: PlayerMoreHues.stats,
-              icon: DsIcons.activity,
-              label: t.player.statsToggle,
-              lit: statsVisible,
-              onTap: room.handle == null
-                  ? null
-                  : () {
-                      Navigator.of(context).pop();
-                      ref.read(playerStatsVisibleProvider.notifier).toggle();
-                    },
             ),
           ],
         ),
