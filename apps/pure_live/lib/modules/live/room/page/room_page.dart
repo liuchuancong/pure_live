@@ -289,18 +289,25 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     // This page owns the sleep timer from here: a countdown left by the room
     // the route replaced would keep running and pause this room — one its
     // viewer never set a timer on. The ASMR arm below re-arms its own.
-    _sleepTimerNotifier.start(null);
+    // Both arms write the provider's `state`, and initState runs while the
+    // tree is building — Riverpod refuses a provider write from inside one
+    // (the five sibling player pages defer the same reset with Timer.run).
+    // `onFire_` below is a plain field, so only the arms wait out the frame.
+    _writeAfterFrame(() {
+      if (!mounted) return;
+      _sleepTimerNotifier.start(null);
+      // ASMR mode auto-arms the sleep timer with the chosen duration on
+      // Android; the room itself starts audio-only in RoomController.open.
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        final settings = ref.read(playbackSettingsProvider);
+        if (settings.asmrSleepMode) {
+          _sleepTimerNotifier.start(settings.asmrSleepMinutes);
+        }
+      }
+    });
     // The sleep timer must stop this room, not some global notion of one.
     ref.read(sleepTimerProvider.notifier).onFire_ = _onSleepFire;
     _autoFullscreenArmed = ref.read(playbackSettingsProvider).fullscreenDefault;
-    // ASMR mode auto-arms the sleep timer with the chosen duration on
-    // Android; the room itself starts audio-only in RoomController.open.
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      final settings = ref.read(playbackSettingsProvider);
-      if (settings.asmrSleepMode) {
-        ref.read(sleepTimerProvider.notifier).start(settings.asmrSleepMinutes);
-      }
-    }
     _backgroundGate = BackgroundPlaybackGate(
       backgroundEnabled: () => ref.read(playbackSettingsProvider).backgroundPlay,
       shouldPause: () {
@@ -490,7 +497,22 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
   /// facts for that leave. Reading them late fails closed when the owning
   /// window's scope is already gone.
   bool get _floatsOnDispose {
-    if (_leaveToFloating || _closingRoom) return _leaveToFloating;
+    // A `_leaveToFloating` pop short-circuits past the should-float probe, so
+    // it arrives here without proof ref is still alive: the pop that set the
+    // flag and this dispose can straddle the provider scope going away (a
+    // window teardown finalizes the whole tree), and dispose's handoff chain
+    // then reads the same provider bare. Probe before trusting the flag — a
+    // scope that is gone cannot host the handoff anyway, and failing closed
+    // lands the leave in the close branch, whose reads are all fields.
+    if (_leaveToFloating) {
+      try {
+        ref.read(roomProvider);
+        return true;
+      } on Object {
+        return false;
+      }
+    }
+    if (_closingRoom) return false;
     try {
       return _shouldFloatOnExit;
     } on Object {
