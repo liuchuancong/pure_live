@@ -1904,69 +1904,9 @@ final class RoomController extends Notifier<RoomState> {
     return ref.read(followsProvider).rooms.any((followed) => followed.ref.identityKey == key);
   }
 
-  /// Whether the room's chat accepts a posted message (the session's own
-  /// capability; most platforms listen only).
-  bool get canSendDanmaku => _danmaku is LiveDanmakuSending;
-
-  /// Posts [text] to the room's chat. The message flies locally the moment
-  /// the platform accepts it (the session's own echo, when it sends one,
-  /// is caught by the pipeline's duplicate gate).
-  Future<String?> sendDanmaku(String text) async {
-    final session = _danmaku;
-    final word = text.trim();
-    if (session == null || session is! LiveDanmakuSending || word.isEmpty) {
-      return 'cannot send';
-    }
-    final sending = session as LiveDanmakuSending;
-    // Read before the await: a room that closes mid-send must not lose the
-    // echo it already accepted, nor read a disposed ref after it. The echo
-    // rides the pipeline it was issued against — after the await a switched
-    // room's fresh pipeline would otherwise present the old room's line as
-    // the new room's own, and a torn-down pipeline must not be touched.
-    final pipeline = _pipeline;
-    final identity = _localSender();
-    final platform = state.room?.ref.platform;
-    try {
-      await sending.send(word);
-      // The local echo: what the viewer sent flies at once, in the theme's
-      // own voice rather than waiting for a platform round trip. It carries
-      // the signed-in name, so the viewer's own line reads like any other
-      // rather than as an anonymous one.
-      if (identical(_pipeline, pipeline)) {
-        pipeline?.accept(
-          LiveMessage.normalized(
-            messageId: 'local-${DateTime.now().microsecondsSinceEpoch}',
-            text: word,
-            sender: identity,
-            isLocal: true,
-          ),
-        );
-      }
-      return null;
-    } on Object catch (error) {
-      appLog.forCategory('room.chat').warning('danmaku send failed', fields: {'site': platform, 'error': '$error'});
-      // The platform's own verdict when the throw carries one; a stranger's
-      // toString is a log line, not a toast, so it answers with the stable
-      // code the composer says in words.
-      final message = switch (error) {
-        final LiveSiteError siteError => siteError.message,
-        _ => null,
-      };
-      return message ?? 'send-failed';
-    }
-  }
-
-  /// The viewer's own identity for the local echo: the signed-in account of
-  /// this room's platform; null when the room's chat runs anonymously, where
-  /// the platform says nothing about the viewer either.
-  MessageSender? _localSender() {
-    final siteId = state.room?.ref.platform;
-    if (siteId == null) return null;
-    final credential = ref.read(accountsProvider).credentials[siteId];
-    final name = credential?.nickname?.trim() ?? '';
-    if (name.isEmpty) return null;
-    return MessageSender.normalized(userId: credential?.userId ?? '', userName: name);
-  }
+  // The danmaku column is read-only: the aggregate app holds no platform
+  // logins, so there is no send path to a room's chat. The site packages
+  // keep their sending capability as library surface; the room never asks.
 
   /// Disconnects the room's site danmaku while the app is in the background;
   /// the session stays reusable and [resumeDanmakuConnection] reconnects it.

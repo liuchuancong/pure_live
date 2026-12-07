@@ -21,7 +21,7 @@ import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/history/history.dart';
 import 'package:pure_live/modules/live/recorder/data/recording_repository.dart';
 import 'package:pure_live/modules/live/recorder/data/recording_task.dart';
-import 'package:pure_live/modules/live/room/chat/room_chat.dart' show RoomChatComposer, RoomChatPanel, RoomDanmakuStrip;
+import 'package:pure_live/modules/live/room/chat/room_chat.dart' show RoomChatPanel, RoomDanmakuStrip;
 import 'package:pure_live/modules/live/room/controller/room_controller.dart';
 import 'package:pure_live/modules/live/room/identity/room_identity_bar.dart';
 import 'package:pure_live/modules/live/room/more/room_more_menu.dart' show showRoomMore;
@@ -156,10 +156,6 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
 
   /// Whether the page is showing its portrait full-screen surface.
   bool _portraitFullscreen = false;
-
-  /// Whether the stacked room's composer has its emote tray open; the stage
-  /// reserves the tray's height before the tray is laid out.
-  bool _stackedEmotesOpen = false;
 
   /// Whether the immersive room is showing its clean screen: the overlay
   /// chat and the composer bar give way to the picture alone, and a pill at

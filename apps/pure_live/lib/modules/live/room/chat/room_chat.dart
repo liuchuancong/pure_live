@@ -5,19 +5,16 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
-import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:live_sites/live_sites.dart';
-import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/account/account_pane.dart' show AccountQrExit, showAccountSignInAlternative;
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/live/room/chat/chat_message_filter.dart' show isStandaloneBadgeEcho;
 import 'package:pure_live/modules/live/room/chat/gift_text.dart';
 import 'package:pure_live/modules/live/room/chat/membership_cards.dart' show isMembershipCard;
 import 'package:pure_live/modules/live/room/chat/paid_banner.dart';
 import 'package:pure_live/modules/live/room/chat/room_chat_memory.dart'
-    show RoomChatDraftMemory, RoomChatListMemory, roomChatDraftMemoryProvider, roomChatListMemoryProvider;
+    show RoomChatListMemory, roomChatListMemoryProvider;
 import 'package:pure_live/modules/live/room/chat/room_emotes.dart';
 import 'package:pure_live/modules/live/room/chat/room_message_actions.dart'
     show blockRoomMessageKeyword, blockRoomMessageSender, copyRoomMessageText, showRoomMessageActions;
@@ -27,40 +24,21 @@ import 'package:pure_live/modules/live/room/chat/room_user_card.dart' show showC
 import 'package:pure_live/modules/live/room/chat/user_level_badge.dart' show UserLevelBadge;
 import 'package:pure_live/modules/live/room/controller/room_controller.dart';
 import 'package:pure_live/modules/live/shield/shield.dart';
-import 'package:pure_live/shared/player/emoji_atlas_loader.dart' show emojiAtlasCodes;
 import 'package:pure_live/shared/shared.dart';
 
-part 'room_chat_composer.dart';
 part 'room_chat_feed.dart';
 part 'room_chat_line.dart';
 part 'room_chat_tabs.dart';
 part 'room_danmaku_strip.dart';
 
-/// The room's chat column: four tabs — the danmaku list with its composer, the
-/// super chats where the platform keeps a board, this room's own recording
-/// figures, and the shield's lists. The tab is the panel's own state; a narrow
-/// column scrolls its bar rather than cutting a label.
+/// The room's chat column: four tabs — the danmaku list, the super chats
+/// where the platform keeps a board, this room's own recording figures, and
+/// the shield's lists. The tab is the panel's own state; a narrow column
+/// scrolls its bar rather than cutting a label.
+///
+/// The column reads only: the aggregate app holds no platform logins, so
+/// nothing here posts a danmaku back.
 enum _ChatTab { danmaku, superChats, recording, shield }
-
-/// The emoticons this room's talk has actually used: the platforms hand
-/// their tables over inside the messages, so the composer's panel reads
-/// what the column has seen instead of fetching a table of its own. First
-/// sight wins a code's place; the picture travels with it.
-final Provider<List<LiveEmote>> chatSeenEmotesProvider = Provider.autoDispose<List<LiveEmote>>((ref) {
-  final seen = <String, String>{};
-  final messages = ref.watch(roomChatProvider);
-  // The panel is a moment's view: the newest talk names the codes it
-  // offers, and scanning the whole capped feed per frame (the feed
-  // re-emits that often) buys nothing over the tail.
-  for (final message in messages.length > 60 ? messages.sublist(messages.length - 60) : messages) {
-    for (final emote in message.emotes) {
-      final code = emote.code.trim();
-      if (code.isEmpty || emote.url.trim().isEmpty) continue;
-      seen.putIfAbsent(code, () => emote.url.trim());
-    }
-  }
-  return [for (final entry in seen.entries) LiveEmote.of(code: entry.key, url: entry.value)];
-});
 
 /// The chat column under (or beside) the picture.
 final class RoomChatPanel extends ConsumerStatefulWidget {
@@ -72,19 +50,13 @@ final class RoomChatPanel extends ConsumerStatefulWidget {
   ///
   /// [trailing] rides at the tab row's end — the theatre column's close verb
   /// lives there instead of floating over the last tab.
-  ///
-  /// [showComposer] is false where the page already owns the one composer:
-  /// opening the full panel must not create a second field with a second draft.
-  const RoomChatPanel({this.translucent = false, this.trailing, this.showComposer = true, super.key});
+  const RoomChatPanel({this.translucent = false, this.trailing, super.key});
 
   /// Whether the panel paints no fill of its own.
   final bool translucent;
 
   /// A verb drawn at the end of the tab row, outside the tabs themselves.
   final Widget? trailing;
-
-  /// Whether the danmaku tab includes the composer.
-  final bool showComposer;
 
   @override
   ConsumerState<RoomChatPanel> createState() => _RoomChatPanelState();
@@ -227,16 +199,11 @@ final class _RoomChatPanelState extends ConsumerState<RoomChatPanel> {
           DsLine(color: colors.border),
           Expanded(
             child: switch (tab) {
-              _ChatTab.danmaku => Column(
+              _ChatTab.danmaku => const Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const _ChatNoticeBar(),
-                  const Expanded(child: _ChatFeed()),
-                  // Flexible, not bare: a non-flex child takes its intrinsic
-                  // height, and the composer with its emote panel out is
-                  // taller than a short column leaves — the overflow stripes
-                  // came from exactly that.
-                  if (widget.showComposer) const Flexible(child: RoomChatComposer()),
+                  _ChatNoticeBar(),
+                  Expanded(child: _ChatFeed()),
                 ],
               ),
               _ChatTab.superChats => const _SuperChatTab(),

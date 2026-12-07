@@ -143,8 +143,7 @@ extension _RoomPageLayouts on _RoomPageState {
   }
 
   /// Opens the full tabbed room panel (danmaku, super chat, recording, shield)
-  /// as a modal bottom sheet from portrait immersive mode without creating a
-  /// second chat composer.
+  /// as a modal bottom sheet from portrait immersive mode.
   Future<void> _openPortraitPanelSheet(BuildContext context) {
     return showAppPanel<void>(
       context: context,
@@ -153,7 +152,7 @@ extension _RoomPageLayouts on _RoomPageState {
         final height = math.min(540, MediaQuery.sizeOf(sheetContext).height * 0.62).toDouble();
         return AppPanel(
           title: Text(sheetContext.t.room.chatTitle),
-          child: SizedBox(height: height, child: const RoomChatPanel(showComposer: false)),
+          child: SizedBox(height: height, child: const RoomChatPanel()),
         );
       },
     );
@@ -219,27 +218,18 @@ extension _RoomPageLayouts on _RoomPageState {
     final facts = AdaptiveLayoutScope.of(context);
     final safe = facts.area.safeArea;
     final keyboard = facts.window.keyboardHeight;
-    final chatConnected = ref.watch(roomProvider.select((state) => state.chat.status == RoomChatStatus.connected));
-    final hasComposer = chatConnected && ref.read(roomProvider.notifier).canSendDanmaku;
-    final emoteExtra = _stackedEmotesOpen ? 180 + DsSpace.s8 : 0.0;
-    // Without a send bar the chat door parks on the control bar's own line,
-    // at the very bottom-left — no band of its own above the bar, so the
-    // flying talk keeps every pixel the band used to hold.
-    final composerHeight = hasComposer ? _kStackedComposerFloor + emoteExtra : 0.0;
-    final chatDoorAtBar = !hasComposer;
+    // The chat door parks on the control bar's own line, at the very
+    // bottom-left — no band of its own above the bar, so the flying talk
+    // keeps every pixel a send bar used to hold.
     final captionHeight = ownChrome ? 32.0 : 0.0;
     final info = _ReferenceRoomInfo(onLeave: onLeave, onMore: onMore, overlay: true);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final available = math.max(0, constraints.maxHeight - keyboard).toDouble();
-        final showComposerRow = available >= composerHeight + _kControlBarFloor + safe.bottom + 48;
-        final visibleComposerHeight = showComposerRow ? composerHeight : 0.0;
-        final messagesRoom = math
-            .max(0, available - visibleComposerHeight - _kControlBarFloor - safe.bottom)
-            .toDouble();
+        final messagesRoom = math.max(0, available - _kControlBarFloor - safe.bottom).toDouble();
         final messagesHeight = math.min(messagesRoom, math.min(220, math.max(56, messagesRoom * 0.26))).toDouble();
-        final bottomHeight = messagesHeight + visibleComposerHeight + _kControlBarFloor + safe.bottom;
+        final bottomHeight = messagesHeight + _kControlBarFloor + safe.bottom;
         final topSafeBand = safe.top + captionHeight;
         final danmakuPadding = _cleanScreen
             ? EdgeInsetsDirectional.only(top: topSafeBand + DsSpace.s8, bottom: safe.bottom + DsSpace.s8)
@@ -256,7 +246,10 @@ extension _RoomPageLayouts on _RoomPageState {
               Positioned.fill(
                 child: buildPlayer(
                   danmakuPadding: danmakuPadding,
-                  controlBarStartInset: chatDoorAtBar ? _kChatDoorBarSlot : 0,
+                  // The control bar's start slot stays reserved: the chat
+                  // door parks on the bar's own line (below), and the
+                  // transport steps right of it.
+                  controlBarStartInset: _kChatDoorBarSlot,
                   // The floating overlays the surface hangs (the recording
                   // pill, the stats panel) must clear the info row below.
                   topBandInset: captionHeight + _kPortraitImmersiveOverlayBand,
@@ -272,46 +265,6 @@ extension _RoomPageLayouts on _RoomPageState {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const Expanded(child: RoomDanmakuStrip(onVideo: true)),
-                      if (visibleComposerHeight > 0)
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxHeight: visibleComposerHeight),
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.only(start: DsSpace.s8, end: DsSpace.s8),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                // The chat's door leads the band at the
-                                // viewer's bottom-left corner (the reference's
-                                // own placement): a thumb reaches it from
-                                // below, and the right edge above the bar
-                                // stays clear for the capture and lock verbs
-                                // floating there.
-                                Padding(
-                                  padding: const EdgeInsetsDirectional.only(bottom: DsSpace.s6, end: DsSpace.s8),
-                                  child: PlayerGlassPill(
-                                    child: PlayerBarButton(
-                                      icon: DsIcons.messageSquare,
-                                      label: context.t.room.chatTitle,
-                                      onPressed: () => unawaited(_openPortraitPanelSheet(context)),
-                                    ),
-                                  ),
-                                ),
-                                if (hasComposer)
-                                  Expanded(
-                                    child: RoomChatComposer(
-                                      immersive: true,
-                                      maxHeight: visibleComposerHeight,
-                                      onEmotesChanged: (open) {
-                                        if (mounted && open != _stackedEmotesOpen) {
-                                          setState(() => _stackedEmotesOpen = open);
-                                        }
-                                      },
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
                       const SizedBox(height: _kControlBarFloor),
                       SizedBox(height: safe.bottom),
                     ],
@@ -320,7 +273,7 @@ extension _RoomPageLayouts on _RoomPageState {
               // The chat door on the bar's own line, at the very
               // bottom-left: the button a thumb lands on without leaving the
               // window's foot, the transport having stepped right of it.
-              if (!_cleanScreen && chatDoorAtBar)
+              if (!_cleanScreen)
                 PositionedDirectional(
                   bottom: safe.bottom + DsSpace.s6,
                   start: DsSpace.s8,
@@ -387,7 +340,7 @@ extension _RoomPageLayouts on _RoomPageState {
                 PositionedDirectional(
                   start: DsSpace.s12,
                   end: DsSpace.s12,
-                  bottom: keyboard + messagesHeight + visibleComposerHeight + _kControlBarFloor + DsSpace.s8,
+                  bottom: keyboard + messagesHeight + _kControlBarFloor + DsSpace.s8,
                   child: const IgnorePointer(child: _PortraitSwipeHint()),
                 ),
             ],
@@ -767,7 +720,6 @@ final class _ReferenceRoomInfo extends ConsumerWidget {
 }
 
 const double _kControlBarFloor = 64;
-const double _kStackedComposerFloor = 76;
 
 /// How far above the safe area the portrait immersive layout's own top band
 /// reaches — the permanent info row (back, identity, follow, tools) plus its

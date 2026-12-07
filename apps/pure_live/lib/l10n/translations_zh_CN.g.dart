@@ -8201,27 +8201,6 @@ class Translations$room$zh_CN {
 	/// zh-CN: '已定时 · 剩余 {time}'
 	String sleepRemaining({required Object time}) => '已定时 · 剩余 ${time}';
 
-	/// zh-CN: '发个弹幕见证当下'
-	String get sendHint => '发个弹幕见证当下';
-
-	/// zh-CN: '发送'
-	String get send => '发送';
-
-	/// zh-CN: '发送失败'
-	String get sendFailed => '发送失败';
-
-	/// zh-CN: '当前直播间不能发言'
-	String get sendUnavailable => '当前直播间不能发言';
-
-	/// zh-CN: '发送失败了，请重试'
-	String get sendFailedGeneric => '发送失败了，请重试';
-
-	/// zh-CN: '表情'
-	String get emotes => '表情';
-
-	/// zh-CN: '这个房间还没出现过表情'
-	String get emotesEmpty => '这个房间还没出现过表情';
-
 	/// zh-CN: '进入全屏'
 	String get fullscreenOn => '进入全屏';
 
@@ -18376,13 +18355,6 @@ extension on Translations {
 			'room.chatFailedTitle' => '聊天没连上',
 			'room.system' => '系统',
 			'room.sleepRemaining' => ({required Object time}) => '已定时 · 剩余 ${time}',
-			'room.sendHint' => '发个弹幕见证当下',
-			'room.send' => '发送',
-			'room.sendFailed' => '发送失败',
-			'room.sendUnavailable' => '当前直播间不能发言',
-			'room.sendFailedGeneric' => '发送失败了，请重试',
-			'room.emotes' => '表情',
-			'room.emotesEmpty' => '这个房间还没出现过表情',
 			'room.fullscreenOn' => '进入全屏',
 			'room.fullscreenOff' => '退出全屏',
 			'room.fullscreenFailed' => '无法进入全屏',
@@ -18645,8 +18617,6 @@ extension on Translations {
 			'search.partialFailureDescription' => ({required String platforms}) => '这些平台可能被网络或代理拦住了：${platforms}',
 			'search.partialFailureRetry' => '重试',
 			'search.partialFailureScope' => '调整范围',
-			_ => null,
-		} ?? switch (path) {
 			'search.webView2MissingTitle' => '缺少内嵌网页组件',
 			'search.webView2MissingBody' => '当前 Windows 没有 WebView2，网页搜索可以改用系统浏览器，或先安装 WebView2。',
 			'search.webView2Download' => '下载 WebView2',
@@ -18654,6 +18624,8 @@ extension on Translations {
 			'search.webVersionTitle' => '这里没有内置列表',
 			'search.webVersionDescription' => '可以在应用内打开该平台的网页版查看直播间。',
 			'search.coverageShortLiveOnly' => '只能搜到正在直播的房间',
+			_ => null,
+		} ?? switch (path) {
 			'search.coverageShortLiveAndOffline' => '能搜到直播中和部分未开播的房间',
 			'search.coverageShortChannelLookup' => '只能用频道链接或频道号查找',
 			'search.coverageShortRoomLookup' => '只能用房间号或直播链接查找',
@@ -19159,8 +19131,6 @@ extension on Translations {
 			'settings.cacheDiskUnavailable' => '缓存目录不可用，当前仅使用内存与网络。',
 			'settings.cacheStatsFailed' => '读取缓存统计失败',
 			'settings.cacheCategoryBreakdown' => '按类型查看',
-			_ => null,
-		} ?? switch (path) {
 			'settings.cacheCategoryCover' => '封面',
 			'settings.cacheCategoryAvatar' => '头像',
 			'settings.cacheCategoryIcon' => '图标',
@@ -19168,6 +19138,8 @@ extension on Translations {
 			'settings.cacheCategoryAlbum' => '专辑封面',
 			'settings.cacheCategoryWallpaper' => '壁纸与背景',
 			'settings.cacheCategoryPreview' => '预览与搜索缩略图',
+			_ => null,
+		} ?? switch (path) {
 			'settings.cacheCategoryOther' => '其他',
 			'settings.cacheImagesSection' => '图片缓存',
 			'settings.cacheDiskEnabled' => '启用图片磁盘缓存',
@@ -19673,8 +19645,6 @@ extension on Translations {
 			'settings.downloadColumnTime' => '时间',
 			'settings.downloadColumnActions' => '操作',
 			'settings.downloadSearchPlaceholder' => '搜索下载记录',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadPercent' => ({required Object percent}) => '下载中 ${percent}%',
 			'settings.downloadStatusPaused' => '已暂停',
 			'settings.downloadLoadedCount' => ({required Object shown, required Object total}) => '已加载 ${shown} / ${total}',
@@ -19682,6 +19652,8 @@ extension on Translations {
 			'settings.downloadSettings' => '下载设置',
 			'settings.downloadDetailPreview' => '点击进入预览',
 			'settings.downloadInfoPath' => '保存路径',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadInfoSize' => '文件大小',
 			'settings.downloadInfoTime' => '下载时间',
 			'settings.downloadSelectedCount' => ({required Object count}) => '已选 ${count} 项',
@@ -20187,8 +20159,6 @@ extension on Translations {
 			'settings.searchNoResultsDesc' => '换个词试试，搜索覆盖名称和分组。',
 			'shield.title' => '弹幕屏蔽',
 			'shield.description' => '按关键词、用户与相似度过滤直播间弹幕，规则保存在本机。',
-			_ => null,
-		} ?? switch (path) {
 			'shield.masterTitle' => '总开关',
 			'shield.enabled' => '启用屏蔽',
 			'shield.enabledDescription' => '关闭后所有规则暂停。',
@@ -20196,6 +20166,8 @@ extension on Translations {
 			'shield.similarityEnabled' => '相似弹幕过滤',
 			'shield.similarityEnabledDescription' => '过滤短时间内高度相似的弹幕。',
 			'shield.similarityThreshold' => '相似度阈值',
+			_ => null,
+		} ?? switch (path) {
 			'shield.similarityThresholdDescription' => '越高越严格。',
 			'shield.similarityCacheDuration' => '缓存时间',
 			'shield.similarityCacheDurationDescription' => '这段时间内不重复显示。',

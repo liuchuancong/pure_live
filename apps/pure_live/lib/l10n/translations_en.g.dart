@@ -2885,13 +2885,6 @@ class _Translations$room$en extends Translations$room$zh_CN {
 	@override String get chatFailedTitle => 'Chat did not connect';
 	@override String get system => 'System';
 	@override String sleepRemaining({required Object time}) => 'Timer set · ${time} left';
-	@override String get sendHint => 'Say something';
-	@override String get send => 'Send';
-	@override String get sendFailed => 'The message failed to send';
-	@override String get sendUnavailable => 'This room does not accept messages';
-	@override String get sendFailedGeneric => 'Sending failed. Try again.';
-	@override String get emotes => 'Emotes';
-	@override String get emotesEmpty => 'No emoticons seen in this room yet';
 	@override String get fullscreenOn => 'Enter fullscreen';
 	@override String get fullscreenOff => 'Leave fullscreen';
 	@override String get fullscreenFailed => 'Could not enter fullscreen';
@@ -8219,13 +8212,6 @@ extension on TranslationsEn {
 			'room.chatFailedTitle' => 'Chat did not connect',
 			'room.system' => 'System',
 			'room.sleepRemaining' => ({required Object time}) => 'Timer set · ${time} left',
-			'room.sendHint' => 'Say something',
-			'room.send' => 'Send',
-			'room.sendFailed' => 'The message failed to send',
-			'room.sendUnavailable' => 'This room does not accept messages',
-			'room.sendFailedGeneric' => 'Sending failed. Try again.',
-			'room.emotes' => 'Emotes',
-			'room.emotesEmpty' => 'No emoticons seen in this room yet',
 			'room.fullscreenOn' => 'Enter fullscreen',
 			'room.fullscreenOff' => 'Leave fullscreen',
 			'room.fullscreenFailed' => 'Could not enter fullscreen',
@@ -8488,8 +8474,6 @@ extension on TranslationsEn {
 			'search.partialFailureDescription' => ({required String platforms}) => 'The network or a proxy may have blocked these: ${platforms}',
 			'search.partialFailureRetry' => 'Retry',
 			'search.partialFailureScope' => 'Adjust scope',
-			_ => null,
-		} ?? switch (path) {
 			'search.webView2MissingTitle' => 'WebView2 is missing',
 			'search.webView2MissingBody' => 'This Windows has no WebView2; open the web search in the system browser, or install WebView2 first.',
 			'search.webView2Download' => 'Download WebView2',
@@ -8497,6 +8481,8 @@ extension on TranslationsEn {
 			'search.webVersionTitle' => 'No in-app list here',
 			'search.webVersionDescription' => 'Open the platform\'s web version in the app to see its rooms.',
 			'search.coverageShortLiveOnly' => 'Finds live rooms only',
+			_ => null,
+		} ?? switch (path) {
 			'search.coverageShortLiveAndOffline' => 'Finds live rooms and some offline ones',
 			'search.coverageShortChannelLookup' => 'Channel id or link only',
 			'search.coverageShortRoomLookup' => 'Room id or live link only',
@@ -9002,8 +8988,6 @@ extension on TranslationsEn {
 			'settings.cacheDiskUnavailable' => 'The cache folder is unavailable; using memory and network only.',
 			'settings.cacheStatsFailed' => 'Could not read cache statistics',
 			'settings.cacheCategoryBreakdown' => 'By type',
-			_ => null,
-		} ?? switch (path) {
 			'settings.cacheCategoryCover' => 'Covers',
 			'settings.cacheCategoryAvatar' => 'Avatars',
 			'settings.cacheCategoryIcon' => 'Icons',
@@ -9011,6 +8995,8 @@ extension on TranslationsEn {
 			'settings.cacheCategoryAlbum' => 'Album art',
 			'settings.cacheCategoryWallpaper' => 'Wallpapers',
 			'settings.cacheCategoryPreview' => 'Previews and search thumbnails',
+			_ => null,
+		} ?? switch (path) {
 			'settings.cacheCategoryOther' => 'Other',
 			'settings.cacheImagesSection' => 'Image cache',
 			'settings.cacheDiskEnabled' => 'Cache images on disk',
@@ -9516,8 +9502,6 @@ extension on TranslationsEn {
 			'settings.downloadColumnTime' => 'Time',
 			'settings.downloadColumnActions' => 'Actions',
 			'settings.downloadSearchPlaceholder' => 'Search downloads',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadPercent' => ({required Object percent}) => 'Downloading ${percent}%',
 			'settings.downloadStatusPaused' => 'Paused',
 			'settings.downloadLoadedCount' => ({required Object shown, required Object total}) => 'Loaded ${shown} of ${total}',
@@ -9525,6 +9509,8 @@ extension on TranslationsEn {
 			'settings.downloadSettings' => 'Download settings',
 			'settings.downloadDetailPreview' => 'Open the preview',
 			'settings.downloadInfoPath' => 'Save path',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadInfoSize' => 'File size',
 			'settings.downloadInfoTime' => 'Download time',
 			'settings.downloadSelectedCount' => ({required Object count}) => '${count} selected',
@@ -10030,8 +10016,6 @@ extension on TranslationsEn {
 			'settings.searchNoResultsDesc' => 'Try another word — search covers names and groups.',
 			'shield.title' => 'Danmaku shield',
 			'shield.description' => 'Keep live-room danmaku out by keyword, user or near-duplicate text; the rules live on this device.',
-			_ => null,
-		} ?? switch (path) {
 			'shield.masterTitle' => 'Master switch',
 			'shield.enabled' => 'Enable the shield',
 			'shield.enabledDescription' => 'Off pauses every rule.',
@@ -10039,6 +10023,8 @@ extension on TranslationsEn {
 			'shield.similarityEnabled' => 'Similar danmaku filter',
 			'shield.similarityEnabledDescription' => 'Hides near-duplicates posted moments apart.',
 			'shield.similarityThreshold' => 'Similarity threshold',
+			_ => null,
+		} ?? switch (path) {
 			'shield.similarityThresholdDescription' => 'Higher is stricter.',
 			'shield.similarityCacheDuration' => 'Cache duration',
 			'shield.similarityCacheDurationDescription' => 'No repeats within this window.',
