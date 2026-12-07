@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart';
 
@@ -38,8 +40,21 @@ double resolvePipDanmakuScale({required double width, required bool auto, requir
 
 /// Owns the two choices, persisted under `danmaku.pip.*`.
 final class PipDanmakuScaleController extends Notifier<PipDanmakuScale> {
+  /// The pinned-factor slider lands here per drag tick: one sweep is one
+  /// transaction at rest, not up to sixty (the style writer's same trail;
+  /// every write carries the whole pair, so the last snapshot wins).
+  Timer? _saveDebounce;
+  PipDanmakuScale? _pendingSave;
+
   @override
   PipDanmakuScale build() {
+    ref.onDispose(() {
+      final timer = _saveDebounce;
+      _saveDebounce = null;
+      timer?.cancel();
+      final pending = _pendingSave;
+      if (pending != null) unawaited(_persist(pending));
+    });
     try {
       final pinned = StoragePrefs.getDouble('danmaku.pip.scale') ?? _defaults.scale;
       return (auto: StoragePrefs.getBool('danmaku.pip.autoScale') ?? _defaults.auto, scale: _clampScale(pinned));
@@ -58,7 +73,20 @@ final class PipDanmakuScaleController extends Notifier<PipDanmakuScale> {
   Future<void> reset() => _write(_defaults);
 
   Future<void> _write(PipDanmakuScale next) async {
+    // The pair lands on the state first, then the store takes one beat: a
+    // slider sweep coalesces into one transaction at rest.
     state = next;
+    _pendingSave = next;
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 300), () {
+      _saveDebounce = null;
+      final pending = _pendingSave;
+      _pendingSave = null;
+      if (pending != null) unawaited(_persist(pending));
+    });
+  }
+
+  Future<void> _persist(PipDanmakuScale next) async {
     try {
       // The pair lands as one transaction: a crash or closed store between
       // two separate writes would leave a half state (the style writer's

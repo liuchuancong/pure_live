@@ -49,13 +49,34 @@ final class AdaptiveWindowFacts {
     required this.displayFeatures,
   });
 
-  factory AdaptiveWindowFacts.fromMediaQuery(MediaQueryData media) => AdaptiveWindowFacts(
+  factory AdaptiveWindowFacts.fromMediaQuery(MediaQueryData media) => AdaptiveWindowFacts.fromMetrics(
     size: media.size,
     orientation: media.orientation,
     safeArea: media.padding,
     keyboardHeight: media.viewInsets.bottom,
     textScaler: media.textScaler,
     displayFeatures: List.unmodifiable(media.displayFeatures),
+  );
+
+  /// Builds from the six granular reads the window facts actually need, so a
+  /// caller can subscribe to those aspects alone instead of the whole
+  /// [MediaQueryData] — a platform-brightness or accessible-navigation flip
+  /// then rebuilds nobody here (the scope's own subscription rule: read the
+  /// aspect, not the data).
+  factory AdaptiveWindowFacts.fromMetrics({
+    required Size size,
+    required Orientation orientation,
+    required EdgeInsets safeArea,
+    required double keyboardHeight,
+    required TextScaler textScaler,
+    required List<DisplayFeature> displayFeatures,
+  }) => AdaptiveWindowFacts(
+    size: size,
+    orientation: orientation,
+    safeArea: safeArea,
+    keyboardHeight: keyboardHeight,
+    textScaler: textScaler,
+    displayFeatures: displayFeatures,
   );
 
   final Size size;

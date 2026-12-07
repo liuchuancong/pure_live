@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart' show BoxFit;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -234,8 +236,28 @@ bool get usesMobileVolumeDefault =>
 /// controller applies them when a player handle arrives and the player
 /// surface reads them live.
 class PlaybackSettingsController extends Notifier<PlaybackSettings> {
+  /// The slider trails: the volume and window sliders land here on every drag
+  /// tick, so one sweep is one write at rest, not one per frame. One-shot
+  /// switches keep writing straight through — their closure is the only write
+  /// they will ever get, and dropping it would lose the toggle (the
+  /// danmaku style controller's same rule, keyed per gate because these
+  /// writes are per-key rather than one whole-map transaction).
+  final Map<String, Future<void> Function()> _sliderWrites = {};
+  Timer? _saveDebounce;
+
   @override
-  PlaybackSettings build() => _read();
+  PlaybackSettings build() {
+    ref.onDispose(() {
+      final timer = _saveDebounce;
+      _saveDebounce = null;
+      timer?.cancel();
+      for (final write in _sliderWrites.values) {
+        unawaited(_runWrite(write));
+      }
+      _sliderWrites.clear();
+    });
+    return _read();
+  }
 
   /// Reads the stored choices, the boot default on any failed read.
   PlaybackSettings _read() {
@@ -507,21 +529,21 @@ class PlaybackSettingsController extends Notifier<PlaybackSettings> {
   Future<void> setWindowsPipBaseSize(double value) async {
     final next = value.clamp(kWindowsPipBaseSizeMin, kWindowsPipBaseSizeMax);
     state = _with(windowsPipBaseSize: next);
-    await _write(() => StoragePrefs.setDouble('playback.windowsPipBaseSize', next));
+    _writeSoon('playback.windowsPipBaseSize', () => StoragePrefs.setDouble('playback.windowsPipBaseSize', next));
   }
 
   /// Moves the compact window's width floor, clamped to 100–320.
   Future<void> setWindowsPipMinWidth(double value) async {
     final next = value.clamp(kWindowsPipMinWidthMin, kWindowsPipMinWidthMax);
     state = _with(windowsPipMinWidth: next);
-    await _write(() => StoragePrefs.setDouble('playback.windowsPipMinWidth', next));
+    _writeSoon('playback.windowsPipMinWidth', () => StoragePrefs.setDouble('playback.windowsPipMinWidth', next));
   }
 
   /// Moves the compact window's height floor, clamped to 60–240.
   Future<void> setWindowsPipMinHeight(double value) async {
     final next = value.clamp(kWindowsPipMinHeightMin, kWindowsPipMinHeightMax);
     state = _with(windowsPipMinHeight: next);
-    await _write(() => StoragePrefs.setDouble('playback.windowsPipMinHeight', next));
+    _writeSoon('playback.windowsPipMinHeight', () => StoragePrefs.setDouble('playback.windowsPipMinHeight', next));
   }
 
   /// Lets the compact window be reshaped freely, or keeps the video's ratio.
@@ -548,7 +570,7 @@ class PlaybackSettingsController extends Notifier<PlaybackSettings> {
   Future<void> setControlsAutoHideSeconds(int value) async {
     final next = value.clamp(kControlsAutoHideSecondsMin, kControlsAutoHideSecondsMax);
     state = _with(controlsAutoHideSeconds: next);
-    await _write(() => StoragePrefs.setInt('playback.controlsAutoHide', next));
+    _writeSoon('playback.controlsAutoHide', () => StoragePrefs.setInt('playback.controlsAutoHide', next));
   }
 
   /// Stores the volume wheel's step as one of the known percentages.
@@ -619,14 +641,14 @@ class PlaybackSettingsController extends Notifier<PlaybackSettings> {
     final clamped = value.clamp(0.0, 1.0);
     if (usesMobileVolumeDefault) {
       state = _with(mobileVolume: clamped);
-      await _write(() async {
+      _writeSoon('playback.mobileVolume', () async {
         await StoragePrefs.setDouble('playback.mobileVolume', clamped);
         await StoragePrefs.remove('playback.volume');
       });
       return;
     }
     state = _with(desktopVolume: clamped);
-    await _write(() async {
+    _writeSoon('playback.desktopVolume', () async {
       await StoragePrefs.setDouble('playback.desktopVolume', clamped);
       await StoragePrefs.remove('playback.volume');
     });
@@ -669,6 +691,31 @@ class PlaybackSettingsController extends Notifier<PlaybackSettings> {
   }
 
   Future<void> _write(Future<void> Function() write) async {
+    try {
+      await write();
+    } on Object {
+      // A preference; a closed store loses it.
+    }
+  }
+
+  /// The slider path: the state has already moved (the setter wrote it), the
+  /// store takes one beat. Same-gate ticks replace each other; different
+  /// gates all land, so two sliders dragged in one sweep cannot drop either
+  /// key's final value.
+  void _writeSoon(String gate, Future<void> Function() write) {
+    _sliderWrites[gate] = write;
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 300), () {
+      _saveDebounce = null;
+      final pending = Map.of(_sliderWrites);
+      _sliderWrites.clear();
+      for (final write in pending.values) {
+        unawaited(_runWrite(write));
+      }
+    });
+  }
+
+  Future<void> _runWrite(Future<void> Function() write) async {
     try {
       await write();
     } on Object {

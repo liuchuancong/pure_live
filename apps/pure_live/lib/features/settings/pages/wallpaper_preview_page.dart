@@ -1568,10 +1568,13 @@ final class _GlassSample extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final media = MediaQuery.maybeOf(context);
-    final policy = ref
-        .watch(liveGlassPolicyProvider)
-        .demoted(reduceVisualEffects: media?.disableAnimations == true || media?.highContrast == true);
+    // The scoped readers, not the whole data: a `maybeOf` here subscribes the
+    // pane to every inset and metric, so the soft keyboard's open and close
+    // alone would rebuild this BackdropFilter subtree (the LiquidGlassPane's
+    // same rule).
+    final reduceVisualEffects =
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false) || (MediaQuery.maybeHighContrastOf(context) ?? false);
+    final policy = ref.watch(liveGlassPolicyProvider).demoted(reduceVisualEffects: reduceVisualEffects);
     if (!policy.enabled) return const SizedBox.shrink();
     final colors = DsTheme.colorsOf(context);
     final dark = DsTheme.of(context).brightness == Brightness.dark;

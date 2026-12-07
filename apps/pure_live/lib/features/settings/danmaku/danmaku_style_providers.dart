@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart';
 import 'package:pure_live/app/app.dart';
@@ -296,8 +298,27 @@ abstract final class DanmakuStyleRange {
 /// Owns the danmaku style, persisted under `danmaku.style.*`; the player
 /// surface rebuilds its barrage config on every change.
 class DanmakuStyleController extends Notifier<DanmakuStyle> {
+  /// The write trails the last change: the size/opacity/speed sliders land
+  /// here on every drag tick, and one sweep is one preference write, not a
+  /// full 33-key transaction per frame (the hongguo comment settings' own
+  /// rule; the barrage config still reads `state`, so nothing on stage
+  /// waits for the store).
+  Timer? _saveDebounce;
+
+  /// The last published style: the dispose flush writes this, not `state`
+  /// — by the time onDispose runs the state getter is off-limits (the
+  /// bilimusic EQ controller's same anchor).
+  DanmakuStyle? _pendingSave;
+
   @override
   DanmakuStyle build() {
+    ref.onDispose(() {
+      final timer = _saveDebounce;
+      _saveDebounce = null;
+      timer?.cancel();
+      final pending = _pendingSave;
+      if (pending != null) unawaited(_persist(pending));
+    });
     try {
       return (
         fontSize: _double('fontSize', _defaults.fontSize, DanmakuStyleRange.fontSizeMin, DanmakuStyleRange.fontSizeMax),
@@ -661,7 +682,24 @@ class DanmakuStyleController extends Notifier<DanmakuStyle> {
   );
 
   Future<void> _write(DanmakuStyle next) async {
+    // The style lands on the stage first — the barrage reads `state`, not the
+    // store — then the store takes one beat: a slider sweep coalesces into
+    // one full-map transaction at rest instead of one per drag tick.
     state = next;
+    _pendingSave = next;
+    _saveDebounce?.cancel();
+    _saveDebounce = Timer(const Duration(milliseconds: 300), () {
+      _saveDebounce = null;
+      final pending = _pendingSave;
+      _pendingSave = null;
+      if (pending != null) unawaited(_persist(pending));
+    });
+  }
+
+  /// The store side of [_write]: the whole style as one transaction, plus the
+  /// typeface row (its absence is the platform face, which a map entry cannot
+  /// express).
+  Future<void> _persist(DanmakuStyle next) async {
     final family = next.fontFamily;
     try {
       await StoragePrefs.setPrefs({
