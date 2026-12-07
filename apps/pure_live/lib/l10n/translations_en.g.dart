@@ -3077,7 +3077,6 @@ class _Translations$room$en extends Translations$room$zh_CN {
 	@override String get recordLabelSize => 'Size';
 	@override String get recordLabelQuality => 'Quality';
 	@override String get recordLabelDanmaku => 'Danmaku';
-	@override String get autoRecordHint => 'Records when the room goes live';
 	@override String recordCheckEvery({required Object seconds}) => 'Checked every ${seconds} s';
 	@override String get recordLabelResolution => 'Resolution';
 	@override String get recordLabelSegment => 'Segments';
@@ -8404,7 +8403,6 @@ extension on TranslationsEn {
 			'room.recordLabelSize' => 'Size',
 			'room.recordLabelQuality' => 'Quality',
 			'room.recordLabelDanmaku' => 'Danmaku',
-			'room.autoRecordHint' => 'Records when the room goes live',
 			'room.recordCheckEvery' => ({required Object seconds}) => 'Checked every ${seconds} s',
 			'room.recordLabelResolution' => 'Resolution',
 			'room.recordLabelSegment' => 'Segments',
@@ -8481,9 +8479,9 @@ extension on TranslationsEn {
 			'search.webVersionTitle' => 'No in-app list here',
 			'search.webVersionDescription' => 'Open the platform\'s web version in the app to see its rooms.',
 			'search.coverageShortLiveOnly' => 'Finds live rooms only',
+			'search.coverageShortLiveAndOffline' => 'Finds live rooms and some offline ones',
 			_ => null,
 		} ?? switch (path) {
-			'search.coverageShortLiveAndOffline' => 'Finds live rooms and some offline ones',
 			'search.coverageShortChannelLookup' => 'Channel id or link only',
 			'search.coverageShortRoomLookup' => 'Room id or live link only',
 			'search.coverageShortShowcase' => 'A nickname filter over the current showcase',
@@ -8995,9 +8993,9 @@ extension on TranslationsEn {
 			'settings.cacheCategoryAlbum' => 'Album art',
 			'settings.cacheCategoryWallpaper' => 'Wallpapers',
 			'settings.cacheCategoryPreview' => 'Previews and search thumbnails',
+			'settings.cacheCategoryOther' => 'Other',
 			_ => null,
 		} ?? switch (path) {
-			'settings.cacheCategoryOther' => 'Other',
 			'settings.cacheImagesSection' => 'Image cache',
 			'settings.cacheDiskEnabled' => 'Cache images on disk',
 			'settings.cacheDiskEnabledDesc' => 'Off, images stay in memory only.',
@@ -9509,9 +9507,9 @@ extension on TranslationsEn {
 			'settings.downloadSettings' => 'Download settings',
 			'settings.downloadDetailPreview' => 'Open the preview',
 			'settings.downloadInfoPath' => 'Save path',
+			'settings.downloadInfoSize' => 'File size',
 			_ => null,
 		} ?? switch (path) {
-			'settings.downloadInfoSize' => 'File size',
 			'settings.downloadInfoTime' => 'Download time',
 			'settings.downloadSelectedCount' => ({required Object count}) => '${count} selected',
 			'settings.downloadDeleteSelected' => ({required Object count}) => 'Delete selected (${count})',
@@ -10023,9 +10021,9 @@ extension on TranslationsEn {
 			'shield.similarityEnabled' => 'Similar danmaku filter',
 			'shield.similarityEnabledDescription' => 'Hides near-duplicates posted moments apart.',
 			'shield.similarityThreshold' => 'Similarity threshold',
+			'shield.similarityThresholdDescription' => 'Higher is stricter.',
 			_ => null,
 		} ?? switch (path) {
-			'shield.similarityThresholdDescription' => 'Higher is stricter.',
 			'shield.similarityCacheDuration' => 'Cache duration',
 			'shield.similarityCacheDurationDescription' => 'No repeats within this window.',
 			'shield.similarityMaxCacheSize' => 'Maximum cache size',

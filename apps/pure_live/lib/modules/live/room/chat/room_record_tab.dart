@@ -380,6 +380,9 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
               // finished takes alike.
               if (room != null) ...[
                 Container(height: 1, color: colors.border),
+                // Titles only: the sentences the switches used to carry are
+                // the settings page's to say (the format note lives there),
+                // and the armed check interval is already told above.
                 DsSwitch(
                   value: ref.watch(recordingSettingsProvider.select((s) => s.recordDanmaku)),
                   onChanged: (value) {
@@ -387,20 +390,11 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
                     ref.read(recorderEngineProvider).setChatRecording(enabled: value);
                   },
                   label: Text(t.recorder.recordChatTitle),
-                  description: Text(t.recorder.recordChatDescription),
                 ),
                 DsSwitch(
                   value: armed,
                   onChanged: (_) => unawaited(toggleRoomAutoRecord(context, ref, room, task)),
                   label: Text(t.room.autoRecordOn),
-                  description: Text(
-                    armed
-                        ? t.room.autoRecordArmed(
-                            seconds:
-                                task?.checkSeconds ?? ref.watch(recordingSettingsProvider).schedule.liveCheckSeconds,
-                          )
-                        : t.room.autoRecordHint,
-                  ),
                 ),
               ],
             ],
@@ -484,33 +478,32 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
       uniqueChoices.insert(0, effective);
     }
     final defaultLabel = '${t.recorder.qualityBest} ($defaultQuality)';
-    return Row(
-      spacing: DsSpace.s8,
+    // The label sits on its own line above the picker: this tab is the app's
+    // narrowest column, and an inline label halved the select — the chosen
+    // quality's own words ellipsized away. Stretched, the picker reads the
+    // whole line the button below it does.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s4,
       children: [
-        // Flexible: this row lives in the app's narrowest column, and a
-        // longer locale's word must not push the select out.
-        Flexible(
-          child: Text(
-            t.room.recordLabelQuality,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.typography.small.copyWith(color: colors.textMuted),
-          ),
+        Text(
+          t.room.recordLabelQuality,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.typography.small.copyWith(color: colors.textMuted),
         ),
-        Expanded(
-          child: DsSelect<String>(
-            value: effective,
-            semanticLabel: t.room.recordLabelQuality,
-            options: [
-              DsSelectOption(value: '', label: defaultLabel),
-              for (final label in uniqueChoices) DsSelectOption(value: label, label: label),
-            ],
-            onChanged: disabled
-                ? null
-                : (value) {
-                    if (value != null) unawaited(_setQuality(value, task));
-                  },
-          ),
+        DsSelect<String>(
+          value: effective,
+          semanticLabel: t.room.recordLabelQuality,
+          options: [
+            DsSelectOption(value: '', label: defaultLabel),
+            for (final label in uniqueChoices) DsSelectOption(value: label, label: label),
+          ],
+          onChanged: disabled
+              ? null
+              : (value) {
+                  if (value != null) unawaited(_setQuality(value, task));
+                },
         ),
       ],
     );

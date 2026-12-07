@@ -8777,9 +8777,6 @@ class Translations$room$zh_CN {
 	/// zh-CN: '弹幕'
 	String get recordLabelDanmaku => '弹幕';
 
-	/// zh-CN: '开播即自动录制'
-	String get autoRecordHint => '开播即自动录制';
-
 	/// zh-CN: '每 {seconds} 秒检查一次'
 	String recordCheckEvery({required Object seconds}) => '每 ${seconds} 秒检查一次';
 
@@ -18547,7 +18544,6 @@ extension on Translations {
 			'room.recordLabelSize' => '大小',
 			'room.recordLabelQuality' => '清晰度',
 			'room.recordLabelDanmaku' => '弹幕',
-			'room.autoRecordHint' => '开播即自动录制',
 			'room.recordCheckEvery' => ({required Object seconds}) => '每 ${seconds} 秒检查一次',
 			'room.recordLabelResolution' => '分辨率',
 			'room.recordLabelSegment' => '分段',
@@ -18624,9 +18620,9 @@ extension on Translations {
 			'search.webVersionTitle' => '这里没有内置列表',
 			'search.webVersionDescription' => '可以在应用内打开该平台的网页版查看直播间。',
 			'search.coverageShortLiveOnly' => '只能搜到正在直播的房间',
+			'search.coverageShortLiveAndOffline' => '能搜到直播中和部分未开播的房间',
 			_ => null,
 		} ?? switch (path) {
-			'search.coverageShortLiveAndOffline' => '能搜到直播中和部分未开播的房间',
 			'search.coverageShortChannelLookup' => '只能用频道链接或频道号查找',
 			'search.coverageShortRoomLookup' => '只能用房间号或直播链接查找',
 			'search.coverageShortShowcase' => '只在平台当前推荐的直播里按昵称筛选',
@@ -19138,9 +19134,9 @@ extension on Translations {
 			'settings.cacheCategoryAlbum' => '专辑封面',
 			'settings.cacheCategoryWallpaper' => '壁纸与背景',
 			'settings.cacheCategoryPreview' => '预览与搜索缩略图',
+			'settings.cacheCategoryOther' => '其他',
 			_ => null,
 		} ?? switch (path) {
-			'settings.cacheCategoryOther' => '其他',
 			'settings.cacheImagesSection' => '图片缓存',
 			'settings.cacheDiskEnabled' => '启用图片磁盘缓存',
 			'settings.cacheDiskEnabledDesc' => '关闭后图片只走内存。',
@@ -19652,9 +19648,9 @@ extension on Translations {
 			'settings.downloadSettings' => '下载设置',
 			'settings.downloadDetailPreview' => '点击进入预览',
 			'settings.downloadInfoPath' => '保存路径',
+			'settings.downloadInfoSize' => '文件大小',
 			_ => null,
 		} ?? switch (path) {
-			'settings.downloadInfoSize' => '文件大小',
 			'settings.downloadInfoTime' => '下载时间',
 			'settings.downloadSelectedCount' => ({required Object count}) => '已选 ${count} 项',
 			'settings.downloadDeleteSelected' => ({required Object count}) => '删除所选（${count}）',
@@ -20166,9 +20162,9 @@ extension on Translations {
 			'shield.similarityEnabled' => '相似弹幕过滤',
 			'shield.similarityEnabledDescription' => '过滤短时间内高度相似的弹幕。',
 			'shield.similarityThreshold' => '相似度阈值',
+			'shield.similarityThresholdDescription' => '越高越严格。',
 			_ => null,
 		} ?? switch (path) {
-			'shield.similarityThresholdDescription' => '越高越严格。',
 			'shield.similarityCacheDuration' => '缓存时间',
 			'shield.similarityCacheDurationDescription' => '这段时间内不重复显示。',
 			'shield.similarityMaxCacheSize' => '最大缓存数量',

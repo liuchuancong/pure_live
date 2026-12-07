@@ -206,7 +206,6 @@
   "recordLabelSize": "Size",
   "recordLabelQuality": "Quality",
   "recordLabelDanmaku": "Danmaku",
-  "autoRecordHint": "Records when the room goes live",
   "recordCheckEvery": "Checked every {seconds} s",
   "recordLabelResolution": "Resolution",
   "recordLabelSegment": "Segments",
