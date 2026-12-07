@@ -147,8 +147,25 @@ extension _RoomPageLayouts on _RoomPageState {
                     ),
                   ),
                 ),
-              ] else
-                Expanded(child: stage),
+              ] else ...[
+                // No chat this short: the stage takes exactly the picture's
+                // ratio (capped to the body) instead of the whole rest, so
+                // the video packs under the header with its own control bar
+                // at its bottom edge, and what remains below reads as the
+                // stage's quiet black — not a centered picture floating in
+                // a void with the transport stranded at the window's foot.
+                SizedBox(
+                  height: math.max(
+                    kCompactStageMinHeight,
+                    math.min(
+                      width / (mediaAspectRatio > 0 && mediaAspectRatio.isFinite ? mediaAspectRatio : 16 / 9),
+                      math.max(0, height - keyboard - kCompactStageMinHeight),
+                    ),
+                  ),
+                  child: stage,
+                ),
+                const Expanded(child: ColoredBox(color: kPlayerStageColor)),
+              ],
               if (keyboard > 0) SizedBox(height: keyboard),
             ],
           );
