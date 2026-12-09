@@ -11,11 +11,11 @@ list(APPEND FLUTTER_PLUGIN_LIST
   ffmpeg_kit_extended_flutter
   file_selector_linux
   flutter_acrylic
+  flutter_media_session
   flutter_secure_storage_linux
   heic_native
   media_core_audio
   media_core_native
-  media_kit_video
   mpv_audio_kit
   multiview_desktop
   open_file_linux
@@ -24,6 +24,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   system_theme
   url_launcher_linux
   volume_controller
+  media_kit_video
   webview_all_linux
 )
 

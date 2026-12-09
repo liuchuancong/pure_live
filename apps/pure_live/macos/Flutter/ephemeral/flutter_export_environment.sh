@@ -1,8 +1,8 @@
 #!/bin/sh
 # This is a generated file; do not edit or check into version control.
-export "FLUTTER_ROOT=F:\flutter-sdk\flutter"
-export "FLUTTER_APPLICATION_PATH=F:\projects\pure_live\apps\pure_live"
-export "FLUTTER_FRAMEWORK_SWIFT_PACKAGE_PATH=F:\projects\pure_live\apps\pure_live\macos\Flutter\ephemeral\Packages\.packages\FlutterFramework"
+export "FLUTTER_ROOT=D:\flutter\flutter\flutter"
+export "FLUTTER_APPLICATION_PATH=D:\flutter\pure_live\apps\pure_live"
+export "FLUTTER_FRAMEWORK_SWIFT_PACKAGE_PATH=D:\flutter\pure_live\apps\pure_live\macos\Flutter\ephemeral\Packages\.packages\FlutterFramework"
 export "COCOAPODS_PARALLEL_CODE_SIGN=true"
 export "FLUTTER_BUILD_DIR=build"
 export "FLUTTER_BUILD_NAME=0.1.0"

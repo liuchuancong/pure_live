@@ -1,7 +1,7 @@
 // This is a generated file; do not edit or check into version control.
-FLUTTER_ROOT=F:\flutter-sdk\flutter
-FLUTTER_APPLICATION_PATH=F:\projects\pure_live\apps\pure_live
-FLUTTER_FRAMEWORK_SWIFT_PACKAGE_PATH=F:\projects\pure_live\apps\pure_live\macos\Flutter\ephemeral\Packages\.packages\FlutterFramework
+FLUTTER_ROOT=D:\flutter\flutter\flutter
+FLUTTER_APPLICATION_PATH=D:\flutter\pure_live\apps\pure_live
+FLUTTER_FRAMEWORK_SWIFT_PACKAGE_PATH=D:\flutter\pure_live\apps\pure_live\macos\Flutter\ephemeral\Packages\.packages\FlutterFramework
 COCOAPODS_PARALLEL_CODE_SIGN=true
 FLUTTER_BUILD_DIR=build
 FLUTTER_BUILD_NAME=0.1.0

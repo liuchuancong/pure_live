@@ -14,11 +14,11 @@
 #include <ffmpeg_kit_extended_flutter/ffmpeg_kit_extended_flutter_plugin.h>
 #include <file_selector_linux/file_selector_plugin.h>
 #include <flutter_acrylic/flutter_acrylic_plugin.h>
+#include <flutter_media_session/flutter_media_session_plugin.h>
 #include <flutter_secure_storage_linux/flutter_secure_storage_linux_plugin.h>
 #include <heic_native/heic_native_plugin.h>
 #include <media_core_audio/media_core_audio_plugin.h>
 #include <media_core_native/media_core_native_plugin.h>
-#include <media_kit_video/media_kit_video_plugin.h>
 #include <mpv_audio_kit/mpv_audio_kit_plugin.h>
 #include <multiview_desktop/multiview_desktop_plugin.h>
 #include <open_file_linux/open_file_linux_plugin.h>
@@ -27,6 +27,7 @@
 #include <system_theme/system_theme_plugin.h>
 #include <url_launcher_linux/url_launcher_plugin.h>
 #include <volume_controller/volume_controller_plugin.h>
+#include <media_kit_video/media_kit_video_plugin.h>
 #include <webview_all_linux/webview_all_linux_plugin.h>
 
 void fl_register_plugins(FlPluginRegistry* registry) {
@@ -54,6 +55,9 @@ void fl_register_plugins(FlPluginRegistry* registry) {
   g_autoptr(FlPluginRegistrar) flutter_acrylic_registrar =
       fl_plugin_registry_get_registrar_for_plugin(registry, "FlutterAcrylicPlugin");
   flutter_acrylic_plugin_register_with_registrar(flutter_acrylic_registrar);
+  g_autoptr(FlPluginRegistrar) flutter_media_session_registrar =
+      fl_plugin_registry_get_registrar_for_plugin(registry, "FlutterMediaSessionPlugin");
+  flutter_media_session_plugin_register_with_registrar(flutter_media_session_registrar);
   g_autoptr(FlPluginRegistrar) flutter_secure_storage_linux_registrar =
       fl_plugin_registry_get_registrar_for_plugin(registry, "FlutterSecureStorageLinuxPlugin");
   flutter_secure_storage_linux_plugin_register_with_registrar(flutter_secure_storage_linux_registrar);
@@ -66,9 +70,6 @@ void fl_register_plugins(FlPluginRegistry* registry) {
   g_autoptr(FlPluginRegistrar) media_core_native_registrar =
       fl_plugin_registry_get_registrar_for_plugin(registry, "MediaCoreNativePlugin");
   media_core_native_plugin_register_with_registrar(media_core_native_registrar);
-  g_autoptr(FlPluginRegistrar) media_kit_video_registrar =
-      fl_plugin_registry_get_registrar_for_plugin(registry, "MediaKitVideoPlugin");
-  media_kit_video_plugin_register_with_registrar(media_kit_video_registrar);
   g_autoptr(FlPluginRegistrar) mpv_audio_kit_registrar =
       fl_plugin_registry_get_registrar_for_plugin(registry, "MpvAudioKitPlugin");
   mpv_audio_kit_plugin_register_with_registrar(mpv_audio_kit_registrar);
@@ -93,6 +94,9 @@ void fl_register_plugins(FlPluginRegistry* registry) {
   g_autoptr(FlPluginRegistrar) volume_controller_registrar =
       fl_plugin_registry_get_registrar_for_plugin(registry, "VolumeControllerPlugin");
   volume_controller_plugin_register_with_registrar(volume_controller_registrar);
+  g_autoptr(FlPluginRegistrar) media_kit_video_registrar =
+      fl_plugin_registry_get_registrar_for_plugin(registry, "MediaKitVideoPlugin");
+  media_kit_video_plugin_register_with_registrar(media_kit_video_registrar);
   g_autoptr(FlPluginRegistrar) webview_all_linux_registrar =
       fl_plugin_registry_get_registrar_for_plugin(registry, "WebviewAllLinuxPlugin");
   webview_all_linux_plugin_register_with_registrar(webview_all_linux_registrar);
