@@ -1,5 +1,12 @@
 include: package:very_good_analysis/analysis_options.yaml
 
+# Riverpod's own analysis plugin (riverpod_lint 3.2, on the analysis server
+# plugin protocol — no custom_lint driver): flags ref misuse at analysis time
+# — ref read in dispose, ref after an async gap's dispose, notifier property
+# misuse, async-value null patterns.
+plugins:
+  riverpod_lint: ^3.2.0
+
 analyzer:
   exclude:
     - "**/*.freezed.dart"

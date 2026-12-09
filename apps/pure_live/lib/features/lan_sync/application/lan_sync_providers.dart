@@ -378,6 +378,12 @@ final lanSyncRuntimeProvider = FutureProvider<LanSyncRuntime?>((ref) async {
   final identity = await ref.watch(tlsIdentityProvider.future);
   final deviceId = await LocalDeviceIdentity.ensure(store);
 
+  // The stores and the identity raced a settings change (or the provider
+  // losing its listeners). Stop before building anything: a resumed build
+  // would throw at its next ref use, and nothing constructed so far needs
+  // releasing.
+  if (!ref.mounted) return null;
+
   LanSyncDeviceConfig deviceConfig() => LanSyncDeviceConfig(
     deviceId: deviceId,
     deviceName: settings.deviceName,
@@ -477,6 +483,13 @@ final lanSyncRuntimeProvider = FutureProvider<LanSyncRuntime?>((ref) async {
   )..watchDiscovery();
   await runtime.watchNetwork();
   runtime.startPeriodicSync();
+  // The server and discovery started while the provider rebuilt (a settings
+  // change mid-start): `ref.onDispose` on an unmounted ref would throw and
+  // leak the listening server, so the runtime stops here instead.
+  if (!ref.mounted) {
+    await runtime.dispose();
+    return null;
+  }
   ref.onDispose(runtime.dispose);
   return runtime;
 });

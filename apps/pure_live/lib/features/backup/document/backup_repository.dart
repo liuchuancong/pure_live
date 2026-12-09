@@ -403,26 +403,37 @@ final backupRepositoryProvider = FutureProvider<BackupRepository>((ref) async {
   final history = await ref.watch(historyRepositoryProvider.future);
   final areaFollows = await ref.watch(areaFollowRepositoryProvider.future);
   final recordings = await ref.watch(recordingRepositoryProvider.future);
+  // The repositories above raced a rebuild (a restore reopening its stores
+  // does exactly that). A further `ref` use on an unmounted ref throws, and
+  // the catches below would log the framework error as a failed store — so
+  // the optional sections are only attempted while still mounted.
+  final mountedAfterRepositories = ref.mounted;
   JsonStore? iptv;
   JsonStore? multiview;
-  try {
-    iptv = await StorageStores.instance.openStore(IptvKeys.table);
-    multiview = (await ref.watch(multiviewRepositoryProvider.future)).store;
-  } on Object catch (error) {
-    // A store that did not open is simply not offered — but the viewer
-    // should know their backup is missing a section.
-    appLog
-        .forCategory('backup')
-        .warning('a store did not open; the backup will be missing it', fields: {'error': '$error'});
+  if (mountedAfterRepositories) {
+    try {
+      iptv = await StorageStores.instance.openStore(IptvKeys.table);
+      if (ref.mounted) {
+        multiview = (await ref.watch(multiviewRepositoryProvider.future)).store;
+      }
+    } on Object catch (error) {
+      // A store that did not open is simply not offered — but the viewer
+      // should know their backup is missing a section.
+      appLog
+          .forCategory('backup')
+          .warning('a store did not open; the backup will be missing it', fields: {'error': '$error'});
+    }
   }
   SecretStore? secrets;
-  try {
-    secrets = await ref.watch(appSecretStoreProvider.future);
-  } on Object catch (error) {
-    // No vault on this platform: the secrets section is simply not offered.
-    appLog
-        .forCategory('backup')
-        .warning('the secret vault did not open; secrets are not backed up', fields: {'error': '$error'});
+  if (ref.mounted) {
+    try {
+      secrets = await ref.watch(appSecretStoreProvider.future);
+    } on Object catch (error) {
+      // No vault on this platform: the secrets section is simply not offered.
+      appLog
+          .forCategory('backup')
+          .warning('the secret vault did not open; secrets are not backed up', fields: {'error': '$error'});
+    }
   }
   return BackupRepository(
     follows: follows,

@@ -47,12 +47,16 @@ Future<void> main(List<String> arguments) async {
     // hands control over here again — attaching the real app in place of
     // the error page.
     runApp(
-      StartupErrorPage(
-        error: boot.error!,
-        onRetry: () async {
-          final next = await bootstrap();
-          if (!next.failed) _launch(next);
-        },
+      // A bare scope so the rescue screen can never crash for want of one if
+      // a later edit reads a provider from it; the page itself reads none.
+      ProviderScope(
+        child: StartupErrorPage(
+          error: boot.error!,
+          onRetry: () async {
+            final next = await bootstrap();
+            if (!next.failed) _launch(next);
+          },
+        ),
       ),
     );
     return;
@@ -66,15 +70,17 @@ void _launch(Boot boot) {
   final runtime = boot.runtime;
   if (runtime.environment.runtime.formFactor != FormFactor.desktop) {
     runApp(
-      TranslationProvider(
-        child: ProviderScope(
-          observers: [LogProviderObserver()],
-          overrides: [
-            platformRuntimeProvider.overrideWithValue(runtime),
-            storagePathsProvider.overrideWithValue(boot.storagePaths!),
-          ],
-          child: const PureLiveApp(),
-        ),
+      // The scope at the very root, per Riverpod's contract — the slang
+      // provider above it only hands translations down, so the order is
+      // free; the scope being `runApp`'s direct child is what the lint and
+      // every reader expect.
+      ProviderScope(
+        observers: [LogProviderObserver()],
+        overrides: [
+          platformRuntimeProvider.overrideWithValue(runtime),
+          storagePathsProvider.overrideWithValue(boot.storagePaths!),
+        ],
+        child: TranslationProvider(child: const PureLiveApp()),
       ),
     );
     return;
