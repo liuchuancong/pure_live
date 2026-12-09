@@ -252,9 +252,9 @@ final class BilibiliSite implements LiveSite {
   /// gives none; the next request asks again.
   Future<({String buvid3, String buvid4})?> _buvid(_Session session) {
     final own = cookieField(session.login, 'buvid3');
-    if (own != null) return Future.value((buvid3: own, buvid4: cookieField(session.login, 'buvid4') ?? ''));
+    if (own != null) return Future.syncValue((buvid3: own, buvid4: cookieField(session.login, 'buvid4') ?? ''));
     final guest = session.guest;
-    if (guest != null) return Future.value(guest);
+    if (guest != null) return Future.syncValue(guest);
     return session.guestFetch ??= () async {
       try {
         final response = await http.get(BilibiliEndpoints.fingerSpi(), headers: apiHeaders(session.login));
@@ -292,7 +292,7 @@ final class BilibiliSite implements LiveSite {
   Future<({String imgKey, String subKey})> _keys(_Session session, {bool renew = false}) {
     final cached = session.keys;
     if (!renew && cached != null && now().difference(cached.at) < BilibiliEndpoints.sessionLifetime) {
-      return Future.value((imgKey: cached.imgKey, subKey: cached.subKey));
+      return Future.syncValue((imgKey: cached.imgKey, subKey: cached.subKey));
     }
     return session.keysFetch ??= () async {
       try {
@@ -314,7 +314,7 @@ final class BilibiliSite implements LiveSite {
   Future<String> _accessId(_Session session, {bool renew = false}) {
     final cached = session.accessId;
     if (!renew && cached != null && now().difference(cached.at) < BilibiliEndpoints.sessionLifetime) {
-      return Future.value(cached.id);
+      return Future.syncValue(cached.id);
     }
     return session.accessIdFetch ??= () async {
       try {
@@ -504,7 +504,7 @@ final class BilibiliSite implements LiveSite {
   Future<BilibiliGiftCatalog> giftCatalog() {
     final cached = _gifts;
     if (cached != null && now().difference(cached.at) < BilibiliEndpoints.giftCatalogLifetime) {
-      return Future.value(cached.catalog);
+      return Future.syncValue(cached.catalog);
     }
     return _giftsFetch ??= () async {
       try {

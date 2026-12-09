@@ -25,11 +25,11 @@ final class KugouliveLinkResolver implements LiveLinkResolver {
   Future<Either<LiveSiteError, Uri>> resolve(Uri uri) {
     final roomId = KugouliveEndpoints.roomIdFromUrl('$uri');
     if (roomId != null) {
-      return Future.value(right(Uri.parse(KugouliveEndpoints.roomUrl(roomId))));
+      return Future.syncValue(right(Uri.parse(KugouliveEndpoints.roomUrl(roomId))));
     }
     final host = uri.host.toLowerCase();
     final ours = host == 'fanxing.kugou.com' || host == 'mfanxing.kugou.com' || host.endsWith('.kugou.com');
-    return Future.value(
+    return Future.syncValue(
       left(
         ours
             ? LiveSiteError.notFound(siteId: kugouliveSiteId, message: '"$uri" names no room')

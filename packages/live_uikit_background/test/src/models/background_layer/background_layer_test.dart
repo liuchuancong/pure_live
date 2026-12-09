@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart' show BlendMode, Colors;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_uikit_background/live_uikit_background.dart';
+import 'package:material_ui/material_ui.dart' show BlendMode, Colors;
 
 void main() {
   group('BackgroundLayer and BackgroundLayerStack', () {

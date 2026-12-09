@@ -5,16 +5,18 @@ publish_to: none
 resolution: workspace
 
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.14.0
 
 dependencies:
-  crypto: ^3.0.6
+  crypto: ^3.0.8
   fixnum: ^1.1.1
+  # 5.2.1 需要 http2 ^3.2.0,与 live_net 的 dio_http2_adapter 2.9.0（最新版,
+  # 钉 http2 ^2.1.0）不相交。dio_http2_adapter 适配 http2 3.x 后升到 ^5.2.1。
   grpc: ^5.2.0
-  live_log:
-  live_net:
+  live_log: ^0.1.0
+  live_net: ^0.1.0
   protobuf: ^6.1.0
 
 dev_dependencies:
-  test: ^1.26.0
-  very_good_analysis: ^11.0.0
+  test: ^1.34.0
+  very_good_analysis: ^11.1.0

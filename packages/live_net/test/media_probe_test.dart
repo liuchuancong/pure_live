@@ -298,7 +298,7 @@ final class _StubHttp implements LiveHttp {
     }
     final opened = _StubStreamedResponse(chunks: chunks);
     response = opened;
-    return Future.value(opened);
+    return Future.syncValue(opened);
   }
 
   @override

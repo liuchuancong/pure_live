@@ -83,17 +83,17 @@ final class CommandStartupRegistration implements StartupRegistration {
   @override
   Future<bool> setLaunchAtLogin({required bool enabled, bool hidden = false}) => switch (platform) {
     PlatformKind.windows => _windowsSet(enabled: enabled, hidden: hidden),
-    PlatformKind.linux => Future<bool>.value(_linuxSet(enabled: enabled, hidden: hidden)),
+    PlatformKind.linux => Future<bool>.syncValue(_linuxSet(enabled: enabled, hidden: hidden)),
     PlatformKind.macos => _macosSet(enabled: enabled),
-    _ => Future<bool>.value(false),
+    _ => Future<bool>.syncValue(false),
   };
 
   @override
   Future<bool> isLaunchAtLogin() => switch (platform) {
     PlatformKind.windows => _windowsQuery(),
-    PlatformKind.linux => Future<bool>.value(_linuxFile().existsSync()),
+    PlatformKind.linux => Future<bool>.syncValue(_linuxFile().existsSync()),
     PlatformKind.macos => _macosQuery(),
-    _ => Future<bool>.value(false),
+    _ => Future<bool>.syncValue(false),
   };
 
   Future<bool> _windowsSet({required bool enabled, required bool hidden}) async {

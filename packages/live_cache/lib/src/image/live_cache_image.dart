@@ -113,6 +113,9 @@ final class LiveCacheImage extends ImageProvider<LiveCacheImage> {
         unawaited(_refresh(key, decode, completer));
       }
     } on Object catch (error, stack) {
+      // The widget's stand-in is the only other witness; the console says
+      // what the fetch, the sniff or the decode refused and why.
+      key.cache.log?.warning('image load failed', fields: {'category': key.request.policy.category, 'error': '$error'});
       completer.fail(error, stack);
     }
   }
@@ -219,7 +222,7 @@ final class _CacheImageCompleter extends ImageStreamCompleter {
   void play(ui.Codec codec) {
     _stopAnimation();
     _animation = MultiFrameImageStreamCompleter(
-      codec: Future<ui.Codec>.value(codec),
+      codec: Future<ui.Codec>.syncValue(codec),
       scale: scale,
       debugLabel: debugLabel,
     );

@@ -357,7 +357,7 @@ final class PairingResponder {
     _sweep();
     final session = _sessions[sessionId];
     if (session == null) {
-      return Future.value(
+      return Future.syncValue(
         const PairingFailed(PairingFailureReason.unknownSession, 'The pairing request is no longer available.'),
       );
     }

@@ -295,7 +295,7 @@ final class HuyaSite implements LiveSite {
     final flight = _detailFlights[id];
     if (flight != null) return flight;
     final cached = _details[id];
-    if (cached != null && now().difference(cached.$2) < _detailWindow) return Future.value(cached.$1);
+    if (cached != null && now().difference(cached.$2) < _detailWindow) return Future.syncValue(cached.$1);
     final read = _detailRoom(id);
     _detailFlights[id] = read;
     return read.whenComplete(() => _detailFlights.remove(id));

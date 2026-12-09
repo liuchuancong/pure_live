@@ -458,7 +458,7 @@ final class DesktopShell {
 
   Future<bool> _confirmExplicitQuit() async {
     try {
-      return await (confirmQuit?.call() ?? Future<bool>.value(true));
+      return await (confirmQuit?.call() ?? Future<bool>.syncValue(true));
     } on Object {
       return false;
     }

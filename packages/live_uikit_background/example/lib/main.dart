@@ -10,8 +10,8 @@
 import 'dart:convert' show base64Decode;
 import 'dart:typed_data' show Uint8List;
 
-import 'package:flutter/material.dart';
 import 'package:live_uikit_background/live_uikit_background.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() => runApp(const BackgroundDemoApp());
 

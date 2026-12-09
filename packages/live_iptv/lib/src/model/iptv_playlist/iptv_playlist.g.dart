@@ -26,20 +26,36 @@ class _$IptvPlaylistSerializer implements StructuredSerializer<IptvPlaylist> {
       'name',
       serializers.serialize(object.name, specifiedType: const FullType(String)),
       'importedAt',
-      serializers.serialize(object.importedAt, specifiedType: const FullType(DateTime)),
+      serializers.serialize(
+        object.importedAt,
+        specifiedType: const FullType(DateTime),
+      ),
       'channelCount',
-      serializers.serialize(object.channelCount, specifiedType: const FullType(int)),
+      serializers.serialize(
+        object.channelCount,
+        specifiedType: const FullType(int),
+      ),
       'autoUpdate',
-      serializers.serialize(object.autoUpdate, specifiedType: const FullType(bool)),
+      serializers.serialize(
+        object.autoUpdate,
+        specifiedType: const FullType(bool),
+      ),
       'guideUrls',
-      serializers.serialize(object.guideUrls, specifiedType: const FullType(BuiltList, const [const FullType(String)])),
+      serializers.serialize(
+        object.guideUrls,
+        specifiedType: const FullType(BuiltList, const [
+          const FullType(String),
+        ]),
+      ),
     ];
     Object? value;
     value = object.url;
     if (value != null) {
       result
         ..add('url')
-        ..add(serializers.serialize(value, specifiedType: const FullType(String)));
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(String)),
+        );
     }
     return result;
   }
@@ -59,26 +75,59 @@ class _$IptvPlaylistSerializer implements StructuredSerializer<IptvPlaylist> {
       final Object? value = iterator.current;
       switch (key) {
         case 'id':
-          result.id = serializers.deserialize(value, specifiedType: const FullType(String))! as String;
+          result.id =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(String),
+                  )!
+                  as String;
           break;
         case 'name':
-          result.name = serializers.deserialize(value, specifiedType: const FullType(String))! as String;
+          result.name =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(String),
+                  )!
+                  as String;
           break;
         case 'importedAt':
-          result.importedAt = serializers.deserialize(value, specifiedType: const FullType(DateTime))! as DateTime;
+          result.importedAt =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(DateTime),
+                  )!
+                  as DateTime;
           break;
         case 'url':
-          result.url = serializers.deserialize(value, specifiedType: const FullType(String)) as String?;
+          result.url = serializers.deserialize(
+            value,
+            specifiedType: const FullType(String),
+          ) as String?;
           break;
         case 'channelCount':
-          result.channelCount = serializers.deserialize(value, specifiedType: const FullType(int))! as int;
+          result.channelCount =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(int),
+                  )!
+                  as int;
           break;
         case 'autoUpdate':
-          result.autoUpdate = serializers.deserialize(value, specifiedType: const FullType(bool))! as bool;
+          result.autoUpdate =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(bool),
+                  )!
+                  as bool;
           break;
         case 'guideUrls':
           result.guideUrls.replace(
-            serializers.deserialize(value, specifiedType: const FullType(BuiltList, const [const FullType(String)]))!
+            serializers.deserialize(
+                  value,
+                  specifiedType: const FullType(BuiltList, const [
+                    const FullType(String),
+                  ]),
+                )!
                 as BuiltList<Object?>,
           );
           break;
@@ -118,7 +167,8 @@ class _$IptvPlaylist extends IptvPlaylist {
     required this.guideUrls,
   }) : super._();
   @override
-  IptvPlaylist rebuild(void Function(IptvPlaylistBuilder) updates) => (toBuilder()..update(updates)).build();
+  IptvPlaylist rebuild(void Function(IptvPlaylistBuilder) updates) =>
+      (toBuilder()..update(updates)).build();
 
   @override
   IptvPlaylistBuilder toBuilder() => IptvPlaylistBuilder()..replace(this);
@@ -164,7 +214,8 @@ class _$IptvPlaylist extends IptvPlaylist {
   }
 }
 
-class IptvPlaylistBuilder implements Builder<IptvPlaylist, IptvPlaylistBuilder> {
+class IptvPlaylistBuilder
+    implements Builder<IptvPlaylist, IptvPlaylistBuilder> {
   _$IptvPlaylist? _$v;
 
   String? _id;
@@ -192,8 +243,10 @@ class IptvPlaylistBuilder implements Builder<IptvPlaylist, IptvPlaylistBuilder> 
   set autoUpdate(bool? autoUpdate) => _$this._autoUpdate = autoUpdate;
 
   ListBuilder<String>? _guideUrls;
-  ListBuilder<String> get guideUrls => _$this._guideUrls ??= ListBuilder<String>();
-  set guideUrls(ListBuilder<String>? guideUrls) => _$this._guideUrls = guideUrls;
+  ListBuilder<String> get guideUrls =>
+      _$this._guideUrls ??= ListBuilder<String>();
+  set guideUrls(ListBuilder<String>? guideUrls) =>
+      _$this._guideUrls = guideUrls;
 
   IptvPlaylistBuilder() {
     IptvPlaylist._initialize(this);
@@ -233,12 +286,32 @@ class IptvPlaylistBuilder implements Builder<IptvPlaylist, IptvPlaylistBuilder> 
       _$result =
           _$v ??
           _$IptvPlaylist._(
-            id: BuiltValueNullFieldError.checkNotNull(id, r'IptvPlaylist', 'id'),
-            name: BuiltValueNullFieldError.checkNotNull(name, r'IptvPlaylist', 'name'),
-            importedAt: BuiltValueNullFieldError.checkNotNull(importedAt, r'IptvPlaylist', 'importedAt'),
+            id: BuiltValueNullFieldError.checkNotNull(
+              id,
+              r'IptvPlaylist',
+              'id',
+            ),
+            name: BuiltValueNullFieldError.checkNotNull(
+              name,
+              r'IptvPlaylist',
+              'name',
+            ),
+            importedAt: BuiltValueNullFieldError.checkNotNull(
+              importedAt,
+              r'IptvPlaylist',
+              'importedAt',
+            ),
             url: url,
-            channelCount: BuiltValueNullFieldError.checkNotNull(channelCount, r'IptvPlaylist', 'channelCount'),
-            autoUpdate: BuiltValueNullFieldError.checkNotNull(autoUpdate, r'IptvPlaylist', 'autoUpdate'),
+            channelCount: BuiltValueNullFieldError.checkNotNull(
+              channelCount,
+              r'IptvPlaylist',
+              'channelCount',
+            ),
+            autoUpdate: BuiltValueNullFieldError.checkNotNull(
+              autoUpdate,
+              r'IptvPlaylist',
+              'autoUpdate',
+            ),
             guideUrls: guideUrls.build(),
           );
     } catch (_) {
@@ -247,7 +320,11 @@ class IptvPlaylistBuilder implements Builder<IptvPlaylist, IptvPlaylistBuilder> 
         _$failedField = 'guideUrls';
         guideUrls.build();
       } catch (e) {
-        throw BuiltValueNestedFieldError(r'IptvPlaylist', _$failedField, e.toString());
+        throw BuiltValueNestedFieldError(
+          r'IptvPlaylist',
+          _$failedField,
+          e.toString(),
+        );
       }
       rethrow;
     }

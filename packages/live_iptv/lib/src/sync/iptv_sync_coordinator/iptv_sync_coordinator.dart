@@ -117,7 +117,7 @@ final class IptvSyncCoordinator {
       return running;
     }
     if (policy.isIdle) {
-      return Future<IptvSyncReport>.value(IptvSyncReport(startedAt: moment, finishedAt: moment));
+      return Future<IptvSyncReport>.syncValue(IptvSyncReport(startedAt: moment, finishedAt: moment));
     }
     late final Future<IptvSyncReport> round;
     round = _run(policy, moment).whenComplete(() {

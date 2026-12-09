@@ -1513,6 +1513,7 @@ final class BilibiliVodClient {
       author: name,
       avatar: author is Map ? _coverOf(author['face']) : null,
       text: desc is Map ? '${desc['text'] ?? ''}'.trim() : '',
+      title: archive is Map ? '${archive['title'] ?? ''}'.trim() : '',
       coverUrl: archive is Map ? _coverOf(archive['cover']) : null,
       publishedAt: stamp == null ? null : DateTime.fromMillisecondsSinceEpoch(stamp * 1000),
       bvid: bvid.isEmpty ? null : bvid,

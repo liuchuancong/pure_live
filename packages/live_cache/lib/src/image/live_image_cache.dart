@@ -468,6 +468,10 @@ final class LiveImageCache {
     final bytes = fetched.bytes!;
     if (!looksLikeImage(bytes)) {
       _failures++;
+      log?.warning(
+        'image body rejected',
+        fields: {'category': request.policy.category, 'bytes': bytes.length, 'host': request.url.host},
+      );
       throw const CacheFailure(CacheFailureKind.unsupportedFormat, message: 'body is not an image');
     }
     _networkFetches++;

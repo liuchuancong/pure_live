@@ -270,7 +270,7 @@ final class BigoSite implements LiveSite {
   Future<String> _reusableToken() {
     final token = _token;
     final at = _tokenAt;
-    if (token != null && at != null && _young(at, tokenReuse)) return Future.value(token);
+    if (token != null && at != null && _young(at, tokenReuse)) return Future.syncValue(token);
     return _tokenFetch ??= _scoped(_fetchToken).then(
       (token) {
         _keepToken(token);

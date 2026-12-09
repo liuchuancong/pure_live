@@ -1,6 +1,16 @@
 import 'dart:typed_data' show Uint8List;
 
-import 'package:flutter/material.dart'
+import 'package:flutter/painting.dart' show AlignmentGeometry;
+import 'package:flutter/widgets.dart' show BoxFit, ImageFiltered;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:live_uikit_background/live_uikit_background.dart';
+import 'package:live_uikit_background/src/rendering/background_blur.dart';
+import 'package:live_uikit_background/src/rendering/background_layer_stack_view.dart';
+import 'package:live_uikit_background/src/rendering/gradient_background_view.dart';
+import 'package:live_uikit_background/src/rendering/image_background_view.dart';
+import 'package:live_uikit_background/src/rendering/solid_background_view.dart';
+import 'package:live_uikit_background/src/rendering/video_background_view.dart';
+import 'package:material_ui/material_ui.dart'
     show
         Alignment,
         Builder,
@@ -15,16 +25,6 @@ import 'package:flutter/material.dart'
         Text,
         TextDirection,
         Widget;
-import 'package:flutter/painting.dart' show AlignmentGeometry;
-import 'package:flutter/widgets.dart' show BoxFit, ImageFiltered;
-import 'package:flutter_test/flutter_test.dart';
-import 'package:live_uikit_background/live_uikit_background.dart';
-import 'package:live_uikit_background/src/rendering/background_blur.dart';
-import 'package:live_uikit_background/src/rendering/background_layer_stack_view.dart';
-import 'package:live_uikit_background/src/rendering/gradient_background_view.dart';
-import 'package:live_uikit_background/src/rendering/image_background_view.dart';
-import 'package:live_uikit_background/src/rendering/solid_background_view.dart';
-import 'package:live_uikit_background/src/rendering/video_background_view.dart';
 
 Future<void> _pump(WidgetTester tester, Widget child) async {
   await tester.pumpWidget(MaterialApp(home: Scaffold(body: child)));

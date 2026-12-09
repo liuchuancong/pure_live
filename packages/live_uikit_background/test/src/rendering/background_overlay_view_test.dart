@@ -1,11 +1,11 @@
 import 'dart:typed_data' show Uint8List;
 
 import 'package:blur/blur.dart';
-import 'package:flutter/material.dart' show MaterialApp, MemoryImage, Scaffold;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_uikit_background/live_uikit_background.dart';
 import 'package:live_uikit_background/src/rendering/background_overlay_view.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp, MemoryImage, Scaffold;
 
 const _scrimColor = Color(0xFF101018);
 

@@ -10,18 +10,19 @@ version: 0.1.0
 resolution: workspace
 
 environment:
-  sdk: ^3.13.0
-  flutter: ">=3.47.0"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  live_uikit_background:
+  live_uikit_background: ^0.1.0
+  material_ui: ^1.13.0 # Flutter 3.47 起替代 package:flutter/material.dart
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  very_good_analysis: ^11.0.0
+  very_good_analysis: ^11.1.0
 
 flutter:
   uses-material-design: true

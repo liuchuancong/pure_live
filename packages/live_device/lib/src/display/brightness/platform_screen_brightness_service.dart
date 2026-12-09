@@ -90,7 +90,7 @@ final class PlatformScreenBrightnessService implements ScreenBrightnessService {
   @override
   Future<bool> hasPermission({ScreenBrightnessScope scope = ScreenBrightnessScope.system}) {
     if (scope == ScreenBrightnessScope.application) {
-      return Future<bool>.value(true);
+      return Future<bool>.syncValue(true);
     }
     return _guard(plugin.DeviceScreenBrightness.hasPermission);
   }

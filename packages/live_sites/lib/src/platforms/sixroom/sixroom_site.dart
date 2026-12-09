@@ -201,7 +201,7 @@ final class SixroomSite implements LiveSite {
   /// or an area that is not one of the six is a caller error, without a
   /// request; a page or size below 1 is an empty page, without a request.
   Future<({List<LiveRoom> rooms, bool hasMore})> directoryPage(int page, int pageSize, {String? areaId}) {
-    if (page < 1 || pageSize < 1) return Future.value((rooms: const <LiveRoom>[], hasMore: false));
+    if (page < 1 || pageSize < 1) return Future.syncValue((rooms: const <LiveRoom>[], hasMore: false));
     if (areaId != null && SixroomEndpoints.areaOf(areaId) == null) {
       throw SixroomFailure(SixroomFailureKind.invalidArgument, 'area "$areaId" is not a Six Rooms area');
     }

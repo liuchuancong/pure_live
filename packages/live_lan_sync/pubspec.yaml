@@ -11,7 +11,7 @@ publish_to: none
 resolution: workspace
 
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.14.0
 
 dependencies:
   # The mDNS / DNS-SD implementation behind the DeviceDiscovery contract.
@@ -21,15 +21,15 @@ dependencies:
   bonsoir_platform_interface: ^7.0.1
   # SHA-256 / HMAC-SHA256: certificate fingerprints, request signatures,
   # pairing commitments and the short authentication string.
-  crypto: ^3.0.0
+  crypto: ^3.0.8
   # X25519 key agreement and HKDF for pairing (spec §9.3: reviewed
   # primitives instead of a home-grown handshake). Pure Dart; already in
   # the workspace cache.
   cryptography: ^2.9.0
   # The logging facade; hosts hand in a LiveLog view of their own tree.
-  live_log:
+  live_log: ^0.1.0
   meta: ^1.19.0
 
 dev_dependencies:
-  test: ^1.33.0
-  very_good_analysis: ^11.0.0
+  test: ^1.34.0
+  very_good_analysis: ^11.1.0

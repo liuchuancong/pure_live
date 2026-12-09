@@ -32,7 +32,7 @@ final class KugouliveSearchProvider implements LiveSearchProvider {
   @override
   Future<Either<LiveSiteError, LivePage<LiveSearchResult>>> search(LiveSearchRequest request) {
     if (!supportedTargets.contains(request.target)) {
-      return Future.value(
+      return Future.syncValue(
         left(
           LiveSiteError.unsupported(
             siteId: kugouliveSiteId,

@@ -9,10 +9,10 @@ version: 0.1.0
 resolution: workspace
 
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.14.0
 
 dependencies:
-  live_storage:
+  live_storage: ^0.2.0
 
 dev_dependencies:
-  very_good_analysis: ^11.0.0
+  very_good_analysis: ^11.1.0

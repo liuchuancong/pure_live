@@ -471,6 +471,7 @@ final class VodDynamic {
     required this.author,
     this.avatar,
     this.text = '',
+    this.title = '',
     this.coverUrl,
     this.publishedAt,
     this.bvid,
@@ -487,6 +488,11 @@ final class VodDynamic {
 
   /// The post's words, plain text.
   final String text;
+
+  /// The shared archive's title, when the post shares one. A video share
+  /// usually carries no words of its own, and a feed row with neither reads
+  /// as an empty card.
+  final String title;
 
   /// The first picture of the post, when it has one.
   final String? coverUrl;

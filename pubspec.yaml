@@ -5,7 +5,7 @@ name: pure_live_workspace
 publish_to: none
 
 environment:
-  sdk: ^3.13.0
+  sdk: ^3.14.0
 
 workspace:
   - apps/pure_live
@@ -29,8 +29,8 @@ workspace:
   - packages/live_websocket
 
 dev_dependencies:
-  kareki: ^0.7.0
-  melos: ^8.9.0
+  kareki: ^0.10.2
+  melos: ^8.10.2
 
 # Overrides apply to the whole workspace and may only be declared here.
 # The platform pin is a leftover of yaru 11 (retired with the per-language
@@ -46,25 +46,27 @@ dev_dependencies:
 # fork needs code_assets ^2.1.0; the media_core workspace carries the same two
 # overrides for the same reason (see its root pubspec).
 dependency_overrides:
-  # ffmpeg_kit_extended_flutter 1.0.0 -> ffigen_js pins cli_util ^0.4.2, which
-  # is disjoint from melos 8.9's >=0.5.0 <0.7.0. ffigen_js only imports
-  # `cli_logging.dart show Ansi`, a library identical in 0.4.2 and 0.6.0, so
-  # the graph stays on the 0.6.0 it already resolved to.
-  cli_util: ^0.6.0
-  code_assets: ^2.1.0
-  dbus: ^0.8.0
+  # ffmpeg_kit_extended_flutter 1.0.x -> ffigen_js pins cli_util ^0.4.2, which
+  # is disjoint from melos 8.10's >=0.5.0 <0.7.0. ffigen_js only imports
+  # `cli_logging.dart show Ansi`, a library identical in 0.4.2 and 0.6.x, so
+  # the graph stays on the 0.6.x line it already resolved to.
+  cli_util: ^0.6.2
+  code_assets: ^2.2.0
+  dbus: ^0.8.1
   equatable: ^3.0.0
   # 1.0.1 起修复「应用无 web 目录时 hook 误建 WASM」（flutter run 启动后的空
   # asset-types pass 由此整场失败），并给 Windows 重命名加防杀软锁退避；
-  # 1.0.2 新增 material_ui 依赖。锁到 1.0.2。
-  ffmpeg_kit_extended_flutter: 1.0.2
+  # 1.0.2 新增 material_ui 依赖。1.0.3 为当前最新（media_core 侧声明 ^1.0.3）。
+  # 锁到 1.0.3。
+  ffmpeg_kit_extended_flutter: 1.0.3
   # 启动即死修复暂时缺位：媒体会话插件的 winrt::init_apartment() 在 runner 的 STA 平台
   # 线程上必然抛 RPC_E_CHANGED_MODE，而该异常经 hresult_error 构造内的
   # RoOriginateError 路径会直接终止进程（debug/release/profile 全档位复现）。
   # 原 override 指向本地 fork F:/flutter_media_session_local（公寓初始化与 SMTC 激活
-  # 改为免抛的 HRESULT 直调）；本机没有 F: 盘，全盘也没有该 fork 源码，先按上游
-  # 3.1.0-pre.4 解析（与 media_core_mediasession 的约束一致；它的 init_apartment 处理与 3.0.9 相同）。Windows 真机若复现启动即死，要么补回 fork，要么在本机重建它。
-  flutter_media_session: ^3.1.0-pre.4
+  # 改为免抛的 HRESULT 直调）；本机没有 F: 盘，全盘也没有该 fork 源码。现按上游
+  # 最新 3.3.1 解析（与 media_core_mediasession 的约束一致；其 init_apartment
+  # 处理与 3.0.9 相同）。Windows 真机若复现启动即死，要么补回 fork，要么在本机重建它。
+  flutter_media_session: ^3.3.1
   hooks: ^2.2.0
   # 播放内核整组走本地 checkout C:/Users/XA-158/projects/flutter/media_core（桌面歌词
   # 重绘在 C++ 侧、尚未回推上游 github；本地 HEAD = pin 的 64d35eb，Dart 代码一致）。
@@ -97,16 +99,15 @@ dependency_overrides:
   media_core_recording_ffmpeg: { path: C:/Users/XA-158/projects/flutter/media_core/packages/media_core_recording_ffmpeg }
   media_core_ui: { path: C:/Users/XA-158/projects/flutter/media_core/packages/media_core_ui }
   media_core_win32: { path: C:/Users/XA-158/projects/flutter/media_core/packages/media_core_win32 }
+  # upower(battery_plus 链)仍钉 platform <3.2.0;override 继续托住 3.2.0,
+  # 否则锁会回落 3.1.6。上游 *_plus 对齐 dbus/platform 后可移除。
   platform: ^3.2.0
-  test_api: ^0.7.15
-  wakelock_plus: 1.8.1
+  test_api: ^0.7.16
+  wakelock_plus: ^1.8.2
   win32: ^6.4.0
-  window_manager:
-    git:
-      url: https://github.com/leanflutter/window_manager.git
-      ref: 93b914012c2753dda99212fca5e582f9699003af
+  window_manager: ^0.7.2
 
-  xml: ^7.0.0
+  xml: ^7.2.0
 melos:
   scripts:
     upgrade:

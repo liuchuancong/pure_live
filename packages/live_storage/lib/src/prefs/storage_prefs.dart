@@ -5,7 +5,6 @@ import 'package:live_storage/src/database/storage_stores.dart';
 
 // The facade keeps the monolith's SharedPreferences-shaped signatures, so
 // the boolean value parameter stays positional.
-// ignore_for_file: avoid_positional_boolean_parameters
 
 /// The simple typed settings facade: one namespaced store, static one-line
 /// reads and writes for the ad-hoc flags that do not deserve a repository

@@ -11,19 +11,19 @@ publish_to: none
 resolution: workspace
 
 environment:
-  sdk: ^3.13.0
-  flutter: ">=3.47.0"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
-  crypto: ^3.0.6
+  crypto: ^3.0.8
   flutter:
     sdk: flutter
-  live_log:
-  live_net:
+  live_log: ^0.1.0
+  live_net: ^0.1.0
   meta: ^1.19.0
-  path: ^1.9.0
+  path: ^1.9.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  very_good_analysis: ^11.0.0
+  very_good_analysis: ^11.1.0

@@ -194,7 +194,7 @@ final class LocalJsonStore implements JsonStore {
   /// Encodes [value], off the caller's isolate when the document is big.
   Future<String> _encodeValue(Object? value) {
     final rows = value is List ? value.length : 0;
-    return rows < _isolateEncodeRows ? Future<String>.value(jsonEncode(value)) : _encodeInIsolate(value);
+    return rows < _isolateEncodeRows ? Future<String>.syncValue(jsonEncode(value)) : _encodeInIsolate(value);
   }
 
   /// Decodes the stored [json], off the caller's isolate when it is big.

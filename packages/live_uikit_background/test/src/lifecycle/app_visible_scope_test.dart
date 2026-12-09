@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart' show Builder, MaterialApp, Scaffold, SizedBox, Widget;
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_uikit_background/live_uikit_background.dart';
+import 'package:material_ui/material_ui.dart' show Builder, MaterialApp, Scaffold, SizedBox, Widget;
 
 class _Probe {
   new({required this.wrapped});

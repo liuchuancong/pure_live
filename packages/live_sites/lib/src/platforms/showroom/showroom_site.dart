@@ -350,7 +350,7 @@ final class ShowroomSite implements LiveSite {
         return ShowroomParser.giftList(response.text, status: response.status);
       } on Object {
         if (identical(_giftLists[id]?.gifts, gifts)) {
-          _giftLists[id] = (gifts: Future.value(ShowroomGiftCatalog.empty), at: _now(), failed: true);
+          _giftLists[id] = (gifts: Future.syncValue(ShowroomGiftCatalog.empty), at: _now(), failed: true);
         }
         return ShowroomGiftCatalog.empty;
       }

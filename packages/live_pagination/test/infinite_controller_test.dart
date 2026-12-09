@@ -176,7 +176,7 @@ void main() {
       Future<PageResult<int>> loader(PageRequest request) {
         final aggregated = List.generate(request.pageSize, (i) => serverCursor + i);
         serverCursor += request.pageSize;
-        return Future.value(PageResult<int>(items: aggregated));
+        return Future.syncValue(PageResult<int>(items: aggregated));
       }
 
       final controller = InfiniteController<int>(loader: loader, pageSize: 100);

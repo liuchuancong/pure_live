@@ -377,7 +377,7 @@ Future<List<_Check>> _probeSite(LiveSite site, _Options options, LiveHttp transp
     if (roomId == null) return _warn('no room id (listings came back empty)');
     final answer = await provider.getRoom(roomId);
     return _judge(answer, (error) => _fail('getRoom($roomId): ${_errorText(error)}'), (room) {
-      roomLookup ??= Future<LiveRoom?>.value(room);
+      roomLookup ??= Future<LiveRoom?>.syncValue(room);
       final issues = _roomIssues(id, room);
       final title = room.content.title.trim();
       final detailText =

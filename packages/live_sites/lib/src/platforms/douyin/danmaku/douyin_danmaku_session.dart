@@ -72,7 +72,7 @@ final class DouyinDanmakuProvider implements LiveDanmakuProvider {
   Future<DouyinDanmakuArgs?> joinArgs(LiveRoom room) {
     final handle = room.runtime.danmakuHandle;
     if (handle is DouyinDanmakuArgs && handle.roomId.isNotEmpty && handle.webRid == room.roomId) {
-      return Future<DouyinDanmakuArgs?>.value(handle);
+      return Future<DouyinDanmakuArgs?>.syncValue(handle);
     }
     return site.danmakuArgs(room.roomId);
   }

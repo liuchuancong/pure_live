@@ -90,14 +90,14 @@ final class CommandProtocolRegistration implements ProtocolRegistration {
   Future<bool> registerScheme(String scheme) => switch (platform) {
     PlatformKind.windows => _windowsScheme(scheme),
     PlatformKind.linux => _linuxEntry(mimeType: 'x-scheme-handler/$scheme', argument: '%u'),
-    _ => Future<bool>.value(false),
+    _ => Future<bool>.syncValue(false),
   };
 
   @override
   Future<bool> offerFileTypes(List<String> extensions) => switch (platform) {
     PlatformKind.windows => _windowsFileTypes(extensions),
     PlatformKind.linux => _linuxFileTypes(extensions),
-    _ => Future<bool>.value(false),
+    _ => Future<bool>.syncValue(false),
   };
 
   /// The value a handler is registered with: this executable, one argument.

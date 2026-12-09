@@ -66,11 +66,32 @@ final class ImageCacheLoader {
         lastFailure = failure;
         final brokenTransport = failure.kind == CacheFailureKind.offline || failure.kind == CacheFailureKind.timeout;
         if (!brokenTransport) {
+          // An HTTP status is the same answer everywhere: said here, because
+          // the cache swallows the failure and the widget only draws its
+          // stand-in — a silent default icon is otherwise unexplainable.
+          log?.warning(
+            'image fetch refused',
+            fields: {
+              'host': request.url.host,
+              'kind': failure.kind.name,
+              if (failure.statusCode != null) 'status': failure.statusCode,
+            },
+          );
           rethrow;
         }
       }
     }
-    throw lastFailure!;
+    // One more try of the origin itself: a transport that broke mid-body
+    // often answers the very next attempt (a proxy's first tunnel pays the
+    // handshake), and an address outside every known mirror family would
+    // otherwise end here having said nothing.
+    try {
+      return await _fetchOne(request.url, request: request, maxBytes: maxBytes, entry: entry);
+    } on CacheFailure catch (failure) {
+      lastFailure = failure;
+    }
+    log?.warning('image fetch failed', fields: {'host': request.url.host, 'kind': lastFailure.kind.name});
+    throw lastFailure;
   }
 
   Future<ImageFetchResult> _fetchOne(

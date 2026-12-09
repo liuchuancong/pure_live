@@ -7,7 +7,6 @@ import 'package:live_storage/src/prefs/storage_prefs.dart';
 
 // The factories keep the monolith's bridge-shaped signatures, so the
 // fallback boolean stays positional.
-// ignore_for_file: avoid_positional_boolean_parameters
 
 /// A write-through reactive value: assigning [v] updates memory, persists
 /// through [StoragePrefs] and notifies listeners synchronously.

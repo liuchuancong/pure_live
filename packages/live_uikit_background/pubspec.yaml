@@ -14,8 +14,8 @@ publish_to: none
 resolution: workspace
 
 environment:
-  sdk: ^3.13.0
-  flutter: ">=3.47.0"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   blur: ^4.0.2
@@ -24,4 +24,5 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  very_good_analysis: ^11.0.0
+  material_ui: ^1.13.0 # Flutter 3.47 起替代 package:flutter/material.dart
+  very_good_analysis: ^11.1.0

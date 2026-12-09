@@ -363,7 +363,7 @@ final class AcfunSite implements LiveSite {
     final pending = listing.pending[page];
     if (pending != null) return pending;
     final last = listing.lastPage;
-    if (last != null && page > last) return Future<List<LiveRoom>>.value(const []);
+    if (last != null && page > last) return Future<List<LiveRoom>>.syncValue(const []);
     final start = listing.startOf(page);
     if (start == null) {
       return _page(listing, page - 1, count, filters).then((_) => _page(listing, page, count, filters));
@@ -561,7 +561,7 @@ final class AcfunSite implements LiveSite {
         return AcfunRoomParser.giftList(response.text, status: response.status);
       } on Object {
         if (identical(_giftLists[id]?.gifts, gifts)) {
-          _giftLists[id] = (gifts: Future.value(AcfunGiftCatalog.empty), at: now(), failed: true);
+          _giftLists[id] = (gifts: Future.syncValue(AcfunGiftCatalog.empty), at: now(), failed: true);
         }
         return AcfunGiftCatalog.empty;
       }

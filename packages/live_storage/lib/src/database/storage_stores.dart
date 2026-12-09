@@ -123,7 +123,7 @@ final class LocalStorageStores extends StorageStores {
   @override
   Future<JsonStore> openStore(String namespace) {
     final opened = _stores[namespace];
-    if (opened != null) return Future<JsonStore>.value(opened);
+    if (opened != null) return Future<JsonStore>.syncValue(opened);
     return _opening.putIfAbsent(namespace, () async {
       try {
         final store = await LocalJsonStore.open(_database, namespace, onLocalChange: _changes.add);
@@ -182,7 +182,7 @@ final class RemoteStorageStores extends StorageStores {
   @override
   Future<JsonStore> openStore(String namespace) {
     final opened = _stores[namespace];
-    if (opened != null) return Future<JsonStore>.value(opened);
+    if (opened != null) return Future<JsonStore>.syncValue(opened);
     return _opening.putIfAbsent(namespace, () async {
       try {
         final store = await RemoteJsonStore.open(_client, namespace);

@@ -98,7 +98,7 @@ final class WeiboSite implements LiveSite {
   // Catalog and directory -----------------------------------------------------
 
   /// The one area, 公开推荐 under the platform itself, without a request.
-  Future<List<LiveArea>> areas() => Future.value([WeiboEndpoints.area]);
+  Future<List<LiveArea>> areas() => Future.syncValue([WeiboEndpoints.area]);
 
   /// The snapshot, for the recommendations, the area and the directory alike:
   /// one page. A page after the first is empty, without a request; a page
