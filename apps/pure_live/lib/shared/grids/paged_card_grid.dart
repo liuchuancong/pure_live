@@ -34,6 +34,7 @@ final class PagedCardGrid<T> extends StatefulWidget {
     this.itemFilter,
     this.showRefreshProgress = true,
     this.pageSize = 30,
+    this.endless = false,
     this.scrollController,
     this.layout = CardLayout.grid,
     this.listItemBuilder,
@@ -83,6 +84,15 @@ final class PagedCardGrid<T> extends StatefulWidget {
 
   /// How many items one display page (and one narrow block) holds.
   final int pageSize;
+
+  /// Whether the feed scrolls and appends at every width instead of turning
+  /// pages under the kit's pager on a wide window.
+  ///
+  /// A recommendation feed advances by the source's cursor, not by a page
+  /// number: a station home whose blocks hold a handful of posters should
+  /// fill and continue the scroll the way a phone's feed does, not show one
+  /// short page and wait for the viewer to turn it.
+  final bool endless;
 
   /// The grid's scroll controller, when the caller keeps one.
   final ScrollController? scrollController;
@@ -246,9 +256,9 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
     // `isPaging` reads wide-true (the opposite of the `isNarrow` this branch
     // used to ask), so the branch guard keeps the negative — a mechanical
     // predicate swap once inverted the whole kit's feeds.
-    if (!PageLayoutScope.isPaging(context)) {
+    if (widget.endless || !PageLayoutScope.isPaging(context)) {
       // The pager's display pages run the filter on the wide branch; the
-      // narrow feed hands the list straight through, so it filters here —
+      // endless feed hands the list straight through, so it filters here —
       // the inline bar's word must hold on a phone the same as anywhere.
       final filter = widget.itemFilter;
       final shown = filter == null ? widget.items : widget.items.where(filter).toList();

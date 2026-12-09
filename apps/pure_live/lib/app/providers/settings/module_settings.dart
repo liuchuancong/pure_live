@@ -48,7 +48,6 @@ final class ModuleSettings {
 
   /// Stores [value] under [key].
   // The shape mirrors StoragePrefs, whose setters are positional.
-  // ignore: avoid_positional_boolean_parameters
   Future<bool> setBool(String key, bool value) => StoragePrefs.setBool(storeKey(key), value);
 
   /// The int under [key], or null.

@@ -10,8 +10,8 @@ publish_to: none
 resolution: workspace
 
 environment:
-  sdk: ^3.13.0
-  flutter: ">=3.47.0"
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
 
 dependencies:
   # 系统与设备
@@ -22,22 +22,22 @@ dependencies:
 
   # 窗口与桌面集成
   dynamic_app_icon_flutter_plus: ^2.2.1 # 动态应用图标
-  multiview_desktop: ^2.0.2 # 单 Engine 多视图窗口
-  restart_app: ^1.10.1 # 重启应用
-  screen_retriever: ^0.3.0 # 屏幕与显示器信息
+  multiview_desktop: ^2.1.0 # 单 Engine 多视图窗口
+  restart_app: ^1.10.2 # 重启应用
+  screen_retriever: ^0.4.2 # 屏幕与显示器信息
   system_theme: ^3.3.0 # Windows 系统强调色
-  tray_manager: ^0.8.0 # 系统托盘
+  tray_manager: ^0.9.2 # 系统托盘
   vibrancy: ^0.1.1 # 窗口透明与材质效果
 
   # 文件与外部操作
   fjs: ^3.3.2 # lx-music 自定义源脚本运行时（QuickJS）
-  archive: ^4.5.2 # 压缩包读写
-  crypto: ^3.0.0 # 字体文件的 SHA-256 校验
-  pointycastle: ^3.9.1 # 红果直连签名与媒体解密（SM3/AES）
-  file_picker: ^13.1.0 # 选择文件或目录
+  archive: ^4.7.1 # 压缩包读写
+  crypto: ^3.0.8 # 字体文件的 SHA-256 校验
+  pointycastle: ^4.0.0 # 红果直连签名与媒体解密（SM3/AES）
+  file_picker: ^13.6.0 # 选择文件或目录
   file_selector: ^1.1.0 # 原生文件选择器
   open_file: ^4.0.0 # 调用系统打开文件
-  path: ^1.9.0 # 路径拼接与处理
+  path: ^1.9.1 # 路径拼接与处理
   path_provider: ^2.1.6 # 获取应用目录
   share_plus: ^13.3.1 # 系统分享面板
   url_launcher: ^6.3.3 # 打开链接或外部应用
@@ -46,15 +46,16 @@ dependencies:
   # UI、图片与布局
   animations: ^3.0.0 # 常用动画效果
   any_image_view: ^2.5.0 # 多来源图片展示
-  heic_native: ^1.1.0 # 红果 HEIC 封面转 PNG（libheif）
-  custom_refresh_indicator: ^4.0.2 # 自定义下拉刷新
+  heic_native: ^1.2.0 # 红果 HEIC 封面转 PNG（libheif）
+  custom_refresh_indicator: ^4.1.0 # 自定义下拉刷新
   desen_ui: ^0.3.3 # 设计令牌、主题与组件
-  dynamic_color: ^1.7.0 # Android 12+ 动态取色
-  flutter_helper_utils: ^10.0.0
+  dynamic_color: ^2.1.0 # Android 12+ 动态取色
+  flutter_helper_utils: ^11.0.0
   flutter_keyboard_visibility: ^7.0.1 # 监听软键盘状态
   flutter_screenutil_plus: ^2.0.0 # 自适应布局辅助
-  flutter_svg: ^2.3.0 # SVG 图片渲染
-  lucide_icons_flutter: ^4.0.1 # Lucide 图标库
+  flutter_svg: ^2.5.1 # SVG 图片渲染
+  lucide_icons_flutter: ^4.0.5 # Lucide 图标库
+  material_ui: ^1.13.0 # Material 组件库（Flutter 3.47 起替代 package:flutter/material.dart）
   flame_barrage: ^0.0.11 # 飞行弹幕渲染（media_core_danmaku 的火焰宿主）
   flutter_lyric: ^4.1.0 # 高性能 Canvas 歌词渲染（逐字高亮/景深模糊/预设动效）
   palette_generator_plus: ^1.0.0 # 背景取色（文字明暗决策）
@@ -63,131 +64,136 @@ dependencies:
 
   # Flutter 与状态管理
   built_collection: ^5.1.2 # 不可变集合
-  built_value: ^8.13.0 # 不可变模型
+  built_value: ^8.13.1 # 不可变模型
   collection: ^1.19.1 # 集合处理工具
   flutter:
     sdk: flutter
-  flutter_localizations:
-    sdk: flutter
-  flutter_riverpod: ^3.3.2 # 状态管理与依赖注入
+  # flutter_localizations 不再直接声明：GlobalMaterial/GlobalCupertino
+  # Localizations 改从 material_ui / cupertino_ui 提供（自带传递依赖）。
+  flutter_riverpod: ^3.5.0 # 状态管理与依赖注入
   flutter_secure_storage: 11.2.0 # 安全存储密钥
-  http: ^1.0.0 # 账号、主题与字体等网络请求
-  go_router: ^18.0.2 # 路由管理
-  slang: ^4.19.2 # 多语言代码生成基础
+  http: ^1.6.0 # 账号、主题与字体等网络请求
+  go_router: ^18.2.0 # 路由管理
+  slang: ^4.19.3 # 多语言代码生成基础
   slang_flutter: ^4.19.0 # Flutter 多语言集成
-  wakelock_plus: 1.8.1 # 播放中保持屏幕常亮
+  wakelock_plus: ^1.8.2 # 播放中保持屏幕常亮
 
   # PureLive 内部功能包
-  live_cache: # 图片分类缓存、磁盘上限与清理
-  live_device: # 电量、亮度、音量、刷新率等设备能力
-  live_iptv: # IPTV 业务
-  live_lan_sync: # 局域网设备发现与数据同步引擎
-  live_log: # 日志系统
-  live_net: # 网络请求层
-  live_pagination: # 分页工具
-  live_platform: # 平台能力抽象
-  live_platform_path_provider: # 平台数据路径
-  live_shell: # 通用应用外壳
-  live_shell_desktop: # 桌面端外壳
-  live_sites: # 直播平台与站点适配
-  live_storage: # 存储与数据仓库
-  live_vod: # 视频点播源
-  live_websocket: # WebSocket 连接
-  live_uikit_background: # 背景样式与图层
+  live_cache: ^0.1.0 # 图片分类缓存、磁盘上限与清理
+  live_device: ^0.1.0 # 电量、亮度、音量、刷新率等设备能力
+  live_iptv: ^0.1.0 # IPTV 业务
+  live_lan_sync: ^0.1.0 # 局域网设备发现与数据同步引擎
+  live_log: ^0.1.0 # 日志系统
+  live_net: ^0.1.0 # 网络请求层
+  live_pagination: ^0.1.0 # 分页工具
+  live_platform: ^0.1.0 # 平台能力抽象
+  live_platform_path_provider: ^0.1.0 # 平台数据路径
+  live_shell: ^0.1.0 # 通用应用外壳
+  live_shell_desktop: ^0.1.0 # 桌面端外壳
+  live_sites: ^0.1.0 # 直播平台与站点适配
+  live_storage: ^0.2.0 # 存储与数据仓库
+  live_vod: ^0.1.0 # 视频点播源
+  live_websocket: ^0.1.0 # WebSocket 连接
+  live_uikit_background: ^0.1.0 # 背景样式与图层
 
-  # 播放内核（github liuchuancong/media_core，整仓同 pin a682384f；升级=换 ref 再 pub get）
+  # 播放内核（github liuchuancong/media_core，整仓同 pin 89771f1f=上游 main 最新；
+  # 升级=换 ref 再 pub get。本工作区由根 pubspec 的 path override 指向本地 checkout
+  # 6e8272f，桌面歌词重绘回推上游后再整组换回 git ref）
   pip_kit: ^1.0.2 # iOS 系统画中画（media_core_pip 的 iOS 通路，抬起屏上的 AVPlayerLayer）
-  media_core: { git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core, ref: 64d35eb5753ec846d768777305eec5d2348bafec } } # 播放器内核
+  media_core: { git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 } } # 播放器内核
   media_core_logging: {
-      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_logging, ref: 64d35eb5753ec846d768777305eec5d2348bafec },
+      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_logging, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # 内核日志中枢（MediaCoreLog，桥进 live_log）
   media_core_live: {
-      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_live, ref: 64d35eb5753ec846d768777305eec5d2348bafec },
+      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_live, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # 直播恢复编排（线路×引擎扫描）
   media_core_ingest: {
-      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_ingest, ref: 64d35eb5753ec846d768777305eec5d2348bafec },
+      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_ingest, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # 回环转封装/逐段还原
   media_core_media_kit: {
-      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_media_kit, ref: 64d35eb5753ec846d768777305eec5d2348bafec },
+      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_media_kit, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # mpv 后端
   media_core_ijk_player: {
-      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_ijk_player, ref: 64d35eb5753ec846d768777305eec5d2348bafec },
+      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_ijk_player, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # Android/iOS 内核
   media_core_better_player: {
       git:
-        { url: https://github.com/liuchuancong/media_core, path: packages/media_core_better_player, ref: 64d35eb5753ec846d768777305eec5d2348bafec },
+        { url: https://github.com/liuchuancong/media_core, path: packages/media_core_better_player, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # Android/iOS 内核
   media_core_danmaku: {
-      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_danmaku, ref: 64d35eb5753ec846d768777305eec5d2348bafec },
+      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_danmaku, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # 弹幕管线（过滤/摄录）
   media_core_recording_ffmpeg: {
       git:
         {
           url: https://github.com/liuchuancong/media_core,
           path: packages/media_core_recording_ffmpeg,
-          ref: 64d35eb5753ec846d768777305eec5d2348bafec,
+          ref: 89771f1fd1cbb576850e13f31e62a846774c0839,
         },
     } # FFmpeg 录制后端
   media_core_presentation: {
-      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_presentation, ref: 64d35eb5753ec846d768777305eec5d2348bafec },
+      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_presentation, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # 呈现驱动
   media_core_audio: {
-      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_audio, ref: 64d35eb5753ec846d768777305eec5d2348bafec },
+      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_audio, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # 音乐播放（队列/歌词/后台）
   media_core_mpv_audio: {
-      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_mpv_audio, ref: 64d35eb5753ec846d768777305eec5d2348bafec },
+      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_mpv_audio, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # 音乐引擎（mpv_audio_kit：PCM/FFT tap、类型化效果、媒体会话）
   media_core_fullscreen: {
-      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_fullscreen, ref: 64d35eb5753ec846d768777305eec5d2348bafec },
+      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_fullscreen, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # 全屏驱动
   media_core_pip: {
-      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_pip, ref: 64d35eb5753ec846d768777305eec5d2348bafec },
+      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_pip, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # 画中画驱动
   media_core_cast_dlna: {
-      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_cast_dlna, ref: 64d35eb5753ec846d768777305eec5d2348bafec },
+      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_cast_dlna, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # DLNA 投屏后端
   media_core_mediasession: {
-      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_mediasession, ref: 64d35eb5753ec846d768777305eec5d2348bafec },
+      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_mediasession, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # 媒体会话通知
   media_core_notify: {
-      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_notify, ref: 64d35eb5753ec846d768777305eec5d2348bafec },
+      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_notify, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # 用户通知
-  workmanager: ^0.9.0 # Android 后台周期任务（开播提醒后台 check）
+  workmanager: ^0.10.10 # Android 后台周期任务（开播提醒后台 check）
 
-  responsive_breakpoints: ^1.0.3
+  responsive_breakpoints: ^2.0.1
 
   # 路由、配置与序列化
   envied: ^1.3.10 # 编译期环境变量
   fpdart: ^1.2.0
   markdown: ^7.3.1 # Markdown 内容渲染
   pub_semver: ^2.2.1 # 语义化版本比较
-  riverpod_annotation: ^4.0.7 # Riverpod 生成器注解
-  webdav_client_plus: ^3.0.0 # WebDAV 目录浏览与文件读写
+  riverpod_annotation: ^4.0.8 # Riverpod 生成器注解
+  webdav_client_plus: ^3.0.1 # WebDAV 目录浏览与文件读写
   # 云端备份：邮箱/GitHub 登录 + Firestore 存放备份文档（国内探活不通整块降级）
-  firebase_core: ^4.15.0
-  firebase_auth: ^6.7.0
-  cloud_firestore: ^6.10.0
-  webview_all: ^1.4.7 # 内嵌网页视图（桌面/移动统一）
+  firebase_core: ^5.2.0
+  firebase_auth: ^7.1.0
+  cloud_firestore: ^7.2.0
+  webview_all: ^1.5.5 # 内嵌网页视图（桌面/移动统一）
+  # 3.0.0 稳定版要求 cross_file ^0.4.0,与 share_plus 13.3.1 的 ^0.3.5+2 不相交;
+  # alpha.0 无此要求。二者任一升级后切回稳定版。
   catcher_2: ^3.0.0-alpha.0
   desktop_drop: ^0.8.4
   google_fonts: 9.0.0
   chinese_font_library: 1.3.0
-  ffi: any
+  ffi: ^2.2.0
+  cupertino_ui: ^1.1.8
 dev_dependencies:
   # 代码生成
   build_runner: ^2.16.2 # 运行代码生成器
   built_value_generator: ^8.13.0 # 生成 built_value 模型
   envied_generator: ^1.3.10 # 生成环境变量代码
-  go_router_builder: ^4.5.0 # 生成类型安全路由
+  go_router_builder: ^4.5.4 # 生成类型安全路由
   icons_launcher: ^3.1.0 # 生成应用图标
-  riverpod_generator: ^4.0.9 # 生成 Riverpod Provider
+  riverpod_generator: ^4.0.10 # 生成 Riverpod Provider
   slang_build_runner: ^4.19.0
   # 测试与规范
-  dio: ^5.9.0 # 仅测试：存根 HTTP 适配器（transport 桩）
+  dio: ^5.11.1 # 仅测试：存根 HTTP 适配器（transport 桩）
   flutter_test:
     sdk: flutter
-  riverpod_lint: ^3.0.0 # Riverpod 代码检查
-  very_good_analysis: ^11.0.0 # Dart 静态分析规则
+  riverpod_lint: ^3.2.0 # Riverpod 代码检查
+  very_good_analysis: ^11.1.0 # Dart 静态分析规则
 
   # 开发辅助
   slang_mcp: ^0.2.1 # 多语言开发辅助工具（MCP 服务器）

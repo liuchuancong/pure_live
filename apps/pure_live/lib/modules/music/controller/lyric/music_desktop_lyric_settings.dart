@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
+import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/modules/music/controller/lyric/desktop_lyric_skins.dart'
+    show DesktopLyricSkins, warmDesktopLyricSkin;
 import 'package:pure_live/modules/music/controller/settings/music_settings_store.dart';
 
 /// The desktop lyric overlay's half of the music module's preferences: its
@@ -23,6 +26,10 @@ final class MusicDesktopLyricsSettings {
     required this.desktopLyricBoldExtended,
     required this.desktopLyricVertical,
     required this.desktopLyricAlignment,
+    required this.desktopLyricBubbleSkin,
+    required this.desktopLyricBubbleOpacity,
+    required this.desktopLyricSingleLine,
+    required this.desktopLyricEffect,
   });
 
   /// The reference's defaults: the overlay off until it is asked for, a 40 px
@@ -41,6 +48,10 @@ final class MusicDesktopLyricsSettings {
     desktopLyricBoldExtended: true,
     desktopLyricVertical: false,
     desktopLyricAlignment: audio.DesktopLyricAlignment.center,
+    desktopLyricBubbleSkin: '',
+    desktopLyricBubbleOpacity: 0.85,
+    desktopLyricSingleLine: false,
+    desktopLyricEffect: 'auto',
   );
 
   /// Whether the desktop lyric overlay was left on.
@@ -83,6 +94,21 @@ final class MusicDesktopLyricsSettings {
   /// The overlay's horizontal anchoring.
   final audio.DesktopLyricAlignment desktopLyricAlignment;
 
+  /// The bubble skin's id — one of [DesktopLyricSkins.ids], or `''` for no
+  /// bubble at all (the context menu's 关闭歌词气泡).
+  final String desktopLyricBubbleSkin;
+
+  /// The bubble's opacity multiplier, 0.2–1.0 — 气泡透明度.
+  final double desktopLyricBubbleOpacity;
+
+  /// Whether the overlay shows only the current line — 切换单行.
+  final bool desktopLyricSingleLine;
+
+  /// The lyric effect preset's id: `'auto'`, `'classic'`, or one of the
+  /// window's flourishes (shimmer / breathe / starlight / bounce / wave /
+  /// neon).
+  final String desktopLyricEffect;
+
   /// A copy with selected fields replaced.
   MusicDesktopLyricsSettings copyWith({
     bool? desktopLyrics,
@@ -97,6 +123,10 @@ final class MusicDesktopLyricsSettings {
     bool? desktopLyricBoldExtended,
     bool? desktopLyricVertical,
     audio.DesktopLyricAlignment? desktopLyricAlignment,
+    String? desktopLyricBubbleSkin,
+    double? desktopLyricBubbleOpacity,
+    bool? desktopLyricSingleLine,
+    String? desktopLyricEffect,
   }) => MusicDesktopLyricsSettings(
     desktopLyrics: desktopLyrics ?? this.desktopLyrics,
     desktopLyricLocked: desktopLyricLocked ?? this.desktopLyricLocked,
@@ -110,6 +140,10 @@ final class MusicDesktopLyricsSettings {
     desktopLyricBoldExtended: desktopLyricBoldExtended ?? this.desktopLyricBoldExtended,
     desktopLyricVertical: desktopLyricVertical ?? this.desktopLyricVertical,
     desktopLyricAlignment: desktopLyricAlignment ?? this.desktopLyricAlignment,
+    desktopLyricBubbleSkin: desktopLyricBubbleSkin ?? this.desktopLyricBubbleSkin,
+    desktopLyricBubbleOpacity: desktopLyricBubbleOpacity ?? this.desktopLyricBubbleOpacity,
+    desktopLyricSingleLine: desktopLyricSingleLine ?? this.desktopLyricSingleLine,
+    desktopLyricEffect: desktopLyricEffect ?? this.desktopLyricEffect,
   );
 }
 
@@ -125,6 +159,10 @@ const String _desktopLyricBoldLineKey = 'music.lyric.desktop.boldLine';
 const String _desktopLyricBoldExtendedKey = 'music.lyric.desktop.boldExtended';
 const String _desktopLyricVerticalKey = 'music.lyric.desktop.vertical';
 const String _desktopLyricAlignmentKey = 'music.lyric.desktop.alignment';
+const String _desktopLyricBubbleSkinKey = 'music.lyric.desktop.bubbleSkin';
+const String _desktopLyricBubbleOpacityKey = 'music.lyric.desktop.bubbleOpacity';
+const String _desktopLyricSingleLineKey = 'music.lyric.desktop.singleLine';
+const String _desktopLyricEffectKey = 'music.lyric.desktop.effect';
 
 /// Owns the music module's desktop-lyric preferences.
 final class MusicDesktopLyricsSettingsController extends Notifier<MusicDesktopLyricsSettings> {
@@ -144,6 +182,12 @@ final class MusicDesktopLyricsSettingsController extends Notifier<MusicDesktopLy
     desktopLyricBoldExtended: readMusicPrefBool(_desktopLyricBoldExtendedKey) ?? true,
     desktopLyricVertical: readMusicPrefBool(_desktopLyricVerticalKey) ?? false,
     desktopLyricAlignment: _readAlignment(),
+    // A skin id the registry no longer knows (a renamed preset) reads as
+    // "no bubble" — the overlay never sees a dangling path.
+    desktopLyricBubbleSkin: _readBubbleSkin(),
+    desktopLyricBubbleOpacity: (readMusicPrefDouble(_desktopLyricBubbleOpacityKey) ?? 0.85).clamp(0.2, 1.0),
+    desktopLyricSingleLine: readMusicPrefBool(_desktopLyricSingleLineKey) ?? false,
+    desktopLyricEffect: readMusicPref(_desktopLyricEffectKey) ?? 'auto',
   );
 
   static audio.DesktopLyricAlignment _readAlignment() {
@@ -152,6 +196,11 @@ final class MusicDesktopLyricsSettingsController extends Notifier<MusicDesktopLy
       if (alignment.name == name) return alignment;
     }
     return audio.DesktopLyricAlignment.center;
+  }
+
+  static String _readBubbleSkin() {
+    final id = readMusicPref(_desktopLyricBubbleSkinKey) ?? '';
+    return DesktopLyricSkins.ids.contains(id) ? id : '';
   }
 
   /// Remembers whether the desktop lyric overlay is on.
@@ -229,6 +278,40 @@ final class MusicDesktopLyricsSettingsController extends Notifier<MusicDesktopLy
   Future<void> setDesktopLyricAlignment(audio.DesktopLyricAlignment value) async {
     state = state.copyWith(desktopLyricAlignment: value);
     await writeMusicPref(_desktopLyricAlignmentKey, value.name);
+  }
+
+  /// Picks the bubble skin; `''` turns the bubble off. The skin's PNG bakes
+  /// here rather than in the style read, so the first line under a new skin
+  /// already carries it.
+  Future<void> setDesktopLyricBubbleSkin(String id) async {
+    final known = DesktopLyricSkins.ids.contains(id) ? id : '';
+    state = state.copyWith(desktopLyricBubbleSkin: known);
+    await writeMusicPref(_desktopLyricBubbleSkinKey, known);
+    try {
+      warmDesktopLyricSkin(known, ref.read(appPathsProvider).cacheRoot);
+    } on Object {
+      // No storage layout yet (a bare container, boot still resolving): the
+      // bake happens on the first real style read instead.
+    }
+  }
+
+  /// Sets the bubble's opacity multiplier.
+  Future<void> setDesktopLyricBubbleOpacity(double value) async {
+    final clamped = value.clamp(0.2, 1.0);
+    state = state.copyWith(desktopLyricBubbleOpacity: clamped);
+    await writeMusicPrefDouble(_desktopLyricBubbleOpacityKey, clamped);
+  }
+
+  /// Switches single-line mode (the upcoming line hidden).
+  Future<void> setDesktopLyricSingleLine({required bool value}) async {
+    state = state.copyWith(desktopLyricSingleLine: value);
+    await writeMusicPrefBool(_desktopLyricSingleLineKey, value: value);
+  }
+
+  /// Picks the lyric effect preset (`auto` / `classic` / a flourish id).
+  Future<void> setDesktopLyricEffect(String id) async {
+    state = state.copyWith(desktopLyricEffect: id);
+    await writeMusicPref(_desktopLyricEffectKey, id);
   }
 }
 

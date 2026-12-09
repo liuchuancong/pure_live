@@ -334,15 +334,16 @@ final class _HongguoSeriesCardState extends ConsumerState<HongguoSeriesCard> wit
       onPressed: widget.onOpen,
       semanticLabel: series.title,
       statesController: _states,
-      style: DsCardStyle(
+      // The station's own poster wall: the picture and its words sit on the
+      // page, not in a plate. A white card under every poster is this app's
+      // room-card language, and on 红果 it read as a form of boxes — the
+      // reference lists posters straight on the canvas. The press, focus
+      // and hover vocabulary stays the card's; only its fill leaves.
+      style: const DsCardStyle(
         padding: EdgeInsets.zero,
-        hovered: DsCardStyle(
-          background: colors.hover,
-          // The room card's own hover shadow reads the theme's overlay token,
-          // so a custom theme lifts this card the same way it lifts the
-          // room's (vod_widgets keeps the same shape).
-          shadows: [DsShadow(color: colors.overlay, blur: DsSpace.s20, offset: const Offset(0, DsSpace.s6))],
-        ),
+        background: Color(0x00000000),
+        shadows: [],
+        hovered: DsCardStyle(background: Color(0x00000000), shadows: []),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(theme.radii.card),
@@ -378,11 +379,16 @@ final class _HongguoSeriesCardState extends ConsumerState<HongguoSeriesCard> wit
                 // the fixed name block leaves instead of asking for a 3:4 a
                 // narrow column cannot pay for.
                 Expanded(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ListenableBuilder(
-                        listenable: _states,
+                  // The poster is its own rounded picture now that no card
+                  // plate backs it: all four corners follow the theme's card
+                  // radius, the way the station's posters are cut.
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(theme.radii.card),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ListenableBuilder(
+                          listenable: _states,
                         builder: (context, child) => AnimatedScale(
                           scale: _states.value.contains(WidgetState.hovered) ? 1.03 : 1.0,
                           duration: const Duration(milliseconds: 260),
@@ -478,7 +484,8 @@ final class _HongguoSeriesCardState extends ConsumerState<HongguoSeriesCard> wit
                             ],
                           ),
                         ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 ConstrainedBox(

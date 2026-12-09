@@ -1,13 +1,13 @@
 import 'dart:async' show unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/material.dart' show Scaffold;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_sites/live_sites.dart' show SiteIds;
 import 'package:live_vod/live_vod.dart';
+import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/account/account.dart' show showBilibiliWebLoginPage;
 import 'package:pure_live/features/account/bilibili_web_cookies.dart' show bilibiliWebLoginAvailable;

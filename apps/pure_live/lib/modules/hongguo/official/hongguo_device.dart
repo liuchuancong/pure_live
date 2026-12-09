@@ -234,7 +234,7 @@ final class HongguoDeviceSession {
   /// last write winning.
   Future<({Map<String, String> values, String cookie})> profile() {
     final cached = _profile;
-    if (cached != null) return Future.value(cached);
+    if (cached != null) return Future.syncValue(cached);
     return _registering ??= _register();
   }
 

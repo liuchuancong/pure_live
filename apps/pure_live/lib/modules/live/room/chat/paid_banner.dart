@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The banner a paid line wears, in the platform's own colour when it has one.
 ///

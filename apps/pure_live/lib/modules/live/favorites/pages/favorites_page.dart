@@ -380,32 +380,12 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
     // 21 reads narrow too, so the head's verbs fold the same way and the
     // toolbar row keeps its one-line shape.
     final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+    // The narrow head keeps the refresh alone: the platform switch stays on
+    // the chips row (whose wall chevron opens the picker), and the layout
+    // switch moved into the filter panel the tab row's funnel opens — one
+    // entry per verb, no ⋯ menu repeating what the page already shows.
     final narrowActions = narrow
-        ? <Widget>[
-            _RefreshButton(refreshing: _refreshing, onRefresh: _runRefresh),
-            layoutHeadVerb(context, ref),
-            HeadVerb(
-              icon: DsIcons.earth,
-              label: t.common.switchPlatform,
-              onPressed: () => unawaited(
-                showPlatformPickerPanel(
-                  context,
-                  platforms: [kAllPlatforms, ...platformTabs],
-                  current: platformTabs.contains(platform) ? platform : kAllPlatforms,
-                  iconOf: (id) =>
-                      id == kAllPlatforms ? null : localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
-                  nameOf: (id) {
-                    if (id == kAllPlatforms) return t.favorites.statusAll;
-                    final site = ref.read(sitesProvider).getById(id);
-                    return site == null ? id : localizedSiteName(site);
-                  },
-                  onChanged: _selectPlatform,
-                  onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
-                  countOf: (id) => followCount(follows.rooms, platform: id == kAllPlatforms ? null : id, group: group),
-                ),
-              ),
-            ),
-          ]
+        ? <Widget>[_RefreshButton(refreshing: _refreshing, onRefresh: _runRefresh)]
         : const <Widget>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -451,6 +431,21 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
                       ],
                     ),
                   ),
+                  // The narrow toolbar's two filters — the tag picker and the
+                  // layout switch — live in one panel behind this funnel; the
+                  // platform row keeps its own chips below.
+                  if (narrow)
+                    DsTooltip(
+                      excludeFromSemantics: true,
+                      message: t.common.filter,
+                      child: DsButton.icon(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        semanticLabel: t.common.filter,
+                        onPressed: () => unawaited(_openFilterPanel(context)),
+                        icon: const DsIcon(DsIcons.listFilter, size: 16),
+                      ),
+                    ),
                   if (!narrow)
                     PlatformWallButton(
                       platforms: [kAllPlatforms, ...platformTabs],
@@ -475,19 +470,25 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
                 ],
               ),
               // The platform tabs, the row under them: names and counts
-              // alone, the controls living on the line above.
+              // alone, the controls living on the line above. A narrow row
+              // keeps the wall chevron — the head no longer carries a
+              // switch-platform verb, and the wall is where platforms are
+              // managed.
               PlatformTabRow(
                 platforms: [kAllPlatforms, ...platformTabs],
                 current: platform,
                 nameOf: _platformName,
                 semanticLabel: t.navigation.favorites,
                 countOf: (id) => followCount(follows.rooms, platform: id == kAllPlatforms ? null : id, group: group),
-                showPlatformWall: false,
+                showPlatformWall: narrow,
                 showLayoutToggle: false,
                 onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
                 onChanged: _selectPlatform,
               ),
-              if (tags.isNotEmpty)
+              // A narrow feed keeps the tag row off the page: its picker is
+              // the filter panel's row, where a long tag list scrolls instead
+              // of wrapping the toolbar. A wide feed still shows the chips.
+              if (tags.isNotEmpty && !narrow)
                 DsChoiceChips<String?>(
                   value: selectedTag,
                   onChanged: (value) => ref.read(favoritesViewProvider.notifier).selectTag(value),
@@ -608,6 +609,83 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
     if (id == kAllPlatforms) return context.t.favorites.statusAll;
     final site = ref.read(sitesProvider).getById(id);
     return site == null ? id : localizedSiteName(site);
+  }
+
+  /// The narrow feed's filter panel: the tag picker's door and the layout
+  /// switch — what the tool row cannot show without a second band of chips.
+  /// The status tabs and the platform chips keep their own homes.
+  Future<void> _openFilterPanel(BuildContext context) {
+    final t = context.t;
+    return showAppPanel<void>(
+      context: context,
+      builder: (_) => AppPanel(
+        title: Text(t.common.filter),
+        minChildHeight: 0,
+        child: Consumer(
+          builder: (context, ref, _) {
+            final tags = ref.watch(followTagsProvider);
+            final selected = ref.watch(favoritesViewProvider.select((view) => view.tag));
+            final names = {for (final tag in tags) tag.id: tag.name};
+            final tag = selected != null && names.containsKey(selected) ? selected : null;
+            return DsListSection(
+              children: [
+                if (tags.isNotEmpty)
+                  DsListRow(
+                    leading: const DsIcon(DsIcons.tag),
+                    title: Text(t.favorites.tagsFilter),
+                    detail: Text(tag == null ? t.favorites.allTags : names[tag]!),
+                    showChevron: true,
+                    onPressed: () => unawaited(_openTagPicker(context)),
+                  ),
+                const LayoutFilterRow(),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Every tag of the viewer's own, the one in force ticked. A long list
+  /// scrolls inside the panel; a pick lands back on the filter panel with
+  /// its row's value moved (the panel below watches the same view).
+  Future<void> _openTagPicker(BuildContext context) {
+    final t = context.t;
+    return showAppPanel<void>(
+      context: context,
+      builder: (_) => AppPanel(
+        title: Text(t.favorites.tagsFilter),
+        minChildHeight: 0,
+        child: Consumer(
+          builder: (context, ref, _) {
+            final tags = ref.watch(followTagsProvider);
+            final selected = ref.watch(favoritesViewProvider.select((view) => view.tag));
+            void pick(String? id) {
+              ref.read(favoritesViewProvider.notifier).selectTag(id);
+              Navigator.of(context).pop();
+            }
+
+            return DsListSection(
+              children: [
+                DsListRow(
+                  title: Text(t.favorites.allTags),
+                  selected: selected == null,
+                  trailing: selected == null ? const DsIcon(DsIcons.check, size: 16) : null,
+                  onPressed: () => pick(null),
+                ),
+                for (final tag in tags)
+                  DsListRow(
+                    title: Text(tag.name),
+                    selected: selected == tag.id,
+                    trailing: selected == tag.id ? const DsIcon(DsIcons.check, size: 16) : null,
+                    onPressed: () => pick(tag.id),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
   }
 }
 

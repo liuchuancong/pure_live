@@ -5,8 +5,9 @@ import 'package:pure_live/app/providers/settings/module_settings.dart' show Modu
 
 /// The player backends this build can choose between.
 ///
-/// mpv (media_kit) is the desktop engine and the fallback everywhere. The
-/// mobile engines only exist on Android and iOS; on a desktop the selector
+/// mpv (media_kit) is the fallback everywhere and BetterPlayer rides beside
+/// it on every native platform (its federated desktop implementations);
+/// the IJK (flv_lzc) engine only exists on Android and iOS. The web build
 /// honestly has one choice.
 enum PlayerKernelBackend {
   mpv('mpv'),
@@ -23,8 +24,9 @@ enum PlayerKernelBackend {
       PlayerKernelBackend.values.firstWhere((backend) => backend.id == id, orElse: () => PlayerKernelBackend.mpv);
 }
 
-/// The engines this platform registers. Desktop has mpv only; Android and
-/// iOS add the IJK (flv_lzc) and BetterPlayer engines.
+/// The engines this platform registers. Desktop pairs mpv with BetterPlayer;
+/// Android and iOS add the IJK (flv_lzc) engine on top, and iOS starts on
+/// BetterPlayer for the system picture-in-picture window.
 List<PlayerKernelBackend> availablePlayerKernelBackends() {
   if (kIsWeb) return const [PlayerKernelBackend.mpv];
   return switch (defaultTargetPlatform) {
@@ -38,7 +40,7 @@ List<PlayerKernelBackend> availablePlayerKernelBackends() {
     // picture-in-picture window lifts. The other two render into a Flutter
     // texture, which the system cannot float.
     TargetPlatform.iOS => const [PlayerKernelBackend.betterPlayer, PlayerKernelBackend.mpv, PlayerKernelBackend.ijk],
-    _ => const [PlayerKernelBackend.mpv],
+    _ => const [PlayerKernelBackend.mpv, PlayerKernelBackend.betterPlayer],
   };
 }
 

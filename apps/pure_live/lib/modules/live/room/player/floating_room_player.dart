@@ -48,7 +48,7 @@ final class FloatingRoomPlayer {
   /// "no handoff happened" and stop the room itself — the overlay never
   /// silently swallows a live handle.
   static Future<bool> show() {
-    if (_entry != null) return Future.value(true);
+    if (_entry != null) return Future.syncValue(true);
     if (_scheduled) return _showCompleter!.future;
     _scheduled = true;
     _showCompleter = Completer<bool>();
@@ -126,10 +126,25 @@ final class FloatingRoomPlayerView extends ConsumerStatefulWidget {
   ConsumerState<FloatingRoomPlayerView> createState() => _FloatingRoomPlayerViewState();
 }
 
+/// The rim of the floating window a drag is pulling: each edge sets the
+/// window's size along the picture's own ratio, the opposite rim staying put.
+enum _FloatingResizeEdge { top, bottom, left, right }
+
+/// How thick the window's draggable rim is, in logical pixels.
+const double _kFloatingRim = 6;
+
 final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlayerView> {
   /// The width the viewer pulled, or null to follow the size preset.
   double? _width;
   Offset? _origin;
+
+  /// The rim a drag is pulling, where the window stood when the drag began,
+  /// and how far the pointer has travelled since — the rim math is all
+  /// relative to the start, so a rebuild mid-drag cannot drift the edge.
+  _FloatingResizeEdge? _resizeEdge;
+  Offset? _resizeStartOrigin;
+  double? _resizeStartWidth;
+  Offset _resizeDelta = Offset.zero;
 
   /// Whether the pointer is over the window.
   bool _hovered = false;
@@ -199,6 +214,64 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
     } else {
       _pokeChrome();
     }
+  }
+
+  /// Starts a rim drag with the window as it stands. The edge follows the
+  /// pointer; the parallel side follows the picture's ratio.
+  void _beginResize(_FloatingResizeEdge edge, double left, double top, double width) {
+    _resizeEdge = edge;
+    _resizeStartOrigin = Offset(left, top);
+    _resizeStartWidth = width;
+    _resizeDelta = Offset.zero;
+  }
+
+  /// One update of a rim drag: the pulled edge follows the pointer, the
+  /// opposite rim stays put, and the window never leaves [bounds]. Which rim
+  /// anchors the drag is what keeps a left or top pull from sliding the whole
+  /// window instead of resizing it.
+  void _dragResize(Offset delta, {required double ratio, required Rect bounds}) {
+    final edge = _resizeEdge;
+    final startOrigin = _resizeStartOrigin;
+    final startWidth = _resizeStartWidth;
+    if (edge == null || startOrigin == null || startWidth == null) return;
+    _resizeDelta += delta;
+    final startHeight = startWidth / ratio;
+    var origin = startOrigin;
+    final double ceiling;
+    final double width;
+    switch (edge) {
+      case _FloatingResizeEdge.right || _FloatingResizeEdge.bottom:
+        ceiling = math.min(720, math.min(bounds.right - startOrigin.dx, (bounds.bottom - startOrigin.dy) * ratio));
+        final pulled = edge == _FloatingResizeEdge.bottom ? _resizeDelta.dy * ratio : _resizeDelta.dx;
+        width = (startWidth + pulled).clamp(200.0, math.max(200.0, ceiling)).toDouble();
+      case _FloatingResizeEdge.left:
+        final rightEdge = startOrigin.dx + startWidth;
+        ceiling = math.min(720, math.min(rightEdge - bounds.left, (bounds.bottom - startOrigin.dy) * ratio));
+        width = (startWidth - _resizeDelta.dx).clamp(200.0, math.max(200.0, ceiling)).toDouble();
+        origin = Offset(rightEdge - width, startOrigin.dy);
+      case _FloatingResizeEdge.top:
+        final bottomEdge = startOrigin.dy + startHeight;
+        ceiling = math.min(720, math.min(bounds.right - startOrigin.dx, (bottomEdge - bounds.top) * ratio));
+        width = (startWidth - _resizeDelta.dy * ratio).clamp(200.0, math.max(200.0, ceiling)).toDouble();
+        origin = Offset(startOrigin.dx, bottomEdge - width / ratio);
+    }
+    setState(() {
+      _width = width;
+      _origin = origin;
+    });
+  }
+
+  /// Ends a rim drag and remembers the pulled size for the next entry, the
+  /// way the corner pullers already do.
+  void _endResize({required bool portrait, required double base}) {
+    final pulled = _width;
+    final active = _resizeEdge != null;
+    _resizeEdge = null;
+    _resizeStartOrigin = null;
+    _resizeStartWidth = null;
+    _resizeDelta = Offset.zero;
+    if (!active || pulled == null) return;
+    unawaited(ref.read(floatingWindowSettingsProvider.notifier).setScale(portrait: portrait, value: pulled / base));
   }
 
   void _overlayChanged() {
@@ -323,6 +396,28 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
     final left = inWindow ? 0.0 : math.max(insets.left, math.min(origin.dx, maxX));
     final top = inWindow ? 0.0 : math.max(insets.top, math.min(origin.dy, maxY));
 
+    /// A rim handle: dragging it resizes the window along that edge, the
+    /// opposite rim staying put. The pointer's cursor names the pull; a
+    /// finger gets the same strip.
+    Widget rim(_FloatingResizeEdge edge, MouseCursor cursor) {
+      final bounds = Rect.fromLTRB(
+        insets.left,
+        insets.top,
+        screen.width - 8 - insets.right,
+        screen.height - 8 - insets.bottom,
+      );
+      return MouseRegion(
+        cursor: cursor,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onPanStart: (_) => _beginResize(edge, left, top, width),
+          onPanUpdate: (details) => _dragResize(details.delta, ratio: ratio, bounds: bounds),
+          onPanEnd: (_) => _endResize(portrait: portrait, base: base),
+          onPanCancel: () => _endResize(portrait: portrait, base: base),
+        ),
+      );
+    }
+
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -401,28 +496,6 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
                           ),
                         ),
                       ),
-                    // The band that moves the window: the top 44 px, whether or
-                    // not the chrome is showing over it.
-                    PositionedDirectional(
-                      start: 0,
-                      top: 0,
-                      end: 0,
-                      height: 44,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onPanUpdate: (details) {
-                          if (inWindow) {
-                            // Over other apps the native window itself moves;
-                            // local offsets would only slide the picture inside
-                            // an unmoving window.
-                            unawaited(FloatingOverlay.moveBy(details.delta));
-                            return;
-                          }
-                          final base = _origin ?? Offset(left, top);
-                          setState(() => _origin = base + details.delta);
-                        },
-                      ),
-                    ),
                     // The picture's tap: where there is no pointer to hover
                     // with, it is what shows the chrome (and what puts it away).
                     Positioned.fill(
@@ -453,6 +526,33 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
                             onWake: _pokeChrome,
                           ),
                         ),
+                      ),
+                    ),
+                    // The band that moves the window: the top 44 px, laid over
+                    // the chrome so the black bar itself is the grab — the
+                    // title and avatar included, since their own text and
+                    // images would otherwise swallow the press. It stays
+                    // translucent: a drag outruns a press and moves the
+                    // window, while a plain click still lands on the bar's
+                    // buttons and empty spots.
+                    PositionedDirectional(
+                      start: 0,
+                      top: 0,
+                      end: 0,
+                      height: 44,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onPanUpdate: (details) {
+                          if (inWindow) {
+                            // Over other apps the native window itself moves;
+                            // local offsets would only slide the picture inside
+                            // an unmoving window.
+                            unawaited(FloatingOverlay.moveBy(details.delta));
+                            return;
+                          }
+                          final base = _origin ?? Offset(left, top);
+                          setState(() => _origin = base + details.delta);
+                        },
                       ),
                     ),
                     if (!inWindow)
@@ -503,6 +603,40 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
                           ),
                         ),
                       ),
+                    // The window's rim: every edge pulls the size along the
+                    // picture's ratio, so a viewer reaches the nearest edge to
+                    // the pointer instead of hunting the one corner. They sit
+                    // above the chrome, whose controls stay clear of the rim.
+                    if (!inWindow) ...[
+                      PositionedDirectional(
+                        top: 0,
+                        start: 0,
+                        end: 0,
+                        height: _kFloatingRim,
+                        child: rim(_FloatingResizeEdge.top, SystemMouseCursors.resizeUpDown),
+                      ),
+                      PositionedDirectional(
+                        bottom: 0,
+                        start: 0,
+                        end: 0,
+                        height: _kFloatingRim,
+                        child: rim(_FloatingResizeEdge.bottom, SystemMouseCursors.resizeUpDown),
+                      ),
+                      PositionedDirectional(
+                        top: 0,
+                        bottom: 0,
+                        start: 0,
+                        width: _kFloatingRim,
+                        child: rim(_FloatingResizeEdge.left, SystemMouseCursors.resizeLeftRight),
+                      ),
+                      PositionedDirectional(
+                        top: 0,
+                        bottom: 0,
+                        end: 0,
+                        width: _kFloatingRim,
+                        child: rim(_FloatingResizeEdge.right, SystemMouseCursors.resizeLeftRight),
+                      ),
+                    ],
                   ],
                 ),
               ),

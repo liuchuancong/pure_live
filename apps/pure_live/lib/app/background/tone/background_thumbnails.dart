@@ -103,7 +103,7 @@ final class BackgroundClipStills {
     final uri = _uriOf(address);
     if (uri == null) return Future<String?>.value();
     final still = stored(address);
-    if (still != null) return Future<String?>.value(still);
+    if (still != null) return Future<String?>.syncValue(still);
     if (_failed.contains(address)) return Future<String?>.value();
     return _pending[address] ??= _capture(address, uri).whenComplete(() => _pending.remove(address));
   }

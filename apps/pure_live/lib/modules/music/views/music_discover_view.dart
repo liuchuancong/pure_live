@@ -155,7 +155,11 @@ final class _DiscoverHero extends StatelessWidget {
             gradient: LinearGradient(
               begin: AlignmentDirectional.topStart,
               end: AlignmentDirectional.bottomEnd,
-              colors: [colors.accentTint.withValues(alpha: 0.72), colors.surface],
+              // A wash, not a block of colour: the hero's title, its hint
+              // and the hot words all read on the page's own surface tone,
+              // and a custom accent stays a tint instead of painting the
+              // page's first fold.
+              colors: [colors.accentTint.withValues(alpha: 0.5), colors.surface],
             ),
             border: Border.all(color: colors.border),
           ),
@@ -198,7 +202,21 @@ final class _DiscoverHero extends StatelessWidget {
                     runSpacing: DsSpace.s6,
                     children: [
                       for (final word in tags.take(8))
-                        DsChip(label: Text(word), selected: false, onChanged: (_) => onSubmit(word)),
+                        DsChip(
+                          label: Text(word),
+                          selected: false,
+                          onChanged: (_) => onSubmit(word),
+                          // The hero's ground is the accent's wash, not the
+                          // page's surface: the stock chip is transparent with
+                          // a muted outline and disappears into it. The pills
+                          // take the surface as their ground, so the words
+                          // keep the same contrast they have anywhere else.
+                          style: DsChipStyle(
+                            background: colors.surface,
+                            foreground: colors.text,
+                            borderColor: colors.border,
+                          ),
+                        ),
                     ],
                   ),
               ],
@@ -435,10 +453,26 @@ final class _DiscoverPlaylists extends ConsumerWidget {
         onRetry: () => ref.invalidate(musicOnlinePlaylistsProvider((tag: '', order: 'recommend', page: 1))),
       ),
       data: (page) {
+        final colors = DsTheme.colorsOf(context);
+        final theme = DsTheme.of(context);
         if (page.items.isEmpty) {
+          // A section with nothing in it still says what it would hold: the
+          // glyph and one muted line, not a naked sentence in a full-width
+          // card that reads as a loading row left behind.
           return DsCard(
             style: const DsCardStyle(padding: EdgeInsets.all(DsSpace.s16)),
-            child: Text(context.t.music.discoverPlaylistsEmpty),
+            child: Row(
+              spacing: DsSpace.s12,
+              children: [
+                DsIcon(DsIcons.listMusic, size: 18, color: colors.textMuted),
+                Expanded(
+                  child: Text(
+                    context.t.music.discoverPlaylistsEmpty,
+                    style: theme.typography.body.copyWith(color: colors.textMuted),
+                  ),
+                ),
+              ],
+            ),
           );
         }
         return SizedBox(

@@ -113,7 +113,7 @@ Future<void> requestUserNotificationPermission() async {
 /// Posts one followed room's go-live notification. Returns whether the
 /// platform took it; a room's alert replaces its previous one.
 Future<bool> postLiveAlert({required String identityKey, required String title, required String body}) {
-  if (!MediaCoreNotify.enabled) return Future<bool>.value(false);
+  if (!MediaCoreNotify.enabled) return Future<bool>.syncValue(false);
   return MediaCoreNotify.post(
     NotifyEvent(
       title: title,

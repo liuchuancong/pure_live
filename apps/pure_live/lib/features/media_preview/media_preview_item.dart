@@ -20,6 +20,7 @@ final class MediaPreviewItem {
     this.subtitle = '',
     this.cover = '',
     this.danmakuPath,
+    this.danmakuEnabled = true,
     this.groupPath = '',
     this.groupLabel = '',
   });
@@ -44,6 +45,12 @@ final class MediaPreviewItem {
 
   /// The sidecar a preview can read danmaku from, when the module wrote one.
   final String? danmakuPath;
+
+  /// Whether danmaku applies to this entry at all. An IPTV take never has
+  /// any — no chat ever ran beside it — so the module says so up front and
+  /// the preview neither scans the folder nor offers a danmaku door, rather
+  /// than inferring it from whatever files happen to sit nearby.
+  final bool danmakuEnabled;
 
   /// The folder the list groups this entry under, and the name it shows for
   /// it. A recording carries the room that made it — `<root>/day/platform/room`

@@ -881,6 +881,7 @@ final class VodDynamicRow extends StatelessWidget {
       semanticLabel: [
         post.author,
         if (posted != null) vodDateText(posted),
+        if (post.title.isNotEmpty) post.title,
         if (post.text.isNotEmpty) post.text,
       ].join(', '),
       style: DsCardStyle(
@@ -937,10 +938,20 @@ final class VodDynamicRow extends StatelessWidget {
                         spacing: DsSpace.s3,
                         children: [author, ?timestamp],
                       ),
+                    // A video share usually carries no words of its own: the
+                    // row then names the archive it shares instead of leaving
+                    // half the card blank beside a bare cover.
+                    if (post.title.isNotEmpty)
+                      Text(
+                        post.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
+                      ),
                     if (post.text.isNotEmpty)
                       Text(
                         post.text,
-                        maxLines: 3,
+                        maxLines: post.title.isEmpty ? 3 : 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.typography.body.copyWith(color: colors.textMuted),
                       ),
@@ -958,7 +969,7 @@ final class VodDynamicRow extends StatelessWidget {
                       ? 88.0
                       : 112.0,
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(theme.radii.control(72)),
+                    borderRadius: BorderRadius.circular(theme.radii.nested(theme.radii.card, DsSpace.s12)),
                     child: AspectRatio(
                       aspectRatio: 16 / 9,
                       child: DsImage(
@@ -1205,7 +1216,11 @@ final class VodVideoRow extends ConsumerWidget {
               SizedBox(
                 width: coverWidth,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(theme.radii.control(84)),
+                  // The row's own card is the container: the cover's corners
+                  // stay concentric with it and follow the theme's corner
+                  // style, instead of taking a height-proportional radius that
+                  // turns into a capsule on a rounded theme.
+                  borderRadius: BorderRadius.circular(theme.radii.nested(theme.radii.card, DsSpace.s8)),
                   child: AspectRatio(
                     aspectRatio: 16 / 9,
                     child: Stack(

@@ -74,6 +74,7 @@ final class PlayerBarRows extends StatelessWidget {
     this.middle,
     this.foldWidth = 560,
     this.foldAbove = false,
+    this.middleAlignment = AlignmentDirectional.centerEnd,
     this.gap = DsSpace.s4,
     super.key,
   });
@@ -92,6 +93,15 @@ final class PlayerBarRows extends StatelessWidget {
   /// The tail group: the more door and the fullscreen pair. Last in the
   /// reading order, pinned to the line's end at every width.
   final Widget end;
+
+  /// Which side of its slot the one-line [middle] takes.
+  ///
+  /// End by default — the catalogues sit beside the tail, the shape the
+  /// live room and the video pages read by. A bar whose middle is the
+  /// stream's own frame and line rather than a cluster of settings passes
+  /// start, so those two follow the transport instead of floating alone at
+  /// the far end.
+  final AlignmentDirectional middleAlignment;
 
   /// The width under which [middle] folds to its own line.
   ///
@@ -131,7 +141,7 @@ final class PlayerBarRows extends StatelessWidget {
               // the narrow answer.
               if (middle != null)
                 Expanded(
-                  child: Align(alignment: AlignmentDirectional.centerEnd, child: middle),
+                  child: Align(alignment: middleAlignment, child: middle),
                 ),
               if (middle == null) const Spacer(),
               end,

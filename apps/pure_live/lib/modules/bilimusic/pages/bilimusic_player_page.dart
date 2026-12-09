@@ -57,7 +57,9 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
   late final BiliMusicLibraryController _library;
   List<BiliLyricLine>? _loadedLyrics;
   String? _lastSongKey;
-  bool _vinyl = true;
+  // The sleeve leads; the turntable is the artwork's second style, as on the
+  // music module's player.
+  bool _vinyl = false;
   _BiliStageTab _tab = _BiliStageTab.lyrics;
 
   String _relatedBvid = '';
@@ -651,7 +653,7 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
           semanticLabel: t.common.more,
           items: overflowItems(withQuality: withQuality, withQueue: withQueue, withFavorite: withFavorite),
           builder: (context, menu, _) => PlayerGlassPill(
-            child: PlayerBarButton(icon: DsIcons.ellipsisVertical, label: t.common.more, onPressed: menu.toggle),
+            child: PlayerBarButton(icon: DsIcons.ellipsis, label: t.common.more, onPressed: menu.toggle),
           ),
         );
 

@@ -657,6 +657,7 @@ final class PlayerPanelHost extends StatefulWidget {
     required this.child,
     this.barKey,
     this.side = PlayerPanelSide.above,
+    this.hugTrigger = false,
     this.inset = DsSpace.s8,
     this.gap = DsSpace.s4,
     super.key,
@@ -667,6 +668,11 @@ final class PlayerPanelHost extends StatefulWidget {
 
   /// The bar the picker sits in; null places the card inline instead.
   final GlobalKey? barKey;
+
+  /// Hangs the card on the trigger's own top rather than on the bar's — for
+  /// a picker whose bar draws rows above its button, so the card sits on the
+  /// control that opened it instead of floating a row higher.
+  final bool hugTrigger;
 
   /// The card's ideal width; the picture's own measure wins when it is
   /// narrower.
@@ -773,7 +779,7 @@ final class _PlayerPanelHostState extends State<PlayerPanelHost> {
           );
         }
         final height = constraints.maxHeight;
-        final barTop = _bar?.top ?? anchor.top;
+        final barTop = widget.hugTrigger ? anchor.top : _bar?.top ?? anchor.top;
         final top = widget.side == PlayerPanelSide.below ? anchor.bottom + widget.gap : null;
         final bottom = widget.side == PlayerPanelSide.above ? height - barTop + widget.gap : null;
         final room = widget.side == PlayerPanelSide.above

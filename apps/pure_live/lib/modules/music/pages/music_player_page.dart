@@ -345,7 +345,11 @@ final class _Stage extends ConsumerStatefulWidget {
 
 final class _StageState extends ConsumerState<_Stage> {
   /// Toggles between spinning vinyl turntable and floating rounded cover art.
-  bool _vinyl = true;
+  ///
+  /// The sleeve leads: a listener opening the player sees the album's own
+  /// picture, and the turntable is the second style the artwork switches to —
+  /// a black disc is a look, not the default a cover deserves.
+  bool _vinyl = false;
 
   /// The stage's shape this run, read the way the page's line reads it.
   MusicPlayerMode _stageMode() => ref.watch(musicStageOverrideProvider) ?? ref.watch(musicPlayerModeProvider);
@@ -386,7 +390,7 @@ final class _StageState extends ConsumerState<_Stage> {
               ),
             );
           }
-          final wordsWidth = math.min<double>(540, constraints.maxWidth - size - DsSpace.s40);
+          final wordsWidth = math.min<double>(620, constraints.maxWidth - size - DsSpace.s40);
           final sideBySide = constraints.maxHeight >= 400 && wordsWidth >= 320;
           final cover = sideBySide
               ? size
@@ -400,6 +404,11 @@ final class _StageState extends ConsumerState<_Stage> {
             onToggleStyle: () => setState(() => _vinyl = !_vinyl),
           );
           if (sideBySide) {
+            // The desk shape, BiliMusic's own: the record's card on the
+            // left — the cover, then the name and the credits under it —
+            // and the words alone taking the right column's height. The
+            // name lives here now, not over the words: one place says the
+            // song, and the bar under the stage keeps the verbs.
             return Center(
               key: const ValueKey('stage-cover-wide'),
               child: Row(
@@ -408,18 +417,21 @@ final class _StageState extends ConsumerState<_Stage> {
                 children: [
                   Column(
                     mainAxisSize: MainAxisSize.min,
-                    spacing: DsSpace.s16,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: DsSpace.s20,
                     children: [
                       artwork,
+                      SizedBox(
+                        width: cover,
+                        child: _SongHead(track: track, centered: false),
+                      ),
                       if (widget.showSpectrum) SizedBox(width: cover * 0.85, child: const MusicSpectrum()),
                     ],
                   ),
-                  Flexible(
-                    child: SizedBox(
-                      width: wordsWidth,
-                      height: math.min(constraints.maxHeight * 0.88, 600),
-                      child: _SongWords(track: track, centered: false),
-                    ),
+                  SizedBox(
+                    width: wordsWidth,
+                    height: math.min(constraints.maxHeight - DsSpace.s16, 640),
+                    child: MusicLyricsPanel(transparent: true, key: ValueKey(musicTrackKey(track))),
                   ),
                 ],
               ),
@@ -463,29 +475,6 @@ final class _StageState extends ConsumerState<_Stage> {
   }
 }
 
-/// The words with the lines above them that name the song.
-final class _SongWords extends StatelessWidget {
-  const _SongWords({required this.track, required this.centered});
-
-  final audio.MusicTrack track;
-
-  /// Whether the song's lines sit centred (a column of their own) or at
-  /// their start (the cover is at their left).
-  final bool centered;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DsSpace.s12,
-      children: [
-        _SongHead(track: track, centered: centered),
-        Expanded(child: MusicLyricsPanel(transparent: true, key: ValueKey(musicTrackKey(track)))),
-      ],
-    );
-  }
-}
-
 /// The song's name and, under it, who sang it and off which record — the
 /// credit is the way into the artist's and the album's pages — with the
 /// platform's own name at the line's end.
@@ -506,16 +495,16 @@ final class _SongHead extends ConsumerWidget {
     final album = track.album;
     return Column(
       crossAxisAlignment: centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-      spacing: DsSpace.s6,
+      spacing: DsSpace.s8,
       children: [
-        // The song reads at the page's own scale: a player whose name was
-        // caption-sized read as a footnote.
+        // The song reads at the playing card's own scale — the record's
+        // name is the card's headline, not a row's caption.
         Text(
           track.title,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           textAlign: centered ? TextAlign.center : TextAlign.start,
-          style: theme.typography.title.copyWith(color: colors.text),
+          style: theme.typography.heading.copyWith(color: colors.text),
         ),
         Wrap(
           alignment: centered ? WrapAlignment.center : WrapAlignment.start,

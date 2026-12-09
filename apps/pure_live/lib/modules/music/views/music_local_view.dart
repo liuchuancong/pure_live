@@ -121,7 +121,7 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
   Future<void> _addFolder(BuildContext context) async {
     final t = context.t;
     try {
-      final selected = await FilePicker.getDirectoryPath(dialogTitle: t.music.localAddFolder);
+      final selected = (await FilePicker.pickDirectory(dialogTitle: t.music.localAddFolder))?.toFilePath();
       if (selected == null || selected.trim().isEmpty || !mounted) return;
       await ref.read(musicLocalProvider.notifier).addRoot(selected);
     } on Object catch (failure) {

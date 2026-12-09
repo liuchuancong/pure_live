@@ -308,7 +308,7 @@ final class _VodDownloadsPaneState extends ConsumerState<VodDownloadsPane> {
   Future<void> _pickDirectory(BuildContext context) async {
     final t = context.t;
     try {
-      final selected = await FilePicker.getDirectoryPath(dialogTitle: t.settings.downloadDirectory);
+      final selected = (await FilePicker.pickDirectory(dialogTitle: t.settings.downloadDirectory))?.toFilePath();
       // The pane can be gone while the system picker was up (its section
       // closed, the page left): the write belongs to a living tree.
       if (!context.mounted) return;

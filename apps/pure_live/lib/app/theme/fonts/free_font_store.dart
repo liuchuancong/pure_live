@@ -239,7 +239,7 @@ final class FreeFontStore extends Notifier<FreeFontStoreState> {
 
   Future<void> _registerFile(String id, String path) async {
     final bytes = await File(path).readAsBytes();
-    final loader = FontLoader(id)..addFont(Future.value(ByteData.sublistView(bytes)));
+    final loader = FontLoader(id)..addFont(Future.syncValue(ByteData.sublistView(bytes)));
     await loader.load();
     _registered.add(id);
   }

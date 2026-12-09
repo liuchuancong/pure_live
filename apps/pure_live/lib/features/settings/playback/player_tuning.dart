@@ -77,11 +77,21 @@ enum PlayerPresetId {
       'stream-lavf-o': 'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=7',
     },
     PlayerPresetId.lowLatency => const {
+      // No demuxer cache at all: lowest delay floor and near-zero pane RAM.
       'cache': 'no',
       'demuxer-readahead-secs': '1',
       'cache-pause': 'no',
+      // The classic ffplay/ijk live recipe in mpv's keys: skip the format
+      // probe buffer and emit decoded frames without reorder delay. The
+      // small probe window speeds start-up; exotic sources that need more
+      // probing belong on the balanced recipe.
+      'demuxer-lavf-o': 'fflags=nobuffer,probesize=32768,analyzeduration=100000',
+      'vd-lavc-o': 'flags=low_delay',
       'framedrop': 'decoder+vo',
       'network-timeout': '8',
+      // A transient upstream drop must not kill the stream: the engine-level
+      // reconnect is cheaper than a full room recovery reopen.
+      'stream-lavf-o': 'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=2',
     },
     PlayerPresetId.compat => const {},
   };
@@ -378,6 +388,7 @@ List<EngineOption> playerStoredEngineOptions({
   required bool hardwareDecoding,
   required PlayerTuning tuning,
   required PlayerProxyEndpoint? proxy,
+  PlayerPresetId? preset,
 }) => [
   ...playerOutputEngineOptions(hardwareDecoding: hardwareDecoding, tuning: tuning),
   EngineOption('video-sync', tuning.videoSync),
@@ -388,7 +399,7 @@ List<EngineOption> playerStoredEngineOptions({
   EngineOption('deinterlace', tuning.deinterlace),
   if (playerAudioExclusiveOptions(defaultTargetPlatform).isNotEmpty)
     EngineOption('audio-exclusive', tuning.audioExclusive ? 'yes' : 'no'),
-  for (final entry in tuning.preset.extraProperties.entries) EngineOption(entry.key, entry.value),
+  for (final entry in (preset ?? tuning.preset).extraProperties.entries) EngineOption(entry.key, entry.value),
   playerProxyEngineOption(proxy),
 ];
 
@@ -436,6 +447,8 @@ const Map<String, String> _presetNeutralProperties = {
   'framedrop': 'decoder+vo',
   'network-timeout': '15',
   'stream-lavf-o': '',
+  // An empty key/value list clears FFmpeg demuxer overrides entirely.
+  'demuxer-lavf-o': '',
 };
 
 /// The options that clear what [previous] installed and [next] does not set
@@ -459,6 +472,7 @@ List<EngineOption> playerTuningOptions({
   required PlayerTuning tuning,
   required bool hardwareDecoding,
   required PlayerProxyEndpoint? proxy,
+  PlayerPresetId? preset,
 }) {
   final platform = defaultTargetPlatform;
   final options = <EngineOption>[
@@ -473,10 +487,24 @@ List<EngineOption> playerTuningOptions({
       EngineOption('hwdec-codecs', tuning.hwdecCodecs),
     if (playerAudioExclusiveOptions(platform).isNotEmpty)
       EngineOption('audio-exclusive', tuning.audioExclusive ? 'yes' : 'no'),
-    for (final entry in tuning.preset.extraProperties.entries) EngineOption(entry.key, entry.value),
+    for (final entry in (preset ?? tuning.preset).extraProperties.entries) EngineOption(entry.key, entry.value),
     playerProxyEngineOption(proxy),
   ];
   return options;
+}
+
+/// Scope-preset counterpart of [playerPresetTransitionOptions]: the options
+/// that clear what [previous] installed and [next] does not set again.
+/// Decoupled from the global tuning so a module scope switching recipes
+/// neutralizes only its own keys.
+List<EngineOption> presetNeutralizationOptions(PlayerPresetId previous, PlayerPresetId next) {
+  if (previous == next) return const [];
+  final nextKeys = next.extraProperties.keys.toSet();
+  return [
+    for (final key in previous.extraProperties.keys)
+      if (!nextKeys.contains(key))
+        if (_presetNeutralProperties[key] case final value?) EngineOption(key, value),
+  ];
 }
 
 String _encodeTuning(PlayerTuning tuning) => jsonEncode({

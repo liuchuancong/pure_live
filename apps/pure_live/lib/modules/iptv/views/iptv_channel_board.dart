@@ -25,6 +25,7 @@ final class IptvCompactChannelBar extends ConsumerStatefulWidget {
     required this.guideOpen,
     required this.onToggleGuide,
     this.catchupProgress,
+    this.showIdentity = true,
     this.roundedBottom = false,
     super.key,
   });
@@ -37,6 +38,15 @@ final class IptvCompactChannelBar extends ConsumerStatefulWidget {
   final VoidCallback onToggleFavourite;
   final bool guideOpen;
   final VoidCallback onToggleGuide;
+
+  /// Whether the bar names the channel — its mark, its name and its facts —
+  /// and offers the heart at its end.
+  ///
+  /// The play page draws the channel in the picture's identity capsule, so
+  /// its board under the stage passes false and keeps only the programme and
+  /// the guide door: one identity, one heart, the live room's rule.
+  final bool showIdentity;
+
   final bool roundedBottom;
 
   @override
@@ -92,17 +102,22 @@ final class _IptvCompactChannelBarState extends ConsumerState<IptvCompactChannel
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final showProgrammeInline = constraints.maxWidth >= 560 && programme != null;
+          // The bar without the channel's identity is the programme's own
+          // row: the capsule above already tells wide from wide, so the
+          // programme may take the room it used to share with the name.
+          final showProgrammeInline =
+              programme != null && constraints.maxWidth >= (widget.showIdentity ? 560 : 360);
           final compactActions = constraints.maxWidth < 460;
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
             child: Row(
               spacing: DsSpace.s12,
               children: [
-                IptvChannelLogo(channel: channel, size: DsSize.md),
-                Expanded(
-                  flex: showProgrammeInline ? 2 : 3,
-                  child: Column(
+                if (widget.showIdentity) IptvChannelLogo(channel: channel, size: DsSize.md),
+                if (widget.showIdentity)
+                  Expanded(
+                    flex: showProgrammeInline ? 2 : 3,
+                    child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     spacing: 2,
@@ -123,7 +138,7 @@ final class _IptvCompactChannelBarState extends ConsumerState<IptvCompactChannel
                     ],
                   ),
                 ),
-                if (showProgrammeInline)
+                if (programme != null && (showProgrammeInline || !widget.showIdentity))
                   Expanded(
                     flex: 3,
                     child: Container(
@@ -194,6 +209,11 @@ final class _IptvCompactChannelBarState extends ConsumerState<IptvCompactChannel
                       ),
                     ),
                   ),
+                // The board without an identity is the picture's own foot:
+                // its one verb keeps the bar's end, the way every player's
+                // tail does. (With a programme block before it the Expanded
+                // already owns the slack, so this asks for nothing.)
+                if (!widget.showIdentity) const Spacer(),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   spacing: DsSpace.s6,
@@ -208,8 +228,11 @@ final class _IptvCompactChannelBarState extends ConsumerState<IptvCompactChannel
                       ),
                     // The live room card's heart pair: heart-plus invites the
                     // first favouriting, the heart solid and red holds it.
-                    DsTooltip(
-                      message: channel.favorite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
+                    // The identity capsule owns the heart when the board is
+                    // programme-only — one channel, one heart.
+                    if (widget.showIdentity)
+                      DsTooltip(
+                        message: channel.favorite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
                       // Tooltip and the button label are the same words at
                       // runtime: exclude the tooltip so the reader hears the
                       // action once (DsTooltip's own doc rule).

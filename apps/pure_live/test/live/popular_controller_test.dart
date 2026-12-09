@@ -332,9 +332,9 @@ final class _FakePopularSite implements LiveSite, LiveDiscoveryProvider {
     asked.add(page);
     final answer = pages[page];
     if (answer == null) {
-      return Future.value(Right(LivePage<LiveRoom>.of(items: const [])));
+      return Future.syncValue(Right(LivePage<LiveRoom>.of(items: const [])));
     }
-    return Future.value(answer);
+    return Future.syncValue(answer);
   }
 
   @override

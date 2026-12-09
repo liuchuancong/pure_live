@@ -431,7 +431,7 @@ final class MusicAudioCacheBox {
     if (environment == null || environment.limitMb <= 0) return Future<MusicAudioCache?>.value();
     final identity = _identity(environment);
     final loaded = _caches[identity];
-    if (loaded != null) return Future<MusicAudioCache?>.value(loaded);
+    if (loaded != null) return Future<MusicAudioCache?>.syncValue(loaded);
     final pending = _loading[identity];
     if (pending != null) return pending;
 

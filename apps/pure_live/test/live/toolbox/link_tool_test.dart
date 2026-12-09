@@ -211,15 +211,15 @@ final class _FakeResolverSite implements LiveSite, LiveLinkResolver {
       throw throwIn!;
     }
     if (gate != null) return gate!.future.then(Right<LiveSiteError, Uri>.new);
-    if (errorIn != null) return Future.value(Left(errorIn!));
+    if (errorIn != null) return Future.syncValue(Left(errorIn!));
     if (refuse) {
-      return Future.value(Left(LiveSiteUnsupported(siteId: id, message: 'not mine')));
+      return Future.syncValue(Left(LiveSiteUnsupported(siteId: id, message: 'not mine')));
     }
     final canonical = answers[uri.toString()] ?? answer;
     if (canonical == null) {
-      return Future.value(Left(LiveSiteUnsupported(siteId: id, message: 'not mine')));
+      return Future.syncValue(Left(LiveSiteUnsupported(siteId: id, message: 'not mine')));
     }
-    return Future.value(Right(Uri.parse(canonical)));
+    return Future.syncValue(Right(Uri.parse(canonical)));
   }
 
   @override

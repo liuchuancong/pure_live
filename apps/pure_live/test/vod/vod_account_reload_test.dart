@@ -1,7 +1,6 @@
 import 'dart:convert' show jsonEncode, utf8;
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest, LiveResponse, LiveStreamedResponse;
@@ -9,6 +8,7 @@ import 'package:live_platform/live_platform.dart'
     show DesktopDistribution, FormFactor, PlatformBootstrap, PlatformRuntime;
 import 'package:live_storage/live_storage.dart';
 import 'package:live_vod/live_vod.dart' show BilibiliVodClient;
+import 'package:material_ui/material_ui.dart';
 import 'package:pure_live/app/app.dart' show platformRuntimeProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/vod/controller/vod_controller.dart';

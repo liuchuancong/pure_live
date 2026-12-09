@@ -844,7 +844,6 @@ final class _GridFocusItem extends StatefulWidget {
   final KeyEventResult Function(int index, KeyEvent event) onKey;
   // The focus flag is part of a callback signature, where a named parameter
   // would make every call site noisier without naming anything.
-  // ignore: avoid_positional_boolean_parameters
   final void Function(int index, bool focused) onFocusChanged;
   final Widget child;
 

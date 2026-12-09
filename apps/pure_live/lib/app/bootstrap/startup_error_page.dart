@@ -66,7 +66,7 @@ final class _StartupErrorPageState extends State<StartupErrorPage> {
       _note = null;
     });
     try {
-      final selected = await FilePicker.getDirectoryPath(dialogTitle: _t('选择导出位置', 'Choose where to export'));
+      final selected = (await FilePicker.pickDirectory(dialogTitle: _t('选择导出位置', 'Choose where to export')))?.toFilePath();
       if (selected == null || selected.trim().isEmpty) return;
       final file = File(p.join(selected.trim(), 'PureLive-startup-failure.txt'));
       await file.writeAsString(exportAppLog(), flush: true);

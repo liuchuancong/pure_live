@@ -796,6 +796,9 @@ final class _Header extends ConsumerWidget {
       onPressed: total == 0 && !filtering ? null : onOpenFilter,
       child: Text(t.history.filter),
     );
+    // The layout switch is a row of the filter panel (the feed pages' rule:
+    // the one small closed set drawn as a segmented choice), so the head no
+    // longer carries a second verb for it.
     final narrowActions = <Widget>[
       HeadVerb(icon: DsIcons.refreshCw, label: t.history.refresh, onPressed: busy || total == 0 ? null : onRefresh),
       HeadVerb(
@@ -804,7 +807,6 @@ final class _Header extends ConsumerWidget {
         onPressed: total == 0 && !filtering ? null : onOpenFilter,
       ),
       HeadVerb(icon: DsIcons.slidersHorizontal, label: t.navigation.settings, onPressed: busy ? null : onEditLimit),
-      layoutHeadVerb(context, ref),
       HeadVerb(icon: DsIcons.trash2, label: t.history.clear, onPressed: busy || !canClear ? null : onClear),
     ];
     // A stacked toolbar hands the filter and the rest to the shell's head
@@ -818,7 +820,6 @@ final class _Header extends ConsumerWidget {
           children: [
             Expanded(child: count),
             if (!narrow) ...[
-              const LayoutToggle(),
               DsTooltip(
                 excludeFromSemantics: true,
                 message: t.history.refresh,
@@ -1010,6 +1011,9 @@ final class _FilterPanelState extends State<_FilterPanel> {
             ),
           ),
           ...dates,
+          // The view preference closes the form: the keyword and the dates
+          // cut records, the layout shapes the list they land in.
+          const LayoutFilterRow(),
         ],
       ),
     );

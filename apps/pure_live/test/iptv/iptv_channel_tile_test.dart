@@ -1,7 +1,7 @@
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_iptv/live_iptv.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvChannelTile;
 

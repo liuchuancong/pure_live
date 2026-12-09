@@ -157,19 +157,22 @@ double playerBarWordExtent(BuildContext context, String word, {FontWeight? weigh
 /// glyph having said the same thing less exactly.
 const double kPlayerBarWordsFrom = 640;
 
-/// The extent of a bar picker in the pages' own shape — the glyph, the
-/// choice's word and the chevron under it, the word gone where [compact] —
-/// for the pickers a page draws itself rather than with the shared
+/// The extent of a bar picker in the pages' own shape — the glyph alone where
+/// [compact], or the choice's word with the glyph stepped aside, the chevron
+/// under it — for the pickers a page draws itself rather than with the shared
 /// `PlayerBarChoice`. A word a picker cuts at a ceiling is given that ceiling
 /// in [maxWord], so the measure says what the control will draw and not what
 /// it was handed.
 double playerBarPickerExtent(BuildContext context, String label, {required bool compact, double? maxWord}) {
   final theme = DsTheme.of(context);
-  // The glyph, the chevron and the inset without the word.
-  final frame = DsSpace.s6 * 2 + theme.sizes.iconLg + 12;
-  if (compact) return frame + DsSpace.s4;
+  if (compact) {
+    // The s6 inset, the glyph, the gap and the chevron.
+    return DsSpace.s6 * 2 + theme.sizes.iconLg + DsSpace.s4 + 12;
+  }
+  // The s8 inset, the word, the gap and the chevron: with room for words the
+  // glyph steps aside, the room bar's picker rule.
   final word = playerBarWordExtent(context, label);
-  return frame + DsSpace.s4 * 3 + (maxWord == null ? word : math.min(word, maxWord));
+  return DsSpace.s8 * 2 + DsSpace.s4 + 12 + (maxWord == null ? word : math.min(word, maxWord));
 }
 
 /// One reading of a bar's control line at the bar's own width.

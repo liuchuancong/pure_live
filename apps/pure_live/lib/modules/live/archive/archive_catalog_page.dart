@@ -1,9 +1,9 @@
 import 'dart:async' show unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:material_ui/material_ui.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/account/account_providers.dart' show accountsProvider;
 import 'package:pure_live/features/settings/settings.dart' show SettingsSection, openSettingsSectionStandalone;

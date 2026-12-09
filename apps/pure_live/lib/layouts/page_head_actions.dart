@@ -86,7 +86,7 @@ final class _PageHeadActionsScopeState extends State<PageHeadActionsScope> {
   void _schedulePublish() {
     final generation = ++_generation;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || generation != _generation || !_container.exists(pageHeadActionsProvider)) return;
+      if (!mounted || generation != _generation || !_container.read(pageHeadActionsProvider.exists)) return;
       final controller = _container.read(pageHeadActionsProvider.notifier);
       controller.register(_registration, (
         owner: widget.owner,
@@ -102,7 +102,7 @@ final class _PageHeadActionsScopeState extends State<PageHeadActionsScope> {
     _generation++;
     final container = _container;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!container.exists(pageHeadActionsProvider)) return;
+      if (!container.read(pageHeadActionsProvider.exists)) return;
       container.read(pageHeadActionsProvider.notifier).unregister(_registration);
     });
     super.dispose();
@@ -182,11 +182,23 @@ final class PageHeadActionsOverflow extends StatelessWidget {
                   builder: (_) => AppPanel(
                     // No words in the header — the rows name themselves, and the
                     // close button is the only chrome — the way the reference's
-                    // panel wears none. The content keeps the rows floor: two
-                    // rows never read as a sliver.
+                    // panel wears none. The sheet hugs its rows instead of holding
+                    // a page-height floor: a two-row menu floored at the panel's
+                    // old minimum was a white slab with the rows marooned at its
+                    // top.
                     title: const SizedBox.shrink(),
                     semanticLabel: t.common.more,
+                    minChildHeight: 0,
                     child: DsListSection(
+                      // The panel is the surface already: the section keeps the
+                      // rows and their hairline, not a second card with its own
+                      // fill, shadows and inset under the same two words.
+                      style: const DsListSectionStyle(
+                        background: Color(0x00000000),
+                        shadows: [],
+                        padding: EdgeInsets.zero,
+                        dividerEndIndent: DsSpace.s12,
+                      ),
                       children: [
                         for (final action in overflow)
                           if (action is HeadVerb)

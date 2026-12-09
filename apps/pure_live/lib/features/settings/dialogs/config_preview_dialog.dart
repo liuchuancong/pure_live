@@ -1,9 +1,9 @@
 import 'dart:convert' show JsonEncoder;
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/material.dart' show SelectableText;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show SelectableText;
 import 'package:pure_live/features/backup/backup.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';

@@ -79,7 +79,7 @@ abstract final class DeviceTlsIdentity {
     final generator = pc.ECKeyGenerator()
       ..init(pc.ParametersWithRandom(pc.ECKeyGeneratorParameters(domain), _SeededRandom(random)));
     final pair = generator.generateKeyPair();
-    return (pair.privateKey as pc.ECPrivateKey, domain);
+    return (pair.privateKey, domain);
   }
 
   static (pc.ECPrivateKey, ECCurve_prime256v1) _readPkcs8(List<int> der) {

@@ -31,6 +31,8 @@ import 'package:pure_live/modules/music/controller/browse/music_source_swaps.dar
 import 'package:pure_live/modules/music/controller/library/music_dislikes.dart' show musicDislikesProvider;
 import 'package:pure_live/modules/music/controller/library/music_download_settings.dart'
     show MusicDownloadType, musicDownloadSettingsProvider;
+import 'package:pure_live/modules/music/controller/lyric/desktop_lyric_skins.dart'
+    show DesktopLyricSkinPreviewPainter, DesktopLyricSkins;
 import 'package:pure_live/modules/music/controller/lyric/music_desktop_lyric_settings.dart'
     show musicDesktopLyricsSettingsProvider;
 import 'package:pure_live/modules/music/controller/lyric/music_lyric_overrides.dart' show musicLyricOverridesProvider;
@@ -944,7 +946,7 @@ final class MusicDownloadPane extends ConsumerWidget {
   Future<void> _pickDirectory(BuildContext context, WidgetRef ref) async {
     final t = context.t;
     try {
-      final selected = await FilePicker.getDirectoryPath(dialogTitle: t.music.downloadDirectory);
+      final selected = (await FilePicker.pickDirectory(dialogTitle: t.music.downloadDirectory))?.toFilePath();
       if (selected == null || selected.trim().isEmpty) return;
       // Past the picker await the pane's ref may already be defunct (the
       // same rule the panes above this one spell out); a defunct read would
@@ -1432,6 +1434,27 @@ final class _DesktopLyricSection extends ConsumerWidget {
     _ => t.music.desktopLyricColorOrange,
   };
 
+  String _skinLabel(Translations t, String id) => switch (id) {
+    DesktopLyricSkins.space => t.music.desktopLyricBubbleSkinSpace,
+    DesktopLyricSkins.ocean => t.music.desktopLyricBubbleSkinOcean,
+    DesktopLyricSkins.snow => t.music.desktopLyricBubbleSkinSnow,
+    DesktopLyricSkins.romance => t.music.desktopLyricBubbleSkinRomance,
+    DesktopLyricSkins.forest => t.music.desktopLyricBubbleSkinForest,
+    _ => id,
+  };
+
+  String _effectLabel(Translations t, String id) => switch (id) {
+    'auto' => t.music.desktopLyricEffectAuto,
+    'classic' => t.music.desktopLyricEffectClassic,
+    'shimmer' => t.music.desktopLyricEffectShimmer,
+    'breathe' => t.music.desktopLyricEffectBreathe,
+    'starlight' => t.music.desktopLyricEffectStarlight,
+    'bounce' => t.music.desktopLyricEffectBounce,
+    'wave' => t.music.desktopLyricEffectWave,
+    'neon' => t.music.desktopLyricEffectNeon,
+    _ => id,
+  };
+
   Future<void> _setEnabled(BuildContext context, WidgetRef ref, bool value) async {
     final t = context.t;
     final ok = await ref.read(musicPlayerProvider.notifier).setDesktopLyricVisible(visible: value);
@@ -1645,7 +1668,173 @@ final class _DesktopLyricSection extends ConsumerWidget {
             ),
           ],
         ),
+        // The bubble: which skin sits behind the words (live-painted
+        // previews, so a tile never lies about its window), how opaque it is,
+        // and whether the upcoming line shows at all.
+        DsListSection(
+          header: Text(t.music.desktopLyricBubbleSection),
+          children: [
+            _DesktopSkinGallery(
+              value: settings.desktopLyricBubbleSkin,
+              offLabel: t.music.desktopLyricBubbleOff,
+              labelOf: (id) => _skinLabel(t, id),
+              onSelect: (id) => unawaited(controller.setDesktopLyricBubbleSkin(id)),
+            ),
+            Opacity(
+              opacity: settings.desktopLyricBubbleSkin.isEmpty ? 0.52 : 1.0,
+              child: SettingsConfigRow(
+                leading: const DsIcon(DsIcons.droplet),
+                title: t.music.desktopLyricBubbleOpacity,
+                description: t.music.desktopLyricBubbleOpacityDesc,
+                detail: Text('${(settings.desktopLyricBubbleOpacity * 100).round()}%'),
+                controlWidth: 220,
+                control: DsSlider(
+                  value: settings.desktopLyricBubbleOpacity.clamp(0.2, 1.0),
+                  min: 0.2,
+                  divisions: 8,
+                  semanticLabel: t.music.desktopLyricBubbleOpacity,
+                  semanticFormatter: (value) => '${(value * 100).round()}%',
+                  onChanged: settings.desktopLyricBubbleSkin.isEmpty
+                      ? null
+                      : (value) => unawaited(controller.setDesktopLyricBubbleOpacity((value * 20).round() / 20)),
+                ),
+              ),
+            ),
+            SettingsConfigRow(
+              leading: const DsIcon(DsIcons.layoutList),
+              title: t.music.desktopLyricSingleLine,
+              description: t.music.desktopLyricSingleLineDesc,
+              control: DsSwitch(
+                value: settings.desktopLyricSingleLine,
+                onChanged: (value) => unawaited(controller.setDesktopLyricSingleLine(value: value)),
+              ),
+            ),
+          ],
+        ),
+        // The main line's flourish — 智能推荐 lets the window pick per song.
+        DsListSection(
+          header: Text(t.music.desktopLyricEffectSection),
+          children: [
+            SettingsConfigRow(
+              leading: const DsIcon(DsIcons.sparkles),
+              title: t.music.desktopLyricEffectSection,
+              description: t.music.desktopLyricEffectDesc,
+              controlWidth: 300,
+              control: DsChoiceChips<String>(
+                value: settings.desktopLyricEffect,
+                semanticLabel: t.music.desktopLyricEffectSection,
+                onChanged: (value) => unawaited(controller.setDesktopLyricEffect(value)),
+                options: [
+                  for (final id in const [
+                    'auto',
+                    'classic',
+                    'shimmer',
+                    'breathe',
+                    'starlight',
+                    'bounce',
+                    'wave',
+                    'neon',
+                  ])
+                    DsChipOption(value: id, label: Text(_effectLabel(t, id))),
+                ],
+              ),
+            ),
+          ],
+        ),
       ],
+    );
+  }
+}
+
+/// The bubble-skin picker: an off tile plus the five scenes, each painted
+/// live by the same painter the window's PNG bakes from.
+final class _DesktopSkinGallery extends StatelessWidget {
+  const _DesktopSkinGallery({
+    required this.value,
+    required this.offLabel,
+    required this.labelOf,
+    required this.onSelect,
+  });
+
+  /// The selected skin id ('' for off).
+  final String value;
+
+  /// The off tile's label.
+  final String offLabel;
+
+  final String Function(String id) labelOf;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    final colors = theme.colors;
+
+    Widget tile(String id, String label) {
+      final selected = value == id;
+      return DsPressable(
+        semanticLabel: label,
+        selected: selected,
+        onPressed: () => onSelect(id),
+        builder: (context, states, _) {
+          final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.all(2.5),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: selected ? colors.accent : (hovered ? colors.textSubtle : colors.border),
+                width: selected ? 2 : 1,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s6,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: SizedBox(
+                    width: 118,
+                    height: 40,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (id.isEmpty)
+                          ColoredBox(color: colors.control)
+                        else
+                          CustomPaint(painter: DesktopLyricSkinPreviewPainter(id)),
+                        if (id.isEmpty)
+                          Center(
+                            child: Text(label, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 2, bottom: 2),
+                  child: Text(
+                    id.isEmpty ? offLabel : label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(
+                      color: selected ? colors.accent : colors.textMuted,
+                      fontWeight: selected ? FontWeight.w600 : null,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    }
+
+    return Wrap(
+      spacing: DsSpace.s12,
+      runSpacing: DsSpace.s12,
+      children: [tile('', offLabel), for (final id in DesktopLyricSkins.ids) tile(id, labelOf(id))],
     );
   }
 }

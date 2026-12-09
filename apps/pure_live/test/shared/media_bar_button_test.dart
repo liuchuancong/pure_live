@@ -1,8 +1,8 @@
 import 'dart:ui' show Tristate;
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pure_live/shared/player/media_bar_button.dart';
 
 void main() {

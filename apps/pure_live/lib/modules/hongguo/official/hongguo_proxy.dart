@@ -83,7 +83,7 @@ final class HongguoStreamProxy {
 
   Future<HttpServer> _ensureServer() {
     final existing = _server;
-    if (existing != null) return Future.value(existing);
+    if (existing != null) return Future.syncValue(existing);
     return _binding ??= _bind();
   }
 

@@ -220,6 +220,7 @@ final class _IptvChannelPreviewVideoState extends ConsumerState<IptvChannelPrevi
             hardwareDecoding: ref.read(playbackSettingsProvider).hardwareDecoding,
             tuning: ref.read(playerTuningProvider),
             proxy: ref.read(playerProxyProvider),
+            preset: ref.read(modulePlayerPresetsProvider)[PlayerModuleScope.iptv],
           ),
         ),
         preferredBackend: ref.read(playerKernelBackendProvider).id,

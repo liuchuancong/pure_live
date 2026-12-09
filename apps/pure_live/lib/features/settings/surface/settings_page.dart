@@ -110,12 +110,15 @@ final class _CategoryPage extends ConsumerWidget {
     if (sole != null) {
       return SettingsSectionPane(key: ValueKey(sole), section: sole);
     }
-    return Align(
-      alignment: AlignmentDirectional.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+      // The width cap sits inside the page's inset, the search field's order:
+      // a cap outside the padding would shrink the card by the inset on each
+      // side while the field above kept the full measure.
+      child: Align(
+        alignment: AlignmentDirectional.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
           // The list scrolls: a big group on a short viewport (a landscape
           // phone, grown type) keeps every row reachable instead of tearing.
           child: SingleChildScrollView(
@@ -256,12 +259,14 @@ final class SettingsCategoryPane extends StatelessWidget {
     // The subpage's own header already names the category and carries the
     // way back; the page below it is the bare list, the same one the shell's
     // category page shows — no second head, no cards.
-    return Align(
-      alignment: AlignmentDirectional.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+      // Same order as the category pane and the search field: the cap applies
+      // to the content, the inset to the page.
+      child: Align(
+        alignment: AlignmentDirectional.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
           // Scrolls for the same reason the shell's category page does: a
           // short viewport keeps every row reachable instead of tearing.
           child: SingleChildScrollView(

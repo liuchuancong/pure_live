@@ -72,9 +72,9 @@ final class MusicSyncRsaKeyPair {
       ..init(ParametersWithRandom(RSAKeyGeneratorParameters(BigInt.parse('65537'), 2048, 64), secureRandom));
     final pair = generator.generateKeyPair();
     return MusicSyncRsaKeyPair._(
-      _spkiBase64(pair.publicKey as RSAPublicKey),
-      _pkcs8Base64(pair.privateKey as RSAPrivateKey),
-      pair.privateKey as RSAPrivateKey,
+      _spkiBase64(pair.publicKey),
+      _pkcs8Base64(pair.privateKey),
+      pair.privateKey,
     );
   }
 

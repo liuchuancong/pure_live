@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/modules/music/controller/lyric/desktop_lyric_skins.dart' show DesktopLyricSkinPreviewPainter;
 import 'package:pure_live/modules/music/controller/lyric/music_desktop_lyric_settings.dart'
     show musicDesktopLyricsSettingsProvider;
 import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart'
@@ -432,18 +433,19 @@ final class _MusicDesktopLyricPreviewState extends ConsumerState<MusicDesktopLyr
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: settings.desktopLyricLineGap.toDouble().clamp(6, 25),
             children: [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final char in _beside.split(''))
-                    styledText(
-                      char,
-                      fontSize: (size * 0.44).clamp(11, 22),
-                      color: _harmonizedSecondary(textColor, 0.86),
-                      weight: settings.desktopLyricBoldExtended ? FontWeight.w600 : FontWeight.w400,
-                    ),
-                ],
-              ),
+              if (!settings.desktopLyricSingleLine)
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final char in _beside.split(''))
+                      styledText(
+                        char,
+                        fontSize: (size * 0.44).clamp(11, 22),
+                        color: _harmonizedSecondary(textColor, 0.86),
+                        weight: settings.desktopLyricBoldExtended ? FontWeight.w600 : FontWeight.w400,
+                      ),
+                  ],
+                ),
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -463,8 +465,12 @@ final class _MusicDesktopLyricPreviewState extends ConsumerState<MusicDesktopLyr
             crossAxisAlignment: crossAxis,
             children: [
               current,
-              SizedBox(height: settings.desktopLyricLineGap.toDouble()),
-              beside,
+              // Single-line mode hides the upcoming line — the same rule the
+              // overlay window applies when 切换单行 is on.
+              if (!settings.desktopLyricSingleLine) ...[
+                SizedBox(height: settings.desktopLyricLineGap.toDouble()),
+                beside,
+              ],
             ],
           );
 
@@ -515,36 +521,57 @@ final class _MusicDesktopLyricPreviewState extends ConsumerState<MusicDesktopLyr
             ),
             child: SizedBox(
               height: 212,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(DsSpace.s16, DsSpace.s12, DsSpace.s16, DsSpace.s12),
-                child: Column(
-                  children: [
-                    // Miniature mirror of the floating control capsule.
-                    // The stage below bends, so does the capsule: a very
-                    // narrow pane would otherwise clip the fixed-intrinsic
-                    // row instead of shrinking it.
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: _DesktopLyricPreviewPill(
-                        accent: chromatic ? textColor : null,
-                        locked: settings.desktopLyricLocked,
-                      ),
-                    ),
-                    const SizedBox(height: DsSpace.s12),
-                    Expanded(
-                      child: Opacity(
-                        opacity: settings.desktopLyricOpacity,
-                        child: Align(
-                          alignment: alignment,
-                          child: FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: lyricStage),
+              // The chosen bubble sits behind the whole stage — the same
+              // scene the window bakes, at the chosen opacity.
+              child: Stack(
+                children: [
+                  if (settings.desktopLyricBubbleSkin.isNotEmpty)
+                    Positioned.fill(
+                      child: Padding(
+                        padding: const EdgeInsets.all(DsSpace.s8),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(theme.radii.card - 6),
+                          child: Opacity(
+                            opacity: settings.desktopLyricBubbleOpacity.clamp(0.2, 1.0),
+                            child: CustomPaint(
+                              painter: DesktopLyricSkinPreviewPainter(settings.desktopLyricBubbleSkin),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: DsSpace.s8),
-                    // Compact hover progress bar mirror.
-                    _DesktopLyricPreviewProgress(color: textColor),
-                  ],
-                ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(DsSpace.s16, DsSpace.s12, DsSpace.s16, DsSpace.s12),
+                    child: Column(
+                      children: [
+                        // Miniature mirror of the floating control capsule.
+                        // The stage below bends, so does the capsule: a very
+                        // narrow pane would otherwise clip the fixed-intrinsic
+                        // row instead of shrinking it.
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _DesktopLyricPreviewPill(
+                            accent: chromatic ? textColor : null,
+                            locked: settings.desktopLyricLocked,
+                          ),
+                        ),
+                        const SizedBox(height: DsSpace.s12),
+                        Expanded(
+                          child: Opacity(
+                            opacity: settings.desktopLyricOpacity,
+                            child: Align(
+                              alignment: alignment,
+                              child: FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: lyricStage),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: DsSpace.s8),
+                        // Compact hover progress bar mirror.
+                        _DesktopLyricPreviewProgress(color: textColor),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

@@ -361,7 +361,7 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
   /// would read as the walk forgetting.
   static Future<bool> _spoken(Object error) {
     appLog.forCategory('hongguo.library').warning('a shelf failed to persist', fields: {'error': '$error'});
-    return Future<bool>.value(false);
+    return Future<bool>.syncValue(false);
   }
 
   /// Adds or removes [series] on the local shelf; answers whether it ended

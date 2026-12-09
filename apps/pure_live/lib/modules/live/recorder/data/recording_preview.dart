@@ -3,7 +3,8 @@ import 'dart:io' show Directory, File, FileSystemEntity, FileSystemEntityType;
 import 'package:path/path.dart' as p;
 
 import 'package:pure_live/features/media_preview/media_preview_item.dart' show MediaPreviewItem;
-import 'package:pure_live/modules/live/recorder/data/recording_task.dart' show RecordingTask, RecordingTaskState;
+import 'package:pure_live/modules/live/recorder/data/recording_task.dart'
+    show RecordingTask, RecordingTaskState, kIptvRecordingPlatform;
 import 'package:pure_live/shared/widgets/download_format.dart' show formatDownloadBytes;
 
 /// What a take can offer a player, best first.
@@ -110,6 +111,8 @@ List<MediaPreviewItem> recordingPreviewItems(
         id: task.id,
         title: room.isEmpty ? p.basename(file) : room,
         path: file,
+        // An IPTV take never carries danmaku: its channels have no chat.
+        danmakuEnabled: task.platform != kIptvRecordingPlatform,
         subtitle: [
           if (platformName != null) platformName(task),
           if (task.durationMs > 0) formatRecordingDuration(Duration(milliseconds: task.durationMs)),

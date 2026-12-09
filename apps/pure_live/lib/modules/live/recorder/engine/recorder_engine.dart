@@ -1150,7 +1150,7 @@ final class RecorderEngine {
   /// recorded or the end itself failed.
   Future<String?> stop(String taskId, {String warning = ''}) {
     final session = _sessions[taskId];
-    if (session == null) return Future<String?>.value('not recording');
+    if (session == null) return Future<String?>.syncValue('not recording');
     final inFlight = session._stopFuture;
     if (inFlight != null) return inFlight;
     if (session._settling) return Future<String?>.value();

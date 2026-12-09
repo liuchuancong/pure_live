@@ -40,7 +40,9 @@ final class FloatingVideoHandoff {
     this.resume = Duration.zero,
     this.rate,
     this.muted,
+    this.volume,
     this.module = AppModule.vod,
+    this.live = false,
     this.onClose,
   });
 
@@ -66,6 +68,16 @@ final class FloatingVideoHandoff {
 
   /// The page's mute state, kept so a muted take stays muted.
   final bool? muted;
+
+  /// The page's own level, kept so the window is exactly as loud as the
+  /// picture it took over — a fresh handle starts at its engine's default,
+  /// which read as a different video under the same stream.
+  final double? volume;
+
+  /// Whether the picture is a live stream: a live line has no length to
+  /// read, so the window draws no seek line and never calls the take
+  /// "completed" from a stream that has no end.
+  final bool live;
 
   /// Hears the window's last transport when it closes, whichever way it
   /// closes — the ✕, the expand button, or a newer video superseding it.
@@ -316,6 +328,9 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
         final muted = handoff.muted;
         if (muted != null) await handle.setMute(muted: muted);
         if (!mounted) return;
+        final volume = handoff.volume;
+        if (volume != null) await handle.setVolume(volume);
+        if (!mounted) return;
         final resume = handoff.resume;
         if (resume > Duration.zero) await handle.seek(resume);
         if (!mounted) return;
@@ -451,7 +466,8 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
         position,
         reopen: reopen,
         duration: duration,
-        completed: isFloatingVideoPlaybackComplete(position, duration),
+        completed:
+            !(FloatingVideoWindow._handoff?.live ?? false) && isFloatingVideoPlaybackComplete(position, duration),
       );
     }
   }
@@ -624,21 +640,6 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
                                 ),
                               ),
                             ),
-                          // The band that moves the window: the top 44 px,
-                          // whether or not the chrome is showing over it.
-                          PositionedDirectional(
-                            start: 0,
-                            end: 0,
-                            top: 0,
-                            height: 44,
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onPanUpdate: (details) {
-                                final base = _origin ?? Offset(left, top);
-                                setState(() => _origin = base + details.delta);
-                              },
-                            ),
-                          ),
                           // The picture's tap: where there is no pointer to
                           // hover with, it is what shows the chrome (and what
                           // puts it away).
@@ -695,7 +696,7 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
                                 // The take's line along the bottom edge: how far
                                 // it has run, the drag seeking. A picture with no
                                 // length to read — still opening — draws none.
-                                progress: handle == null || _duration <= Duration.zero
+                                progress: handle == null || handoff.live || _duration <= Duration.zero
                                     ? null
                                     : PlayerSeekLayer.replay(
                                         position: scrub == null
@@ -716,6 +717,24 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
                                         },
                                       ),
                               ),
+                            ),
+                          ),
+                          // The band that moves the window: the top 44 px, laid
+                          // over the chrome so the black bar itself is the grab
+                          // — the title included, since its text would otherwise
+                          // swallow the press. Translucent: a drag outruns a
+                          // press, while a plain click still lands on the bar.
+                          PositionedDirectional(
+                            start: 0,
+                            end: 0,
+                            top: 0,
+                            height: 44,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.translucent,
+                              onPanUpdate: (details) {
+                                final base = _origin ?? Offset(left, top);
+                                setState(() => _origin = base + details.delta);
+                              },
                             ),
                           ),
                           PositionedDirectional(

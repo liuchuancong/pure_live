@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_iptv/live_iptv.dart';
 import 'package:pure_live/app/app.dart' show RouteNames;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/layouts/page_head_actions.dart' show PageHeadActionsScope;
+import 'package:pure_live/layouts/page_head_actions.dart' show HeadVerb, PageHeadActionsScope;
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/iptv/controllers/iptv_browse_settings.dart'
     show IptvBrowseSettings, iptvBrowseSettingsProvider;
@@ -167,18 +167,25 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
         ? const <String, IptvProgrammeSlot>{}
         : {for (final row in shown) row.channel.id: library.programmeSlot(row.channel, now: moment)};
     final narrow = PageLayoutScope.isNarrow(context);
+    // The narrow head carries the clear alone, as the head's square verb:
+    // folding it into a ⋮ whose only row was the clear made a menu that
+    // said nothing the square does not. The group filter moves down to the
+    // list's own first line instead — the module's content-row rule for a
+    // filter — where it stays visible and one tap away.
     final actions = <Widget>[
-      // One group in the archive is nothing to choose; the rows would
-      // only be narrowed to the list they already are.
-      if (filter.groups.length > 1) IptvGroupEntry(filter: filter, onSelect: (group) => setState(() => _group = group)),
+      if (!narrow && filter.groups.length > 1)
+        IptvGroupEntry(filter: filter, onSelect: (group) => setState(() => _group = group)),
       if (rows.isNotEmpty)
-        DsButton(
-          variant: DsButtonVariant.dangerSoft,
-          size: DsSize.sm,
-          onPressed: () => unawaited(_clear(context, ref)),
-          leading: const DsIcon(DsIcons.trash2, size: 16),
-          child: Text(t.iptv.recentClear),
-        ),
+        if (narrow)
+          HeadVerb(icon: DsIcons.trash2, label: t.iptv.recentClear, onPressed: () => unawaited(_clear(context, ref)))
+        else
+          DsButton(
+            variant: DsButtonVariant.dangerSoft,
+            size: DsSize.sm,
+            onPressed: () => unawaited(_clear(context, ref)),
+            leading: const DsIcon(DsIcons.trash2, size: 16),
+            child: Text(t.iptv.recentClear),
+          ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -195,6 +202,13 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
             actions: narrow ? const <Widget>[] : actions,
           ),
         ),
+        // The narrow filter line: the groups as a content row above the
+        // list, the way the channel page keeps its own entry.
+        if (narrow && filter.groups.length > 1 && rows.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, 0),
+            child: IptvGroupEntry(filter: filter, onSelect: (group) => setState(() => _group = group)),
+          ),
         Expanded(
           child: libraryLoading
               ? Padding(

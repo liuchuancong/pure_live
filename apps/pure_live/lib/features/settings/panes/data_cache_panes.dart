@@ -100,7 +100,7 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
   Future<void> _pick(BuildContext context, WidgetRef ref, StorageFolder folder) async {
     final t = context.t;
     try {
-      final selected = await FilePicker.getDirectoryPath(dialogTitle: t.settings.storageFolderPick);
+      final selected = (await FilePicker.pickDirectory(dialogTitle: t.settings.storageFolderPick))?.toFilePath();
       if (selected == null || selected.trim().isEmpty) return;
       if (!context.mounted) return;
       final active = folder == StorageFolder.recordings ? ref.read(recorderEngineProvider).activeRecordingCount : 0;

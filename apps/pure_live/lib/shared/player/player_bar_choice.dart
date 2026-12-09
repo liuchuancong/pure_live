@@ -53,9 +53,13 @@ final class PlayerBarChoice extends StatelessWidget {
   /// The padding on both of the control's sides.
   static const double _inset = DsSpace.s8 * 2;
 
-  /// The glyph, the two gaps and the chevron: what the control draws beside
-  /// its word, or alone where the word folds away.
-  static const double _chrome = 16 + DsSpace.s4 + DsSpace.s4 + 12;
+  /// The glyph, the gap and the chevron: the control's chrome when it draws
+  /// the glyph alone (the word folded away).
+  static const double _chrome = 16 + DsSpace.s4 + 12;
+
+  /// The word's side: the gap and the chevron, without the glyph — with room
+  /// for words the glyph steps aside (the room bar's picker rule).
+  static const double _wordChrome = DsSpace.s4 + 12;
 
   /// The most a choice's word takes on the bar: past it the word is cut with
   /// an ellipsis, so one long title never decides the shape of the line.
@@ -68,9 +72,8 @@ final class PlayerBarChoice extends StatelessWidget {
   /// and — where the word rides — the word itself, in its own type and no
   /// wider than it is drawn. A bar that counts its line before laying it out
   /// sums this.
-  static double extentOf(BuildContext context, String value, {required bool compact}) => compact
-      ? _inset + _chrome - DsSpace.s4
-      : _inset + _chrome + playerBarWordExtent(context, value, weight: FontWeight.w600).clamp(0, _wordMax);
+  static double extentOf(BuildContext context, String value, {required bool compact}) =>
+      compact ? _inset + _chrome : _inset + _wordChrome + playerBarWordExtent(context, value).clamp(0, _wordMax);
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +100,7 @@ final class PlayerBarChoice extends StatelessWidget {
             final ink = onPressed == null ? OnVideoColors.inkMuted : OnVideoColors.foreground;
             return Container(
               height: control,
-              padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
+              padding: EdgeInsets.symmetric(horizontal: compact ? DsSpace.s6 : DsSpace.s8),
               decoration: BoxDecoration(
                 color: selected
                     ? OnVideoColors.inkPressed
@@ -116,7 +119,10 @@ final class PlayerBarChoice extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 spacing: DsSpace.s4,
                 children: [
-                  DsIcon(icon, size: 16, color: ink),
+                  // With room for words the glyph steps aside: 「线路1 ⌃」
+                  // reads the way the room's pickers draw it, and the folded
+                  // pass keeps the glyph alone.
+                  if (compact) DsIcon(icon, size: 16, color: ink),
                   // The word is cut, never the line: a value longer than the
                   // room a bar gives a word ends in an ellipsis.
                   if (!compact)
@@ -126,10 +132,12 @@ final class PlayerBarChoice extends StatelessWidget {
                         value,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(fontWeight: FontWeight.w600, color: ink),
+                        style: theme.typography.caption.copyWith(color: ink),
                       ),
                     ),
-                  const DsIcon(DsIcons.chevronDown, size: 12, color: OnVideoColors.inkMuted),
+                  // The card opens upward over the bar, so the closed chevron
+                  // points up (the room's own pickers).
+                  DsIcon(selected ? DsIcons.chevronDown : DsIcons.chevronUp, size: 12, color: OnVideoColors.inkMuted),
                 ],
               ),
             );

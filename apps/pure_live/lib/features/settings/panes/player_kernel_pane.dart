@@ -5,10 +5,11 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/app/app.dart';
+import 'package:pure_live/features/settings/playback/module_player_presets.dart'
+    show PlayerModuleScope, availablePresetsForScope, modulePlayerPresetsProvider;
 import 'package:pure_live/features/settings/playback/playback_settings_providers.dart' show playbackSettingsProvider;
 import 'package:pure_live/features/settings/playback/player_tuning.dart';
 import 'package:pure_live/features/settings/surface/settings_child_entry.dart' show SettingsChildEntry;
-import 'package:pure_live/features/settings/surface/settings_page_action.dart';
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection;
 import 'package:pure_live/features/settings/surface/settings_widgets.dart'
     show SettingsChoiceRow, SettingsConfigRow, SettingsSegmentedRow;
@@ -17,7 +18,7 @@ import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode, launchUrl;
 
 /// The player kernel page: the engine in use, its hardware decoding switch,
-/// the tuning recipe, and the reset at the page's top-right. The mpv knob
+/// the tuning recipe, and the reset on the section's header. The mpv knob
 /// table — outputs, sync, scaling and the engine's own proxy — lives on the
 /// advanced subpage so the common rows are not drowned.
 final class PlayerKernelPane extends ConsumerStatefulWidget {
@@ -29,38 +30,6 @@ final class PlayerKernelPane extends ConsumerStatefulWidget {
 }
 
 final class _PlayerKernelPaneState extends ConsumerState<PlayerKernelPane> {
-  /// The pushed page's header slot, when the page has one.
-  ValueNotifier<Widget?>? _slot;
-
-  /// The reset action as last handed to the slot; null when none was.
-  String? _published;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _slot = SettingsPageActionScope.maybeOf(context);
-  }
-
-  @override
-  void dispose() {
-    // The page outlives this pane only while this pane is gone with it: a
-    // header left holding a dead action would press nothing.
-    final slot = _slot;
-    if (slot != null && _published != null) slot.value = null;
-    super.dispose();
-  }
-
-  /// Hands [action] to the page header, once per label; a header above this
-  /// body must not be rebuilt mid-layout.
-  void _publish(String? signature, Widget? action) {
-    final slot = _slot;
-    if (slot == null || _published == signature) return;
-    _published = signature;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) slot.value = action;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -72,8 +41,8 @@ final class _PlayerKernelPaneState extends ConsumerState<PlayerKernelPane> {
     final mpv = selected == PlayerKernelBackend.mpv;
     final decoders = playerHardwareDecoderOptions(platform);
     final decoder = effectivePlayerHardwareDecoder(tuning.hwdec, platform);
-    // The reset is a page action, not a row: a pushed page shows it at the
-    // header's end, and a pane shown in place keeps it in its own corner.
+    // The reset sits on the section's own header, beside the name whose
+    // rows it restores — the page's top-right corner sat away from them.
     final reset = mpv
         ? DsButton(
             variant: DsButtonVariant.secondary,
@@ -83,24 +52,18 @@ final class _PlayerKernelPaneState extends ConsumerState<PlayerKernelPane> {
             child: Text(t.settings.styleReset),
           )
         : null;
-    _publish(reset == null ? null : t.settings.styleReset, reset);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
       children: [
-        if (_slot == null && reset != null) Align(alignment: AlignmentDirectional.centerEnd, child: reset),
-        // These knobs are read when a player opens, not while one runs; the
-        // page says so beside its rows, so a change mid-playback is not read
-        // as lost.
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4),
-          child: Text(
-            t.settings.kernelDeferredTip,
-            style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
-          ),
-        ),
         DsListSection(
-          header: Text(t.settings.navKernel),
+          header: Row(
+            spacing: DsSpace.s8,
+            children: [
+              Expanded(child: Text(t.settings.navKernel)),
+              ?reset,
+            ],
+          ),
           children: [
             if (backends.length > 1)
               SettingsSegmentedRow<PlayerKernelBackend>(
@@ -210,20 +173,50 @@ final class PlayerKernelAdvancedPane extends ConsumerWidget {
   }
 }
 
-/// The six tuning recipes, platform-gated, in one picker: the row names the
-/// recipe in force and spells out what it does, and the two one-click
-/// actions stay rows because they are actions, not a choice.
-final class _PlayerPresetSection extends ConsumerWidget {
+/// The tuning recipes, per playback scope: the viewer first picks which
+/// scene to tune (live room, IPTV, VOD, Hongguo), then the recipe that
+/// scope plays with — a scope only lists recipes that fit it, so the VOD
+/// scopes never see the seek-hostile low-latency recipe. The one-click
+/// actions below still set every fitting scope at once, beside their
+/// global output side.
+final class _PlayerPresetSection extends ConsumerStatefulWidget {
   const _PlayerPresetSection();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PlayerPresetSection> createState() => _PlayerPresetSectionState();
+}
+
+final class _PlayerPresetSectionState extends ConsumerState<_PlayerPresetSection> {
+  PlayerModuleScope _scope = PlayerModuleScope.live;
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.t;
-    final tuning = ref.watch(playerTuningProvider);
-    final active = tuning.preset;
+    final presets = ref.watch(modulePlayerPresetsProvider);
+    final available = availablePresetsForScope(_scope);
+    final active = presets[_scope] ?? PlayerPresetId.balanced;
     return DsListSection(
       header: Text(t.settings.playerPresets),
       children: [
+        SettingsChoiceRow<PlayerModuleScope>(
+          leading: const DsIcon(DsIcons.layers),
+          title: t.settings.presetScopeRowTitle,
+          description: t.settings.presetScopeRowDesc,
+          value: _scope,
+          options: [
+            for (final scope in PlayerModuleScope.values)
+              DsSelectOption(
+                value: scope,
+                label: switch (scope) {
+                  PlayerModuleScope.live => t.settings.presetScopeLive,
+                  PlayerModuleScope.iptv => t.settings.presetScopeIptv,
+                  PlayerModuleScope.vod => t.settings.presetScopeVod,
+                  PlayerModuleScope.hongguo => t.settings.presetScopeHongguo,
+                },
+              ),
+          ],
+          onChanged: (scope) => setState(() => _scope = scope),
+        ),
         SettingsChoiceRow<PlayerPresetId>(
           leading: DsIcon(_presetIcon(active)),
           title: t.settings.preset,
@@ -232,13 +225,15 @@ final class _PlayerPresetSection extends ConsumerWidget {
           description: _presetDescription(t, active),
           // A recipe restored from another platform's backup is named but
           // not offered: it stays visible until something available is picked.
-          value: active.availableHere ? active : null,
+          value: available.contains(active) ? active : null,
           placeholder: _presetName(t, active),
           options: [
-            for (final preset in PlayerPresetId.values)
-              if (preset.availableHere) DsSelectOption(value: preset, label: _presetName(t, preset)),
+            for (final preset in available) DsSelectOption(value: preset, label: _presetName(t, preset)),
           ],
-          onChanged: (preset) => unawaited(_applyPreset(context, ref, preset)),
+          onChanged: (preset) {
+            ref.read(modulePlayerPresetsProvider.notifier).setModulePreset(_scope, preset);
+            showDsToast(context: context, title: t.settings.playerPresetApplied);
+          },
         ),
         DsListRow(
           leading: const DsIcon(DsIcons.rotateCcw),
@@ -263,13 +258,6 @@ final class _PlayerPresetSection extends ConsumerWidget {
   }
 }
 
-/// Applies one of the six recipes and says so; the picker's whole job.
-Future<void> _applyPreset(BuildContext context, WidgetRef ref, PlayerPresetId preset) async {
-  final t = context.t;
-  await ref.read(playerTuningProvider.notifier).applyPreset(preset);
-  if (context.mounted) showDsToast(context: context, title: t.settings.playerPresetApplied);
-}
-
 /// The reference's one-click actions (recommended setup and Android
 /// compatibility): name the preset, confirm, then apply it, so a broken
 /// picture needs no tour of the six recipes.
@@ -292,6 +280,14 @@ Future<void> _applyOneClickPreset(
   );
   if (!confirmed) return;
   await tuning.applyPreset(preset);
+  // The recipe also lands on every scope that may carry it, so the
+  // one-click actions keep meaning "set this up everywhere".
+  final modulePresets = ref.read(modulePlayerPresetsProvider.notifier);
+  for (final scope in PlayerModuleScope.values) {
+    if (availablePresetsForScope(scope).contains(preset)) {
+      modulePresets.setModulePreset(scope, preset);
+    }
+  }
   if (context.mounted) {
     showDsToast(
       context: context,

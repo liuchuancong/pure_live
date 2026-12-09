@@ -168,14 +168,14 @@ String _card(String vid, {String title = '第一集 &amp; 花絮', String length
 /// A page answering [card] and [second] — the same card twice when
 /// [second] is left out, so the repeated vid argues the reader's dedupe.
 Future<LiveResponse> Function(Uri) _page(String card, [String? second]) =>
-    (url) => Future<LiveResponse>.value(_ok('<html> $card ${second ?? card} </html>'));
+    (url) => Future<LiveResponse>.syncValue(_ok('<html> $card ${second ?? card} </html>'));
 
 Future<LiveResponse> Function(Uri) _pageSingle(String card) =>
-    (url) => Future<LiveResponse>.value(_ok('<html> $card </html>'));
+    (url) => Future<LiveResponse>.syncValue(_ok('<html> $card </html>'));
 
 /// The stands' page: two title-and-link pairs, as the strip reads them.
 Future<LiveResponse> Function(Uri) _standsPage() =>
-    (url) => Future<LiveResponse>.value(
+    (url) => Future<LiveResponse>.syncValue(
       _ok(
         '<html> '
         '<a title="英雄联盟" href="https://www.huya.com/material/channel/index/vhuyalol"></a> '

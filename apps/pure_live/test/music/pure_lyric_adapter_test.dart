@@ -1,10 +1,10 @@
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_lyric/flutter_lyric.dart' as fl;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_storage/live_storage.dart';
 import 'package:live_vod/live_vod.dart' show VodSubtitleLine;
+import 'package:material_ui/material_ui.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:pure_live/l10n/translations.g.dart';
 import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart';

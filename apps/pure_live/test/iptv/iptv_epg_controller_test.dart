@@ -60,7 +60,7 @@ Future<(ProviderContainer, IptvLibrary)> _container() async {
   await library.importFromText(_playlist, name: 'lists');
   final container = ProviderContainer(
     overrides: [
-      iptvLibraryProvider.overrideWith((ref) => Future<IptvLibrary>.value(library)),
+      iptvLibraryProvider.overrideWith((ref) => Future<IptvLibrary>.syncValue(library)),
       iptvImporterProvider.overrideWith(
         (ref) => IptvImporter(
           library: library,

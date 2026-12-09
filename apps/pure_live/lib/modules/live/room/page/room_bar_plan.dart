@@ -10,8 +10,6 @@
 /// widths are pinned by tests.
 library;
 
-import 'dart:math' as math;
-
 import 'package:pure_live/shared/player/player_pip_chrome.dart' show playerPipGap, playerPipPillExtent;
 
 /// The stream's catalogues a bar carries.
@@ -173,25 +171,6 @@ final class RoomCapsulePlan {
 /// The identity capsule on a stage [stageWidth] wide.
 RoomCapsulePlan roomCapsulePlan({required double stageWidth}) => RoomCapsulePlan(dense: stageWidth < _capsuleDense);
 
-/// The compact chrome's streamer name: how many pixels of it the window has
-/// room for, in a window [width] wide with a top control [control] wide.
-///
-/// Zero hides the name and leaves the avatar. The name sits between the exit
-/// arrow and the avatar on one side and the close pill on the other; past
-/// cap a longer name is cut there, so a wide window keeps a
-/// one-line identity instead of a banner.
-double roomCompactNameMax({required double width, required double control, int trailingControls = 1}) {
-  const cap = 160.0;
-  // Both pills' padding, the avatar, gaps inside the pills, and the window's
-  // two insets plus any extra icons in the top-right cluster (audio mode, pin).
-  const chrome = 76.0;
-  final extraTrailing = math.max(0, trailingControls - 1) * (control + 3);
-  final room = width - 2 * control - chrome - extraTrailing;
-  // Under two characters a name is a smudge: the avatar says it better.
-  if (room < 28) return 0;
-  return math.min(room, cap);
-}
-
 /// The compact window's bottom bar at a width.
 ///
 /// The bar carries playback verbs only — exit PiP lives top-left, the room's
@@ -205,6 +184,7 @@ final class RoomPipBarPlan {
     required this.play,
     required this.mute,
     required this.danmaku,
+    required this.danmakuMode,
     required this.screenshot,
     required this.volumeSlider,
   });
@@ -220,6 +200,10 @@ final class RoomPipBarPlan {
 
   /// The flying layer's switch.
   final bool danmaku;
+
+  /// The display-mode switch beside it: scrolling over the picture, or the
+  /// list along its bottom. Only offered where the layer's own switch fits.
+  final bool danmakuMode;
 
   /// Whether the backend can capture a frame — the gate for the floating
   /// frame copy at the right-middle edge. Never a bottom-bar budget answer.
@@ -259,10 +243,14 @@ RoomPipBarPlan roomPipBarPlan({required double barWidth, required bool canScreen
   final mute = take(_control);
   final volumeSlider = take(_pipSlider);
   final danmaku = take(_control);
+  // The mode switch rides beside the layer's switch: no layer on the bar,
+  // no mode to offer.
+  final danmakuMode = danmaku && take(_control);
   return RoomPipBarPlan(
     play: play,
     mute: mute,
     danmaku: danmaku,
+    danmakuMode: danmakuMode,
     screenshot: canScreenshot,
     volumeSlider: volumeSlider,
   );

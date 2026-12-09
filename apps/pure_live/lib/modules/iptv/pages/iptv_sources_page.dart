@@ -238,24 +238,29 @@ final class _IptvSourcesPageState extends ConsumerState<IptvSourcesPage> {
                     ),
                   )
                 else
-                  for (final source in shown)
-                    _SourceCard(
-                      source: source,
-                      failure: failures[source.key],
-                      busy: busy.contains(source.key),
-                      blocked: blocked,
-                      // A playlist card has no guide of its own, and
-                      // `epg.activeId` is null while no guide is in use:
-                      // the plain comparison would mark every playlist
-                      // card "in use" on a lists-only library.
-                      activeGuide: source.guide != null && epg.activeId == source.guide!.id,
-                      onSync: () => unawaited(_sync(source)),
-                      onAutoUpdate: (value) => unawaited(_setAutoUpdate(source, value)),
-                      onDelete: () => unawaited(_delete(source)),
-                      onSelectGuide: source.guide == null
-                          ? null
-                          : () => unawaited(ref.read(iptvEpgProvider.notifier).selectGuide(source.guide)),
-                    ),
+                  DsListSection(
+                    header: Text(t.iptv.sourcesSection),
+                    children: [
+                      for (final source in shown)
+                        _SourceRow(
+                          source: source,
+                          failure: failures[source.key],
+                          busy: busy.contains(source.key),
+                          blocked: blocked,
+                          // A playlist row has no guide of its own, and
+                          // `epg.activeId` is null while no guide is in use:
+                          // the plain comparison would mark every playlist
+                          // row "in use" on a lists-only library.
+                          activeGuide: source.guide != null && epg.activeId == source.guide!.id,
+                          onSync: () => unawaited(_sync(source)),
+                          onAutoUpdate: (value) => unawaited(_setAutoUpdate(source, value)),
+                          onDelete: () => unawaited(_delete(source)),
+                          onSelectGuide: source.guide == null
+                              ? null
+                              : () => unawaited(ref.read(iptvEpgProvider.notifier).selectGuide(source.guide)),
+                        ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -280,7 +285,7 @@ final class _IptvSourcesPageState extends ConsumerState<IptvSourcesPage> {
             ),
           ),
         ),
-      _filterMenu(t, compact: compact),
+      if (compact) _filterMenu(t, compact: compact),
       if (compact)
         DsButton(
           variant: DsButtonVariant.secondary,
@@ -533,8 +538,12 @@ final class _IptvSourcesPageState extends ConsumerState<IptvSourcesPage> {
   }
 }
 
-final class _SourceCard extends StatelessWidget {
-  const _SourceCard({
+/// One source inside the section's card: the name and its badges, the
+/// address and the figures under them, the auto-update switch and the row's
+/// verbs at the end — centred on the row, the way the settings rows above
+/// keep their controls on the line.
+final class _SourceRow extends StatelessWidget {
+  const _SourceRow({
     required this.source,
     required this.failure,
     required this.busy,
@@ -658,8 +667,12 @@ final class _SourceCard extends StatelessWidget {
                 onPressed: onSelectGuide,
               ),
             DsMenuItem(
-              leading: const DsIcon(DsIcons.trash2, size: 16),
-              label: Text(t.iptv.delete, style: TextStyle(color: colors.danger.text)),
+              // The menu's own destructive pass paints the glyph and the
+              // word the same red; an inline label colour left the trash
+              // icon in the default ink.
+              destructive: true,
+              leading: DsIcon(DsIcons.trash2, size: 16, color: colors.danger.text),
+              label: Text(t.iptv.delete),
               onPressed: busy ? null : onDelete,
             ),
           ],
@@ -668,17 +681,18 @@ final class _SourceCard extends StatelessWidget {
         ),
       ],
     );
-    return DsCard(
-      child: wide
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: DsSpace.s12,
-              children: [
-                Expanded(child: details),
-                controls,
-              ],
-            )
-          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: DsSpace.s8, children: [details, controls]),
+    final content = wide
+        ? Row(
+            spacing: DsSpace.s12,
+            children: [
+              Expanded(child: details),
+              controls,
+            ],
+          )
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: DsSpace.s8, children: [details, controls]);
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s12),
+      child: content,
     );
   }
 }

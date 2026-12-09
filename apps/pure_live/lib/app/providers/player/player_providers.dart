@@ -48,12 +48,14 @@ PlayerKernel createPlayerKernel(Ref ref) {
     // for every platform (the hook bundles five); nothing selects it unless
     // a creator names it as its preferred backend.
     ..registerBackend(const MpvAudioAdapterFactory().registration());
-  // Desktop keeps the mpv engine; the two mobile engines are real, shipped
-  // adapters on Android and iOS and stay out of a desktop build.
-  if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)) {
-    kernel
-      ..registerBackend(const FlvLzcPlayerAdapterFactory().registration())
-      ..registerBackend(const BetterPlayerAdapterFactory().registration());
+  // The IJK (flv_lzc) engine only ships native mobile builds. BetterPlayer's
+  // federated desktop implementations make it a second real engine beside
+  // mpv there; the web build keeps mpv alone.
+  if (!kIsWeb) {
+    if (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS) {
+      kernel.registerBackend(const FlvLzcPlayerAdapterFactory().registration());
+    }
+    kernel.registerBackend(const BetterPlayerAdapterFactory().registration());
   }
   kernel.presentationDriver = ref.watch(presentationDriverProvider);
   ref.onDispose(() => unawaited(kernel.dispose()));
@@ -111,10 +113,11 @@ final Provider<PlayerKernel> floatingVideoKernelProvider = Provider<PlayerKernel
   final kernel = PlayerKernel(options: KernelOptions(pauseWhenBackgrounded: !systemPip))
     ..registerBackend(const MediaKitAdapterFactory().registration())
     ..registerBackend(const MpvAudioAdapterFactory().registration());
-  if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS)) {
-    kernel
-      ..registerBackend(const FlvLzcPlayerAdapterFactory().registration())
-      ..registerBackend(const BetterPlayerAdapterFactory().registration());
+  if (!kIsWeb) {
+    if (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS) {
+      kernel.registerBackend(const FlvLzcPlayerAdapterFactory().registration());
+    }
+    kernel.registerBackend(const BetterPlayerAdapterFactory().registration());
   }
   ref.onDispose(() => unawaited(kernel.dispose()));
   return kernel;

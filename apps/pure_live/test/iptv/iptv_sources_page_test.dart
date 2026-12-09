@@ -1,11 +1,11 @@
 import 'dart:io' show Directory;
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_iptv/live_iptv.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
+import 'package:material_ui/material_ui.dart';
 import 'package:pure_live/app/logging/app_log.dart' show initAppLog;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart';
@@ -35,7 +35,7 @@ void main() {
     library = IptvLibrary(InMemoryIptvStore());
     await library.load();
     container = ProviderContainer(
-      overrides: [iptvLibraryProvider.overrideWith((ref) => Future<IptvLibrary>.value(library))],
+      overrides: [iptvLibraryProvider.overrideWith((ref) => Future<IptvLibrary>.syncValue(library))],
     );
     addTearDown(container.dispose);
     addTearDown(library.dispose);

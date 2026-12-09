@@ -365,7 +365,7 @@ class HistoryController extends Notifier<HistoryState> {
   /// Answers whether it left, so the page can say so.
   Future<bool> remove(String identityKey, {required DateTime watchedShown}) {
     final repository = ref.read(historyRepositoryProvider).value;
-    if (repository == null) return Future<bool>.value(false);
+    if (repository == null) return Future<bool>.syncValue(false);
     return repository.remove(identityKey, watchedShown: watchedShown);
   }
 
@@ -373,7 +373,7 @@ class HistoryController extends Notifier<HistoryState> {
   /// again since the page rendered stays. Answers how many left.
   Future<int> clear(Iterable<(LiveRoom, DateTime)> shown) {
     final repository = ref.read(historyRepositoryProvider).value;
-    if (repository == null) return Future<int>.value(0);
+    if (repository == null) return Future<int>.syncValue(0);
     return repository.clear(shown);
   }
 }

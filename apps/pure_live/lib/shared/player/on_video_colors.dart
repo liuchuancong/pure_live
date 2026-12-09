@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart' show LinearGradient, VerticalDirection;
 import 'package:flutter/painting.dart' show Alignment, Color;
+import 'package:material_ui/material_ui.dart' show LinearGradient, VerticalDirection;
 
 /// Colours of everything drawn over the picture: the control bars, their ink,
 /// the scrims and dim states, the panes and chips that sit on a video that

@@ -108,9 +108,14 @@ Future<bool> ensureWritableFolder(Directory folder) async {
 }
 
 /// Opens the system directory picker; answers the chosen path, or null
-/// when the user cancelled.
-Future<String?> pickBackupDirectory({required String dialogTitle, String? initialDirectory}) =>
-    FilePicker.getDirectoryPath(dialogTitle: dialogTitle, initialDirectory: initialDirectory);
+/// when the user cancelled. The picker answers a Uri — a `file` Uri on
+/// desktop, a `content` Uri on Android — and desktop flows keep consuming
+/// plain paths, so the file Uri converts back here.
+Future<String?> pickBackupDirectory({required String dialogTitle, String? initialDirectory}) async {
+  final directory = await FilePicker.pickDirectory(dialogTitle: dialogTitle, initialDirectory: initialDirectory);
+
+  return directory?.toFilePath();
+}
 
 /// A backup found in the backup folder.
 final class LocalBackupFile {

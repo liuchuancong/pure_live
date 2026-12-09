@@ -38,7 +38,7 @@ final class _LogSettingsSectionState extends ConsumerState<LogSettingsSection> {
   Future<void> _pickFolder() async {
     final t = context.t;
     try {
-      final selected = await FilePicker.getDirectoryPath(dialogTitle: t.settings.storageFolderPick);
+      final selected = (await FilePicker.pickDirectory(dialogTitle: t.settings.storageFolderPick))?.toFilePath();
       if (selected == null || selected.trim().isEmpty) return;
       final saved = await ref.read(storageFolderOverridesProvider.notifier).set(StorageFolder.logs, selected);
       if (!mounted) return;

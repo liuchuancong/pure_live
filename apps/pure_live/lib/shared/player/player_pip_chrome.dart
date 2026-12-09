@@ -44,10 +44,12 @@ final class PlayerPipVerb {
 }
 
 /// Unified chrome for compact PiP & floating windows across desktop and mobile:
-/// - **Top-left**: exit PiP / restore room (always first) + optional identity
-///   (avatar & streamer name on desktop) + optional persistent recording alert.
-/// - **Top-right**: compact glass cluster with optional mode verbs (e.g. the
-///   live room's audio mode and record toggle) and the close button.
+/// - **Top**: a solid black bar flush with the window on a window that names
+///   itself — the way back, the identity (avatar & name on a desktop host),
+///   the window's mode verbs (e.g. the live room's audio mode and record
+///   toggle) and the close. A window without an identity (a phone's system
+///   PiP, its own chrome around it) keeps the floating glass pods. A
+///   persistent recording alert outlives both.
 /// - **Center** (touch/floating without desktop host): thumb play/pause pill.
 /// - **Bottom**: clean gradient playback bar (transport, mute/volume, danmaku,
 ///   screenshot) with the window's pin at the bottom-right end, where it names
@@ -60,6 +62,7 @@ final class PlayerPipChrome extends StatelessWidget {
     required this.onRestore,
     required this.onClose,
     required this.onWake,
+    this.onDragStart,
     this.visible = true,
     this.identity,
     this.restoreLabel,
@@ -91,6 +94,13 @@ final class PlayerPipChrome extends StatelessWidget {
 
   /// Restarts the host's idle timer after a press.
   final VoidCallback onWake;
+
+  /// Starts the host window's own move when the top bar is dragged. The bar
+  /// is opaque, so without this a window with no caption to grab — the
+  /// desktop PiP — would swallow the press its picture carries everywhere
+  /// else. Null (the in-app overlay, which moves itself) leaves the bar's
+  /// empty stretches inert; buttons keep their clicks either way.
+  final VoidCallback? onDragStart;
 
   /// Whether the chrome is showing.
   final bool visible;
@@ -168,7 +178,10 @@ final class PlayerPipChrome extends StatelessWidget {
             icon: pinned ? DsIcons.pin : DsIcons.pinOff,
             label: pinned ? t.player.unpin : t.player.pinOnTop,
             selected: pinned,
-            size: topControl,
+            // The pin rides the bottom bar, so it takes the bar's own control
+            // size — not the top row's cap, which made it read half the
+            // transport's size beside it.
+            size: control,
             onPressed: () {
               onWake();
               onTogglePin();
@@ -178,20 +191,13 @@ final class PlayerPipChrome extends StatelessWidget {
     Widget topPill(Widget child) => PlayerGlassPill(
       child: Padding(padding: const EdgeInsets.all(DsSpace.s3), child: child),
     );
-    final lead = topPill(
-      host && identity != null
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: DsSpace.s4,
-              children: [
-                restore,
-                Flexible(child: identity),
-                const SizedBox(width: DsSpace.s3),
-              ],
-            )
-          : restore,
-    );
-    // The top-right cluster carries the room's mode verbs and the close; the
+    // The strip is one piece where the window names itself: the way back, the
+    // identity, the room's mode verbs and the close on a single bar, so the
+    // title gives way inside one surface instead of two pods talking past each
+    // other. A window with no identity (a phone's system PiP) keeps the pods.
+    final merged = host && identity != null;
+    final lead = topPill(restore);
+    // The trailing pod still carries the room's mode verbs and the close; the
     // pin lives at the bar's bottom-right end, where it names the window.
     final trail = topPill(Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s3, children: [...topTrailing, close]));
 
@@ -235,31 +241,77 @@ final class PlayerPipChrome extends StatelessWidget {
             ),
           ),
         ),
-        // Top row: exit PiP + identity on top-left, mode/pin/close on top-right.
-        PositionedDirectional(
-          top: DsSpace.s8,
-          start: DsSpace.s8,
-          end: DsSpace.s8,
-          child: Row(
-            spacing: DsSpace.s6,
-            children: [
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: DsSpace.s6,
-                    children: [
-                      Flexible(child: reveal(lead)),
-                      ?alert,
-                    ],
+        // The top row: a solid black bar flush with the window's top edge on a
+        // window that names itself — the small window's own title bar, not a
+        // capsule floating over the picture. A window that does not name
+        // itself keeps the two glass pods. The identity is the only part of
+        // either shape that yields.
+        if (merged)
+          PositionedDirectional(
+            top: 0,
+            start: 0,
+            end: 0,
+            child: reveal(
+              // The bar is the window's grab as well as its chrome: a drag
+              // hands the press to the host's own window move, while a plain
+              // click still lands on the buttons (the detector never absorbs
+              // their taps — only a drag past the slop starts the move).
+              GestureDetector(
+                onPanStart: onDragStart == null ? null : (_) => onDragStart!(),
+                child: ColoredBox(
+                  color: OnVideoColors.ground,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s6),
+                    child: Row(
+                      spacing: DsSpace.s3,
+                      children: [
+                        restore,
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4),
+                            // The identity yields first, as a loose child: a
+                            // title longer than the bar ellipsizes, a narrower
+                            // one keeps the row's own gaps.
+                            child: Align(alignment: AlignmentDirectional.centerStart, heightFactor: 1, child: identity),
+                          ),
+                        ),
+                        ...topTrailing,
+                        close,
+                      ],
+                    ),
                   ),
                 ),
               ),
-              reveal(trail),
-            ],
+            ),
+          )
+        else
+          PositionedDirectional(
+            top: DsSpace.s8,
+            start: DsSpace.s8,
+            end: DsSpace.s8,
+            child: Row(
+              spacing: DsSpace.s6,
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: DsSpace.s6,
+                      children: [
+                        Flexible(child: reveal(lead)),
+                        ?alert,
+                      ],
+                    ),
+                  ),
+                ),
+                reveal(trail),
+              ],
+            ),
           ),
-        ),
+        // A take in flight keeps its mark with the bar away: the dot at the
+        // corner is all that still says the disk is filling.
+        if (merged && alert != null) PositionedDirectional(top: DsSpace.s8, start: DsSpace.s8, child: alert!),
         if (!host && playPause != null) Positioned.fill(child: Center(child: reveal(playPause))),
         // The frame copy floats at the picture's right-middle edge, between
         // the two rows, where neither bar crowds it.

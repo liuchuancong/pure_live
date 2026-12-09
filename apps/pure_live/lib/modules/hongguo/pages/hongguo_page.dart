@@ -315,8 +315,11 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
                   ),
                 ),
                 isLoading: home.loading,
-                // The recommendation feed keeps answering: the pager's next
-                // page asks the feed for its next batch.
+                // The recommendation feed keeps answering: the next batch
+                // arrives as the scroll nears its end, and the first short
+                // page fills itself the way the phone's feed does — the
+                // station's home is one stream, not a page of posters.
+                endless: true,
                 hasMore: true,
                 onLoadMore: homeController.loadMore,
                 error: home.error,

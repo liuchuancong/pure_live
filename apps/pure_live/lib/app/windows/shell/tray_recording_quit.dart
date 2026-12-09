@@ -10,7 +10,7 @@ import 'package:pure_live/shared/widgets/app_dialog.dart';
 const _rememberKey = 'tray.recordingQuitConfirmed';
 
 Future<bool> confirmRecordingQuit(BuildContext context, {required int count}) {
-  if (StoragePrefs.getBool(_rememberKey) ?? false) return Future<bool>.value(true);
+  if (StoragePrefs.getBool(_rememberKey) ?? false) return Future<bool>.syncValue(true);
   return showAppDialog<bool>(
     context: context,
     builder: (context) => _RecordingQuitDialog(count: count),

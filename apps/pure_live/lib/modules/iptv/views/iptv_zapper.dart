@@ -7,7 +7,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart';
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
-import 'package:pure_live/app/providers/boot/environment_providers.dart' show deviceProfileProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_browse_settings.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
@@ -298,7 +297,17 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
           decoration: DsBoxDecoration(
             color: OnVideoColors.menuPlate,
             borderRadius: BorderRadius.circular(theme.radii.card),
-            shadows: theme.shadows.overlay,
+            // The kit's overlay stack carries a white hairline ring and an
+            // inset top highlight — on a picture they read as a white edge
+            // along the panel's top. A plain dark drop keeps the depth.
+            shadows: [
+              DsShadow(
+                color: const Color(0xFF000000).withValues(alpha: 0.45),
+                offset: const Offset(0, 10),
+                blur: 28,
+                spread: -10,
+              ),
+            ],
           ),
           child: Padding(
             padding: const EdgeInsets.all(DsSpace.s12),
@@ -563,21 +572,6 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
                     },
                   ),
                 ),
-                // The line names this panel's own key bindings — the arrows it
-                // walks, Enter/Space that plays, Escape that folds it — so it
-                // belongs on the surfaces that have those keys. A phone or a
-                // tablet has none of them: the rows are tapped, the columns are
-                // switched by the segment above, and the ✕ beside the title is
-                // the way out. A caption that describes an input the device
-                // does not have is not a hint; it is a false claim about the
-                // panel, and it costs a row of height to make it.
-                if (ref.watch(deviceProfileProvider).isDesktop)
-                  Text(
-                    t.iptv.zapperHint,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle),
-                  ),
               ],
             ),
           ),

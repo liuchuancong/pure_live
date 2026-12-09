@@ -1,9 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
-import 'package:flutter/material.dart' show kToolbarHeight;
 import 'package:flutter/widgets.dart';
-
+import 'package:material_ui/material_ui.dart' show kToolbarHeight;
 import 'package:pure_live/shared/layout/window_breakpoints.dart';
 
 /// The height of a toolbar in a short area (a phone held sideways, a phone's

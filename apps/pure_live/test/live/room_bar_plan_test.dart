@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pure_live/l10n/translations.g.dart';
 import 'package:pure_live/modules/live/room/page/room_bar_plan.dart';
 import 'package:pure_live/shared/player/player_bar_tier.dart';
@@ -166,34 +166,6 @@ void main() {
       // A phone's width and a small desktop window: the same dense split.
       expect(roomCapsulePlan(stageWidth: 360).dense, isTrue);
       expect(roomCapsulePlan(stageWidth: 452).dense, isFalse);
-    });
-  });
-
-  group("roomCompactNameMax — the streamer's name in a small window", () {
-    test('a wide window caps the name at 160, so the pill stays a pill', () {
-      expect(roomCompactNameMax(width: 720, control: 40), 160);
-      expect(roomCompactNameMax(width: 480, control: 40), 160);
-    });
-
-    test('what is left between the exit pill and the close pill', () {
-      // The window less both pills' chrome and its insets.
-      expect(roomCompactNameMax(width: 300, control: 40), 300 - 2 * 40 - 76);
-      expect(roomCompactNameMax(width: 300, control: 44), 300 - 2 * 44 - 76);
-    });
-
-    test('too narrow for two characters: the avatar alone', () {
-      expect(roomCompactNameMax(width: 200, control: 40), 200 - 156);
-      expect(roomCompactNameMax(width: 183, control: 40), 0);
-      expect(roomCompactNameMax(width: 140, control: 40), 0);
-    });
-
-    test('a wider window never shows less of the name', () {
-      var last = 0.0;
-      for (var width = 140.0; width <= 720; width += 1) {
-        final name = roomCompactNameMax(width: width, control: 40);
-        expect(name, greaterThanOrEqualTo(last), reason: 'at $width');
-        last = name;
-      }
     });
   });
 
