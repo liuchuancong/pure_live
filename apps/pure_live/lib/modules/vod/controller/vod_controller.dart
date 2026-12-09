@@ -77,8 +77,11 @@ final class VodController extends Notifier<VodState> {
   String _order = 'totalrank';
   int _duration = 0;
 
-  String get order => _order;
-  int get duration => _duration;
+  /// The video tab's sort key (`totalrank`, `click`, `pubdate`, `dm`, `stow`).
+  String order() => _order;
+
+  /// The video tab's length tier (0 = any).
+  int duration() => _duration;
 
   @override
   VodState build() {

@@ -107,45 +107,35 @@ final class BrowseSettingsController extends Notifier<BrowseSettings> {
     }
   }
 
-  /// The gap between cards across a row.
-  double get crossSpacing => state.crossSpacing;
 
-  /// The gap between rows of cards.
-  double get mainSpacing => state.mainSpacing;
 
-  /// How many grid columns a feed may draw; 0 lets the window decide. The
-  /// list layout draws rows at the same width.
-  int get gridColumns => state.gridColumns;
 
-  /// How many columns a phone keeps when the window is too narrow for two
-  /// cards at the minimum width.
-  int get phoneColumns => state.phoneColumns;
 
   /// Moves the gap between cards across a row to the nearest token. The
   /// detached writes carry their own catch: the store's failure (a closed
   /// store at quit) stays out of the zone, as in the sibling providers.
-  set crossSpacing(double spacing) {
+void setCrossSpacing(double spacing) {
     final clamped = nearestBrowseSpacing(spacing);
     state = _copy(crossSpacing: clamped);
     unawaited(StoragePrefs.setDouble('browse.crossSpacing', clamped).catchError((Object _) => false));
   }
 
   /// Moves the gap between rows of cards to the nearest token.
-  set mainSpacing(double spacing) {
+void setMainSpacing(double spacing) {
     final clamped = nearestBrowseSpacing(spacing);
     state = _copy(mainSpacing: clamped);
     unawaited(StoragePrefs.setDouble('browse.mainSpacing', clamped).catchError((Object _) => false));
   }
 
   /// Caps the grid's column count; 0 goes back to the window's own count.
-  set gridColumns(int columns) {
+void setGridColumns(int columns) {
     final value = columns == 0 || kBrowseGridColumnChoices.contains(columns) ? columns : state.gridColumns;
     state = _copy(gridColumns: value);
     unawaited(StoragePrefs.setString('browse.gridColumns', '$value').catchError((Object _) => false));
   }
 
   /// Sets the columns a phone keeps.
-  set phoneColumns(int columns) {
+void setPhoneColumns(int columns) {
     final value = kBrowsePhoneColumnChoices.contains(columns) ? columns : state.phoneColumns;
     state = _copy(phoneColumns: value);
     unawaited(StoragePrefs.setString('browse.phoneColumns', '$value').catchError((Object _) => false));

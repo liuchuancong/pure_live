@@ -27,7 +27,7 @@ import 'package:pure_live/modules/live/room/chat/room_message_actions.dart' show
 import 'package:pure_live/modules/live/room/controller/room_controller.dart';
 import 'package:pure_live/modules/live/room/page/audio_only_cover.dart' show AudioOnlyCover;
 import 'package:pure_live/modules/live/room/page/room_bar_plan.dart'
-    show RoomBarCatalogues, RoomPipBarPlan, roomBarPlan, roomCapsulePlan, roomCompactNameMax, roomPipBarPlan;
+    show RoomBarCatalogues, RoomPipBarPlan, roomBarPlan, roomCapsulePlan, roomPipBarPlan;
 import 'package:pure_live/modules/live/room/page/room_follow.dart' show toggleRoomFollow;
 import 'package:pure_live/modules/live/room/page/room_screenshot.dart' show takeRoomScreenshot;
 import 'package:pure_live/modules/live/room/page/room_status.dart'
@@ -652,7 +652,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
   /// size: the desktop's picture-in-picture window.
   bool get _compact =>
       ref.read(roomPresentationProvider) == PresentationMode.pip &&
-      ref.read(roomPresentationProvider.notifier).pipOwnsWindow;
+      ref.read(roomPresentationProvider.notifier).pipOwnsWindow();
 
   /// The pointer's presence over this surface, mouse or pen.
   bool _pointerInside = false;
@@ -1423,6 +1423,14 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                           onExit: widget.onLeave,
                           onClose: widget.onCloseRoom ?? widget.onLeave,
                           onWake: _wake,
+                          // The compact window has no caption: the bar hands
+                          // its drags to the same window move the picture
+                          // starts, so grabbing the title moves the window
+                          // exactly like grabbing the picture.
+                          onDragStart: () {
+                            final window = ref.read(windowsPipWindowProvider);
+                            if (window != null) unawaited(window.startDragging());
+                          },
                           onTogglePin: () {
                             final next = !ref.read(playbackSettingsProvider).windowsPipAlwaysOnTop;
                             unawaited(

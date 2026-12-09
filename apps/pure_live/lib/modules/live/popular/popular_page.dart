@@ -226,30 +226,19 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
         icon: const DsIcon(DsIcons.refreshCw, size: 16),
       ),
     );
-    // The platform verb as data: the head square and the menu row render one
-    // fact, so the page hands the shell the record, not a wrapper widget.
-    final platformVerb = HeadVerb(
-      icon: DsIcons.earth,
-      label: t.common.switchPlatform,
-      onPressed: () => unawaited(
-        showPlatformPickerPanel(
-          context,
-          platforms: ids,
-          current: platform,
-          iconOf: (id) => localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
-          nameOf: _platformName,
-          onChanged: choosePlatform,
-          onManagePlatforms: managePlatforms,
-        ),
-      ),
-    );
-    final narrowActions = narrow ? <Widget>[refresh, layoutHeadVerb(context, ref), platformVerb] : const <Widget>[];
+    // The page hands no platform or layout verb to the shell: the platform
+    // row carries its own wall, and the funnel carries the layout switch.
+    // The narrow head keeps the refresh alone: the platform row keeps its
+    // chips and wall chevron below, and the layout switch moved into the
+    // filter panel the tab row's funnel opens — one entry per verb.
+    final narrowActions = narrow ? <Widget>[refresh] : const <Widget>[];
     final tabs = PlatformTabRow(
       platforms: ids,
       current: platform,
       nameOf: _platformName,
       semanticLabel: t.navigation.hot,
-      showPlatformWall: !narrow,
+      // The wall stays on the row at every width: the wide toolbar carries
+      // no separate picker, and the narrow head no longer repeats it.
       showLayoutToggle: !narrow,
       onManagePlatforms: managePlatforms,
       onChanged: choosePlatform,
@@ -263,8 +252,29 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
           // The tabs stay alone when the page's width stacks its toolbar;
           // its verbs then ride the shell's head line, the usual phone rule.
+          // The funnel is the one verb the row keeps: the panel behind it is
+          // where the layout switch and every future small filter live.
           child: narrow
-              ? ConstrainedBox(constraints: const BoxConstraints(minHeight: 44), child: tabs)
+              ? ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                    spacing: DsSpace.s8,
+                    children: [
+                      Expanded(child: tabs),
+                      DsTooltip(
+                        excludeFromSemantics: true,
+                        message: t.common.filter,
+                        child: DsButton.icon(
+                          variant: DsButtonVariant.secondary,
+                          size: DsSize.sm,
+                          semanticLabel: t.common.filter,
+                          onPressed: () => unawaited(_openFilterPanel(context)),
+                          icon: const DsIcon(DsIcons.listFilter, size: 16),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
               : ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 44),
                   child: Row(
@@ -280,6 +290,20 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
           child: _PlatformFeed(key: ValueKey(platform), platform: platform, scrollController: _scrollOf(platform)),
         ),
       ],
+    );
+  }
+
+  /// The narrow feed's filter panel: the layout switch, the one filter that
+  /// is a small closed set. The platform row keeps its own chips above.
+  Future<void> _openFilterPanel(BuildContext context) {
+    final t = context.t;
+    return showAppPanel<void>(
+      context: context,
+      builder: (_) => AppPanel(
+        title: Text(t.common.filter),
+        minChildHeight: 0,
+        child: const DsListSection(children: [LayoutFilterRow()]),
+      ),
     );
   }
 
@@ -654,10 +678,7 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
     // showing must not be what the search page opens on.
     final scope = _scopeNotifier;
     if (scope != null) {
-      Timer.run(() {
-        final stored = scope.persisted;
-        if (scope.selected != stored) scope.showTransient(stored);
-      });
+      Timer.run(scope.restorePersistedScope);
     }
     _scroll.dispose();
     super.dispose();

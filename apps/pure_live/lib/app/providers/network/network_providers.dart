@@ -252,10 +252,6 @@ final class ProxySettingsController extends Notifier<ProxySettings> {
     }
   }
 
-  /// The route the shared factory's policy hands out: consulted per request,
-  /// so a system reading that lands late is used by the next one.
-  ProxyRoute get route => appProxyRoute(state, ref.read(systemProxyProvider));
-
   Future<void> _write(ProxySettings next) async {
     state = next;
     try {
@@ -331,7 +327,7 @@ final nativeTlsPlatformsProvider = Provider<Set<String>>((ref) {
 final networkFactoryProvider = Provider<DioFactory>((ref) {
   final factory = DioFactory(
     log: appLog.forCategory('network'),
-    proxyPolicy: _SettingsProxyPolicy(() => ref.read(proxySettingsProvider.notifier).route),
+    proxyPolicy: _SettingsProxyPolicy(() => ref.read(appProxyRouteProvider)),
   );
   ref.onDispose(factory.close);
   return factory;

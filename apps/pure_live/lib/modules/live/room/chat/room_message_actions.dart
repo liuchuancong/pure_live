@@ -93,7 +93,7 @@ Future<void> copyRoomMessageText(BuildContext context, String text) async {
 /// Adds a sender name to the shield's user list.
 Future<void> blockRoomMessageSender(BuildContext context, WidgetRef ref, String name) async {
   final shield = ref.read(shieldRulesProvider.notifier);
-  final full = !shield.usersHaveRoom;
+  final full = !shield.usersHaveRoom();
   final added = !full && await shield.addUser(name);
   if (!context.mounted) return;
   showDsToast(
@@ -140,7 +140,7 @@ Future<void> blockRoomMessageKeyword(BuildContext context, WidgetRef ref, String
   field.dispose();
   if (picked == null || picked.isEmpty || !context.mounted) return;
   final shield = ref.read(shieldRulesProvider.notifier);
-  final full = !shield.keywordsHaveRoom;
+  final full = !shield.keywordsHaveRoom();
   final added = !full && await shield.addKeyword(picked);
   if (!context.mounted) return;
   showDsToast(

@@ -13,6 +13,13 @@ import 'package:live_device/live_device.dart'
 /// ever identify a cellular link.
 typedef NetworkTypeState = ({bool ready, bool reportsCellular, Set<NetworkInterface> interfaces, String error});
 
+/// Whether the latest reading names a cellular interface. This follows the
+/// reference's set semantics: a VPN over cellular, or Wi-Fi and cellular
+/// both present, still counts as cellular.
+extension NetworkTypeStateX on NetworkTypeState {
+  bool get usesCellular => interfaces.contains(NetworkInterface.cellular);
+}
+
 const NetworkTypeState _initial = (ready: false, reportsCellular: false, interfaces: <NetworkInterface>{}, error: '');
 
 /// Whether [state] names a usable connection.
@@ -92,11 +99,6 @@ final class NetworkTypeController extends Notifier<NetworkTypeState> {
       // Observation is optional; the one-shot reading still works.
     }
   }
-
-  /// Whether the latest reading names a cellular interface. This follows the
-  /// reference's set semantics: a VPN over cellular, or Wi-Fi and cellular
-  /// both present, still counts as cellular.
-  bool get usesCellular => state.interfaces.contains(NetworkInterface.cellular);
 }
 
 /// The current network-interface reading and its platform capability.

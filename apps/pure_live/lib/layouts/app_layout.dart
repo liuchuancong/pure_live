@@ -97,7 +97,7 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
 
   // Fullscreen replaces the shell root, so the IPTV browser and its keyed
   // player must be retakable globally rather than matched as local children.
-  GlobalKey _iptvContentKey = GlobalKey();
+  GlobalKey _iptvContentKey = GlobalKey(debugLabel: 'iptv-content');
 
   /// Moves the selection to [target] after this frame. The fallback is a
   /// microtask because a provider write during build is rejected; the build
@@ -112,7 +112,7 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
         _selectionFallbackScheduled = false;
         if (!mounted || generation != _moduleGeneration) return;
         _lastAppItem = target;
-        ref.read(selectedNavItemProvider.notifier).selected = target;
+        ref.read(selectedNavItemProvider.notifier).select(target);
         final branch = _branchIndexOf(target);
         if (branch != null) {
           widget.shell.goBranch(branch, initialLocation: branch == widget.shell.currentIndex);
@@ -147,7 +147,7 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
         // scheduled this: only a branch still disagreeing with the
         // selection names a route entry this frame did not make.
         if (ref.read(selectedNavItemProvider) == current) return;
-        ref.read(selectedNavItemProvider.notifier).selected = current;
+        ref.read(selectedNavItemProvider.notifier).select(current);
         setState(() {
           _trail.removeRange(_cursor + 1, _trail.length);
           if (_trail[_cursor] != current) {
@@ -215,8 +215,13 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
       if (previous != next) _resetTrailForModule(next);
     });
     final presentation = ref.watch(roomPresentationProvider);
+    // A compact window is a player window too: the shell's strip, head and
+    // bars leave so the picture's own chrome is the whole surface (the IPTV
+    // page enters it from the channel browser, whose list also steps aside).
     final playerOwnsWindow =
-        presentation == PresentationMode.fullscreen || presentation == PresentationMode.windowFullscreen;
+        presentation == PresentationMode.fullscreen ||
+        presentation == PresentationMode.windowFullscreen ||
+        presentation == PresentationMode.pip;
     final homeMenu = ref.watch(navMenuProvider);
     // One registry row per module decides both menus: the settings menu
     // shows the module's settings groups (alone — no app entries mixed in),
@@ -233,7 +238,7 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
     /// page in place from [kModulePages].
     void showItem(NavigationItem item) {
       final target = visibleHomeItem(item);
-      ref.read(selectedNavItemProvider.notifier).selected = target;
+      ref.read(selectedNavItemProvider.notifier).select(target);
       if (module != AppModule.live) {
         setState(() {});
         return;
@@ -265,7 +270,7 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
       if (target != NavigationItem.settings) {
         _lastAppItem = target;
         // Settings opens on its categories again next time.
-        ref.read(settingsSectionOpenProvider.notifier).open = false;
+        ref.read(settingsSectionOpenProvider.notifier).setOpen(false);
       }
       showItem(target);
     }
@@ -415,16 +420,16 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
       if (module == AppModule.iptv && next != AppModule.iptv) {
         _iptvContentKey = GlobalKey();
       }
-      ref.read(selectedModuleProvider.notifier).selected = next;
+      ref.read(selectedModuleProvider.notifier).select(next);
       final landing = defaultNavigationItemFor(next);
-      ref.read(selectedNavItemProvider.notifier).selected = landing;
+      ref.read(selectedNavItemProvider.notifier).select(landing);
       // The module's settings menu may not carry the category or section
       // the last module was on; land on ones it does and show the category
       // page, not a stale section.
       final groups = navigationOf(next).settingsGroups;
       ref.read(settingsCategoryProvider.notifier).ensureWithin(groups);
       ref.read(settingsSectionProvider.notifier).ensureWithin(navigationOf(next).settingsSections);
-      ref.read(settingsSectionOpenProvider.notifier).open = false;
+      ref.read(settingsSectionOpenProvider.notifier).setOpen(false);
       _lastAppItem = landing;
       if (next == AppModule.live) {
         // The build closure still names the previous module, so routing the

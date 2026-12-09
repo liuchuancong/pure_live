@@ -18,6 +18,17 @@ typedef WebDavAccount = ({String id, String name, String url, String user});
 /// The saved accounts and which one the file manager shows.
 typedef WebDavAccounts = ({List<WebDavAccount> accounts, String selected});
 
+/// The account the file manager shows, or null when none is saved: the one
+/// [WebDavAccounts] names, else the first saved one.
+extension WebDavAccountsCurrent on WebDavAccounts {
+  WebDavAccount? get current {
+    for (final account in accounts) {
+      if (account.id == selected) return account;
+    }
+    return accounts.isEmpty ? null : accounts.first;
+  }
+}
+
 /// The pref key of the account list (a JSON array).
 const String kWebDavAccountsPref = 'backup.webdav.accounts';
 
@@ -113,15 +124,6 @@ final class WebDavAccountsController extends Notifier<WebDavAccounts> {
     );
     unawaited(_write(migrated));
     return migrated;
-  }
-
-  /// The account the file manager shows, or null when none is saved.
-  WebDavAccount? get current {
-    final accounts = state.accounts;
-    for (final account in accounts) {
-      if (account.id == state.selected) return account;
-    }
-    return accounts.isEmpty ? null : accounts.first;
   }
 
   /// Makes [id] the account the file manager shows.

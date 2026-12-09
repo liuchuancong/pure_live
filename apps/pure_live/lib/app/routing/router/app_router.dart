@@ -1,11 +1,11 @@
 import 'dart:async' show unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:live_iptv/live_iptv.dart' show IptvChannel;
 import 'package:live_sites/live_sites.dart' show LiveArea, LiveRoom;
+import 'package:material_ui/material_ui.dart';
 import 'package:media_core/media_core.dart' show PresentationMode;
 import 'package:pure_live/app/navigation/navigation.dart' show navigationOf;
 import 'package:pure_live/app/providers/providers.dart';
@@ -301,7 +301,7 @@ final class _SettingsSectionScreen extends ConsumerWidget {
               formFactor: ref.read(platformRuntimeProvider).environment.runtime.formFactor,
               desktopProfile: ref.read(deviceProfileProvider).isDesktop,
             )) {
-          ref.read(settingsSectionOpenProvider.notifier).open = false;
+          ref.read(settingsSectionOpenProvider.notifier).setOpen(false);
         }
       },
       child: _SettingsSubpage(
@@ -594,6 +594,10 @@ GoRouter buildAppRouter({
               },
               catchupProgramme: switch (state.extra) {
                 final IptvPlayLaunch launch => launch.catchupProgramme,
+                _ => null,
+              },
+              startAt: switch (state.extra) {
+                final IptvPlayLaunch launch => launch.startAt,
                 _ => null,
               },
             ),

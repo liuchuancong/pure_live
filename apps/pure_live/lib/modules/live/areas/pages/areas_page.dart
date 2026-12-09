@@ -52,6 +52,11 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
 
   void _setCategory(String platform, String category) => _categories[platform] = category;
 
+  /// The platform the followed shelf is filtered to ([kAllPlatforms] shows
+  /// every one). Kept on the page, not in the shelf: flipping between the
+  /// platform view and the shelf must not lose the filter.
+  String _followedPlatform = kAllPlatforms;
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -102,7 +107,7 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
       final visible = ref.read(areasCatalogProvider.notifier).platformIds();
       if (visible.isEmpty || visible.contains(current)) return;
       final next = visible.first;
-      ref.read(areasSiteProvider.notifier).selected = next;
+      ref.read(areasSiteProvider.notifier).select(next);
       unawaited(ref.read(areasCatalogProvider.notifier).open(next));
     });
   }
@@ -120,7 +125,7 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
     // A word from the toolbar searches this page's areas, which the
     // platform view carries.
     ref.listenManual(areasInlineSearchProvider, (_, word) {
-      if (word != null) ref.read(areasViewProvider.notifier).selected = AreasView.platform;
+      if (word != null) ref.read(areasViewProvider.notifier).select(AreasView.platform);
     });
   }
 
@@ -148,7 +153,7 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
         DsSegment(value: AreasView.followed, label: Text(t.areas.viewFollowed)),
       ],
       value: view,
-      onChanged: (picked) => ref.read(areasViewProvider.notifier).selected = picked,
+      onChanged: (picked) => ref.read(areasViewProvider.notifier).select(picked),
     );
     // The catalogue's tile form: the poster with the picture above its
     // name, or the row with the picture beside it. The areas page's own
@@ -195,7 +200,7 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
             // The panel's way to the hide/reorder setting.
             onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
             onChanged: (id) {
-              ref.read(areasSiteProvider.notifier).selected = id;
+              ref.read(areasSiteProvider.notifier).select(id);
               unawaited(ref.read(areasCatalogProvider.notifier).open(id));
             },
           )
@@ -249,83 +254,80 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
       // off the shelf back to the platform's antenna.
       icon: view == AreasView.platform ? DsIcons.heart : DsIcons.antenna,
       label: other,
-      onPressed: () => ref.read(areasViewProvider.notifier).selected = view == AreasView.platform
-          ? AreasView.followed
-          : AreasView.platform,
-    );
-    final layoutChoice = HeadVerb(
-      icon: tileLayout == AreaCardLayout.tile ? DsIcons.layoutGrid : DsIcons.layoutList,
-      label: t.common.layout,
-      onPressed: () => unawaited(
-        ref
-            .read(areaLayoutProvider.notifier)
-            .set(tileLayout == AreaCardLayout.tile ? AreaCardLayout.row : AreaCardLayout.tile),
+      onPressed: () => ref.read(areasViewProvider.notifier).select(
+        view == AreasView.platform ? AreasView.followed : AreasView.platform,
       ),
     );
     final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+
+    // The narrow followed shelf draws no toolbar of its own: its head verbs
+    // sit in the page head, and the platform filter belongs to the shelf. An
+    // empty 44px band reserved above it read as a blank strip at the top.
+    final toolbarVisible = !narrow || inPlatformView || platformTabs(withWall: false) != null;
     // The head's direct verb is the refresh on every list page, so the
-    // heads read the same; the view flip menus with the rest.
-    final narrowActions = narrow
-        ? <Widget>[
-            refreshButton,
-            viewChoice,
-            layoutChoice,
-            if (inPlatformView && ids.isNotEmpty)
-              HeadVerb(
-                icon: DsIcons.earth,
-                label: t.common.switchPlatform,
-                onPressed: () => unawaited(
-                  showPlatformPickerPanel(
-                    context,
-                    platforms: ids,
-                    current: platform,
-                    nameOf: _platformName,
-                    iconOf: (id) => localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
-                    onChanged: (id) {
-                      ref.read(areasSiteProvider.notifier).selected = id;
-                      unawaited(ref.read(areasCatalogProvider.notifier).open(id));
-                    },
-                    onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
-                  ),
-                ),
-              ),
-          ]
-        : const <Widget>[];
+    // heads read the same; the view flip menus with the rest. The platform
+    // switch rides the platform tabs' own wall chevron (narrow included),
+    // and the layout switch moved into the funnel panels — the head no
+    // longer repeats either with a second icon.
+    final narrowActions = narrow ? <Widget>[refreshButton, viewChoice] : const <Widget>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (narrow)
           PageHeadActionsScope(owner: NavigationItem.zones, actions: narrowActions, child: const SizedBox.shrink()),
-        Padding(
-          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
-          child: Builder(
-            builder: (context) {
-              // The shell decides how the page's width reads (PageLayoutScope):
-              // a stacked toolbar hands the verbs to the head line and keeps
-              // the tabs alone.
-              if (narrow) {
+        if (toolbarVisible)
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
+            child: Builder(
+              builder: (context) {
+                // The shell decides how the page's width reads (PageLayoutScope):
+                // a stacked toolbar hands the verbs to the head line and keeps
+                // the tabs alone.
+                if (narrow) {
+                  final tabs = platformTabs(withWall: true);
+                  if (tabs == null) {
+                    return ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: inPlatformView ? _viewLabel(context) : const SizedBox.shrink(),
+                    );
+                  }
+                  return ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Row(
+                      spacing: DsSpace.s8,
+                      children: [
+                        Expanded(child: tabs),
+                        DsTooltip(
+                          excludeFromSemantics: true,
+                          message: t.common.filter,
+                          child: DsButton.icon(
+                            variant: DsButtonVariant.secondary,
+                            size: DsSize.sm,
+                            semanticLabel: t.common.filter,
+                            onPressed: () => unawaited(_openPlatformFilterPanel(context)),
+                            icon: const DsIcon(DsIcons.listFilter, size: 16),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                final tabs = platformTabs(withWall: true);
                 return ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 44),
-                  child:
-                      platformTabs(withWall: false) ?? (inPlatformView ? _viewLabel(context) : const SizedBox.shrink()),
+                  child: Row(
+                    spacing: DsSpace.s12,
+                    children: [
+                      views,
+                      if (tabs != null) Expanded(child: tabs) else const Spacer(),
+                      layoutSwitch,
+                      refreshButton,
+                    ],
+                  ),
                 );
-              }
-              final tabs = platformTabs(withWall: true);
-              return ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Row(
-                  spacing: DsSpace.s12,
-                  children: [
-                    views,
-                    if (tabs != null) Expanded(child: tabs) else const Spacer(),
-                    layoutSwitch,
-                    refreshButton,
-                  ],
-                ),
-              );
-            },
+              },
+            ),
           ),
-        ),
         Expanded(
           child: view == AreasView.platform
               ? (ids.isEmpty
@@ -353,7 +355,10 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
                         category: _categoryOf(platform),
                         onCategoryChanged: (category) => setState(() => _setCategory(platform, category)),
                       ))
-              : const _FollowedAreas(),
+              : _FollowedAreas(
+                  platformFilter: _followedPlatform,
+                  onPlatformFilter: (id) => setState(() => _followedPlatform = id),
+                ),
         ),
       ],
     );
@@ -376,6 +381,55 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: DsTheme.of(context).typography.body.copyWith(color: DsTheme.colorsOf(context).text),
+      ),
+    );
+  }
+
+  /// The platform view's narrow filter panel: the layout switch, the one
+  /// filter that is a small closed set — the platform cut is the tab row
+  /// behind it.
+  Future<void> _openPlatformFilterPanel(BuildContext context) {
+    final t = context.t;
+    return showAppPanel<void>(
+      context: context,
+      builder: (_) => AppPanel(
+        title: Text(t.common.filter),
+        minChildHeight: 0,
+        child: const DsListSection(children: [_AreaLayoutFilterRow()]),
+      ),
+    );
+  }
+}
+
+/// The areas filter panels' layout row: the one filter that is a small
+/// closed set, so it is drawn as a segmented choice rather than a picker
+/// door. The areas page pairs its own tile/row shapes, not the feeds' pair.
+final class _AreaLayoutFilterRow extends ConsumerWidget {
+  const _AreaLayoutFilterRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final layout = ref.watch(areaLayoutProvider);
+    return DsListRow(
+      leading: DsIcon(layout == AreaCardLayout.tile ? DsIcons.layoutGrid : DsIcons.layoutList),
+      title: Text(t.common.layoutName),
+      trailing: DsSegmentedControl<AreaCardLayout>(
+        value: layout,
+        onChanged: (value) => unawaited(ref.read(areaLayoutProvider.notifier).set(value)),
+        semanticLabel: t.common.layout,
+        segments: [
+          DsSegment(
+            value: AreaCardLayout.tile,
+            icon: const DsIcon(DsIcons.layoutGrid, size: 16),
+            semanticLabel: t.areas.iconTop,
+          ),
+          DsSegment(
+            value: AreaCardLayout.row,
+            icon: const DsIcon(DsIcons.layoutList, size: 16),
+            semanticLabel: t.areas.iconLeft,
+          ),
+        ],
       ),
     );
   }
@@ -661,9 +715,18 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
 }
 
 /// The followed areas: the areas the viewer follows, the platform they
-/// belong to named under each one; pressing the heart unfollows.
+/// belong to named under each one; pressing the heart unfollows. The shelf
+/// spans platforms, so its head carries a filter door into the platform wall
+/// — the shelf had no platform cut of its own before, and a chip row would
+/// not scale to the thirty-odd platforms the app ships.
 final class _FollowedAreas extends ConsumerWidget {
-  const _FollowedAreas();
+  const _FollowedAreas({required this.platformFilter, required this.onPlatformFilter});
+
+  /// The platform the shelf is filtered to; [kAllPlatforms] shows every one.
+  final String platformFilter;
+
+  /// Applies a platform pick from the filter panel.
+  final ValueChanged<String> onPlatformFilter;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -712,6 +775,24 @@ final class _FollowedAreas extends ConsumerWidget {
         ),
       );
     }
+    // The platforms the shelf actually holds, in the order its areas come:
+    // the filter offers only doors that lead somewhere.
+    final platforms = <String>[];
+    for (final area in followed.areas) {
+      if (!platforms.contains(area.platform)) platforms.add(area.platform);
+    }
+    // A filter whose last area left falls back to the whole shelf rather
+    // than showing an empty page nobody can explain.
+    final filtered = platformFilter != kAllPlatforms && platforms.contains(platformFilter);
+    final shown = filtered
+        ? [
+            for (final area in followed.areas)
+              if (area.platform == platformFilter) area,
+          ]
+        : followed.areas;
+    final caption = filtered
+        ? '${_siteName(ref, platformFilter)} · ${t.areas.areaCount(count: shown.length)}'
+        : t.areas.areaCount(count: shown.length);
     // A store write that refuses says so (the catalogue's heart rule). The
     // shelf is the one view that cannot browse back to the area, so a
     // landed removal hands an undo verb: the heart's press elsewhere is a
@@ -767,7 +848,20 @@ final class _FollowedAreas extends ConsumerWidget {
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s8),
           child: FeedSectionHeader(
             title: t.areas.viewFollowed,
-            caption: t.areas.areaCount(count: followed.areas.length),
+            caption: caption,
+            trailing: platforms.length > 1
+                ? DsTooltip(
+                    excludeFromSemantics: true,
+                    message: t.common.filter,
+                    child: DsButton.icon(
+                      variant: DsButtonVariant.secondary,
+                      size: DsSize.sm,
+                      semanticLabel: t.common.filter,
+                      onPressed: () => unawaited(_openFilterPanel(context, ref, followed.areas, platforms)),
+                      icon: const DsIcon(DsIcons.listFilter, size: 16),
+                    ),
+                  )
+                : null,
           ),
         ),
         Expanded(
@@ -780,8 +874,11 @@ final class _FollowedAreas extends ConsumerWidget {
               // The shelf's own slot: the grid files its pager page under it
               // next to the kept scroll offset, so flipping views restores
               // page and place together (the catalogue grid's same rule).
-              key: const ValueKey('areas-followed'),
-              items: followed.areas,
+              // The platform cut rides in the key: a new filter starts its
+              // own pager, while the storage key above still restores the
+              // scroll place across view flips.
+              key: ValueKey('areas-followed-${filtered ? platformFilter : 'all'}'),
+              items: shown,
               pageSize: _areaPageSize,
               hasMore: false,
               isLoading: false,
@@ -799,6 +896,61 @@ final class _FollowedAreas extends ConsumerWidget {
       ],
     );
   }
+
+  /// The shelf's filter panel: one door, the platform wall. A pick closes the
+  /// wall (the wall's own rule) and lands on the page it filters.
+  Future<void> _openFilterPanel(BuildContext context, WidgetRef ref, List<LiveArea> areas, List<String> platforms) {
+    final t = context.t;
+    final current = platforms.contains(platformFilter) ? platformFilter : kAllPlatforms;
+    String nameOf(String id) => id == kAllPlatforms ? t.favorites.statusAll : _siteName(ref, id);
+    return showAppPanel<void>(
+      context: context,
+      builder: (panelContext) => AppPanel(
+        title: Text(t.common.filter),
+        minChildHeight: 0,
+        child: DsListSection(
+          children: [
+            DsListRow(
+              leading: const DsIcon(DsIcons.earth),
+              title: Text(t.common.platformName),
+              detail: Text(nameOf(current)),
+              showChevron: true,
+              onPressed: () {
+                // Close this panel before the wall opens: the wall is its own
+                // picker, and its pick must land on the page rather than on a
+                // row left behind a second sheet.
+                Navigator.of(panelContext).pop();
+                unawaited(
+                  showPlatformPickerPanel(
+                    context,
+                    platforms: [kAllPlatforms, ...platforms],
+                    current: current,
+                    nameOf: nameOf,
+                    iconOf: (id) =>
+                        id == kAllPlatforms ? null : localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
+                    onChanged: onPlatformFilter,
+                    countOf: (id) =>
+                        id == kAllPlatforms ? areas.length : areas.where((area) => area.platform == id).length,
+                    onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
+                  ),
+                );
+              },
+            ),
+            // A narrow shelf has no toolbar of its own, so the layout switch
+            // lives here; a wide one keeps it beside the refresh, and this
+            // panel then carries the platform cut alone.
+            if (PageLayoutScope.isNarrow(context)) const _AreaLayoutFilterRow(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A platform's display name from the app's site catalogue.
+String _siteName(WidgetRef ref, String id) {
+  final site = ref.read(sitesProvider).getById(id);
+  return site == null ? id : localizedSiteName(site);
 }
 
 /// The followed area's card: the area card with an active heart that

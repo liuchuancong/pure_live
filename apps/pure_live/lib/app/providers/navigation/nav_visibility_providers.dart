@@ -45,7 +45,7 @@ final class NavMenuController extends Notifier<List<NavigationItem>> {
   /// The destinations in their order, hidden ones included: the settings
   /// page lists every row in place, its switch carrying the visibility, so
   /// no row ever moves for a switch.
-  List<NavigationItem> get ordered => _savedOrder ?? _orderOrDefault();
+  List<NavigationItem> ordered() => _savedOrder ?? _orderOrDefault();
 
   /// Shows or hides [item], writing only the hidden set — the order key is
   /// never touched, so the entries keep their places and a re-shown entry
@@ -55,7 +55,7 @@ final class NavMenuController extends Notifier<List<NavigationItem>> {
   /// switch offers.
   Future<bool> setVisible(NavigationItem item, {required bool value}) async {
     if (!kHomeMenuItems.contains(item)) return false;
-    final order = ordered;
+    final order = ordered();
     final hidden = _hiddenOrDefault();
     if (value) {
       hidden.remove(item);
@@ -162,7 +162,7 @@ final navMenuProvider = NotifierProvider<NavMenuController, List<NavigationItem>
 /// page's rows, which no switch ever moves.
 final navMenuOrderProvider = Provider<List<NavigationItem>>((ref) {
   ref.watch(navMenuProvider);
-  return ref.read(navMenuProvider.notifier).ordered;
+  return ref.read(navMenuProvider.notifier).ordered();
 });
 
 /// [stored] filtered to the known home menu ids, duplicates dropped and the

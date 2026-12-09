@@ -583,7 +583,7 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
     for (final slot in saved) {
       final identity = wall.slots[slot];
       if (identity == null) continue;
-      final volume = ref.read(playbackSettingsProvider.notifier).volume;
+      final volume = playbackStartVolume(ref.read(playbackSettingsProvider));
       final session = _PaneSession(slot: slot, identity: identity, volume: volume.clamp(0.0, 1.0));
       _attachAutoSwitch(session);
       _sessions.add(session);
@@ -887,7 +887,7 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
   LivePlayQuality? _pickQuality(List<LivePlayQuality> qualities, {bool small = false}) {
     if (qualities.isEmpty) return null;
     final settings = ref.read(playbackSettingsProvider);
-    final cellular = ref.read(networkTypeProvider.notifier).usesCellular;
+    final cellular = ref.read(networkTypeProvider).usesCellular;
     final tier = small
         ? kPreferredResolutionChoices.last
         : cellular

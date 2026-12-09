@@ -214,7 +214,7 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
 
   @override
   void dispose() {
-    if (_selection.playRequested) Timer.run(_selection.clearPlayRequest);
+    if (_selection.playRequested()) Timer.run(_selection.clearPlayRequest);
     _scroll
       ..removeListener(_loadMoreNearEnd)
       ..dispose();
@@ -250,7 +250,7 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
     unawaited(
       context.push(
         RouteNames.iptvPlay.replaceFirst(':channelId', channel.id),
-        extra: (channel: channel, catchupProgramme: catchup),
+        extra: (channel: channel, catchupProgramme: catchup, startAt: null),
       ),
     );
   }
@@ -313,7 +313,14 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
   @override
   Widget build(BuildContext context) {
     final presentation = ref.watch(roomPresentationProvider);
-    final fullscreen = presentation == PresentationMode.fullscreen || presentation == PresentationMode.windowFullscreen;
+    // A picture-in-picture window is a player window: the list and the
+    // shell's frames leave, the embedded player fills it, and leaving the
+    // compact window brings this very page back — nothing was pushed on top
+    // of it.
+    final fullscreen =
+        presentation == PresentationMode.fullscreen ||
+        presentation == PresentationMode.windowFullscreen ||
+        presentation == PresentationMode.pip;
     final channels = widget.channels;
     if (!channels.ready && !fullscreen) {
       // The waiting face keeps the page's own gutter — a fixed 16 left the
@@ -357,8 +364,11 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
           ),
         );
         // Keep the embedded IptvPlayPage inside the exact same LayoutBuilder +
-        // Row slot across normal <-> fullscreen transitions so Flutter never
-        // disposes/re-creates IptvPlayPage or restarts the stream.
+        // Row slot across normal <-> fullscreen/picture-in-picture transitions
+        // so Flutter never disposes/re-creates IptvPlayPage or restarts the
+        // stream. The side panes keep their places and are only hidden: a
+        // removed child would shift the player to another index, and a compact
+        // window that re-created the page re-opened the channel from zero.
         final showEmbedded = fullscreen || !LiveWindow.isCompact(width);
         return Padding(
           padding: fullscreen ? EdgeInsets.zero : EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s16),
@@ -366,17 +376,25 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: fullscreen ? 0 : DsSpace.s8,
             children: [
-              if (!fullscreen) const Align(alignment: AlignmentDirectional.centerStart, child: _IptvSourcePickers()),
+              Offstage(
+                offstage: fullscreen,
+                child: const Align(alignment: AlignmentDirectional.centerStart, child: _IptvSourcePickers()),
+              ),
               Expanded(
                 child: showEmbedded
                     ? Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: fullscreen ? 0 : DsSpace.s12,
                         children: [
-                          if (!fullscreen && rail) IptvGroupsColumn(filter: filter, onSelect: _selectGroup),
-                          if (!fullscreen)
-                            SizedBox(
-                              width: width >= 1160 ? 300.0 : 268.0,
+                          if (rail)
+                            Offstage(
+                              offstage: fullscreen,
+                              child: IptvGroupsColumn(filter: filter, onSelect: _selectGroup),
+                            ),
+                          SizedBox(
+                            width: fullscreen ? 0 : (width >= 1160 ? 300.0 : 268.0),
+                            child: Offstage(
+                              offstage: fullscreen,
                               child: _ChannelListPane(
                                 channels: channels,
                                 slots: channels.slots,
@@ -395,6 +413,7 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
                                     unawaited(ref.read(iptvChannelsProvider.notifier).toggleFavorite(channel.id)),
                               ),
                             ),
+                          ),
                           Expanded(child: _embeddedPane()),
                         ],
                       )
@@ -475,7 +494,6 @@ final class _ChannelsToolbar extends ConsumerWidget {
             spacing: DsSpace.s12,
             children: [
               scope,
-              orderButton,
               const Spacer(),
               if (groupsEntry == null)
                 SizedBox(width: 200, child: field)
@@ -490,6 +508,9 @@ final class _ChannelsToolbar extends ConsumerWidget {
                 ),
                 groupsEntry!,
               ],
+              // The order closes the line, beside the field it orders — not
+              // beside the tabs, where it read as a third tab.
+              orderButton,
             ],
           );
         }
@@ -497,26 +518,22 @@ final class _ChannelsToolbar extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s8,
           children: [
-            // The scope carries the line's start, the order its end — one
-            // look answers "what am I listing, and in what order".
-            Wrap(
-              spacing: DsSpace.s8,
-              runSpacing: DsSpace.s8,
-              alignment: WrapAlignment.spaceBetween,
-              children: [scope, orderButton],
-            ),
+            // The scope alone on its line, the way a tab row reads; the
+            // list's controls (the search and the order) share the line
+            // under it. The order button used to ride the tabs' end, where
+            // it read as a third tab and sat off their baseline.
+            scope,
             // The search and the groups chip share the second line: two
-            // filters of the same list, not two stray rows.
-            if (groupsEntry != null)
-              Row(
-                spacing: DsSpace.s8,
-                children: [
-                  Expanded(child: field),
-                  groupsEntry!,
-                ],
-              )
-            else
-              field,
+            // filters of the same list, not two stray rows. The order closes
+            // the line, beside the field it orders.
+            Row(
+              spacing: DsSpace.s8,
+              children: [
+                Expanded(child: field),
+                ?groupsEntry,
+                orderButton,
+              ],
+            ),
           ],
         );
       },
@@ -907,7 +924,10 @@ final class _PlayerIdle extends StatelessWidget {
         gradient: LinearGradient(
           begin: AlignmentDirectional.topStart,
           end: AlignmentDirectional.bottomEnd,
-          colors: [colors.accentTint.withValues(alpha: 0.42), colors.surface],
+          // A hint of the accent over the page's own surface, not a block of
+          // blue: the idle stage is the empty third pane, and it should read
+          // as this app's canvas with a door on it.
+          colors: [colors.accentTint.withValues(alpha: 0.22), colors.surface],
         ),
         border: Border.all(color: colors.border),
       ),

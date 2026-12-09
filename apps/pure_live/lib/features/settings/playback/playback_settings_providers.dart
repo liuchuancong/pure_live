@@ -232,6 +232,11 @@ String asmrSleepDurationLabel(Translations t, int minutes) {
 bool get usesMobileVolumeDefault =>
     !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
 
+/// The volume a new handle starts on: the reference's mobile default on
+/// phones/tablets and desktop default elsewhere.
+double playbackStartVolume(PlaybackSettings settings) =>
+    usesMobileVolumeDefault ? settings.mobileVolume : settings.desktopVolume;
+
 /// Owns the playback preferences, persisted under `playback.*`; the room
 /// controller applies them when a player handle arrives and the player
 /// surface reads them live.
@@ -401,86 +406,6 @@ class PlaybackSettingsController extends Notifier<PlaybackSettings> {
     controlsAutoHideSeconds: controlsAutoHideSeconds ?? state.controlsAutoHideSeconds,
     volumeWheelStepPercent: volumeWheelStepPercent ?? state.volumeWheelStepPercent,
   );
-
-  /// The resolution tier a room starts on; normalized to the reference's
-  /// five choices, so it is always set.
-  String? get preferredQuality => state.preferredQuality;
-
-  /// The tier used while the device reports a cellular interface.
-  String? get preferredQualityCellular => state.preferredQualityCellular;
-
-  /// The volume a new handle starts on: the reference's mobile default on
-  /// phones/tablets and desktop default elsewhere.
-  double get volume => usesMobileVolumeDefault ? state.mobileVolume : state.desktopVolume;
-
-  /// The mobile/tablet default, regardless of the current platform.
-  double get mobileVolume => state.mobileVolume;
-
-  /// The desktop default, regardless of the current platform.
-  double get desktopVolume => state.desktopVolume;
-
-  /// Whether a new handle starts muted.
-  bool get muted => state.muted;
-
-  /// Whether every playback surface is silenced regardless of its own mute
-  /// choice (the reference's `globalVolumeMute`).
-  bool get globalMute => state.globalMute;
-
-  /// Whether Android playback continues after the app leaves the foreground
-  /// (the reference's `enableBackgroundPlay`).
-  bool get backgroundPlay => state.backgroundPlay;
-
-  /// Whether closing the picture-in-picture window pauses the room.
-  bool get pauseOnPipClose => state.pauseOnPipClose;
-
-  /// How the picture sits in its box.
-  PlaybackFit get fit => state.fit;
-
-  /// Whether the flying danmaku draws.
-  bool get danmakuVisible => state.danmakuVisible;
-
-  /// Whether the danmaku list — the side record of what was said — is
-  /// shown (the setter two rows down walks the same field).
-  bool get danmakuListVisible => state.danmakuListVisible;
-
-  bool get miniDanmakuVisible => state.miniDanmakuVisible;
-
-  /// Whether the engine decodes in hardware.
-  bool get hardwareDecoding => state.hardwareDecoding;
-
-  /// Whether leaving the app while playing enters picture-in-picture.
-  bool get autoPipOnLeave => state.autoPipOnLeave;
-
-  /// Whether leaving a live room hands its picture to the floating player.
-  bool get floatPlay => state.floatPlay;
-
-  /// Whether a room enters fullscreen once its stream starts playing.
-  bool get fullscreenDefault => state.fullscreenDefault;
-
-  /// Whether the Windows compact PiP window stays above other windows.
-  bool get windowsPipAlwaysOnTop => state.windowsPipAlwaysOnTop;
-
-  /// Whether the compact window reopens where the viewer left it.
-  bool get rememberPipPosition => state.rememberPipPosition;
-
-  /// The compact window's base long side in logical pixels.
-  double get windowsPipBaseSize => state.windowsPipBaseSize;
-
-  /// The compact window's width floor.
-  double get windowsPipMinWidth => state.windowsPipMinWidth;
-
-  /// The compact window's height floor.
-  double get windowsPipMinHeight => state.windowsPipMinHeight;
-
-  /// Whether the compact window may be reshaped freely.
-  bool get windowsPipFreeAspect => state.windowsPipFreeAspect;
-
-  /// Whether Android rooms start in audio-only mode with a sleep timer.
-  bool get asmrSleepMode => state.asmrSleepMode;
-
-  /// The ASMR sleep-timer duration in minutes.
-  int get asmrSleepMinutes => state.asmrSleepMinutes;
-
   /// Stores the app-leave small-window choice.
   ///
   /// Turning it on asks for "display over other apps" on Android: the window

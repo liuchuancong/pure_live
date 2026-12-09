@@ -54,7 +54,7 @@ void main() {
 
       final lines = container.read(roomChatProvider);
       expect(lines, hasLength(kRoomChatLimit));
-      expect(chat.giftLines, kRoomChatGiftLimit);
+      expect(chat.giftLines(), kRoomChatGiftLimit);
       expect(lines.first.messageId, 'c60');
       expect(lines.last.messageId, 'g69');
     });
@@ -68,32 +68,32 @@ void main() {
       // Over the rate: a cheap gift waits, a valuable one (1000 fen and up,
       // the 「值钱」 judgment the list already uses) gets its line all the same.
       chat.add(_gift('over', totalValue: 100));
-      expect(chat.giftLines, kRoomGiftLinesPerSecond);
+      expect(chat.giftLines(), kRoomGiftLinesPerSecond);
       chat.add(_gift('rich', totalValue: 1000));
-      expect(chat.giftLines, kRoomGiftLinesPerSecond + 1);
+      expect(chat.giftLines(), kRoomGiftLinesPerSecond + 1);
 
       // A second later the rate is spent again from zero.
       now = now.add(const Duration(seconds: 1));
       chat.add(_gift('later', totalValue: 100));
-      expect(chat.giftLines, kRoomGiftLinesPerSecond + 2);
+      expect(chat.giftLines(), kRoomGiftLinesPerSecond + 2);
     });
 
     test('a combo count that grew replaces its line and is not a new message', () {
       final first = _gift('combo', totalValue: 100);
       chat.add(first);
-      expect(chat.added, 1);
+      expect(chat.added(), 1);
 
       final grown = _gift('combo', totalValue: 100);
       chat.add(grown, replaceId: 'combo');
       expect(_ids(container), ['combo']);
-      expect(chat.added, 1);
+      expect(chat.added(), 1);
       expect(container.read(roomChatProvider).single, same(grown));
       expect(chat.replacementOf(first), same(grown));
 
       // A replace whose line fell off the old end appends instead — and
       // counts, for the list never showed what it updates.
       chat.add(_gift('other', totalValue: 100), replaceId: 'gone');
-      expect(chat.added, 2);
+      expect(chat.added(), 2);
       expect(_ids(container), ['combo', 'other']);
     });
   });
@@ -108,15 +108,15 @@ void main() {
         ..add(b)
         ..add(c);
       final held = List.of(container.read(roomChatProvider));
-      final seen = chat.added;
-      final removals = chat.removals;
+      final seen = chat.added();
+      final removals = chat.removals();
 
       chat
         ..retract(LiveRetraction.of(messageId: 'a'))
         ..removeKeyword('secret')
         ..removeUser('cara');
 
-      expect(chat.added - seen, 0);
+      expect(chat.added() - seen, 0);
       final tests = chat.removalsSince(removals)!;
       expect(tests, hasLength(3));
       final kept = [
@@ -139,13 +139,13 @@ void main() {
       chat
         ..add(_chat('a'))
         ..removeKeyword('w');
-      expect(chat.added, 1);
-      expect(chat.removals, 1);
+      expect(chat.added(), 1);
+      expect(chat.removals(), 1);
 
       chat.clear();
 
-      expect(chat.added, 0);
-      expect(chat.removals, 0);
+      expect(chat.added(), 0);
+      expect(chat.removals(), 0);
       expect(chat.removalsSince(0), isEmpty);
       expect(container.read(roomChatProvider), isEmpty);
     });

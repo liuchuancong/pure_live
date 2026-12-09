@@ -21,7 +21,7 @@ final class _PresentationCluster extends ConsumerWidget {
     final detail = room.room;
     final line = room.lines.isEmpty ? null : room.lines[room.lineIndex.clamp(0, room.lines.length - 1)];
     final presentation = ref.watch(roomPresentationProvider);
-    final pipAvailable = room.handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable;
+    final pipAvailable = room.handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable();
     final task = roomRecordingTaskOf(ref.watch(recordingTasksProvider).tasks, detail);
     final recording = task?.state == RecordingTaskState.recording;
     // A take that is not writing is still a fact about this room: a subscription
@@ -141,6 +141,7 @@ final class CompactRoomChrome extends ConsumerWidget {
     required this.onWake,
     this.onTogglePin,
     this.exitLabel,
+    this.onDragStart,
     super.key,
   });
 
@@ -162,6 +163,13 @@ final class CompactRoomChrome extends ConsumerWidget {
 
   /// Restarts the host's idle timer after a press.
   final VoidCallback onWake;
+
+  /// Starts the host window's own move when the top bar is dragged. The
+  /// desktop PiP has no caption to grab, and its picture carries the move
+  /// everywhere the bar does not sit — the bar is opaque, so it hands its own
+  /// presses here. Null (the in-app overlay, which moves itself) leaves the
+  /// bar's empty stretches inert.
+  final VoidCallback? onDragStart;
 
   /// Toggles the window's z-order. Null on a host that has none of its own —
   /// the app's floating window sits above the page whatever — and the pin
@@ -195,6 +203,7 @@ final class CompactRoomChrome extends ConsumerWidget {
       onExit: onExit,
       onClose: onClose,
       onWake: onWake,
+      onDragStart: onDragStart,
       onTogglePin: onTogglePin,
       exitLabel: exitLabel,
       // The dot alone wherever the bar has no room for the take — and
@@ -217,9 +226,9 @@ final class CompactRoomChrome extends ConsumerWidget {
 }
 
 /// The shared small window's chrome with the room's verbs: the transport
-/// leading its bar, then mute, the level, the flying layer's switch, a frame
-/// copy, the capture and the audio mode — with the window's pin at the end
-/// where the host has one. [RoomPipBarPlan] and the chrome share the same pill
+/// leading its bar, then mute, the level, the flying layer's switch and the
+/// display-mode switch beside it, a frame copy, the capture and the audio
+/// mode — with the window's pin at the end where the host has one. [RoomPipBarPlan] and the chrome share the same pill
 /// measure and try controls in this order.
 final class _CompactChrome extends ConsumerWidget {
   const _CompactChrome({
@@ -230,6 +239,7 @@ final class _CompactChrome extends ConsumerWidget {
     required this.onExit,
     required this.onClose,
     required this.onWake,
+    this.onDragStart,
     this.onTogglePin,
     this.exitLabel,
     this.alert,
@@ -256,6 +266,11 @@ final class _CompactChrome extends ConsumerWidget {
   /// Restarts the bars' idle timer after a press.
   final VoidCallback onWake;
 
+  /// Starts the host window's own move when the top bar is dragged; null
+  /// leaves the bar's empty stretches inert (the in-app overlay moves
+  /// itself).
+  final VoidCallback? onDragStart;
+
   /// Toggles the window's z-order; null leaves the pin off.
   final VoidCallback? onTogglePin;
 
@@ -277,6 +292,7 @@ final class _CompactChrome extends ConsumerWidget {
     final recording = task?.state == RecordingTaskState.recording;
     final audioOnly = room.audioOnly;
     final dmVisible = ref.watch(playbackSettingsProvider.select((settings) => settings.miniDanmakuVisible));
+    final displayMode = ref.watch(playbackSettingsProvider.select((settings) => settings.danmakuDisplayMode));
     final pinTop = ref.watch(playbackSettingsProvider.select((settings) => settings.windowsPipAlwaysOnTop));
     final plan = this.plan;
 
@@ -366,13 +382,10 @@ final class _CompactChrome extends ConsumerWidget {
       onRestore: onExit,
       onClose: onClose,
       onWake: onWake,
+      onDragStart: onDragStart,
       restoreLabel: exitLabel,
       topTrailing: [?recordControl, audioToggle],
-      identity: room.room == null
-          ? null
-          : _CompactIdentity(
-              nameMax: roomCompactNameMax(width: width, control: topControl, trailingControls: 3),
-            ),
+      identity: room.room == null ? null : const _CompactIdentity(),
       leading: transport(),
       // The frame copy floats at the right-middle edge, off the bottom bar.
       sideVerb: plan.screenshot && capture != null
@@ -442,6 +455,29 @@ final class _CompactChrome extends ConsumerWidget {
               },
             ),
           ),
+        // The display mode's switch, beside the layer's own: the glyph names
+        // the mode the press brings — the flying lines when the list owns the
+        // screen, the list when they fly — which is the same `弹幕显示方式`
+        // the settings page owns.
+        if (plan.danmakuMode)
+          PlayerPipVerb(
+            child: PlayerBarButton(
+              icon: displayMode == DanmakuDisplayMode.bottom ? DsIcons.captions : DsIcons.list,
+              label: displayMode == DanmakuDisplayMode.bottom ? t.room.danmakuToOverlay : t.room.danmakuToBottom,
+              onPressed: () {
+                onWake();
+                unawaited(
+                  ref
+                      .read(playbackSettingsProvider.notifier)
+                      .setDanmakuDisplayMode(
+                        displayMode == DanmakuDisplayMode.bottom
+                            ? DanmakuDisplayMode.overlay
+                            : DanmakuDisplayMode.bottom,
+                      ),
+                );
+              },
+            ),
+          ),
       ],
       // The window's pin: live on the host, remembered for the next entry.
       onTogglePin: onTogglePin,
@@ -451,14 +487,16 @@ final class _CompactChrome extends ConsumerWidget {
   }
 }
 
-/// The name beside the way back: the avatar and the streamer in the width the
-/// window has for it. A window too narrow for a name keeps the avatar alone —
-/// it still says whose room this is.
+/// The name beside the way back: the avatar and the room's title in the width
+/// the top strip has left. The title is the line — the anchor keeps the
+/// second line on the room's own bars; a window this small has one — and it
+/// ellipsizes inside the strip instead of fighting the verbs for the edge. A
+/// slot too narrow to read keeps nothing rather than painting stripes.
 final class _CompactIdentity extends ConsumerWidget {
-  const _CompactIdentity({required this.nameMax});
+  const _CompactIdentity();
 
-  /// The name's width budget from [roomCompactNameMax]; zero hides the name.
-  final double nameMax;
+  /// The narrowest slot that still reads: the avatar and a character or two.
+  static const double _floor = 60;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -466,37 +504,35 @@ final class _CompactIdentity extends ConsumerWidget {
     if (detail == null) return const SizedBox.shrink();
     final anchor = (detail.anchor?.name ?? '').trim();
     final title = detail.content.title.trim();
-    final name = anchor.isNotEmpty && title.isNotEmpty && anchor != title
-        ? '$anchor · $title'
-        : anchor.isNotEmpty
-        ? anchor
-        : title;
+    final name = title.isEmpty ? anchor : title;
+    if (name.isEmpty) return const SizedBox.shrink();
     final avatar = (detail.anchor?.avatarUrl ?? detail.content.coverUrl).trim();
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: DsSpace.s6,
-      children: [
-        DsAvatar(
-          initials: avatarInitials(name),
-          image: avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
-          size: DsSize.xs,
-          // The name text beside the avatar speaks the name when it is
-          // shown at all; a label here would read the same word twice
-          // (room_user_card's rule). Clipped away entirely (nameMax == 0),
-          // the label is the only voice the name has.
-          semanticLabel: nameMax > 0 ? null : name,
-        ),
-        if (nameMax > 0)
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: nameMax),
-            child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: DsTheme.of(context).typography.labelStrong.copyWith(color: OnVideoColors.foreground),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < _floor) return const SizedBox.shrink();
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: DsSpace.s6,
+          children: [
+            DsAvatar(
+              initials: avatarInitials(anchor.isEmpty ? name : anchor),
+              image: avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
+              size: DsSize.xs,
+              // The title text speaks itself; the streamer's own name only
+              // rides the label when it is a different word.
+              semanticLabel: anchor.isEmpty || anchor == name ? null : anchor,
             ),
-          ),
-      ],
+            Flexible(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: DsTheme.of(context).typography.labelStrong.copyWith(color: OnVideoColors.foreground),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

@@ -329,7 +329,7 @@ final class ThemePane extends ConsumerWidget {
                 description: Text(t.settings.dynamicColorDescription),
                 trailing: DsSwitch(
                   value: dynamicEnabled,
-                  onChanged: (value) => ref.read(dynamicColorProvider.notifier).enabled = value,
+                  onChanged: (value) => ref.read(dynamicColorProvider.notifier).setEnabled(value),
                 ),
               ),
             SettingsChoiceRow<DsContrast>(
@@ -449,7 +449,7 @@ final class ThemePane extends ConsumerWidget {
                 min: kMinTextScaleFactor,
                 max: kMaxTextScaleFactor,
                 divisions: ((kMaxTextScaleFactor - kMinTextScaleFactor) / kTextScaleStep).round(),
-                onChanged: (value) => ref.read(textScaleFactorProvider.notifier).factor = value,
+                onChanged: (value) => ref.read(textScaleFactorProvider.notifier).setFactor(value),
                 semanticLabel: t.settings.textScale,
                 semanticFormatter: (value) => '${(value * 100).round()}%',
               ),

@@ -150,10 +150,7 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
     // after the frame, and puts back the *persisted* choice transiently —
     // this body's forced "all" is a passing surface's word and must not
     // rewrite the viewer's stored scope (the room search picker's rule).
-    Timer.run(() {
-      final stored = _scopeNotifier.persisted;
-      if (_scopeNotifier.selected != stored) _scopeNotifier.showTransient(stored);
-    });
+    Timer.run(_scopeNotifier.restorePersistedScope);
     _queryController.dispose();
     super.dispose();
   }

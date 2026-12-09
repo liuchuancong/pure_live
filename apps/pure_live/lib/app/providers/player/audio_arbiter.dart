@@ -108,9 +108,6 @@ final class AudioArbiterController extends Notifier<Map<AudioOwner, Future<void>
     });
   }
 
-  /// The kind that holds the sound now, if any.
-  AudioOwnerKind? get holdingKind => state.keys.isEmpty ? null : state.keys.first.kind;
-
   Future<void> _hush(AudioOwner owner, Future<void> Function() pause) async {
     try {
       await pause();

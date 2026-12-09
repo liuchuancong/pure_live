@@ -39,11 +39,9 @@ final class MusicSearchSourceController extends Notifier<String> {
   @override
   String build() => ref.read(musicSourceProvider).id;
 
-  /// The page's source choice.
-  String get source => state;
-
   /// Picks [id] for this page's searches.
-  set source(String id) => state = id;
+  // ignore: use_setters_to_change_properties
+  void setSource(String id) => state = id;
 }
 
 /// The library search page's source.
@@ -152,7 +150,7 @@ final class MusicSearchController extends Notifier<MusicSearchState> {
     // every search and retry would fail until the viewer re-picked by hand
     // while the chip still advertised the dead id.
     final fallback = ref.read(musicSourceProvider);
-    ref.read(musicSearchSourceIdProvider.notifier).source = fallback.id;
+    ref.read(musicSearchSourceIdProvider.notifier).setSource(fallback.id);
     return fallback;
   }
 

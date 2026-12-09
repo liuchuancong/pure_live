@@ -21,11 +21,8 @@ final class KeepScreenOnController extends Notifier<bool> {
     }
   }
 
-  /// Whether the setting is on.
-  bool get enabled => state;
-
   /// Stores the choice; players read it before taking the wakelock.
-  set enabled(bool value) {
+  void setEnabled(bool value) {
     state = value;
     // The write's own failure (a closed store) lands here, not in a zone:
     // a preference; a closed store loses it.

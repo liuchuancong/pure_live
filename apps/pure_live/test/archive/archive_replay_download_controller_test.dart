@@ -41,9 +41,10 @@ final class _DirectoryController extends Notifier<Directory> {
   @override
   Directory build() => initial;
 
-  Directory get directory => state;
-
-  set directory(Directory value) => state = value;
+  /// Writes the directory. A notifier may not carry the read-back getter
+  /// the setter lint asks for, so the write is a method (tests read `state`).
+  // ignore: use_setters_to_change_properties
+  void setDirectory(Directory value) => state = value;
 }
 
 final class _FakeDownloader implements ArchiveReplayDownloading {
@@ -774,7 +775,7 @@ void main() {
     final firstStart = controller.start(source: PlayerSource.unknown(), title: '第一次回放');
     first.completion.complete(File('${firstDirectory.path}/replay.ts'));
     await firstStart;
-    container.read(directoryProvider.notifier).directory = secondDirectory;
+    container.read(directoryProvider.notifier).setDirectory(secondDirectory);
     final secondStart = controller.start(source: PlayerSource.unknown(), title: '第二次回放');
     second.completion.complete(File('${secondDirectory.path}/replay.ts'));
     await secondStart;

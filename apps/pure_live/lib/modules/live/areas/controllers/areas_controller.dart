@@ -233,14 +233,8 @@ final class AreasSiteController extends Notifier<String> {
     }
   }
 
-  /// The shown platform. No in-repo caller reads it — the page watches the
-  /// provider directly — but the setter's declaration read-back keeps the
-  /// getter (avoid_setters_without_getters; the sixth cycle's C round
-  /// restored the same shape for the settings controllers).
-  String get selected => state;
-
   /// Moves the shown platform, writing the choice through.
-  set selected(String id) {
+  void select(String id) {
     state = id;
     unawaited(_persist(id));
   }
@@ -288,12 +282,9 @@ final class AreasViewController extends Notifier<AreasView> {
   @override
   AreasView build() => AreasView.platform;
 
-  /// The shown view. Kept as the setter's read-back (see the site
-  /// controller's note); the page watches the provider directly.
-  AreasView get selected => state;
-
   /// Shows [value].
-  set selected(AreasView value) => state = value;
+  // ignore: use_setters_to_change_properties
+  void select(AreasView value) => state = value;
 }
 
 /// The areas page's shown view.

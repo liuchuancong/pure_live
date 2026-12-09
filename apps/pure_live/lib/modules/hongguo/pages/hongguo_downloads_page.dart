@@ -164,7 +164,7 @@ final class _HongguoDownloadsPaneState extends ConsumerState<HongguoDownloadsPan
   Future<void> _pickDirectory(BuildContext context, WidgetRef ref) async {
     final t = context.t;
     try {
-      final selected = await FilePicker.getDirectoryPath(dialogTitle: t.settings.downloadDirectory);
+      final selected = (await FilePicker.pickDirectory(dialogTitle: t.settings.downloadDirectory))?.toFilePath();
       if (selected == null || selected.trim().isEmpty) return;
       // The system dialog can outlive this pane; a closed pane's ref is gone.
       if (!context.mounted) return;
@@ -526,7 +526,7 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
                 ].join(' · '),
                 settingsLabel: t.settings.downloadSettings,
                 onSettings: () {
-                  ref.read(selectedNavItemProvider.notifier).selected = NavigationItem.settings;
+                  ref.read(selectedNavItemProvider.notifier).select(NavigationItem.settings);
                   openSettingsChild(context, ref, SettingsSection.hongguoDownload);
                 },
                 searchHint: t.settings.downloadSearchPlaceholder,

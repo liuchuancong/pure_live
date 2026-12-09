@@ -60,7 +60,7 @@ void main() {
     expect(container.read(iptvChannelSelectionProvider).channelId, 'channel-a');
     controller.select('channel-b', play: true);
 
-    expect(controller.playRequested, isTrue);
+    expect(controller.playRequested(), isTrue);
     expect(container.read(iptvChannelSelectionProvider).channelId, 'channel-b');
   });
 }

@@ -6,7 +6,7 @@ import 'package:live_sites/webview_guest.dart' show WebViewXiaohongshuGuest;
 
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/network/network_providers.dart'
-    show networkFactoryProvider, proxySettingsProvider;
+    show appProxyRouteProvider, networkFactoryProvider;
 import 'package:pure_live/app/providers/network/winhttp_live_http.dart' show WinHttpLiveHttp;
 import 'package:pure_live/features/account/account.dart' show douyuLoginStoreProvider;
 import 'package:pure_live/features/settings/settings.dart';
@@ -26,14 +26,14 @@ final sitesProvider = Provider<LiveSiteRegistry>((ref) {
   // Kick's host refuses Flutter's TLS handshake; Windows' WinHTTP answers.
   // The transport is only handed to Kick, and only where it exists.
   final kickHttp = Platform.isWindows
-      ? WinHttpLiveHttp(route: () => ref.read(proxySettingsProvider.notifier).route)
+      ? WinHttpLiveHttp(route: () => ref.read(appProxyRouteProvider))
       : null;
   ref.onDispose(() => kickHttp?.close());
   // The xiaohongshu visitor bootstrap: where an offscreen browser can run,
   // short-lived pages read the site's public directory anonymously; without
   // one the site keeps its sign-in-only scope.
   final xiaohongshuGuest = WebViewXiaohongshuGuest.isAvailable
-      ? WebViewXiaohongshuGuest(route: () => ref.read(proxySettingsProvider.notifier).route)
+      ? WebViewXiaohongshuGuest(route: () => ref.read(appProxyRouteProvider))
       : null;
   return LiveSiteRegistry(
     createBuiltInLiveSites(

@@ -110,7 +110,7 @@ final class IptvRemindersController extends Notifier<List<IptvReminder>> {
   bool _disposed = false;
 
   /// The reminders as they come due, in the order they were armed.
-  Stream<IptvReminder> get fired => _fired.stream;
+  Stream<IptvReminder> fired() => _fired.stream;
 
   @override
   List<IptvReminder> build() {

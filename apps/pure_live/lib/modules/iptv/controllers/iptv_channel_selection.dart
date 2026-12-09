@@ -6,7 +6,8 @@ final class IptvChannelSelectionController extends Notifier<IptvChannelSelection
   @override
   IptvChannelSelection build() => (channelId: null, play: false);
 
-  bool get playRequested => state.play;
+  /// Whether the picked channel asked for playback to start.
+  bool playRequested() => state.play;
 
   void select(String? channelId, {bool play = false}) {
     state = (channelId: channelId, play: play && channelId != null);

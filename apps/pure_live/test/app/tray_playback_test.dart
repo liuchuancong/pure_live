@@ -1,11 +1,11 @@
 import 'dart:async' show unawaited;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:live_shell/live_shell.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
+import 'package:material_ui/material_ui.dart';
 import 'package:pure_live/app/providers/providers.dart';
 import 'package:pure_live/app/routing/router/app_router.dart' show appRouterProvider;
 import 'package:pure_live/app/windows/context/app_window_context.dart' show AppWindowContext, appWindowContextProvider;
@@ -198,16 +198,16 @@ void main() {
       expect(first.read(selectedModuleProvider), AppModule.live);
       expect(second.read(selectedModuleProvider), AppModule.live);
 
-      first.read(selectedModuleProvider.notifier).selected = AppModule.music;
-      first.read(selectedNavItemProvider.notifier).selected = NavigationItem.musicLibrary;
+      first.read(selectedModuleProvider.notifier).select(AppModule.music);
+      first.read(selectedNavItemProvider.notifier).select(NavigationItem.musicLibrary);
 
       expect(first.read(selectedModuleProvider), AppModule.music);
       expect(first.read(selectedNavItemProvider), NavigationItem.musicLibrary);
       expect(second.read(selectedModuleProvider), AppModule.live);
       expect(second.read(selectedNavItemProvider), NavigationItem.hot);
 
-      second.read(selectedModuleProvider.notifier).selected = AppModule.iptv;
-      second.read(selectedNavItemProvider.notifier).selected = NavigationItem.channels;
+      second.read(selectedModuleProvider.notifier).select(AppModule.iptv);
+      second.read(selectedNavItemProvider.notifier).select(NavigationItem.channels);
 
       expect(first.read(selectedModuleProvider), AppModule.music);
       expect(first.read(selectedNavItemProvider), NavigationItem.musicLibrary);
@@ -256,8 +256,8 @@ void main() {
       expect(container.read(selectedNavItemProvider), NavigationItem.hot);
       expect(find.text('popular'), findsOneWidget);
 
-      container.read(selectedModuleProvider.notifier).selected = AppModule.iptv;
-      container.read(selectedNavItemProvider.notifier).selected = NavigationItem.channels;
+      container.read(selectedModuleProvider.notifier).select(AppModule.iptv);
+      container.read(selectedNavItemProvider.notifier).select(NavigationItem.channels);
       unawaited(router.push('/detail'));
       await tester.pumpAndSettle();
       await controller.execute('recording.open');
@@ -267,7 +267,7 @@ void main() {
       expect(find.text('popular'), findsOneWidget);
       expect(find.text('detail'), findsNothing);
 
-      container.read(selectedModuleProvider.notifier).selected = AppModule.vod;
+      container.read(selectedModuleProvider.notifier).select(AppModule.vod);
       unawaited(router.push('/detail'));
       await tester.pumpAndSettle();
       await controller.execute('downloads.open');

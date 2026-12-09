@@ -3,6 +3,7 @@ import 'dart:convert' show Utf8Decoder, jsonDecode, jsonEncode, latin1;
 import 'dart:io' show File;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_net/live_net.dart' show ClientProfile;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:media_core/media_core.dart' show PlayerAudioDevice, PlayerConfig;
@@ -23,12 +24,20 @@ import 'package:media_core_mpv_audio/media_core_mpv_audio.dart'
 import 'package:pure_live/app/app.dart'
     show AudioOwner, AudioOwnerKind, audioArbiterProvider, playerKernelProvider, selectedModuleProvider;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
+import 'package:pure_live/app/navigation/navigation.dart' show navigationOf;
 import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/app/providers/network/network_providers.dart' show networkFactoryProvider;
+import 'package:pure_live/app/providers/settings/settings_section_provider.dart'
+    show settingsCategoryProvider, settingsSectionOpenProvider, settingsSectionProvider;
+import 'package:pure_live/app/routing/navigation/root_navigator.dart' show rootNavigatorKey;
+import 'package:pure_live/app/routing/router/app_router.dart' show SettingsSectionRoute, settingsSectionStandsAlone;
+import 'package:pure_live/app/windows/context/app_window_context.dart' show appWindowContextProvider;
 import 'package:pure_live/features/settings/playback/playback_settings_providers.dart' show playbackSettingsProvider;
+import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection, settingsGroupOf;
 import 'package:pure_live/modules/music/controller/library/music_dislikes.dart' show musicDislikesProvider;
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
     show musicRecentProvider, musicTrackFromJson, musicTrackKey, musicTrackToJson;
+import 'package:pure_live/modules/music/controller/lyric/desktop_lyric_skins.dart' show bakedDesktopLyricSkinPath;
 import 'package:pure_live/modules/music/controller/lyric/music_desktop_lyric_settings.dart'
     show MusicDesktopLyricsSettings, musicDesktopLyricsSettingsProvider;
 import 'package:pure_live/modules/music/controller/lyric/music_lyric_overrides.dart' show musicLyricOverridesProvider;
@@ -405,19 +414,22 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     });
     ref.listen(
       musicLyricsSettingsProvider.select(
-        (settings) => (settings.showTranslation, settings.showRomanization, settings.swapLyricSecondary),
+        (settings) => (
+          settings.showTranslation,
+          settings.showRomanization,
+          settings.swapLyricSecondary,
+          settings.traditionalizeLyric,
+        ),
       ),
       (_, display) {
-        unawaited(
-          _desktopLyric?.setDisplayOptions(
-                audio.LyricDisplayOptions(
-                  showTranslation: display.$1,
-                  showRomanization: display.$2,
-                  swapTranslationAndRomanization: display.$3,
-                ),
-              ) ??
-              Future<void>.value(),
-        );
+        // The overlay's controller mirrors the check marks it reports to the
+        // window: the 繁体 toggle lands as a mutable field plus a forced push.
+        final desktop = _desktopLyric;
+        if (desktop != null && desktop.showTraditional != display.$4) {
+          desktop.showTraditional = display.$4;
+          unawaited(desktop.setStyle(desktop.style).catchError((Object _) {}));
+        }
+        unawaited(_applyDesktopDisplayOptions().catchError((Object _) {}));
       },
     );
     ref.listen(
@@ -434,11 +446,17 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
           settings.desktopLyricBoldLine,
           settings.desktopLyricBoldExtended,
           settings.desktopLyricVertical,
+          settings.desktopLyricBubbleSkin,
+          settings.desktopLyricBubbleOpacity,
+          settings.desktopLyricEffect,
+          settings.desktopLyricSingleLine,
         ),
       ),
       (previous, next) {
         final desktop = _desktopLyric;
         if (desktop == null) return;
+        // Fields 12–15 are the bubble skin, its opacity, the effect and the
+        // single-line flag this listener added on top of the original eleven.
         final restyled =
             previous != null &&
             (previous.$1 != next.$1 ||
@@ -450,13 +468,18 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
                 previous.$8 != next.$8 ||
                 previous.$9 != next.$9 ||
                 previous.$10 != next.$10 ||
-                previous.$11 != next.$11);
+                previous.$11 != next.$11 ||
+                previous.$12 != next.$12 ||
+                previous.$13 != next.$13 ||
+                previous.$14 != next.$14);
         if (restyled) {
-          // The overlay window can be closed out from under these calls
-          // (an outside X or a teardown) — same digest as every engine call.
-          unawaited(
-            desktop.setStyle(_desktopStyle(ref.read(musicDesktopLyricsSettingsProvider))).catchError((Object _) {}),
-          );
+          // The bake for a fresh skin happens inside; the overlay window can
+          // be closed out from under these calls (an outside X or a teardown)
+          // — same digest as every engine call.
+          unawaited(_applyDesktopStyle().catchError((Object _) {}));
+        }
+        if (previous != null && previous.$15 != next.$15) {
+          unawaited(_applyDesktopDisplayOptions().catchError((Object _) {}));
         }
         if (previous == null || previous.$7 != next.$7) {
           unawaited(desktop.setLocked(locked: next.$7).catchError((Object _) {}));
@@ -608,18 +631,18 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
 
   /// The engine behind this controller, for consumers that need a raw
   /// stream the state model does not carry (the loudness meter).
-  audio.AudioPlaybackController get audioEngine => _audio;
+  audio.AudioPlaybackController audioEngine() => _audio;
 
   /// The engine's FFT taps — ~32 frames a second of raw bins and smoothed
   /// log-spaced bands, the spectrum UI's data source. Null before the first
   /// track creates the engine (or on a backend without taps); the stream is
   /// the engine's own broadcast, so a late listener loses nothing but time.
-  Stream<FftFrame>? get spectrum => _engineAdapter?.player?.stream.fft;
+  Stream<FftFrame>? spectrum() => _engineAdapter?.player?.stream.fft;
 
   /// The engine's live PCM taps, the time-domain counterpart of [spectrum]:
   /// the last audio written to the output, up to 4096 frames per channel.
   /// Null under the same conditions as [spectrum].
-  Stream<PcmFrame>? get waveform => _engineAdapter?.player?.stream.pcm;
+  Stream<PcmFrame>? waveform() => _engineAdapter?.player?.stream.pcm;
 
   /// Mirrors the player onto the OS surface once a driver exists.
   void _attachBackground(audio.MediaSessionDriver session) {
@@ -727,19 +750,139 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
 
   StreamSubscription<MediaSessionCommand>? _sessionCommands;
 
-  /// The overlay style the preferences describe.
-  static audio.DesktopLyricStyle _desktopStyle(MusicDesktopLyricsSettings settings) => audio.DesktopLyricStyle(
-    fontSize: settings.desktopLyricFontSize,
-    opacity: settings.desktopLyricOpacity,
-    textColor: settings.desktopLyricTextColor,
-    strokeColor: settings.desktopLyricStrokeColor,
-    strokeWidth: settings.desktopLyricStrokeWidth,
-    lineGap: settings.desktopLyricLineGap.toDouble(),
-    boldLine: settings.desktopLyricBoldLine,
-    boldExtended: settings.desktopLyricBoldExtended,
-    vertical: settings.desktopLyricVertical,
-    alignment: settings.desktopLyricAlignment,
-  );
+  /// The overlay style the preferences describe; [bubbleSkinPath] is the
+  /// baked skin PNG's absolute path (empty for no bubble).
+  static audio.DesktopLyricStyle _desktopStyle(MusicDesktopLyricsSettings settings, String bubbleSkinPath) =>
+      audio.DesktopLyricStyle(
+        fontSize: settings.desktopLyricFontSize,
+        opacity: settings.desktopLyricOpacity,
+        textColor: settings.desktopLyricTextColor,
+        strokeColor: settings.desktopLyricStrokeColor,
+        strokeWidth: settings.desktopLyricStrokeWidth,
+        lineGap: settings.desktopLyricLineGap.toDouble(),
+        boldLine: settings.desktopLyricBoldLine,
+        boldExtended: settings.desktopLyricBoldExtended,
+        vertical: settings.desktopLyricVertical,
+        alignment: settings.desktopLyricAlignment,
+        bubbleSkinPath: bubbleSkinPath.isEmpty ? null : bubbleSkinPath,
+        bubbleOpacity: settings.desktopLyricBubbleOpacity,
+        effectId: settings.desktopLyricEffect,
+      );
+
+  /// Pushes the current style to the overlay, baking the chosen bubble skin
+  /// first when it has not been baked yet.
+  Future<void> _applyDesktopStyle() async {
+    final desktop = _desktopLyric;
+    if (desktop == null) return;
+    final settings = ref.read(musicDesktopLyricsSettingsProvider);
+    final bubblePath = await bakedDesktopLyricSkinPath(
+      settings.desktopLyricBubbleSkin,
+      ref.read(appPathsProvider).cacheRoot,
+    );
+    await desktop.setStyle(_desktopStyle(settings, bubblePath));
+  }
+
+  /// Pushes the current secondary-track and single-line choices to the
+  /// overlay — both the lyric group's toggles and the desktop pane's feed it.
+  Future<void> _applyDesktopDisplayOptions() async {
+    final desktop = _desktopLyric;
+    if (desktop == null) return;
+    final lyric = ref.read(musicLyricsSettingsProvider);
+    final singleLine = ref.read(musicDesktopLyricsSettingsProvider).desktopLyricSingleLine;
+    await desktop.setDisplayOptions(
+      audio.LyricDisplayOptions(
+        showTranslation: lyric.showTranslation,
+        showRomanization: lyric.showRomanization,
+        swapTranslationAndRomanization: lyric.swapLyricSecondary,
+        singleLine: singleLine,
+      ),
+    );
+  }
+
+  /// The overlay context menu's host actions: every item that concerns the
+  /// app's own settings. The transport-level verbs (previous / toggle / next
+  /// / close / lock / unlock) never reach here — the controller runs them.
+  Future<void> _onDesktopHostAction(audio.DesktopLyricAction action) async {
+    final desktopSettings = ref.read(musicDesktopLyricsSettingsProvider.notifier);
+    final lyricSettings = ref.read(musicLyricsSettingsProvider.notifier);
+    final lyric = ref.read(musicLyricsSettingsProvider);
+    final desktop = ref.read(musicDesktopLyricsSettingsProvider);
+
+    switch (action) {
+      case audio.DesktopLyricAction.fontSmaller:
+        await desktopSettings.setDesktopLyricFontSize(desktop.desktopLyricFontSize - 2);
+      case audio.DesktopLyricAction.fontLarger:
+        await desktopSettings.setDesktopLyricFontSize(desktop.desktopLyricFontSize + 2);
+      case audio.DesktopLyricAction.bubbleOff:
+        await desktopSettings.setDesktopLyricBubbleSkin('');
+      case audio.DesktopLyricAction.bubbleSkinSpace:
+        await desktopSettings.setDesktopLyricBubbleSkin('space');
+      case audio.DesktopLyricAction.bubbleSkinOcean:
+        await desktopSettings.setDesktopLyricBubbleSkin('ocean');
+      case audio.DesktopLyricAction.bubbleSkinSnow:
+        await desktopSettings.setDesktopLyricBubbleSkin('snow');
+      case audio.DesktopLyricAction.bubbleSkinRomance:
+        await desktopSettings.setDesktopLyricBubbleSkin('romance');
+      case audio.DesktopLyricAction.bubbleSkinForest:
+        await desktopSettings.setDesktopLyricBubbleSkin('forest');
+      case audio.DesktopLyricAction.seekLyricBack:
+        await lyricSettings.setLyricOffsetMs(lyric.lyricOffsetMs - 500);
+      case audio.DesktopLyricAction.seekLyricForward:
+        await lyricSettings.setLyricOffsetMs(lyric.lyricOffsetMs + 500);
+      case audio.DesktopLyricAction.resetLyricOffset:
+        await lyricSettings.setLyricOffsetMs(0);
+      case audio.DesktopLyricAction.toggleTranslation:
+        await lyricSettings.setShowTranslation(value: !lyric.showTranslation);
+      case audio.DesktopLyricAction.toggleRomanization:
+        await lyricSettings.setShowRomanization(value: !lyric.showRomanization);
+      case audio.DesktopLyricAction.toggleTraditional:
+        await lyricSettings.setTraditionalizeLyric(value: !lyric.traditionalizeLyric);
+      case audio.DesktopLyricAction.toggleSingleLine:
+        await desktopSettings.setDesktopLyricSingleLine(value: !desktop.desktopLyricSingleLine);
+      case audio.DesktopLyricAction.openSettings:
+        unawaited(_openDesktopLyricSettings());
+      // Transport-level: the controller handled it before forwarding.
+      case audio.DesktopLyricAction.previous:
+      case audio.DesktopLyricAction.toggle:
+      case audio.DesktopLyricAction.next:
+      case audio.DesktopLyricAction.close:
+      case audio.DesktopLyricAction.lock:
+      case audio.DesktopLyricAction.unlock:
+        break;
+    }
+  }
+
+  /// The overlay's 更多设置: the settings surface lives in the app's main
+  /// window, which may be hidden to the tray while only the overlay is up —
+  /// surface it first, then push the desktop-lyric pane.
+  Future<void> _openDesktopLyricSettings() async {
+    final window = ref.read(appWindowContextProvider);
+    final context = rootNavigatorKey.currentContext;
+
+    if (window.isMain) {
+      try {
+        await window.host.restore();
+        await window.host.show();
+      } on Object {
+        // A window backend that refuses the show still gets the pane: the
+        // router below works on a visible window too.
+      }
+    }
+
+    if (context == null || !context.mounted) {
+      appLog.forCategory('music.playback').warning('the desktop lyric settings door found no window to open');
+      return;
+    }
+
+    final groups = navigationOf(ref.read(selectedModuleProvider)).settingsGroups;
+    final group = settingsGroupOf(groups, SettingsSection.musicDesktopLyric);
+    if (group != null) ref.read(settingsCategoryProvider.notifier).setCategoryKey(group.labelKey);
+    ref.read(settingsSectionProvider.notifier).setSection(SettingsSection.musicDesktopLyric);
+    ref.read(settingsSectionOpenProvider.notifier).setOpen(true);
+
+    settingsSectionStandsAlone = true;
+    unawaited(context.push(SettingsSectionRoute(section: SettingsSection.musicDesktopLyric.name).location));
+  }
 
   /// Sends the sound-effect chain to this instance's engine.
   ///
@@ -911,9 +1054,15 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     final lyricSettings = ref.read(musicLyricsSettingsProvider);
     final desktop = audio.DesktopLyricController(
       _audio,
-      style: _desktopStyle(desktopSettings),
+      style: _desktopStyle(desktopSettings, ''),
       showTranslation: lyricSettings.showTranslation,
       showRomanization: lyricSettings.showRomanization,
+      showTraditional: lyricSettings.traditionalizeLyric,
+      onHostAction: (action) {
+        // Same digest as every engine call: the overlay window can be closed
+        // out from under the handler.
+        unawaited(_onDesktopHostAction(action).catchError((Object _) {}));
+      },
     );
     _desktopLyric = desktop;
     // The overlay has its own close and lock buttons: following its stream
@@ -947,17 +1096,21 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     if (desktopSettings.desktopLyricLocked) {
       unawaited(desktop.setLocked(locked: true));
     }
-    if (lyricSettings.swapLyricSecondary) {
+    if (lyricSettings.swapLyricSecondary || desktopSettings.desktopLyricSingleLine) {
       unawaited(
         desktop.setDisplayOptions(
           audio.LyricDisplayOptions(
             showTranslation: lyricSettings.showTranslation,
             showRomanization: lyricSettings.showRomanization,
-            swapTranslationAndRomanization: true,
+            swapTranslationAndRomanization: lyricSettings.swapLyricSecondary,
+            singleLine: desktopSettings.desktopLyricSingleLine,
           ),
         ),
       );
     }
+    // The saved skin bakes outside the constructor: the overlay's first push
+    // under a warm cache already carries the bubble.
+    unawaited(_applyDesktopStyle().catchError((Object _) {}));
     return desktop;
   }
 
@@ -986,12 +1139,12 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   }
 
   /// The queue, in order.
-  List<audio.MusicTrack> get queue => _audio.queue.tracks;
+  List<audio.MusicTrack> queue() => _audio.queue.tracks;
 
   /// The queue positions in the order they will play: list order, or the
   /// materialized shuffle when random. The current song sits at
-  /// `playOrder.indexOf(state.index)`.
-  List<int> get playOrder => _audio.queue.mode == audio.PlayMode.random
+  /// `playOrder().indexOf(state.index)`.
+  List<int> playOrder() => _audio.queue.mode == audio.PlayMode.random
       ? _audio.queue.shuffleOrder
       : List<int>.generate(_audio.queue.length, (index) => index);
 
@@ -1384,9 +1537,6 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
       return latin1.decode(body);
     }
   }
-
-  /// Whether the overlay ignores pointer input.
-  bool get desktopLyricLocked => ref.read(musicDesktopLyricsSettingsProvider).desktopLyricLocked;
 
   /// Shows or hides the desktop lyric overlay and remembers the choice; false
   /// means the host has no overlay window (or the viewer refused the

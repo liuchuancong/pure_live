@@ -119,7 +119,7 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
       );
     }
 
-    final order = controller.playOrder;
+    final order = controller.playOrder();
     final currentOrderPos = order.indexOf(playback.index);
     final needle = _query.trim().toLowerCase();
     final filtering = needle.isNotEmpty;

@@ -1,11 +1,11 @@
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_platform/live_platform.dart' show DesktopDistribution, FormFactor, PlatformBootstrap;
 import 'package:live_sites/live_sites.dart';
 import 'package:live_storage/live_storage.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pure_live/app/providers/boot/environment_providers.dart' show platformRuntimeProvider;
 import 'package:pure_live/features/settings/playback/player_tuning.dart' show playerProxyProvider;
 import 'package:pure_live/l10n/translations.g.dart';
@@ -20,8 +20,8 @@ final class _TestMultiviewPlayback extends MultiviewPlaybackController {
   _TestMultiviewPlayback(this.room);
 
   final LiveRoom room;
-  int selections = 0;
-  int pauses = 0;
+  int _selections = 0;
+  int _pauses = 0;
 
   @override
   MultiviewPlaybackState build() => (
@@ -56,12 +56,12 @@ final class _TestMultiviewPlayback extends MultiviewPlaybackController {
 
   @override
   void select(int slot, {bool promote = false}) {
-    selections++;
+    _selections++;
   }
 
   @override
   Future<void> togglePause(int slot) async {
-    pauses++;
+    _pauses++;
   }
 }
 
@@ -282,7 +282,7 @@ void main() {
         await tester.tap(paneControl(label));
         await settleMenu(tester);
         expect(find.byType(DsMenu), findsOneWidget);
-        expect(playbackOf(tester).selections, 0);
+        expect(playbackOf(tester)._selections, 0);
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await settleMenu(tester);
       } else {
@@ -349,7 +349,7 @@ void main() {
     expect(find.byType(DsMenu), findsNothing);
     expect(tester.widget<FocusableActionDetector>(detector).focusNode!.hasPrimaryFocus, isTrue);
     expect(find.byType(MultiviewPage), findsOneWidget);
-    expect(playbackOf(tester).selections, 0);
+    expect(playbackOf(tester)._selections, 0);
     await closeWall(tester);
   });
 
@@ -386,8 +386,8 @@ void main() {
     expect(find.widgetWithText(DsMenuItem, t.multiview.swapPane), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await settleMenu(tester);
-    expect(playback.pauses, 1);
-    expect(playback.selections, 0);
+    expect(playback._pauses, 1);
+    expect(playback._selections, 0);
     await closeWall(tester);
   });
 

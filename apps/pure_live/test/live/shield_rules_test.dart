@@ -63,8 +63,8 @@ void main() {
     final full = [for (var i = 0; i < kShieldBlockLimit; i++) 'word $i'];
     await shield().setKeywords(full);
     expect(rules().keywords.length, kShieldBlockLimit);
-    expect(shield().keywordsHaveRoom, isFalse);
-    expect(shield().usersHaveRoom, isTrue);
+    expect(shield().keywordsHaveRoom(), isFalse);
+    expect(shield().usersHaveRoom(), isTrue);
 
     // The one-by-one path honours the same ceiling.
     expect(await shield().addKeyword('one more'), isFalse);
@@ -77,7 +77,7 @@ void main() {
 
     await shield().setKeywords(['kept']);
     expect(rules().keywords, ['kept']);
-    expect(shield().keywordsHaveRoom, isTrue);
+    expect(shield().keywordsHaveRoom(), isTrue);
   });
 
   test('the switch flips, and every rule lands in the store', () async {

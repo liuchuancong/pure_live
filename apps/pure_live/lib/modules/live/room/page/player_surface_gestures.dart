@@ -143,7 +143,7 @@ extension _PlayerSurfacePictureGestures on _PlayerSurfaceState {
       _showAdjust(_brightness / 100, brightness: true);
       return;
     }
-    _dragVolume = ref.read(roomProvider.notifier).volume;
+    _dragVolume = ref.read(roomProvider.notifier).volume();
     _showAdjust(_dragVolume);
   }
 
@@ -180,7 +180,7 @@ extension _PlayerSurfacePictureGestures on _PlayerSurfaceState {
   /// without a slider.
   void _wheelVolume(double delta) {
     final step = ref.read(playbackSettingsProvider).volumeWheelStepPercent / 100;
-    final next = (ref.read(roomProvider.notifier).volume + (delta > 0 ? -step : step)).clamp(0.0, 1.0);
+    final next = (ref.read(roomProvider.notifier).volume() + (delta > 0 ? -step : step)).clamp(0.0, 1.0);
     _showAdjust(next);
     unawaited(ref.read(roomProvider.notifier).setVolume(next));
   }

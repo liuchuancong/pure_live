@@ -302,7 +302,7 @@ final class RoomPresentationController extends Notifier<PresentationMode> {
   /// other apps it is `FloatingOverlay` with the setting "离开应用时自动小窗" —
   /// both keep this engine, so neither goes through the drivers this
   /// controller toggles.
-  bool get pipAvailable {
+  bool pipAvailable() {
     final platform = _pipDriver?.platform ?? ref.read(pipDriverProvider).platform;
     return platform == PipPlatform.desktop || (platform == PipPlatform.mobile && isSystemPipHost);
   }
@@ -310,12 +310,12 @@ final class RoomPresentationController extends Notifier<PresentationMode> {
   /// Whether the picture-in-picture picture lives in a window this app lays
   /// out — the desktop compact window. A phone's window is the system's, so
   /// the page behind it keeps the layout it had.
-  bool get pipOwnsWindow => (_pipDriver?.platform ?? ref.read(pipDriverProvider).platform) == PipPlatform.desktop;
+  bool pipOwnsWindow() => (_pipDriver?.platform ?? ref.read(pipDriverProvider).platform) == PipPlatform.desktop;
 
   /// Whether [mode] takes the app's window instead of leaving the page its
   /// own layout. Every mode does, except the phone's system window.
   bool modeOwnsWindow(PresentationMode mode) =>
-      mode != PresentationMode.normal && (mode != PresentationMode.pip || pipOwnsWindow);
+      mode != PresentationMode.normal && (mode != PresentationMode.pip || pipOwnsWindow());
 
   /// Leaves whatever mode is active, back to the page's own layout.
   Future<void> exit(PlayerId player) => _exitMode(player);
@@ -362,7 +362,7 @@ final class RoomPresentationController extends Notifier<PresentationMode> {
   /// that cannot present it), and a page that offered the button has to say
   /// so instead of leaving a control that does nothing.
   Future<bool> togglePip(PlayerId player) {
-    if (!pipAvailable) return Future<bool>.value(false);
+    if (!pipAvailable()) return Future<bool>.syncValue(false);
     if (state == PresentationMode.pip) {
       return _exitTo(_returnMode, player);
     }

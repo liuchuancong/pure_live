@@ -105,7 +105,7 @@ final class _ControlBarState extends ConsumerState<_ControlBar> {
       // rest waiting in the more container (roomBarPlan).
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final pip = presentation == PresentationMode.pip && presentationController.pipOwnsWindow;
+          final pip = presentation == PresentationMode.pip && presentationController.pipOwnsWindow();
           final layout = PlaybackLayout.fromFacts(
             facts: AdaptiveLayoutScope.of(context),
             device: device,

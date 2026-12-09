@@ -55,11 +55,11 @@ extension _RoomPageLifecycle on _RoomPageState {
       // fresh room starts honest: it has been trying for no time at all.
       if (ref.read(roomSlowProvider)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) ref.read(roomSlowProvider.notifier).slow = false;
+          if (mounted) ref.read(roomSlowProvider.notifier).setSlow(false);
         });
       }
       _slowTimer = Timer(slowAfter, () {
-        if (mounted) ref.read(roomSlowProvider.notifier).slow = true;
+        if (mounted) ref.read(roomSlowProvider.notifier).setSlow(true);
       });
     } else if (!connecting && _slowTimer != null) {
       _slowTimer?.cancel();
@@ -67,7 +67,7 @@ extension _RoomPageLifecycle on _RoomPageState {
       // The flag feeds the overlay this build reads; flipping it after the
       // frame avoids modifying a provider mid-build.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) ref.read(roomSlowProvider.notifier).slow = false;
+        if (mounted) ref.read(roomSlowProvider.notifier).setSlow(false);
       });
     }
   }

@@ -270,9 +270,8 @@ final class RoomSlowController extends Notifier<bool> {
   @override
   bool build() => false;
 
-  /// Whether the room's stream is on screen already.
-  bool get slow => state;
 
   /// The stream is taking the overlay's patience.
-  set slow(bool value) => state = value;
+  // ignore: use_setters_to_change_properties
+  void setSlow(bool value) => state = value;
 }

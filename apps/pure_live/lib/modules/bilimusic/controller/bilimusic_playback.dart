@@ -617,7 +617,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   /// The queue positions in play order: list order, or the shuffle the walk
   /// follows, so a queue view's 已播放/接下来播放 split reads the truth in
   /// both modes.
-  List<int> get playOrder {
+  List<int> playOrder() {
     final playback = state;
     if (playback.mode != BiliPlayMode.shuffle || _shuffle.isEmpty || _shuffle.length != playback.queue.length) {
       return List<int>.generate(playback.queue.length, (index) => index);

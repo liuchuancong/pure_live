@@ -276,6 +276,12 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
   /// the file is still being read.
   List<BarrageItem>? _timeline;
   bool _danmakuLoading = false;
+
+  /// Whether the open entry has a readable sidecar at all. A take without
+  /// one — an IPTV recording, a download — gets no danmaku door: no record
+  /// tab and no toggle on the bar, which would switch something that is not
+  /// there.
+  bool _hasDanmakuSidecar = false;
   _PreviewListTab _listTab = _PreviewListTab.files;
 
   /// A read may finish after the list moved on; only the latest one lands.
@@ -695,7 +701,7 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
   Future<void> _loadDanmaku() async {
     final item = _current;
     final token = ++_danmakuToken;
-    final sidecar = item == null ? null : _sidecarOf(item);
+    final sidecar = item == null || !item.danmakuEnabled ? null : _sidecarOf(item);
     final format = sidecar == null ? null : _formatOf(sidecar);
     appLog
         .forCategory('preview.danmaku')
@@ -711,12 +717,20 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     _sentCursor = 0;
     _sentUpTo = Duration.zero;
     _danmakuSentTotal = 0;
+    final readable = sidecar != null && format != null;
     if (!mounted) return;
     setState(() {
       _timeline = null;
-      _danmakuLoading = sidecar != null && format != null;
+      _hasDanmakuSidecar = readable;
+      _danmakuLoading = readable;
+      // A take without danmaku keeps no door to an empty record, and any
+      // style popover the last entry opened stands down with the gear.
+      if (!readable) {
+        _listTab = _PreviewListTab.files;
+        _danmakuPanelOpen = false;
+      }
     });
-    if (sidecar == null || format == null) return;
+    if (!readable) return;
     // The decode runs off the UI isolate: a long take's sidecar reaches
     // megabytes, and a synchronous decode here would stall the page for
     // the whole of it on every set change.
@@ -988,7 +1002,7 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     final stageOnly = immersive || sizeImmersive;
     // The desktop compact window is a picture too small to carry the page's
     // chrome: its own bar plays, and the overlays stay out of it.
-    final pipOwned = presentation == PresentationMode.pip && _presentation.pipOwnsWindow;
+    final pipOwned = presentation == PresentationMode.pip && _presentation.pipOwnsWindow();
     // Cached for `dispose`, where the provider scope may already be gone: the
     // leaving page hands back the screen it took from its own field, not from
     // `ref`.
@@ -1057,8 +1071,23 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
                           );
                           final inline = localLayout.containerClass == PlaybackWindowClass.wide;
                           if (!inline) {
-                            if (_listOpen) return _previewList();
-                            return _stageOf(t, compact: localLayout.containerClass == PlaybackWindowClass.compact);
+                            // The list is a page in front of the stage, not a
+                            // replacement for it: Offstage keeps the player's
+                            // slot while the files are up, so coming back does
+                            // not restart the take.
+                            return Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Offstage(
+                                  offstage: _listOpen,
+                                  child: _stageOf(
+                                    t,
+                                    compact: localLayout.containerClass == PlaybackWindowClass.compact,
+                                  ),
+                                ),
+                                if (_listOpen) _previewList(),
+                              ],
+                            );
                           }
                           final showPanel = _panelOpen;
                           // The bar's own room is what the stage got, not what the
@@ -1073,60 +1102,68 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
                             mediaAspectRatio: _aspectRatio,
                           );
                           final stage = _stageOf(t, compact: stageLayout.containerClass == PlaybackWindowClass.compact);
-                          if (!showPanel) return stage;
-                          final list = _previewList(onCollapse: () => setState(() => _panelOpen = false));
-                          if (_theater) {
-                            // The theatre: the picture owns the body and the list
-                            // floats over its end edge, on the theme's surface so
-                            // it still reads against whatever is playing behind it.
-                            final colors = DsTheme.colorsOf(context);
-                            return Stack(
-                              children: [
-                                Positioned.fill(child: stage),
-                                PositionedDirectional(
-                                  top: DsSpace.s12,
-                                  bottom: DsSpace.s12,
-                                  end: DsSpace.s12,
-                                  width: _listWidth,
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(DsTheme.of(context).radii.card),
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: colors.surface.withValues(alpha: 0.94),
-                                        border: Border.all(color: colors.border),
-                                      ),
-                                      child: list,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            );
-                          }
+                          // The stage keeps its slot whether the list stands or
+                          // not — and the theatre only moves where the list
+                          // hangs — so a panel toggle, a collapse or a theatre
+                          // flip never re-inflates the player and restarts the
+                          // take. Only the list's own slots come and go.
+                          final list = showPanel
+                              ? _previewList(onCollapse: () => setState(() => _panelOpen = false))
+                              : null;
+                          final colors = DsTheme.colorsOf(context);
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Expanded(child: stage),
-                              _Splitter(
-                                onDrag: (delta) =>
-                                    setState(() => _listWidth = (_listWidth - delta).clamp(_listMin, _listMax)),
-                                onReset: () => setState(() => _listWidth = _listDefault),
-                              ),
-                              SizedBox(
-                                width: _listWidth,
-                                child: DecoratedBox(
-                                  // The column is chrome, not part of the
-                                  // picture: it wears the theme's surface and
-                                  // its own hairline rather than a white wash
-                                  // that only reads on black.
-                                  decoration: BoxDecoration(
-                                    color: DsTheme.colorsOf(context).surface,
-                                    border: BorderDirectional(
-                                      start: BorderSide(color: DsTheme.colorsOf(context).border),
-                                    ),
-                                  ),
-                                  child: list,
+                              Expanded(
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    stage,
+                                    // The theatre: the picture owns the body
+                                    // and the list floats over its end edge,
+                                    // on the theme's surface so it still reads
+                                    // against whatever is playing behind it.
+                                    if (_theater && list != null)
+                                      PositionedDirectional(
+                                        top: DsSpace.s12,
+                                        bottom: DsSpace.s12,
+                                        end: DsSpace.s12,
+                                        width: _listWidth,
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(DsTheme.of(context).radii.card),
+                                          child: DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              color: colors.surface.withValues(alpha: 0.94),
+                                              border: Border.all(color: colors.border),
+                                            ),
+                                            child: list,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
+                              if (!_theater && list != null) ...[
+                                _Splitter(
+                                  onDrag: (delta) =>
+                                      setState(() => _listWidth = (_listWidth - delta).clamp(_listMin, _listMax)),
+                                  onReset: () => setState(() => _listWidth = _listDefault),
+                                ),
+                                SizedBox(
+                                  width: _listWidth,
+                                  child: DecoratedBox(
+                                    // The column is chrome, not part of the
+                                    // picture: it wears the theme's surface and
+                                    // its own hairline rather than a white wash
+                                    // that only reads on black.
+                                    decoration: BoxDecoration(
+                                      color: colors.surface,
+                                      border: BorderDirectional(start: BorderSide(color: colors.border)),
+                                    ),
+                                    child: list,
+                                  ),
+                                ),
+                              ],
                             ],
                           );
                         },
@@ -1158,16 +1195,18 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
       autoNext: _autoNext,
       onAutoNext: widget.items.length > 1 ? (value) => setState(() => _autoNext = value) : null,
     );
-    // The column carries two tabs: the entries, and the danmaku record —
-    // what was said beside the picture, read as a list, not flown across
-    // it. One column, two readings, the room side's own pattern.
+    // The column carries the entries and the file's info; the danmaku record
+    // joins them only when the entry has danmaku to read — an IPTV take has
+    // none, and a tab onto an empty record reads as a fault. One column, the
+    // room side's own pattern.
+    final tab = _listTab == _PreviewListTab.danmaku && !_hasDanmakuSidecar ? _PreviewListTab.files : _listTab;
     final tabs = DsTabs<_PreviewListTab>(
-      value: _listTab,
+      value: tab,
       onChanged: (tab) => setState(() => _listTab = tab),
       semanticLabel: t.common.previewDanmakuSettings,
       tabs: [
         DsTab(value: _PreviewListTab.files, label: Text(t.common.previewFilesPane)),
-        DsTab(value: _PreviewListTab.danmaku, label: Text(t.room.danmakuList)),
+        if (_hasDanmakuSidecar) DsTab(value: _PreviewListTab.danmaku, label: Text(t.room.danmakuList)),
         DsTab(value: _PreviewListTab.info, label: Text(t.common.previewInfoPane)),
       ],
     );
@@ -1206,7 +1245,7 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
           ),
         ),
         Expanded(
-          child: switch (_listTab) {
+          child: switch (tab) {
             _PreviewListTab.files => files,
             _PreviewListTab.danmaku => _danmakuRecordList(t),
             _PreviewListTab.info => _fileInfoPanel(t),
@@ -1611,6 +1650,12 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
           // The player's own bar wakes under the pointer and settles on its
           // clock; the corners follow it and keep no timer of their own.
           onWake: () {},
+          // The top bar is opaque: hand its drags to the window move the
+          // picture already starts, so grabbing the title moves the window.
+          onDragStart: () {
+            final window = ref.read(windowsPipWindowProvider);
+            if (window != null) unawaited(window.startDragging());
+          },
           restoreLabel: t.common.backToVideo,
           identity: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: nameMax),
@@ -2136,6 +2181,10 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
                 anchorKey: _rateAnchor,
                 barKey: _barKey,
                 width: 148,
+                // The bar draws the seek row above the transport row: hung on
+                // the bar's top the card floats a whole row above its own
+                // button; on the button it reads as the button's own menu.
+                hugTrigger: true,
                 child: PlayerOverlayPanel(
                   title: t.player.speed,
                   width: 148,
@@ -2171,6 +2220,7 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
                 anchorKey: _danmakuAnchor,
                 barKey: _barKey,
                 width: 280,
+                hugTrigger: true,
                 child: PlayerOverlayPanel(
                   title: t.settings.navDanmaku,
                   width: 280,
@@ -2271,7 +2321,7 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
             ),
           // The small window leads the cluster, the room's own order: where
           // the picture goes comes before what is done to it.
-          if (handle != null && _presentation.pipAvailable)
+          if (handle != null && _presentation.pipAvailable())
             PlayerBarButton(
               icon: pip ? DsIcons.pictureInPicture2 : DsIcons.pictureInPicture,
               label: pip ? t.player.pipOff : t.player.pipOn,
@@ -2494,22 +2544,26 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     final visible = ref.watch(playbackSettingsProvider.select((settings) => settings.danmakuVisible));
     final handle = _handle;
     return [
-      PlayerBarButton(
-        iconAsset: visible ? 'assets/icons/danmaku-on.svg' : 'assets/icons/danmaku-off.svg',
-        label: visible ? t.common.danmakuOff : t.common.danmakuOn,
-        onPressed: () => unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuVisible(value: !visible)),
-      ),
-      if (!compact)
+      // The toggle and the style gear exist only where danmaku can: a take
+      // without a sidecar would offer buttons over nothing.
+      if (_hasDanmakuSidecar) ...[
         PlayerBarButton(
-          key: _danmakuAnchor,
-          iconAsset: 'assets/icons/danmaku-settings.svg',
-          label: t.settings.navDanmaku,
-          selected: _danmakuPanelOpen,
-          onPressed: () => setState(() {
-            _ratePanelOpen = false;
-            _danmakuPanelOpen = !_danmakuPanelOpen;
-          }),
+          iconAsset: visible ? 'assets/icons/danmaku-on.svg' : 'assets/icons/danmaku-off.svg',
+          label: visible ? t.common.danmakuOff : t.common.danmakuOn,
+          onPressed: () => unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuVisible(value: !visible)),
         ),
+        if (!compact)
+          PlayerBarButton(
+            key: _danmakuAnchor,
+            iconAsset: 'assets/icons/danmaku-settings.svg',
+            label: t.settings.navDanmaku,
+            selected: _danmakuPanelOpen,
+            onPressed: () => setState(() {
+              _ratePanelOpen = false;
+              _danmakuPanelOpen = !_danmakuPanelOpen;
+            }),
+          ),
+      ],
       if (handle != null)
         PlayerBarChoice(
           anchorKey: _rateAnchor,

@@ -77,11 +77,8 @@ final class TextScaleController extends Notifier<double> {
     }
   }
 
-  /// The factor applied to every text style.
-  double get factor => state;
-
   /// Stores the factor; the root applies it at once.
-  set factor(double value) {
+  void setFactor(double value) {
     final normalized = normalizeTextScaleFactor(value);
     if (state == normalized) return;
     state = normalized;

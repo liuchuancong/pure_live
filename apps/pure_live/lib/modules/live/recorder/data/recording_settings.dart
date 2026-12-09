@@ -442,129 +442,41 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
     if (stored == null) return null;
     return stored == 0 ? 0 : stored.clamp(1, 10);
   }
-
-  /// The quality a new recording asks the platform for.
-  String get defaultQuality => state.defaultQuality;
-
-  /// Whether a recording saves the room's chat beside its video.
-  bool get recordDanmaku => state.recordDanmaku;
-
-  /// Whether gift messages are written beside the chat in the danmaku file.
-  bool get recordDanmakuGifts => state.recordDanmakuGifts;
-
-  /// The file naming template the engine will fill in.
-  String get namingTemplate => state.namingTemplate;
-
-  /// How large one recording may grow before the engine ends the take,
-  /// in megabytes.
-  int get maxSizeMb => state.maxSizeMb;
-
-  /// One segment's length, in seconds.
-  int get segmentSeconds => state.segmentSeconds;
-
-  /// The input read timeout, in seconds.
-  int get readTimeoutSeconds => state.network.readTimeoutSeconds;
-
-  /// The input packet queue size.
-  int get queueSize => state.queueSize;
-
-  /// Whether only the first video and audio streams are recorded.
-  bool get preferBestStream => state.preferBestStream;
-
-  /// Whether a recording keeps a background session alive.
-  bool get keepAlive => state.keepAlive;
-
-  /// Whether the output is verified on stop.
-  bool get verifyOutput => state.verifyOutput;
-
-  /// How often a broken stream is reopened.
-  int get restartLimit => state.restartLimit;
-
-  /// The pause before a restart, in seconds.
-  int get restartBackoffSeconds => state.restartBackoffSeconds;
-
-  /// How long silence counts as a stalled stream, in seconds.
-  int get stallTimeoutSeconds => state.stallTimeoutSeconds;
-
-  /// The free-space floor a recording stops at, in megabytes.
-  int get diskWatermarkMb => state.diskWatermarkMb;
-
-  /// How many recordings may run at once.
-  int get maxTasks => state.maxTasks;
-
-  /// The segment container.
-  RecordingFileContainer get container => state.container;
-
-  /// Whether a finished take is joined into one MP4.
-  bool get combineAfterStop => state.combineAfterStop;
-
-  /// Whether the joined take's segments are deleted afterwards.
-  bool get deleteOriginalsAfterCombine => state.deleteOriginalsAfterCombine;
-
-  /// Whether the joined file is re-encoded after the join.
-  bool get transcodeAfterCombine => state.transcodeAfterCombine;
-
-  /// Target video bitrate for the post-record transcode, in kbit/s.
-  int get transcodeBitrateKbps => state.transcodeBitrateKbps;
-
-  /// Whether an HTTPS input's certificate is verified.
-  bool get tlsVerify => state.network.tlsVerify;
-
-  /// The CA bundle of the viewer's own, or '' when the bundled one is in force.
-  String get customCaPath => state.network.customCaPath;
-
-  /// Whether completed takes are trimmed to the cap.
-  bool get cacheLimitEnabled => state.cacheLimitEnabled;
-
-  /// The managed folder's cap, in megabytes.
-  int get cacheLimitMb => state.cacheLimitMb;
-
-  /// Whether waiting tasks are checked for a live stream.
-  bool get pollingEnabled => state.schedule.pollingEnabled;
-
-  int get liveCheckSeconds => state.schedule.liveCheckSeconds;
-
-  bool get checkBackoffEnabled => state.schedule.checkBackoffEnabled;
-
-  int get maxCheckSeconds => state.schedule.maxCheckSeconds;
-
-  bool get autoStartOnBoot => state.schedule.autoStartOnBoot;
-
-  set cacheLimitEnabled(bool value) {
+  void setCacheLimitEnabled(bool value) {
     state = state.copyWith(cacheLimitEnabled: value);
     unawaited(_write('recorder.cacheLimitEnabled', value));
   }
 
-  set cacheLimitMb(int value) {
+  void setCacheLimitMb(int value) {
     final next = value.clamp(kRecordingCacheLimitMinMb, kRecordingCacheLimitMaxMb);
     state = state.copyWith(cacheLimitMb: next);
     unawaited(_write('recorder.cacheLimitMb', next));
   }
 
   /// Turns the live check of waiting tasks on or off.
-  set pollingEnabled(bool value) {
+  void setPollingEnabled(bool value) {
     state = state.copyWith(schedule: state.schedule.copyWith(pollingEnabled: value));
     unawaited(_write('recorder.pollingEnabled', value));
   }
 
-  set liveCheckSeconds(int value) {
+  void setLiveCheckSeconds(int value) {
     final next = value.clamp(10, 300);
     state = state.copyWith(schedule: state.schedule.copyWith(liveCheckSeconds: next));
     unawaited(_write('recorder.liveCheckSeconds', next));
   }
 
-  set checkBackoffEnabled(bool value) {
+  void setCheckBackoffEnabled(bool value) {
     state = state.copyWith(schedule: state.schedule.copyWith(checkBackoffEnabled: value));
     unawaited(_write('recorder.checkBackoffEnabled', value));
   }
 
-  set maxCheckSeconds(int value) {
+  void setMaxCheckSeconds(int value) {
     final next = value.clamp(60, 3600);
     state = state.copyWith(schedule: state.schedule.copyWith(maxCheckSeconds: next));
     unawaited(_write('recorder.maxCheckSeconds', next));
   }
 
-  set autoStartOnBoot(bool value) {
+  void setAutoStartOnBoot(bool value) {
     state = state.copyWith(schedule: state.schedule.copyWith(autoStartOnBoot: value));
     unawaited(_write('recorder.autoStartOnBoot', value));
   }
@@ -584,27 +496,27 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
 
   /// Moves the recording quality; a blank value falls back to the first
   /// resolution.
-  set defaultQuality(String quality) {
+  void setDefaultQuality(String quality) {
     final value = quality.trim().isEmpty ? RecordingSettings.defaults.defaultQuality : quality.trim();
     state = state.copyWith(defaultQuality: value);
     unawaited(_write('recorder.defaultQuality', value));
   }
 
   /// Chooses whether gift messages join the recorded danmaku.
-  set recordDanmakuGifts(bool value) {
+  void setRecordDanmakuGifts(bool value) {
     state = state.copyWith(recordDanmakuGifts: value);
     unawaited(_write('recorder.chatGifts', value));
   }
 
   /// Chooses whether recordings save the room's chat as a same-name XML.
-  set recordDanmaku(bool value) {
+  void setRecordDanmaku(bool value) {
     state = state.copyWith(recordDanmaku: value);
     unawaited(_write('recorder.recordDanmaku', value));
   }
 
   /// Changes the naming template; a blank one falls back to the default,
   /// so the engine never meets an empty pattern.
-  set namingTemplate(String template) {
+  void setNamingTemplate(String template) {
     final trimmed = template.trim();
     final next = trimmed.isEmpty ? kDefaultNamingTemplate : trimmed;
     state = state.copyWith(namingTemplate: next);
@@ -612,14 +524,14 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
   }
 
   /// Changes the recording size cap, in megabytes.
-  set maxSizeMb(int megabytes) {
+  void setMaxSizeMb(int megabytes) {
     final clamped = megabytes == 0 ? 0 : megabytes.clamp(100, 20480);
     state = state.copyWith(maxSizeMb: clamped);
     unawaited(_write('recorder.maxSizeMb', clamped));
   }
 
   /// Changes one segment's length.
-  set segmentSeconds(int seconds) {
+  void setSegmentSeconds(int seconds) {
     // The read clamps to the slider's own band (10..60 minutes): a wider
     // write would let a restored backup hold a value the slider pins at
     // its end, silently rewritten on the first touch.
@@ -629,46 +541,46 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
   }
 
   /// Changes the input read timeout.
-  set readTimeoutSeconds(int seconds) {
+  void setReadTimeoutSeconds(int seconds) {
     final clamped = seconds.clamp(5, 120);
     state = state.copyWith(network: state.network.copyWith(readTimeoutSeconds: clamped));
     unawaited(_write('recorder.rwTimeout', clamped));
   }
 
   /// Changes the input queue size.
-  set queueSize(int size) {
+  void setQueueSize(int size) {
     final clamped = size.clamp(256, 32768);
     state = state.copyWith(queueSize: clamped);
     unawaited(_write('recorder.queue', clamped));
   }
 
   /// Chooses whether only the first video and audio stream are recorded.
-  set preferBestStream(bool value) {
+  void setPreferBestStream(bool value) {
     state = state.copyWith(preferBestStream: value);
     unawaited(_write('recorder.preferBest', value));
   }
 
   /// Chooses whether a recording keeps a background session alive.
-  set keepAlive(bool value) {
+  void setKeepAlive(bool value) {
     state = state.copyWith(keepAlive: value);
     unawaited(_write('recorder.keepAlive', value));
   }
 
   /// Chooses whether the output is verified on stop.
-  set verifyOutput(bool value) {
+  void setVerifyOutput(bool value) {
     state = state.copyWith(verifyOutput: value);
     unawaited(_write('recorder.verify', value));
   }
 
   /// Changes how often a broken stream is reopened.
-  set restartLimit(int count) {
+  void setRestartLimit(int count) {
     final clamped = count.clamp(0, 20);
     state = state.copyWith(restartLimit: clamped);
     unawaited(_write('recorder.restartLimit', clamped));
   }
 
   /// Changes the pause before a restart.
-  set restartBackoffSeconds(int seconds) {
+  void setRestartBackoffSeconds(int seconds) {
     // The read clamps to the slider's own band (5..120): a write looser than
     // that would let 1..4 persist, then drift to 5 on the next launch read.
     final clamped = seconds.clamp(5, 120);
@@ -677,7 +589,7 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
   }
 
   /// Changes how long silence counts as a stalled stream.
-  set stallTimeoutSeconds(int seconds) {
+  void setStallTimeoutSeconds(int seconds) {
     // The read clamps to the slider's own band (10..300), same contract as
     // the backoff above.
     final clamped = seconds.clamp(10, 300);
@@ -686,7 +598,7 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
   }
 
   /// Changes the free-space floor a recording stops at.
-  set diskWatermarkMb(int megabytes) {
+  void setDiskWatermarkMb(int megabytes) {
     // Same slider-band contract as the segment length above: zero stays the
     // viewer's no-limit, everything else reads no wider than the slider.
     final clamped = megabytes == 0 ? 0 : megabytes.clamp(50, 2048);
@@ -695,45 +607,45 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
   }
 
   /// Changes how many recordings may run at once.
-  set maxTasks(int count) {
+  void setMaxTasks(int count) {
     final clamped = count == 0 ? 0 : count.clamp(1, 10);
     state = state.copyWith(maxTasks: clamped);
     unawaited(_write('recorder.maxTasks', clamped));
   }
 
   /// Chooses the segment container.
-  set container(RecordingFileContainer value) {
+  void setContainer(RecordingFileContainer value) {
     state = state.copyWith(container: value);
     unawaited(_write('recorder.container', value.name));
   }
 
   /// Chooses whether a finished take is joined into one MP4.
-  set combineAfterStop(bool value) {
+  void setCombineAfterStop(bool value) {
     state = state.copyWith(combineAfterStop: value);
     unawaited(_write('recorder.combine', value));
   }
 
   /// Chooses whether the segments are deleted after a successful join.
-  set deleteOriginalsAfterCombine(bool value) {
+  void setDeleteOriginalsAfterCombine(bool value) {
     state = state.copyWith(deleteOriginalsAfterCombine: value);
     unawaited(_write('recorder.combineDeleteOriginals', value));
   }
 
   /// Chooses whether the joined file is re-encoded.
-  set transcodeAfterCombine(bool value) {
+  void setTranscodeAfterCombine(bool value) {
     state = state.copyWith(transcodeAfterCombine: value);
     unawaited(_write('recorder.transcode', value));
   }
 
   /// Changes the post-record transcode's target video bitrate.
-  set transcodeBitrateKbps(int value) {
+  void setTranscodeBitrateKbps(int value) {
     final next = value.clamp(500, 50000);
     state = state.copyWith(transcodeBitrateKbps: next);
     unawaited(_write('recorder.transcodeBitrate', next));
   }
 
   /// Chooses whether HTTPS certificates are verified.
-  set tlsVerify(bool value) {
+  void setTlsVerify(bool value) {
     state = state.copyWith(network: state.network.copyWith(tlsVerify: value));
     unawaited(_write('recorder.tlsVerify', value));
   }
@@ -741,7 +653,7 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
   /// Points the recorder at the viewer's own CA bundle; a blank path falls back
   /// to the bundled Mozilla store. The engine re-reads this per start, so a new
   /// choice takes effect on the next take without a restart.
-  set customCaPath(String path) {
+  void setCustomCaPath(String path) {
     final value = path.trim();
     state = state.copyWith(network: state.network.copyWith(customCaPath: value));
     unawaited(_write('recorder.customCa', value));

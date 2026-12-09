@@ -24,7 +24,7 @@ import 'package:pure_live/modules/live/recorder/data/recording_preview.dart'
     show formatRecordingBytes, formatRecordingDuration, formatRecordingMoment;
 import 'package:pure_live/modules/live/recorder/data/recording_repository.dart' show recordingTasksProvider;
 import 'package:pure_live/modules/live/recorder/data/recording_task.dart'
-    show RecordingTaskState, kRecordingFileDeletedWarning;
+    show RecordingTaskState, kIptvRecordingKind, kRecordingFileDeletedWarning;
 import 'package:pure_live/modules/live/recorder/pages/recorder_card_parts.dart';
 import 'package:pure_live/shared/shared.dart'
     show
@@ -36,6 +36,7 @@ import 'package:pure_live/shared/shared.dart'
         localizedSiteIcon,
         showPlatformPickerPanel;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
+import 'package:pure_live/shared/widgets/app_panel.dart';
 import 'package:pure_live/shared/widgets/choice_dialog.dart' show showChoiceDialog;
 
 /// The library's inline search word, shared by the pane and the toolbar that
@@ -935,6 +936,8 @@ Future<void> playRecordingTake(
         title: candidate.roomTitle,
         path: file,
         cover: cover,
+        // An IPTV take never carries danmaku: its channels have no chat.
+        danmakuEnabled: candidate.kind != kIptvRecordingKind,
         groupPath: p.join(root, candidate.kind, candidate.day, candidate.platformFolder, candidate.roomFolder),
         groupLabel: [
           candidate.dayTitle(today: t.history.today, yesterday: t.history.yesterday),
@@ -1206,9 +1209,21 @@ Future<void> _editLibrarySearch(BuildContext context, WidgetRef ref, String scop
   field.dispose();
 }
 
-/// The library's compact verbs, published separately so the shell can keep
-/// two in the head and fold the rest into its own panel.
-List<Widget> recorderLibraryToolbarActions(
+/// Opens the library's search field — the toolbar's search verb, for a host
+/// that draws the verb itself.
+Future<void> editRecorderLibrarySearch(BuildContext context, WidgetRef ref, String scopeKey) =>
+    _editLibrarySearch(context, ref, scopeKey);
+
+/// Reloads the library and lets its covers retry — the toolbar's refresh.
+void refreshRecorderLibrary(WidgetRef ref) {
+  ref.read(recordingCoversProvider.notifier).resetAttempts();
+  unawaited(ref.read(recordingLibraryProvider.notifier).refresh());
+}
+
+/// The library's narrow filter panel: the platform wall's door, the order's
+/// door and the folder verb. A small screen's row keeps only search, refresh
+/// and this funnel, so the head is not handed a row of wide text buttons.
+Future<void> showRecorderLibraryFilterPanel(
   BuildContext context,
   WidgetRef ref, {
   required String scopeKey,
@@ -1217,97 +1232,70 @@ List<Widget> recorderLibraryToolbarActions(
   bool showPlatformFilter = true,
 }) {
   final t = context.t;
-  final library = ref.watch(recordingLibraryProvider);
-  final root = ref.watch(appPathsProvider).recordings.path;
-  final filter = ref.watch(recorderLibraryFilterProvider);
-  final query = ref.watch(recorderLibrarySearchProvider(scopeKey));
-  final platform = ref.watch(recorderPlatformFilterProvider);
-  final controller = ref.read(recorderLibraryFilterProvider.notifier);
-  return [
-    DsTooltip(
-      // The label already speaks for both (it carries the current word when
-      // there is one); the tip is for the pointer, not a second thing to
-      // hear.
-      excludeFromSemantics: true,
-      message: t.recorder.searchHint,
-      child: DsButton.icon(
-        variant: DsButtonVariant.secondary,
-        size: DsSize.sm,
-        semanticLabel: query.isEmpty ? t.recorder.searchHint : '${t.recorder.searchHint}, $query',
-        icon: const DsIcon(DsIcons.search, size: 16),
-        onPressed: () => unawaited(_editLibrarySearch(context, ref, scopeKey)),
+  final root = ref.read(appPathsProvider).recordings.path;
+  return showAppPanel<void>(
+    context: context,
+    builder: (_) => AppPanel(
+      title: Text(t.common.filter),
+      minChildHeight: 0,
+      child: Consumer(
+        builder: (context, ref, _) {
+          final platform = ref.watch(recorderPlatformFilterProvider);
+          final sort = ref.watch(recorderLibraryFilterProvider).sort;
+          return DsListSection(
+            children: [
+              if (showPlatformFilter)
+                DsListRow(
+                  leading: const DsIcon(DsIcons.antenna),
+                  title: Text(t.common.platformName),
+                  detail: Text(platform == kAllPlatforms ? t.recorder.filterAll : nameOf(platform)),
+                  showChevron: true,
+                  onPressed: () => unawaited(
+                    showPlatformPickerPanel(
+                      context,
+                      platforms: [kAllPlatforms, ...platforms],
+                      current: platform,
+                      nameOf: (id) => id == kAllPlatforms ? t.recorder.filterAll : nameOf(id),
+                      iconOf: (id) =>
+                          id == kAllPlatforms ? null : localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
+                      onChanged: (id) => ref.read(recorderPlatformFilterProvider.notifier).select(id),
+                    ),
+                  ),
+                ),
+              DsListRow(
+                leading: const DsIcon(DsIcons.chevronsUpDown),
+                title: Text(t.recorder.sortLabel),
+                detail: Text(recorderLibrarySortLabel(t, sort)),
+                showChevron: true,
+                onPressed: () => unawaited(_pickLibrarySort(context, ref)),
+              ),
+              DsListRow(
+                leading: const DsIcon(DsIcons.folderOpen),
+                title: Text(t.recorder.openFolder),
+                onPressed: () => unawaited(openDownloadedPath(context, root)),
+              ),
+            ],
+          );
+        },
       ),
     ),
-    if (showPlatformFilter)
-      DsButton(
-        variant: DsButtonVariant.secondary,
-        size: DsSize.sm,
-        semanticLabel: t.recorder.filterPlatformGroup,
-        leading: const DsIcon(DsIcons.antenna, size: 16),
-        child: Text(platform == kAllPlatforms ? t.recorder.filterAll : nameOf(platform)),
-        onPressed: () => unawaited(
-          showPlatformPickerPanel(
-            context,
-            platforms: [kAllPlatforms, ...platforms],
-            current: platform,
-            nameOf: (id) => id == kAllPlatforms ? t.recorder.filterAll : nameOf(id),
-            iconOf: (id) =>
-                id == kAllPlatforms ? null : localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
-            onChanged: (id) => ref.read(recorderPlatformFilterProvider.notifier).selected = id,
-          ),
-        ),
-      ),
-    DsButton(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: t.recorder.sortLabel,
-      leading: const DsIcon(DsIcons.chevronsUpDown, size: 16),
-      onPressed: () async {
-        final picked = await showChoiceDialog<RecorderLibrarySort>(
-          context: context,
-          title: t.recorder.sortLabel,
-          value: filter.sort,
-          options: [
-            for (final order in RecorderLibrarySort.values)
-              DsSelectOption(value: order, label: recorderLibrarySortLabel(t, order)),
-          ],
-        );
-        if (picked != null && context.mounted) controller.setSort(picked);
-      },
-      child: Text(recorderLibrarySortLabel(t, filter.sort)),
-    ),
-    DsTooltip(
-      // The button already speaks its own label; the tip is for the
-      // pointer, not a second thing to hear.
-      excludeFromSemantics: true,
-      message: t.recorder.openFolder,
-      child: DsButton.icon(
-        variant: DsButtonVariant.secondary,
-        size: DsSize.sm,
-        semanticLabel: t.recorder.openFolder,
-        icon: const DsIcon(DsIcons.folderOpen, size: 16),
-        onPressed: () => unawaited(openDownloadedPath(context, root)),
-      ),
-    ),
-    DsTooltip(
-      // The button already speaks its own label; the tip is for the
-      // pointer, not a second thing to hear.
-      excludeFromSemantics: true,
-      message: t.recorder.refresh,
-      child: DsButton.icon(
-        variant: DsButtonVariant.secondary,
-        size: DsSize.sm,
-        semanticLabel: t.recorder.refresh,
-        icon: const DsIcon(DsIcons.refreshCw, size: 16),
-        onPressed: library.isLoading
-            ? null
-            : () {
-                ref.read(recordingCoversProvider.notifier).resetAttempts();
-                unawaited(ref.read(recordingLibraryProvider.notifier).refresh());
-              },
-      ),
-    ),
-  ];
+  );
+}
+
+/// The order's picker, the toolbar's sort verb's own dialog.
+Future<void> _pickLibrarySort(BuildContext context, WidgetRef ref) async {
+  final t = context.t;
+  final filter = ref.read(recorderLibraryFilterProvider);
+  final picked = await showChoiceDialog<RecorderLibrarySort>(
+    context: context,
+    title: t.recorder.sortLabel,
+    value: filter.sort,
+    options: [
+      for (final order in RecorderLibrarySort.values)
+        DsSelectOption(value: order, label: recorderLibrarySortLabel(t, order)),
+    ],
+  );
+  if (picked != null && context.mounted) ref.read(recorderLibraryFilterProvider.notifier).setSort(picked);
 }
 
 /// The order's choices as menu items, the current one checked.

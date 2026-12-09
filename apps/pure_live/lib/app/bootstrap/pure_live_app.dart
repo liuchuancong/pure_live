@@ -1,16 +1,16 @@
 import 'dart:async' show Timer, unawaited;
 
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:desen_ui/desen_ui.dart';
 import 'package:dpad/dpad.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
-import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:live_shell/live_shell.dart' show WindowRole;
 import 'package:live_shell_desktop/live_shell_desktop.dart' show DesktopInvalidated, DesktopMessageBus;
 import 'package:live_uikit_background/live_uikit_background.dart' show AppVisibilityObserver;
+import 'package:material_ui/material_ui.dart';
 import 'package:multiview_desktop/multiview_desktop.dart' show MultiViewDesktop;
 import 'package:pure_live/app/background/glass/app_component_glass.dart' show AppComponentGlass;
 import 'package:pure_live/app/background/glass/live_glass.dart' show liveGlassSurfaceFill;
@@ -110,9 +110,9 @@ final class _PureLiveAppState extends ConsumerState<PureLiveApp> {
       // its highlight, breadcrumb and head search on the page left behind.
       recordingTapHandler = () {
         if (ref.read(selectedModuleProvider) != AppModule.iptv) {
-          ref.read(selectedModuleProvider.notifier).selected = AppModule.live;
+          ref.read(selectedModuleProvider.notifier).select(AppModule.live);
         }
-        ref.read(selectedNavItemProvider.notifier).selected = NavigationItem.record;
+        ref.read(selectedNavItemProvider.notifier).select(NavigationItem.record);
         ref.read(appRouterProvider).go(const RecorderRoute().location);
       };
     }

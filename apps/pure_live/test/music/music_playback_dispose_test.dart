@@ -43,7 +43,7 @@ void main() {
     });
 
     container
-      ..read(selectedModuleProvider.notifier).selected = AppModule.music
+      ..read(selectedModuleProvider.notifier).select(AppModule.music)
       ..read(musicModulePlayerGuardProvider)
       ..read(musicPlayerProvider);
     await container
@@ -51,7 +51,7 @@ void main() {
         .claim(const AudioOwner(AudioOwnerKind.music, 'music'), () async {});
 
     expect(
-      () => container.read(selectedModuleProvider.notifier).selected = AppModule.live,
+      () => container.read(selectedModuleProvider.notifier).select(AppModule.live),
       returnsNormally,
     );
 

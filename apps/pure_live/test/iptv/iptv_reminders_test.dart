@@ -140,7 +140,7 @@ void main() {
       final fired = <String>[];
       final done = Completer<void>();
       late final StreamSubscription<IptvReminder> sub;
-      sub = shelf().fired.listen((reminder) {
+      sub = shelf().fired().listen((reminder) {
         fired.add(reminder.channelId);
         if (fired.length == 2) {
           unawaited(sub.cancel());
@@ -166,7 +166,7 @@ void main() {
       final fired = <String>[];
       final done = Completer<void>();
       late final StreamSubscription<IptvReminder> sub;
-      sub = shelf().fired.listen((reminder) {
+      sub = shelf().fired().listen((reminder) {
         fired.add(reminder.channelId);
         if (fired.length == 2) {
           unawaited(sub.cancel());

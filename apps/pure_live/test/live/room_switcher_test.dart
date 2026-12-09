@@ -1,11 +1,11 @@
 import 'dart:async' show unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_sites/live_sites.dart';
 import 'package:live_storage/live_storage.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pure_live/app/app.dart' show sitesProvider;
 import 'package:pure_live/l10n/translations.g.dart';
 import 'package:pure_live/modules/live/favorites/favorites.dart';
@@ -21,7 +21,7 @@ final class _FakeFollowsController extends FollowsController {
   _FakeFollowsController(this._rooms);
 
   final List<LiveRoom> _rooms;
-  int refreshCalls = 0;
+  int _refreshCalls = 0;
 
   @override
   FollowsState build() => (ready: true, rooms: _rooms, error: null);
@@ -33,7 +33,7 @@ final class _FakeFollowsController extends FollowsController {
     bool quiet = false,
     bool bypassCooldown = false,
   }) async {
-    refreshCalls++;
+    _refreshCalls++;
     final list = rooms.toList();
     onProgress?.call(0, list.length);
     onProgress?.call(list.length, list.length);
@@ -159,7 +159,7 @@ void main() {
     await tester.tap(find.text(t.room.switchRefreshFollows));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
-    expect(harness.follows.refreshCalls, 1);
+    expect(harness.follows._refreshCalls, 1);
 
     // Toggle layout between grid and list cleanly.
     await tester.tap(find.bySemanticsLabel(t.room.switchShowList));

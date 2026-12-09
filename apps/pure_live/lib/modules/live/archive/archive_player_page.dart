@@ -3,7 +3,6 @@ import 'dart:async' show Future, StreamSubscription, Timer, unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flame_barrage/flame_barrage.dart' show BarrageController, BarrageItem, EmojiAtlas, FlameBarrageWidget;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
@@ -12,6 +11,7 @@ import 'package:live_device/live_device.dart'
 import 'package:live_net/live_net.dart' show ClientProfile;
 import 'package:live_sites/live_sites.dart' show LiveMessage, LiveMessageQuery, LiveRetraction, SiteIds;
 import 'package:live_vod/live_vod.dart' show DouyuVodVideo, SoopArchivePart;
+import 'package:material_ui/material_ui.dart';
 import 'package:media_core/media_core.dart'
     show
         GeometryState,
@@ -25,7 +25,6 @@ import 'package:media_core/media_core.dart'
         PlayerTransportState,
         PresentationMode;
 import 'package:media_core_danmaku/media_core_danmaku.dart' show DanmakuPlayerBinding;
-
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/app/windows/tray/tray_playback_binding.dart';
 import 'package:pure_live/features/account/account.dart' show accountsProvider;
@@ -228,7 +227,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     // A timer armed with no player alive (the settings' ASMR dialog) dies
     // here: this page owns the fire now and inherits no leftover.
     Timer.run(() => _sleepTimerNotifier.start(null));
-    _sleepTimerNotifier.onFire_ = _onSleepFire;
+    _sleepTimerNotifier.setOnFire(_onSleepFire);
     _kernel = ref.read(playerKernelProvider);
     WidgetsBinding.instance.addObserver(this);
     _backgroundGate = BackgroundPlaybackGate(
@@ -278,7 +277,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     // Fully uncovered again: the player page that covered this one took the
     // fire slot down with it, and this page owns the timer's fire from here
     // (a callback registration only — no countdown rides on it).
-    if (mounted && !_disposed) _sleepTimerNotifier.onFire_ = _onSleepFire;
+    if (mounted && !_disposed) _sleepTimerNotifier.setOnFire(_onSleepFire);
   }
 
   /// Attaches the kernel's handle, builds the recording's own controller
@@ -580,8 +579,8 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     // The fire slot is one callback on the app-scope timer, and a page this
     // one replaced arms its own before this late dispose runs: only take
     // the slot down when it still holds this page's word.
-    if (identical(_sleepTimerNotifier.onFire_, _onSleepFire)) {
-      _sleepTimerNotifier.onFire_ = null;
+    if (_sleepTimerNotifier.isOnFire(_onSleepFire)) {
+      _sleepTimerNotifier.setOnFire(null);
     }
     Timer.run(() => _sleepTimerNotifier.start(null));
     // A page leaving while a mode owns the window takes the mode with it.
@@ -984,6 +983,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
         resume: handle.position,
         rate: handle.rate,
         muted: handle.muted,
+        volume: handle.volume,
         open: (kernel) => kernel.create(
           source: source,
           config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
@@ -1017,6 +1017,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
         resume: handle.position,
         rate: handle.rate,
         muted: handle.muted,
+        volume: handle.volume,
         open: (kernel) => kernel.create(
           source: source,
           config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
@@ -1078,8 +1079,6 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
 
     return {
       const SingleActivator(LogicalKeyboardKey.escape): _leave,
-      if (!_isTv)
-        const SingleActivator(LogicalKeyboardKey.keyI): () => ref.read(playerStatsVisibleProvider.notifier).toggle(),
       if (full) ...{
         // A remote cannot tap the picture to raise the chrome, so its
         // transport keys wake the chrome they drive.
@@ -1276,7 +1275,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     // nothing closes it — and where the parts card, being open, would hold
     // the chrome up for good.
     ref.listen<PresentationMode>(roomPresentationProvider, (previous, next) {
-      if (next != PresentationMode.pip || !_presentationNotifier.pipOwnsWindow) return;
+      if (next != PresentationMode.pip || !_presentationNotifier.pipOwnsWindow()) return;
       if (!_partsOpen && _openPanel == null) return;
       setState(() {
         _partsOpen = false;
@@ -1383,7 +1382,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     // window is the system's and floats over the page, which keeps every bit
     // of its own chrome.
     final smallWindow =
-        immersive && ref.watch(roomPresentationProvider) == PresentationMode.pip && _presentationNotifier.pipOwnsWindow;
+        immersive && ref.watch(roomPresentationProvider) == PresentationMode.pip && _presentationNotifier.pipOwnsWindow();
     // The page's own chrome over the picture: the strip, the bar, the
     // picture's action column and the catalogues that hang from the bar.
     final barUp = showBar && !smallWindow;
@@ -1420,12 +1419,6 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                       controller: _barrage,
                     ),
                   ),
-                ),
-              // The stream's own numbers, on the same session switch the
-              // room and the other players use.
-              if (handle case final player? when ref.watch(playerStatsVisibleProvider))
-                Positioned.fill(
-                  child: IgnorePointer(child: PlayerStatsOverlay(handle: player)),
                 ),
               if (_tipKind case final kind?) VodGestureTip(kind: kind, value: _tipValue, note: _tipNote),
               // The picture's own vocabulary, measured against this surface
@@ -1616,6 +1609,10 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                     anchorKey: _speedAnchor,
                     barKey: _barAnchor,
                     width: 220,
+                    // Hung on the button rather than the bar's top: the seek
+                    // row sits above the transport row, and the card reads
+                    // as the speed button's own menu.
+                    hugTrigger: true,
                     child: MouseRegion(
                       onEnter: (_) => _hideTimer?.cancel(),
                       onExit: (_) => _scheduleHide(),
@@ -1764,6 +1761,12 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
         _leave();
       },
       onWake: _wake,
+      // The top bar is opaque: hand its drags to the window move the picture
+      // already starts, so grabbing the title moves the window too.
+      onDragStart: () {
+        final window = ref.read(windowsPipWindowProvider);
+        if (window != null) unawaited(window.startDragging());
+      },
       identity: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: nameMax),
         child: Text(
@@ -1857,7 +1860,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     final t = context.t;
     final theme = DsTheme.of(context);
     final presentation = ref.watch(roomPresentationProvider);
-    final pipAvailable = _handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable;
+    final pipAvailable = _handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable();
     // The cluster keeps the where-to verbs: the small window and, behind the
     // ⋯, the quieter ones. The frame's copy and the download live on the
     // picture's right edge now — the picture's actions in one column — so
@@ -1900,7 +1903,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
         children: [
           ...actions,
           PlayerBarButton(
-            icon: DsIcons.ellipsisVertical,
+            icon: DsIcons.ellipsis,
             label: t.common.more,
             onPressed: () {
               _wake();
@@ -1993,7 +1996,6 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
       builder: (context, setPanel) {
         final download = ref.watch(archiveReplayDownloadProvider);
         final progress = download.progress;
-        final stats = ref.read(playerStatsVisibleProvider);
         final sleepMinutes = ref.read(sleepTimerProvider).minutes;
         // The picks run on a panel of their own, once this container is gone,
         // so they hold the notifier.
@@ -2028,27 +2030,6 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
               ),
             DsListSection(
               children: [
-                // Read fresh on the panel's own redraw: the pick flips the
-                // provider under the row, and this switch is the first thing
-                // the redraw reads.
-                PlayerMoreRow(
-                  label: t.player.statsToggle,
-                  leading: DsIcons.activity,
-                  value: null,
-                  onTap: _handle == null
-                      ? null
-                      : () {
-                          ref.read(playerStatsVisibleProvider.notifier).toggle();
-                          setPanel(() {});
-                        },
-                  trailing: DsSwitch(
-                    value: stats,
-                    onChanged: (_) {
-                      ref.read(playerStatsVisibleProvider.notifier).toggle();
-                      setPanel(() {});
-                    },
-                  ),
-                ),
                 // A long recording ends itself; the choices stand on a panel
                 // of their own — the room's ASMR panel stays with the room.
                 PlayerMoreRow(

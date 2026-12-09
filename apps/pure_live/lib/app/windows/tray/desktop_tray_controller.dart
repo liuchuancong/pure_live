@@ -190,9 +190,9 @@ final class DesktopTrayController {
 
   void _openDestination(NavigationItem destination) {
     if (destination == NavigationItem.record && ref.read(selectedModuleProvider) != AppModule.iptv) {
-      ref.read(selectedModuleProvider.notifier).selected = AppModule.live;
+      ref.read(selectedModuleProvider.notifier).select(AppModule.live);
     }
-    ref.read(selectedNavItemProvider.notifier).selected = destination;
+    ref.read(selectedNavItemProvider.notifier).select(destination);
     final location = ref.read(selectedModuleProvider) == AppModule.live
         ? switch (destination) {
             NavigationItem.hot => const PopularRoute().location,

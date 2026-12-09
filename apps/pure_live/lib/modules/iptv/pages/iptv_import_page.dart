@@ -47,7 +47,7 @@ final class _IptvImportPageState extends ConsumerState<IptvImportPage> {
   final _xtreamServer = TextEditingController();
   final _xtreamUser = TextEditingController();
   final _xtreamPassword = TextEditingController();
-  final GlobalKey _previewKey = GlobalKey();
+  final GlobalKey _previewKey = GlobalKey(debugLabel: 'iptv-import-preview');
 
   /// What the clipboard held when the page opened, if it reads as a source.
   String? _clipboard;
@@ -328,7 +328,7 @@ final class _IptvImportPageState extends ConsumerState<IptvImportPage> {
   }
 
   void _finish({required bool showChannels}) {
-    if (showChannels) ref.read(selectedNavItemProvider.notifier).selected = NavigationItem.channels;
+    if (showChannels) ref.read(selectedNavItemProvider.notifier).select(NavigationItem.channels);
     Navigator.of(context).maybePop();
   }
 
@@ -548,43 +548,56 @@ final class _StepStrip extends StatelessWidget {
     final labels = [t.iptv.importStepSource, t.iptv.importStepPreview, t.iptv.importStepDone];
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: DsSpace.s8),
-      child: Row(
-        spacing: DsSpace.s6,
-        children: [
-          for (final (index, label) in labels.indexed) ...[
-            if (index > 0) Container(width: DsSpace.s4, height: 1, color: colors.border),
-            Container(
-              width: DsSpace.s5,
-              height: DsSpace.s5,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: index <= current ? colors.accent : colors.control,
-              ),
-              child: Center(
-                child: index < current
-                    ? DsIcon(DsIcons.check, size: 12, color: colors.onAccent)
-                    : Text(
-                        '${index + 1}',
-                        style: theme.typography.caption.copyWith(
-                          color: index <= current ? colors.onAccent : colors.textMuted,
+      // The strip rides two hosts: the page header's actions row, which
+      // measures it with an unbounded width — a flex child there throws —
+      // and the stacked line, which hands it the page's width, where the
+      // labels must be free to shrink. The flex is applied only where a
+      // bound exists.
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final bounded = constraints.maxWidth.isFinite;
+          Widget stepText(int index, String label) => Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.typography.caption.copyWith(color: index == current ? colors.text : colors.textMuted),
+          );
+          final children = <Widget>[];
+          for (final (index, label) in labels.indexed) {
+            if (index > 0) children.add(Container(width: DsSpace.s4, height: 1, color: colors.border));
+            children.add(
+              Container(
+                width: DsSpace.s5,
+                height: DsSpace.s5,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: index <= current ? colors.accent : colors.control,
+                ),
+                child: Center(
+                  child: index < current
+                      ? DsIcon(DsIcons.check, size: 12, color: colors.onAccent)
+                      : Text(
+                          '${index + 1}',
+                          style: theme.typography.caption.copyWith(
+                            color: index <= current ? colors.onAccent : colors.textMuted,
+                          ),
                         ),
-                      ),
+                ),
               ),
-            ),
-            // Flexible, not bare: the strip rides the header's actions row
-            // beside the segmented control, and a wide locale's step words
-            // would stripe the row where the page header's own title yields
-            // (the page_header title's rule).
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.caption.copyWith(color: index == current ? colors.text : colors.textMuted),
-              ),
-            ),
-          ],
-        ],
+            );
+            final text = stepText(index, label);
+            // Bounded hosts give the label a flex share it can shrink in;
+            // the header's unbounded actions row cannot hold a flex child,
+            // so the label is capped instead — the same ellipsis, without
+            // an illegal Expanded under infinity.
+            children.add(
+              bounded
+                  ? Flexible(child: text)
+                  : ConstrainedBox(constraints: const BoxConstraints(maxWidth: 110), child: text),
+            );
+          }
+          return Row(spacing: DsSpace.s6, children: children);
+        },
       ),
     );
   }

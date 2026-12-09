@@ -845,7 +845,7 @@ final class SearchSiteController extends Notifier<String> {
         if (!keys.contains(key)) return;
         _reload?.cancel();
         _reload = Timer(const Duration(milliseconds: 800), () {
-          if (ref.mounted) state = persisted;
+          if (ref.mounted) state = persisted();
         });
       },
       onError: (Object _) {
@@ -857,14 +857,14 @@ final class SearchSiteController extends Notifier<String> {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
       _reload?.cancel();
     });
-    return persisted;
+    return persisted();
   }
 
   /// The scope the stored preference names — the value a restart opens on,
   /// validated like the build reads it. A passing surface's exit restores
   /// the display to this without writing, so a transient another passing
   /// surface left showing never gets persisted by the exit path.
-  String get persisted {
+  String persisted() {
     try {
       final stored = StoragePrefs.getString('browse.search.site');
       if (stored != null &&
@@ -877,11 +877,8 @@ final class SearchSiteController extends Notifier<String> {
     return kSearchAllPlatforms;
   }
 
-  /// The shown scope.
-  String get selected => state;
-
   /// Moves the scope, writing the choice through.
-  set selected(String id) {
+  void select(String id) {
     state = id;
     unawaited(() async {
       try {
@@ -899,6 +896,15 @@ final class SearchSiteController extends Notifier<String> {
   // ignore: use_setters_to_change_properties
   void showTransient(String id) {
     state = id;
+  }
+
+  /// Puts the *persisted* scope back when the shown one drifted from it —
+  /// a passing surface's word must not be what a later page opens on. The
+  /// pages call this from `dispose`'s `Timer.run`, so a page's teardown
+  /// needs no `ref` of its own.
+  void restorePersistedScope() {
+    final stored = persisted();
+    if (state != stored) showTransient(stored);
   }
 }
 

@@ -67,7 +67,7 @@ void main() {
         },
       },
     );
-    container.read(searchSiteIdProvider.notifier).selected = 'douyu';
+    container.read(searchSiteIdProvider.notifier).select('douyu');
     await container.read(searchProvider.notifier).search('word');
 
     expect(stateNow().query, 'word');
@@ -91,11 +91,11 @@ void main() {
       answerFor: {
         'douyu': (request) {
           if (request.query == 'alpha') return alphaGate.future;
-          return Future.value(Right(pageOf([roomOf('douyu', '9')])));
+          return Future.syncValue(Right(pageOf([roomOf('douyu', '9')])));
         },
       },
     );
-    container.read(searchSiteIdProvider.notifier).selected = 'douyu';
+    container.read(searchSiteIdProvider.notifier).select('douyu');
     final notifier = container.read(searchProvider.notifier);
 
     unawaited(notifier.search('alpha'));
@@ -118,12 +118,12 @@ void main() {
       answerFor: {'douyu': (request) => searchGate.future},
       suggestionsFor: {'douyu': () => suggestionGate.future},
     );
-    container.read(searchSiteIdProvider.notifier).selected = 'douyu';
+    container.read(searchSiteIdProvider.notifier).select('douyu');
     final notifier = container.read(searchProvider.notifier);
     unawaited(notifier.search('alpha'));
     unawaited(notifier.suggest('alp'));
 
-    container.read(searchSiteIdProvider.notifier).selected = kSearchAllPlatforms;
+    container.read(searchSiteIdProvider.notifier).select(kSearchAllPlatforms);
     expect(stateNow().query, isEmpty);
     searchGate.complete(Right(pageOf([roomOf('douyu', '1')])));
     suggestionGate.complete(['old suggestion']);
@@ -140,7 +140,7 @@ void main() {
         'douyu': (request) async => Right(pageOf([roomOf('douyu', '1')])),
       },
     );
-    container.read(searchSiteIdProvider.notifier).selected = 'douyu';
+    container.read(searchSiteIdProvider.notifier).select('douyu');
     final notifier = container.read(searchProvider.notifier);
     await notifier.search('word');
     expect(stateNow().rooms, isNotEmpty);
@@ -167,7 +167,7 @@ void main() {
         ),
       },
     );
-    container.read(searchSiteIdProvider.notifier).selected = 'douyu';
+    container.read(searchSiteIdProvider.notifier).select('douyu');
     final notifier = container.read(searchProvider.notifier);
     await notifier.switchTarget(LiveSearchTarget.anchors);
     expect(stateNow().target, LiveSearchTarget.anchors);
@@ -185,7 +185,7 @@ void main() {
         'huya': (request) async => const Left(LiveSiteError.network(siteId: 'huya', message: 'no proxy')),
       },
     );
-    container.read(searchSiteIdProvider.notifier).selected = kSearchAllPlatforms;
+    container.read(searchSiteIdProvider.notifier).select(kSearchAllPlatforms);
     await container.read(searchProvider.notifier).search('word');
 
     // Both hits merged in registry order, the duplicate dropped, the failed
@@ -203,7 +203,7 @@ void main() {
         'huya': (request) async => Right(pageOf([roomOf('huya', '2')], hasMore: true)),
       },
     );
-    container.read(searchSiteIdProvider.notifier).selected = kSearchAllPlatforms;
+    container.read(searchSiteIdProvider.notifier).select(kSearchAllPlatforms);
     final notifier = container.read(searchProvider.notifier);
     await notifier.search('word');
     expect(stateNow().hasMore, isTrue);
@@ -224,13 +224,13 @@ void main() {
         'douyu': () async => ['word one', 'word two'],
       },
     );
-    container.read(searchSiteIdProvider.notifier).selected = 'douyu';
+    container.read(searchSiteIdProvider.notifier).select('douyu');
     final notifier = container.read(searchProvider.notifier);
 
     await notifier.suggest('wor');
     expect(stateNow().suggestions, ['word one', 'word two']);
 
-    container.read(searchSiteIdProvider.notifier).selected = kSearchAllPlatforms;
+    container.read(searchSiteIdProvider.notifier).select(kSearchAllPlatforms);
     await notifier.suggest('wor');
     expect(stateNow().suggestions, isEmpty);
   });

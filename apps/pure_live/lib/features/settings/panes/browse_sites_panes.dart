@@ -54,7 +54,7 @@ final class BrowsingPane extends ConsumerWidget {
                 for (final spacing in kBrowseSpacingChoices)
                   DsSelectOption(value: spacing, label: '${spacing.round()} px'),
               ],
-              onChanged: (value) => ref.read(browseSettingsProvider.notifier).crossSpacing = value,
+              onChanged: (value) => ref.read(browseSettingsProvider.notifier).setCrossSpacing(value),
             ),
             SettingsChoiceRow<double>(
               leading: const DsIcon(DsIcons.rows3),
@@ -65,7 +65,7 @@ final class BrowsingPane extends ConsumerWidget {
                 for (final spacing in kBrowseSpacingChoices)
                   DsSelectOption(value: spacing, label: '${spacing.round()} px'),
               ],
-              onChanged: (value) => ref.read(browseSettingsProvider.notifier).mainSpacing = value,
+              onChanged: (value) => ref.read(browseSettingsProvider.notifier).setMainSpacing(value),
             ),
           ],
         ),
@@ -84,7 +84,7 @@ final class BrowsingPane extends ConsumerWidget {
                 DsSelectOption(value: 0, label: t.settings.browseAuto),
                 for (final columns in kBrowseGridColumnChoices) DsSelectOption(value: columns, label: '$columns'),
               ],
-              onChanged: (value) => ref.read(browseSettingsProvider.notifier).gridColumns = value,
+              onChanged: (value) => ref.read(browseSettingsProvider.notifier).setGridColumns(value),
             ),
             // A phone cannot hold two minimum-width cards, so without its own
             // count the grid would always show one wide card there.
@@ -96,7 +96,7 @@ final class BrowsingPane extends ConsumerWidget {
               options: [
                 for (final columns in kBrowsePhoneColumnChoices) DsSelectOption(value: columns, label: '$columns'),
               ],
-              onChanged: (value) => ref.read(browseSettingsProvider.notifier).phoneColumns = value,
+              onChanged: (value) => ref.read(browseSettingsProvider.notifier).setPhoneColumns(value),
             ),
           ],
         ),

@@ -76,10 +76,10 @@ base class ShieldRulesController extends Notifier<ShieldRules> {
 
   /// Whether the keyword list has room for one more, so a caller can say
   /// "full" instead of the duplicate a false add reads as.
-  bool get keywordsHaveRoom => state.keywords.length < kShieldBlockLimit;
+  bool keywordsHaveRoom() => state.keywords.length < kShieldBlockLimit;
 
   /// Whether the users list has room for one more.
-  bool get usersHaveRoom => state.users.length < kShieldBlockLimit;
+  bool usersHaveRoom() => state.users.length < kShieldBlockLimit;
 
   /// Replaces the blocked keywords with [values] — the list editor's save:
   /// the draft carries the order the viewer chose and the rows they kept.

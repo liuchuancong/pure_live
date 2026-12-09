@@ -159,7 +159,7 @@ final class _AppWindowRootState extends State<AppWindowRoot> {
         }),
         barrageProvider.overrideWith((ref) {
           ref.watch(roomProvider);
-          return ref.read(roomProvider.notifier).barrage;
+          return ref.read(roomProvider.notifier).barrage();
         }),
       ],
       child: _WindowPlaybackGuardBinding(

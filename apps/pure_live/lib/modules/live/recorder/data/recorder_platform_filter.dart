@@ -10,11 +10,9 @@ final class RecorderPlatformFilterController extends Notifier<String> {
   @override
   String build() => kAllPlatforms;
 
-  /// The shown site (or [kAllPlatforms]).
-  String get selected => state;
-
   /// Shows one site's rows.
-  set selected(String id) => state = id;
+  // ignore: use_setters_to_change_properties
+  void select(String id) => state = id;
 }
 
 /// The recorder centre's platform filter.

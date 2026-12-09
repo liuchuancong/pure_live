@@ -104,12 +104,12 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
         child: DsEmptyState(icon: const DsIcon(DsIcons.listMusic), title: Text(t.music.queueEmpty)),
       );
     }
-    final queue = controller.queue;
+    final queue = controller.queue();
     _ensureFileCheck(queue);
     // The queue positions in play order: list order, or the shuffle the engine
     // materialized, so 已播放 means "already played" rather than "earlier in
     // the list" while shuffled.
-    final order = controller.playOrder;
+    final order = controller.playOrder();
     final cursor = order.indexOf(index);
     final played = cursor > 0 ? order.sublist(0, cursor).reversed.toList(growable: false) : const <int>[];
     final upNext = cursor >= 0 ? order.sublist(cursor) : order;

@@ -51,7 +51,7 @@ final class SleepTimerController extends Notifier<SleepTimerState> {
     if (endsAt == null) return;
     final remaining = endsAt.difference(DateTime.now().toUtc());
     if (remaining <= Duration.zero) {
-      final onFire = onFire_;
+      final onFire = _onFire;
       _cancel();
       state = (minutes: null, endsAt: null);
       onFire?.call();
@@ -64,9 +64,16 @@ final class SleepTimerController extends Notifier<SleepTimerState> {
     }
   }
 
-  /// The room's stop callback, set by the room page (the timer must not
-  /// know the player).
-  void Function()? onFire_;
+  void Function()? _onFire;
+
+  /// Registers [callback] as the room's stop handler (the timer must not
+  /// know the player); null disarms.
+  // ignore: use_setters_to_change_properties
+  void setOnFire(void Function()? callback) => _onFire = callback;
+
+  /// Whether [callback] is the registered stop handler — a page leaving the
+  /// room only clears its own registration, never a successor's.
+  bool isOnFire(void Function()? callback) => identical(_onFire, callback);
 
   void _cancel() {
     _ticker?.cancel();

@@ -1,11 +1,11 @@
 import 'dart:async' show unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/material.dart' show showLicensePage;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_platform/live_platform.dart' show FormFactor, PlatformKind;
 import 'package:live_shell/live_shell.dart' show CloseAction;
+import 'package:material_ui/material_ui.dart' show showLicensePage;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/browse/live_alert_settings.dart' show liveAlertSettingsProvider;
@@ -71,7 +71,7 @@ final class StartupPane extends ConsumerWidget {
                 description: t.settings.splashAnimationDesc,
                 control: DsSwitch(
                   value: ref.watch(splashSettingsProvider),
-                  onChanged: (value) => ref.read(splashSettingsProvider.notifier).enabled = value,
+                  onChanged: (value) => ref.read(splashSettingsProvider.notifier).setEnabled(value),
                 ),
               ),
           ],
@@ -438,7 +438,7 @@ final class AboutPane extends ConsumerWidget {
               description: t.settings.autoCheckUpdateDesc,
               control: DsSwitch(
                 value: ref.watch(updateSettingsProvider),
-                onChanged: (value) => ref.read(updateSettingsProvider.notifier).enabled = value,
+                onChanged: (value) => ref.read(updateSettingsProvider.notifier).setEnabled(value),
               ),
             ),
           ],

@@ -15,11 +15,8 @@ final class DynamicColorController extends Notifier<bool> {
   @override
   bool build() => ThemePersistence.readDynamicColor();
 
-  /// Whether dynamic colour is on.
-  bool get enabled => state;
-
   /// Stores the choice; the root watches [state] for the theme.
-  set enabled(bool value) {
+  void setEnabled(bool value) {
     if (state == value) return;
     state = value;
     // The write's own failure (a closed store) lands here, not in a zone:

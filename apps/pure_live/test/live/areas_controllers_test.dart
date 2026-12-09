@@ -203,7 +203,7 @@ void main() {
 
     final view = container.read(areasViewProvider.notifier);
     expect(container.read(areasViewProvider), AreasView.platform);
-    view.selected = AreasView.followed;
+    view.select(AreasView.followed);
     expect(container.read(areasViewProvider), AreasView.followed);
   });
 }
@@ -235,9 +235,9 @@ final class _FakeAreaSite implements LiveSite, LiveAreaProvider {
     roomsAsked.add(page);
     final answer = _roomsByPage()[page];
     if (answer == null) {
-      return Future.value(Right(LivePage<LiveRoom>.of(items: const [], hasMore: false)));
+      return Future.syncValue(Right(LivePage<LiveRoom>.of(items: const [], hasMore: false)));
     }
-    return Future.value(answer);
+    return Future.syncValue(answer);
   }
 
   @override

@@ -451,7 +451,7 @@ final class _TopToolCluster extends ConsumerWidget {
           );
     final presentation = ref.watch(roomPresentationProvider);
     final pipInWindow = presentation == PresentationMode.pip;
-    final pipAvailable = room.handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable;
+    final pipAvailable = room.handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable();
     final danger = colors.danger.text;
     final side = tv ? theme.sizes.lg : theme.sizes.sm;
 

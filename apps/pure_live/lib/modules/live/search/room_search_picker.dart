@@ -100,10 +100,7 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
     // restoring the value another surface happened to be showing (the
     // popular page's inline search leaves transients too) would write that
     // transient through on exit, and this panel must not persist anything.
-    Timer.run(() {
-      final stored = _scopeNotifier.persisted;
-      if (_scopeNotifier.selected != stored) _scopeNotifier.showTransient(stored);
-    });
+    Timer.run(_scopeNotifier.restorePersistedScope);
     _field.dispose();
     _scroll.dispose();
     super.dispose();

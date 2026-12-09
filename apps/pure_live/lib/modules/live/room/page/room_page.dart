@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/material.dart' show AppBar, Scaffold;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
@@ -12,6 +11,7 @@ import 'package:live_device/live_device.dart'
     show PlatformScreenAwakeService, PlatformScreenOrientationService, ScreenAwakeService, ScreenOrientationService;
 import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:live_sites/live_sites.dart';
+import 'package:material_ui/material_ui.dart' show AppBar, Scaffold;
 import 'package:media_core/media_core.dart' show PlayerHandle, PlayerHandleLifecycle, PlayerId, PresentationMode;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/app/windows/tray/tray_playback_binding.dart';
@@ -27,7 +27,6 @@ import 'package:pure_live/modules/live/room/identity/room_identity_bar.dart';
 import 'package:pure_live/modules/live/room/more/room_more_menu.dart' show showRoomMore;
 import 'package:pure_live/modules/live/room/page/player_surface.dart'
     show PlayerControlsLock, PlayerSurface, PlayerSurfaceHud, PlayerTopTools, kPlayerStageColor, toggleRoomRecording;
-import 'package:pure_live/modules/live/room/page/room_details.dart' show shareRoom;
 import 'package:pure_live/modules/live/room/page/room_follow.dart' show toggleRoomFollow;
 import 'package:pure_live/modules/live/room/page/room_frame.dart' show kRoomFrameRatioMax, kRoomFrameRatioMin;
 import 'package:pure_live/modules/live/room/page/room_glass_card.dart';
@@ -60,8 +59,8 @@ export 'room_layout_mode.dart';
 
 part 'room_page_bar.dart';
 part 'room_page_hero.dart';
-part 'room_page_lifecycle.dart';
 part 'room_page_layouts.dart';
+part 'room_page_lifecycle.dart';
 
 /// Which composition a room page wears. The immersive full-bleed surface is a
 /// handheld shape; a desktop window keeps its bar, page inset and workspace.
@@ -301,7 +300,7 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     // Both arms write the provider's `state`, and initState runs while the
     // tree is building — Riverpod refuses a provider write from inside one
     // (the five sibling player pages defer the same reset with Timer.run).
-    // `onFire_` below is a plain field, so only the arms wait out the frame.
+    // `setOnFire` below is a plain field write, so only the arms wait out the frame.
     _writeAfterFrame(() {
       if (!mounted) return;
       _sleepTimerNotifier.start(null);
@@ -315,7 +314,7 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
       }
     });
     // The sleep timer must stop this room, not some global notion of one.
-    ref.read(sleepTimerProvider.notifier).onFire_ = _onSleepFire;
+    ref.read(sleepTimerProvider.notifier).setOnFire(_onSleepFire);
     _autoFullscreenArmed = ref.read(playbackSettingsProvider).fullscreenDefault;
     _backgroundGate = BackgroundPlaybackGate(
       backgroundEnabled: () => ref.read(playbackSettingsProvider).backgroundPlay,
@@ -482,7 +481,7 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     // Fully uncovered again: the player page that covered this one took the
     // fire slot down with it, and this page owns the timer's fire from here
     // (a callback registration only — no countdown rides on it).
-    if (mounted) _sleepTimerNotifier.onFire_ = _onSleepFire;
+    if (mounted) _sleepTimerNotifier.setOnFire(_onSleepFire);
   }
 
   /// Whether this leave should hand the live handle to the floating player.
@@ -554,8 +553,8 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
       // The fire slot is one callback on the app-scope timer, and a room
       // page this one was replaced by arms its own before this late dispose
       // runs: only take the slot down when it still holds this page's word.
-      if (identical(_sleepTimerNotifier.onFire_, _onSleepFire)) {
-        _sleepTimerNotifier.onFire_ = null;
+      if (_sleepTimerNotifier.isOnFire(_onSleepFire)) {
+        _sleepTimerNotifier.setOnFire(null);
       }
       _writeAfterFrame(() => _sleepTimerNotifier.start(null));
     }
@@ -1109,14 +1108,14 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
             case TrayPlaybackAction.togglePlay:
               await _roomNotifier.togglePlayPause();
             case TrayPlaybackAction.mute:
-              await _roomNotifier.setMuted(value: !_roomNotifier.muted);
+              await _roomNotifier.setMuted(value: !_roomNotifier.muted());
             case TrayPlaybackAction.screenshot:
               final handle = ref.read(roomProvider).handle;
               if (handle != null && handle.canCaptureScreenshot) {
                 await takeRoomScreenshot(context, ref, handle);
               }
             case TrayPlaybackAction.startRecording || TrayPlaybackAction.stopRecording:
-              final recording = _roomNotifier.isRecording;
+              final recording = _roomNotifier.isRecording();
               if ((action == TrayPlaybackAction.startRecording && !recording) ||
                   (action == TrayPlaybackAction.stopRecording && recording)) {
                 await toggleRoomRecording(context, ref);

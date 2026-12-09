@@ -111,7 +111,7 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
   };
 
   void _syncNavigation() {
-    ref.read(selectedNavItemProvider.notifier).selected = _navigationItem;
+    ref.read(selectedNavItemProvider.notifier).select(_navigationItem);
   }
 
   @override

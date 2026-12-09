@@ -157,6 +157,12 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
     _suggestDebounce?.cancel();
     if (value.trim().isEmpty) {
       if (_typed.isNotEmpty) setState(() => _typed = '');
+      // An emptied field goes back to the search home: `search` treats a
+      // blank word as the reset, and the committed answer under the field
+      // would otherwise outlive the query it belongs to.
+      if (ref.read(musicSearchProvider).query.isNotEmpty) {
+        unawaited(ref.read(musicSearchProvider.notifier).search(''));
+      }
       return;
     }
     _suggestDebounce = Timer(const Duration(milliseconds: 300), () {
@@ -346,6 +352,9 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
 
     final Widget body;
     if (state.query.isEmpty) {
+      // The search home: a portal under the field — the hot words and the
+      // recent queries as two cards on the field's own measure. The type
+      // switch and the source rail are the results page's, not this one's.
       body = history.isEmpty && hot.isEmpty
           ? Center(
               child: DsEmptyState(
@@ -359,69 +368,85 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
               // beside it — a scrolled history wall keeps its depth across
               // the module's tab flips instead of snapping to top.
               key: const PageStorageKey('music-library-idle'),
-              padding: EdgeInsets.only(bottom: DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
               children: [
-                if (hot.isNotEmpty) ...[
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s8),
-                    child: MusicSectionHead(title: t.music.searchHot),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-                    child: Wrap(
-                      spacing: DsSpace.s8,
-                      runSpacing: DsSpace.s8,
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 960),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: DsSpace.s16,
                       children: [
-                        for (final word in hot)
-                          DsChip(
-                            label: Text(word),
-                            selected: false,
-                            onChanged: (on) {
-                              if (on) runHistory(word);
-                            },
+                        if (hot.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(top: DsSpace.s4),
+                            child: MusicSectionHead(title: t.music.searchHot),
                           ),
-                      ],
-                    ),
-                  ),
-                ],
-                if (history.isNotEmpty) ...[
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s4),
-                    child: MusicSectionHead(
-                      title: t.music.searchHistory,
-                      trailing: [
-                        DsButton(
-                          variant: DsButtonVariant.secondary,
-                          size: DsSize.sm,
-                          onPressed: () => unawaited(_clearHistory(context)),
-                          child: Text(t.music.searchHistoryClear),
-                        ),
-                      ],
-                    ),
-                  ),
-                  DsListSection(
-                    children: [
-                      for (final query in history)
-                        DsListRow(
-                          leading: const DsIcon(DsIcons.history),
-                          title: Text(query),
-                          showChevron: true,
-                          onPressed: () => runHistory(query),
-                          trailing: DsTooltip(
-                            excludeFromSemantics: true,
-                            message: t.music.searchHistoryRemove,
-                            child: DsButton.icon(
-                              variant: DsButtonVariant.secondary,
-                              size: DsSize.sm,
-                              semanticLabel: t.music.searchHistoryRemove,
-                              onPressed: () => unawaited(ref.read(musicSearchHistoryProvider.notifier).remove(query)),
-                              icon: const DsIcon(DsIcons.x, size: 16),
+                          DsListSection(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.all(DsSpace.s12),
+                                child: Wrap(
+                                  spacing: DsSpace.s8,
+                                  runSpacing: DsSpace.s8,
+                                  children: [
+                                    for (final word in hot)
+                                      DsChip(
+                                        label: Text(word),
+                                        selected: false,
+                                        onChanged: (on) {
+                                          if (on) runHistory(word);
+                                        },
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (history.isNotEmpty) ...[
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(top: DsSpace.s4),
+                            child: MusicSectionHead(
+                              title: t.music.searchHistory,
+                              trailing: [
+                                DsButton(
+                                  variant: DsButtonVariant.secondary,
+                                  size: DsSize.sm,
+                                  onPressed: () => unawaited(_clearHistory(context)),
+                                  child: Text(t.music.searchHistoryClear),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                    ],
+                          DsListSection(
+                            children: [
+                              for (final query in history)
+                                DsListRow(
+                                  leading: const DsIcon(DsIcons.history),
+                                  title: Text(query),
+                                  showChevron: true,
+                                  onPressed: () => runHistory(query),
+                                  trailing: DsTooltip(
+                                    excludeFromSemantics: true,
+                                    message: t.music.searchHistoryRemove,
+                                    child: DsButton.icon(
+                                      variant: DsButtonVariant.secondary,
+                                      size: DsSize.sm,
+                                      semanticLabel: t.music.searchHistoryRemove,
+                                      onPressed: () =>
+                                          unawaited(ref.read(musicSearchHistoryProvider.notifier).remove(query)),
+                                      icon: const DsIcon(DsIcons.x, size: 16),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ],
+                ),
               ],
             );
     } else if (state.songs.isEmpty && state.loading) {
@@ -570,7 +595,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
         ],
         value: sourceId,
         onChanged: (id) {
-          ref.read(musicSearchSourceIdProvider.notifier).source = id;
+          ref.read(musicSearchSourceIdProvider.notifier).setSource(id);
           if (state.query.isNotEmpty) unawaited(controller.search(state.query));
         },
       );
@@ -604,49 +629,49 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
             ),
           ),
         ),
-        // The head's one 44px line, the module's own tab grammar: the
-        // reference's search-type switch reads as tabs — 歌曲 / 歌单 — and,
-        // while the songs answer is the one showing, the source rail closes
-        // the line's end. The rail keeps its natural width up to a cap and
-        // scrolls inside it, so a long rail cannot crowd the tabs.
-        Padding(
-          padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return Row(
-                  spacing: DsSpace.s8,
-                  children: [
-                    Expanded(
-                      child: DsTabs<String>(
-                        value: _songlist ? _kSonglistsTab : _kSongsTab,
-                        onChanged: (tab) => setState(() => _songlist = tab == _kSonglistsTab),
-                        style: kMusicFeedTabsStyle,
-                        tabs: [
-                          DsTab(value: _kSongsTab, label: Text(t.music.searchTypeSongs)),
-                          DsTab(value: _kSonglistsTab, label: Text(t.music.searchTypeSonglists)),
-                        ],
-                        // A group name, not the first tab's: the screen
-                        // reader reads the pair through this word.
-                        semanticLabel: t.music.searchTypeGroup,
+        // The results page's own head: the type switch reads as tabs —
+        // 歌曲 / 歌单 — and, while the songs answer is the one showing, the
+        // source rail closes the line's end. Only the results page wears it;
+        // the search home above keeps the field alone.
+        if (state.query.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return Row(
+                    spacing: DsSpace.s8,
+                    children: [
+                      Expanded(
+                        child: DsTabs<String>(
+                          value: _songlist ? _kSonglistsTab : _kSongsTab,
+                          onChanged: (tab) => setState(() => _songlist = tab == _kSonglistsTab),
+                          style: kMusicFeedTabsStyle,
+                          tabs: [
+                            DsTab(value: _kSongsTab, label: Text(t.music.searchTypeSongs)),
+                            DsTab(value: _kSonglistsTab, label: Text(t.music.searchTypeSonglists)),
+                          ],
+                          // A group name, not the first tab's: the screen
+                          // reader reads the pair through this word.
+                          semanticLabel: t.music.searchTypeGroup,
+                        ),
                       ),
-                    ),
-                    if (!narrow && !_songlist)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.55),
-                        child: sourceRail(),
-                      ),
-                  ],
-                );
-              },
+                      if (!narrow && !_songlist)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.55),
+                          child: sourceRail(),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
-        ),
         // A narrow pane wraps the rail under the bar as its own compact row —
         // every source stays one tap away instead of hiding behind a
         // switcher, the live module's rule for a stacked head.
-        if (narrow && !_songlist)
+        if (state.query.isNotEmpty && narrow && !_songlist)
           Padding(padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8), child: sourceRail()),
         Expanded(
           child: showTips && (ref.watch(musicSearchSuggestionsProvider(word)).value ?? const <String>[]).isNotEmpty

@@ -12,11 +12,9 @@ final class SettingsSectionController extends Notifier<SettingsSection> {
   @override
   SettingsSection build() => SettingsSection.theme;
 
-  /// The section the shell is showing.
-  SettingsSection get section => state;
-
   /// Moves the selection; the settings page rebuilds its pane.
-  set section(SettingsSection value) => state = value;
+  // ignore: use_setters_to_change_properties
+  void setSection(SettingsSection value) => state = value;
 
   /// Keeps the selection inside [sections]: a module switch may leave the
   /// surface on a section that module's settings does not carry (IPTV has
@@ -40,11 +38,9 @@ final class SettingsCategoryController extends Notifier<String> {
   @override
   String build() => kSettingsDefaultGroupKey;
 
-  /// The group key the surface is on.
-  String get categoryKey => state;
-
   /// Selects a category; the surface shows its page.
-  set categoryKey(String value) => state = value;
+  // ignore: use_setters_to_change_properties
+  void setCategoryKey(String value) => state = value;
 
   /// Keeps the category inside [groups]: a module switch may not carry the
   /// last one. IPTV has no live group, for one.
@@ -64,10 +60,9 @@ final class SettingsSectionOpenController extends Notifier<bool> {
   @override
   bool build() => false;
 
-  /// Whether a section page is open below the category.
-  bool get open => state;
-
-  set open(bool value) => state = value;
+  /// Shows or hides the section page below the category.
+  // ignore: use_setters_to_change_properties
+  void setOpen(bool value) => state = value;
 }
 
 /// Whether a settings section page is open.

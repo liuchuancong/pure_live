@@ -376,10 +376,7 @@ final class _RoomSwitcherBodyState extends ConsumerState<RoomSwitcherBody> {
     // the viewer's *persisted* choice after the frame — moving provider
     // state is refused during teardown (the multiview picker's own
     // restore).
-    Timer.run(() {
-      final stored = _scopeNotifier.persisted;
-      if (_scopeNotifier.selected != stored) _scopeNotifier.showTransient(stored);
-    });
+    Timer.run(_scopeNotifier.restorePersistedScope);
     _field.dispose();
     _scroll.dispose();
     super.dispose();

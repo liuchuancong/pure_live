@@ -279,11 +279,11 @@ final class DisplayRefreshRateController extends Notifier<DisplayRefreshRateStat
 
   /// Whether the selected mode is currently raising the rate for an active
   /// pointer/scroll burst. The interaction scope uses this to skip work.
-  bool get handlesInteraction => _usesAdaptivePolicy(state.capabilities) && state.mode == RefreshRateMode.balanced;
+  bool get _handlesInteraction => _usesAdaptivePolicy(state.capabilities) && state.mode == RefreshRateMode.balanced;
 
   /// A pointer went down over the app.
   void beginInteraction() {
-    if (!handlesInteraction || !_foreground) return;
+    if (!_handlesInteraction || !_foreground) return;
     _activePointers++;
     _settleTimer?.cancel();
     _requestHigh(true);
@@ -291,7 +291,7 @@ final class DisplayRefreshRateController extends Notifier<DisplayRefreshRateStat
 
   /// A pointer moved, or a scroll is progressing.
   void keepInteraction() {
-    if (!handlesInteraction || !_foreground) return;
+    if (!_handlesInteraction || !_foreground) return;
     _requestHigh(true);
     if (_activePointers == 0) _scheduleSettle();
   }
@@ -299,7 +299,7 @@ final class DisplayRefreshRateController extends Notifier<DisplayRefreshRateStat
   /// A pointer was released, or a scroll ended.
   void endInteraction() {
     if (_activePointers > 0) _activePointers--;
-    if (handlesInteraction && _foreground && _activePointers == 0) _scheduleSettle();
+    if (_handlesInteraction && _foreground && _activePointers == 0) _scheduleSettle();
   }
 
   /// The app came back to the foreground (or into Android PiP, which the

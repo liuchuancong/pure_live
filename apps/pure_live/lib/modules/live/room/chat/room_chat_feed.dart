@@ -156,8 +156,8 @@ final class _ChatFeedState extends ConsumerState<_ChatFeed> {
       setState(() {
         _following = false;
         _shown = List.of(shown);
-        _seen = _chat.added;
-        _removals = _chat.removals;
+        _seen = _chat.added();
+        _removals = _chat.removals();
       });
     }
   }
@@ -169,19 +169,19 @@ final class _ChatFeedState extends ConsumerState<_ChatFeed> {
     if (!mounted || _following) return;
     // The feed was emptied under the held lines (a new room opened): the
     // held lines are of a room that is gone, and the marks with them.
-    if (_chat.added < _seen) {
+    if (_chat.added() < _seen) {
       setState(() {
         _following = true;
         _shown = const [];
-        _seen = _chat.added;
-        _removals = _chat.removals;
+        _seen = _chat.added();
+        _removals = _chat.removals();
         _boundaryId = null;
         _unseen = 0;
       });
       return;
     }
     var shown = _shown;
-    if (_chat.removals != _removals) {
+    if (_chat.removals() != _removals) {
       // Blocked and recalled lines go from the held list too. A pause that
       // outlives the trace ring (more removal events than the feed keeps)
       // loses the tests — and with them the answer to "which held lines
@@ -190,7 +190,7 @@ final class _ChatFeedState extends ConsumerState<_ChatFeed> {
       // word the vacuous-hold branch below and the badge's lost-mark path
       // keep: the honest state is the live feed, not known-blocked rows.
       final tests = _chat.removalsSince(_removals);
-      _removals = _chat.removals;
+      _removals = _chat.removals();
       if (tests == null) {
         setState(() {
           _following = true;
@@ -208,8 +208,8 @@ final class _ChatFeedState extends ConsumerState<_ChatFeed> {
     // A merged gift shows its new count where it stood (the reference's
     // D07.1); a combo's replace is not an arrival.
     shown = [for (final line in shown) _chat.replacementOf(line) ?? line];
-    final arrivals = _chat.added - _seen;
-    _seen = _chat.added;
+    final arrivals = _chat.added() - _seen;
+    _seen = _chat.added();
     // A hold with zero lines holds nothing: a removal sweep that took every
     // held line (a keyword block matching the whole held window, a recall
     // storm) leaves the pause vacuous — the build would fall back to the live
@@ -250,8 +250,8 @@ final class _ChatFeedState extends ConsumerState<_ChatFeed> {
       _shown = const [];
       _boundaryId = null;
       _unseen = 0;
-      _seen = _chat.added;
-      _removals = _chat.removals;
+      _seen = _chat.added();
+      _removals = _chat.removals();
     });
     void jump() {
       if (mounted && _scroll.hasClients) _scroll.jumpTo(0);

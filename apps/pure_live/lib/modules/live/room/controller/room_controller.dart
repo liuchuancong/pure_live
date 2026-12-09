@@ -2,7 +2,7 @@ import 'dart:async' show StreamSubscription, Timer, scheduleMicrotask, unawaited
 import 'dart:collection' show ListQueue;
 
 import 'package:flame_barrage/flame_barrage.dart';
-import 'package:flutter/foundation.dart' show BindingBase, TargetPlatform, defaultTargetPlatform, kDebugMode, kIsWeb;
+import 'package:flutter/foundation.dart' show BindingBase, TargetPlatform, defaultTargetPlatform, kDebugMode, kIsWeb, visibleForTesting;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // The adapters' verdict type: the open's reads return it, so a violating
@@ -625,6 +625,7 @@ final class RoomChatController extends Notifier<List<LiveMessage>> {
   bool _pending = false;
 
   /// What "now" is (tests fix it).
+  @visibleForTesting
   DateTime Function() clock = DateTime.now;
 
   @override
@@ -632,13 +633,14 @@ final class RoomChatController extends Notifier<List<LiveMessage>> {
 
   /// Lines added so far (a list's "new messages" count); a replaced line is
   /// not a new one.
-  int get added => _added;
+  int added() => _added;
 
   /// How many removals there were.
-  int get removals => _removals;
+  int removals() => _removals;
 
   /// How many gift lines there are.
-  int get giftLines => _gifts;
+  int giftLines() => _gifts;
+
 
   /// The tests of the removals after the first [count] of them, oldest
   /// first, for a list that holds older lines than the feed (the reference's
@@ -1281,7 +1283,7 @@ final class RoomController extends Notifier<RoomState> {
     _audioOnly = !kIsWeb && defaultTargetPlatform == TargetPlatform.android && settings.asmrSleepMode;
     _muted = settings.muted;
     _globalMute = settings.globalMute;
-    _volume = ref.read(playbackSettingsProvider.notifier).volume;
+    _volume = playbackStartVolume(ref.read(playbackSettingsProvider));
     state = _initial(audioOnly: _audioOnly, muted: _muted || _globalMute, volume: _volume);
     _preparedHandle = null;
     ref.read(roomChatProvider.notifier).clear();
@@ -1712,13 +1714,6 @@ final class RoomController extends Notifier<RoomState> {
     if (handle != null) await _setHandleMute(handle);
   }
 
-  /// The audio the room holds (and hands every replacement engine), after
-  /// the app-wide mute has had its say.
-  bool get muted => _muted || _globalMute;
-
-  /// Whether the picture is replaced by the audio-only cover.
-  bool get audioOnly => _audioOnly;
-
   /// Switches audio-only mode now and for every replacement engine.
   Future<void> setAudioOnly({required bool value}) async {
     if (_audioOnly == value) return;
@@ -1741,8 +1736,31 @@ final class RoomController extends Notifier<RoomState> {
     }
   }
 
-  /// The volume the room holds.
-  double get volume => _volume;
+  /// The audio the room holds (and hands every replacement engine), after
+  /// the app-wide mute has had its say.
+  bool muted() => _muted || _globalMute;
+
+  /// Whether the recorder engine is capturing this room right now.
+  bool isRecording() {
+    final id = _recordingId;
+    return id != null && ref.read(recorderEngineProvider).isRecording(id);
+  }
+
+  /// The room's recording identity (`platform:roomId`), or null before the
+  /// room opens.
+  String? get _recordingId => state.room?.ref.identityKey;
+
+  /// Whether the room is followed right now.
+  bool get _followed {
+    final room = state.room;
+    if (room == null) return false;
+    final key = room.ref.identityKey;
+    return ref.read(followsProvider).rooms.any((followed) => followed.ref.identityKey == key);
+  }
+
+  /// The volume the room holds. A method rather than state: the exact,
+  /// unthrottled figure, while the record carries whole percents.
+  double volume() => _volume;
 
   /// Sets the volume, remembering it for the next engine. The level rides
   /// the state record — throttled to whole percents, a drag reporting per
@@ -1855,6 +1873,7 @@ final class RoomController extends Notifier<RoomState> {
     hardwareDecoding: ref.read(playbackSettingsProvider).hardwareDecoding,
     tuning: ref.read(playerTuningProvider),
     proxy: ref.read(playerProxyProvider),
+    preset: ref.read(modulePlayerPresetsProvider)[PlayerModuleScope.live],
   );
 
   /// Sends the engine configuration to a handle once: the decoder choice and
@@ -1881,6 +1900,7 @@ final class RoomController extends Notifier<RoomState> {
         tuning: next,
         hardwareDecoding: settings.hardwareDecoding,
         proxy: ref.read(playerProxyProvider),
+        preset: ref.read(modulePlayerPresetsProvider)[PlayerModuleScope.live],
       );
       if (previous != null) options.addAll(playerPresetTransitionOptions(previous, next));
       await handle.applyEngineOptions(options);
@@ -1894,15 +1914,7 @@ final class RoomController extends Notifier<RoomState> {
 
   /// The flying danmaku pipeline the page draws with (the flame widget's
   /// controller); null until the room's danmaku session opened.
-  BarrageController? get barrage => _pipeline?.barrage;
-
-  /// Whether the room is followed right now.
-  bool get followed {
-    final room = state.room;
-    if (room == null) return false;
-    final key = room.ref.identityKey;
-    return ref.read(followsProvider).rooms.any((followed) => followed.ref.identityKey == key);
-  }
+  BarrageController? barrage() => _pipeline?.barrage;
 
   // The danmaku column is read-only: the aggregate app holds no platform
   // logins, so there is no send path to a room's chat. The site packages
@@ -1936,20 +1948,10 @@ final class RoomController extends Notifier<RoomState> {
     }
   }
 
-  /// The room's recording identity (`platform:roomId`), or null before the
-  /// room opens.
-  String? get recordingId => state.room?.ref.identityKey;
-
-  /// Whether the recorder engine is capturing this room right now.
-  bool get isRecording {
-    final id = recordingId;
-    return id != null && ref.read(recorderEngineProvider).isRecording(id);
-  }
-
   /// Starts or stops the room's recording; answers the engine's reason when
   /// the action failed, null on success.
   Future<String?> toggleRecording({String? qualityLabel}) async {
-    final id = recordingId;
+    final id = _recordingId;
     final room = state.room;
     if (id == null || room == null) return 'no room';
     final engine = ref.read(recorderEngineProvider);
@@ -2035,7 +2037,7 @@ final class RoomController extends Notifier<RoomState> {
     if (room == null) return false;
     final key = room.ref.identityKey;
     final follows = ref.read(followsProvider.notifier);
-    final ok = followed ? await follows.remove(key) : await follows.add(room);
+    final ok = _followed ? await follows.remove(key) : await follows.add(room);
     // The follow state lives in another controller; wake a rebuild. A room
     // left mid-toggle must not write a closed notifier.
     if (ref.mounted) state = _with();
@@ -2048,7 +2050,7 @@ final class RoomController extends Notifier<RoomState> {
   LivePlayQuality? _pickQuality(List<LivePlayQuality> qualities) {
     if (qualities.isEmpty) return null;
     final settings = ref.read(playbackSettingsProvider);
-    final cellular = ref.read(networkTypeProvider.notifier).usesCellular;
+    final cellular = ref.read(networkTypeProvider).usesCellular;
     final index = preferredQualityIndex(
       qualities.map((quality) => quality.label),
       cellular ? settings.preferredQualityCellular : settings.preferredQuality,
@@ -3397,5 +3399,5 @@ final roomProvider = NotifierProvider<RoomController, RoomState>(
 /// null until the room's danmaku pipeline exists.
 final barrageProvider = Provider<BarrageController?>((ref) {
   ref.watch(roomProvider);
-  return ref.read(roomProvider.notifier).barrage;
+  return ref.read(roomProvider.notifier).barrage();
 }, dependencies: [roomProvider]);

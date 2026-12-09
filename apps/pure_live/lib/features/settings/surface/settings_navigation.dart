@@ -32,20 +32,20 @@ bool settingsStacksRoutes(BuildContext context, {required FormFactor formFactor,
 void openSettingsSection(WidgetRef ref, SettingsSection section) {
   final groups = navigationOf(ref.read(selectedModuleProvider)).settingsGroups;
   final group = settingsGroupOf(groups, section);
-  if (group != null) ref.read(settingsCategoryProvider.notifier).categoryKey = group.labelKey;
-  ref.read(settingsSectionProvider.notifier).section = section;
-  ref.read(settingsSectionOpenProvider.notifier).open = true;
+  if (group != null) ref.read(settingsCategoryProvider.notifier).setCategoryKey(group.labelKey);
+  ref.read(settingsSectionProvider.notifier).setSection(section);
+  ref.read(settingsSectionOpenProvider.notifier).setOpen(true);
 }
 
 /// Shows [categoryKey]'s own page: its list of sections.
 void openSettingsCategory(WidgetRef ref, String categoryKey) {
-  ref.read(settingsCategoryProvider.notifier).categoryKey = categoryKey;
-  ref.read(settingsSectionOpenProvider.notifier).open = false;
+  ref.read(settingsCategoryProvider.notifier).setCategoryKey(categoryKey);
+  ref.read(settingsSectionOpenProvider.notifier).setOpen(false);
 }
 
 /// Leaves a section page for its category page.
 void closeSettingsSection(WidgetRef ref) {
-  ref.read(settingsSectionOpenProvider.notifier).open = false;
+  ref.read(settingsSectionOpenProvider.notifier).setOpen(false);
 }
 
 /// Opens [section] from a page inside a category: a shell without the
@@ -84,10 +84,10 @@ void openSettingsSectionStandalone(BuildContext context, WidgetRef ref, Settings
 /// how much is queued and names the folder; the press hands the rest to the
 /// module, the same way the module's own door hands settings over.
 void openModuleItem(BuildContext context, WidgetRef ref, NavigationItem item) {
-  ref.read(selectedNavItemProvider.notifier).selected = item;
+  ref.read(selectedNavItemProvider.notifier).select(item);
   // Settings closes to its categories on the next visit, rather than reopening
   // on the pane that just sent the viewer away from it.
-  ref.read(settingsSectionOpenProvider.notifier).open = false;
+  ref.read(settingsSectionOpenProvider.notifier).setOpen(false);
   // Settings may sit more than one page above the shell: a child section (the
   // download managers) stacks a category's pane and its own page, and a pane
   // surface can carry one standalone section. The module's page is under all

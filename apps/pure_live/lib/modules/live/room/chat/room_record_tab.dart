@@ -356,7 +356,7 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
                 DsSwitch(
                   value: ref.watch(recordingSettingsProvider.select((s) => s.recordDanmaku)),
                   onChanged: (value) {
-                    ref.read(recordingSettingsProvider.notifier).recordDanmaku = value;
+                    ref.read(recordingSettingsProvider.notifier).setRecordDanmaku(value);
                     ref.read(recorderEngineProvider).setChatRecording(enabled: value);
                   },
                   label: Text(t.recorder.recordChatTitle),
@@ -821,7 +821,7 @@ Future<void> toggleRoomAutoRecord(BuildContext context, WidgetRef ref, LiveRoom 
       // waits until the arm has landed: a refused write must not leave the
       // global poller on (the recorder page's arm says the same).
       if (!settings.schedule.pollingEnabled) {
-        settingsNotifier.pollingEnabled = true;
+        settingsNotifier.setPollingEnabled(true);
       }
       // Ask for a check right away so a room already on air starts recording
       // immediately rather than waiting out the first poll interval.

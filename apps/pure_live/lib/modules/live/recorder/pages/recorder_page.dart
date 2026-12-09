@@ -23,7 +23,7 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
-import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
+import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvChannelsProvider, iptvLibraryProvider;
 import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/history/history.dart';
 import 'package:pure_live/modules/live/recorder/data/recorder_library_filter.dart' show scopeLibraryTakes;
@@ -356,7 +356,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
     // waits until the arm has actually landed: an action the guards above
     // refused (or a write that failed) must not leave the global poller on.
     if (!settings.schedule.pollingEnabled) {
-      settingsNotifier.pollingEnabled = true;
+      settingsNotifier.setPollingEnabled(true);
     }
     if (!mounted) return;
     showDsToast(
@@ -458,9 +458,13 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
               onPressed: _openSettings,
               child: Text(t.recorder.settingsOpen),
             );
-            // A stacked toolbar hands the settings and the files verbs to the
-            // shell's head line; this row keeps the page switch alone.
+            // A narrow window keeps one control line: the page switch and,
+            // on the files page, the three verbs the row can hold — search,
+            // refresh and the filter funnel (the platform wall, the order and
+            // the folder ride its panel). The head keeps the settings square
+            // alone, so it is never handed wide text buttons.
             if (narrow) {
+              final libraryLoading = ref.watch(recordingLibraryProvider).isLoading;
               return PageHeadActionsScope(
                 owner: NavigationItem.record,
                 actions: [
@@ -471,17 +475,58 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
                     onPressed: _openSettings,
                     icon: const DsIcon(DsIcons.settings, size: 16),
                   ),
-                  if (files)
-                    ...recorderLibraryToolbarActions(
-                      context,
-                      ref,
-                      scopeKey: widget.scope.name,
-                      platforms: filePlatforms,
-                      nameOf: _platformName,
-                      showPlatformFilter: live,
-                    ),
                 ],
-                child: Row(spacing: DsSpace.s8, children: [switchRow]),
+                child: Row(
+                  spacing: DsSpace.s8,
+                  children: [
+                    switchRow,
+                    const Spacer(),
+                    if (files) ...[
+                      DsTooltip(
+                        excludeFromSemantics: true,
+                        message: t.recorder.searchHint,
+                        child: DsButton.icon(
+                          variant: DsButtonVariant.secondary,
+                          size: DsSize.sm,
+                          semanticLabel: t.recorder.searchHint,
+                          onPressed: () => unawaited(editRecorderLibrarySearch(context, ref, widget.scope.name)),
+                          icon: const DsIcon(DsIcons.search, size: 16),
+                        ),
+                      ),
+                      DsTooltip(
+                        excludeFromSemantics: true,
+                        message: t.recorder.refresh,
+                        child: DsButton.icon(
+                          variant: DsButtonVariant.secondary,
+                          size: DsSize.sm,
+                          semanticLabel: t.recorder.refresh,
+                          onPressed: libraryLoading ? null : () => refreshRecorderLibrary(ref),
+                          icon: const DsIcon(DsIcons.refreshCw, size: 16),
+                        ),
+                      ),
+                      DsTooltip(
+                        excludeFromSemantics: true,
+                        message: t.common.filter,
+                        child: DsButton.icon(
+                          variant: DsButtonVariant.secondary,
+                          size: DsSize.sm,
+                          semanticLabel: t.common.filter,
+                          onPressed: () => unawaited(
+                            showRecorderLibraryFilterPanel(
+                              context,
+                              ref,
+                              scopeKey: widget.scope.name,
+                              platforms: filePlatforms,
+                              nameOf: _platformName,
+                              showPlatformFilter: live,
+                            ),
+                          ),
+                          icon: const DsIcon(DsIcons.listFilter, size: 16),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               );
             }
             return LayoutBuilder(
@@ -644,7 +689,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
                               variant: DsButtonVariant.secondary,
                               leading: const DsIcon(DsIcons.filter, size: 16),
                               onPressed: () {
-                                ref.read(recorderPlatformFilterProvider.notifier).selected = kAllPlatforms;
+                                ref.read(recorderPlatformFilterProvider.notifier).select(kAllPlatforms);
                                 setState(() {
                                   _filter = _filters.first;
                                   _taskPage = 1;
@@ -1654,7 +1699,16 @@ final class _TaskCard extends ConsumerWidget {
     final liveAvatar = (room?.anchor?.avatarUrl ?? '').trim();
     final avatarUrl = liveAvatar.isNotEmpty ? liveAvatar : task.anchorAvatarUrl.trim();
     final liveCover = (room?.content.coverUrl ?? '').trim();
-    final cover = liveCover.isNotEmpty ? liveCover : task.coverUrl.trim();
+    // An IPTV subscription names a channel, not a room: its tile is the
+    // channel's logo as the library holds it today — a logo corrected by a
+    // re-import arrives here without touching the subscription — with the
+    // snapshot the task kept as the answer when the channel is gone.
+    final iptvCover = task.isIptv ? _iptvChannelLogo(ref) : '';
+    final cover = liveCover.isNotEmpty
+        ? liveCover
+        : iptvCover.isNotEmpty
+        ? iptvCover
+        : task.coverUrl.trim();
     // Media time is what the take captured; a session that has not reported
     // yet falls back to the wall clock, so the length, the size and the rate
     // read while it is still writing.
@@ -1717,7 +1771,7 @@ final class _TaskCard extends ConsumerWidget {
           )
         : recording && stop != null
         ? DsButton(
-            variant: DsButtonVariant.dangerSoft,
+            variant: DsButtonVariant.danger,
             size: DsSize.xs,
             leading: const DsIcon(DsIcons.squareStop, size: 13),
             onPressed: () => stop(task),
@@ -1749,7 +1803,7 @@ final class _TaskCard extends ConsumerWidget {
           )
         : live && startNow != null
         ? DsButton(
-            variant: DsButtonVariant.secondary,
+            variant: DsButtonVariant.primary,
             size: DsSize.xs,
             leading: const DsIcon(DsIcons.disc, size: 13),
             onPressed: () => startNow(task),
@@ -1784,7 +1838,7 @@ final class _TaskCard extends ConsumerWidget {
               width: 64,
               height: 36,
               semanticLabel: title,
-              fallback: _CoverFallback(letter: platformLetter(task.platform)),
+              fallback: _CoverFallback(letter: platformLetter(task.platform), tv: task.isIptv),
             ),
             if (recording)
               PositionedDirectional(
@@ -1877,6 +1931,138 @@ final class _TaskCard extends ConsumerWidget {
       onRetryJoin: retryJoin == null ? null : () => retryJoin(task),
     );
 
+    // The narrow card's one door: the watch switch, the quality picker and
+    // every verb of the ⋮ — in a bottom sheet the small window has room for.
+    // A labelled button in the card's own dress, not a bare glyph: the three
+    // dots left what the door held to guesswork.
+    Widget taskSheetButton() => DsButton(
+      variant: DsButtonVariant.secondary,
+      size: DsSize.xs,
+      leading: const DsIcon(DsIcons.ellipsis, size: 13),
+      semanticLabel: t.recorder.menuMore,
+      onPressed: () => unawaited(
+        showAppPanel<void>(
+          context: context,
+          builder: (sheetContext) => AppPanel(
+            title: Text(t.recorder.menuMore),
+            minChildHeight: 0,
+            child: Consumer(
+              builder: (sheetRowContext, ref, _) {
+                final current =
+                    ref.watch(
+                      recordingTasksProvider.select(
+                        (state) => state.tasks.where((item) => item.id == task.id).firstOrNull,
+                      ),
+                    ) ??
+                    task;
+                final currentQuality = current.quality.trim().isNotEmpty
+                    ? current.quality.trim()
+                    : t.recorder.qualityBest;
+                final editableQuality = editQuality != null && !recording && !processing;
+                void run(VoidCallback? action) {
+                  if (action == null) return;
+                  Navigator.of(sheetRowContext).pop();
+                  action();
+                }
+
+                return DsListSection(
+                  children: [
+                    if (live)
+                      DsListRow(
+                        leading: const DsIcon(DsIcons.slidersHorizontal),
+                        title: Text(t.room.recordLabelQuality),
+                        detail: Text(currentQuality),
+                        showChevron: editableQuality,
+                        onPressed: editableQuality ? () => run(() => editQuality(task)) : null,
+                      ),
+                    if (live)
+                      DsListRow(
+                        leading: const DsIcon(DsIcons.radar),
+                        title: Text(t.recorder.roomCheckTitle),
+                        trailing: DsSwitch(
+                          value: current.enabled,
+                          onChanged: (value) => onToggleWatch?.call(task),
+                          semanticLabel: t.recorder.roomCheckTitle,
+                        ),
+                      ),
+                    if (openPreview != null)
+                      DsListRow(
+                        leading: const DsIcon(DsIcons.playCircle),
+                        title: Text(t.recorder.playRecording),
+                        onPressed: () => run(() => openPreview(task)),
+                      ),
+                    if (playExternal != null)
+                      DsListRow(
+                        leading: const DsIcon(DsIcons.externalLink),
+                        title: Text(t.recorder.playExternal),
+                        onPressed: () => run(() => playExternal(task)),
+                      ),
+                    DsListRow(
+                      leading: const DsIcon(DsIcons.externalLink),
+                      title: Text(task.isIptv ? t.iptv.openChannel : t.recorder.openRoom),
+                      onPressed: () => run(() => onOpenRoom(task)),
+                    ),
+                    if (saved.isNotEmpty)
+                      DsListRow(
+                        leading: const DsIcon(DsIcons.folderOpen),
+                        title: Text(t.recorder.openFolder),
+                        onPressed: () => run(() {
+                          final folder = task.takeDirectory;
+                          if (folder.isEmpty) return;
+                          unawaited(openDownloadedPath(context, folder, failedTitle: t.recorder.openFolderFailed));
+                        }),
+                      ),
+                    if (schedule != null)
+                      DsListRow(
+                        leading: const DsIcon(DsIcons.settings),
+                        title: Text(t.navigation.settings),
+                        onPressed: () => run(() => schedule(task)),
+                      ),
+                    if (stop != null)
+                      DsListRow(
+                        leading: const DsIcon(DsIcons.squareStop),
+                        title: Text(t.recorder.stop),
+                        destructive: true,
+                        onPressed: () => run(() => stop(task)),
+                      ),
+                    if (cancelProcessing != null)
+                      DsListRow(
+                        leading: const DsIcon(DsIcons.x),
+                        title: Text(t.recorder.cancelProcessing),
+                        onPressed: () => run(() => cancelProcessing(task)),
+                      ),
+                    if (retryJoin != null)
+                      DsListRow(
+                        leading: const DsIcon(DsIcons.merge),
+                        title: Text(t.recorder.retryJoin),
+                        onPressed: () => run(() => retryJoin(task)),
+                      ),
+                    DsListRow(
+                      leading: const DsIcon(DsIcons.trash2),
+                      title: Text(t.recorder.delete),
+                      destructive: true,
+                      onPressed: () {
+                        Navigator.of(sheetRowContext).pop();
+                        unawaited(
+                          confirmTaskDelete(
+                            context,
+                            roomTitle: task.roomTitle,
+                            roomId: task.roomId,
+                            onDelete: () => onDelete(task),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+      child: Text(t.common.more),
+    );
+
     final badge = DsBadge(label: Text(statusText), status: statusTone);
     final leftAccent = recording
         ? colors.danger.signal
@@ -1894,7 +2080,7 @@ final class _TaskCard extends ConsumerWidget {
             color: hovered ? colors.hover : null,
             border: BorderDirectional(start: BorderSide(color: leftAccent, width: 3)),
           ),
-          padding: EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: tableMode ? DsSpace.s8 : DsSpace.s12),
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: DsSpace.s6,
@@ -2052,50 +2238,30 @@ final class _TaskCard extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    // Bounded like the row's other yielding parts: a badge
-                    // with no ceiling takes its intrinsic width and, at a
-                    // large text scale, stripes the card's edge instead of
-                    // compressing.
-                    Flexible(child: badge),
+                    // The badge keeps its own width at the row's end; the
+                    // title yields to it. A Flexible here claimed an equal
+                    // share of the free space and left the unspent half as a
+                    // dead gap between the text and the badge.
+                    badge,
                   ],
                 ),
                 Row(
                   spacing: DsSpace.s8,
                   children: [
-                    // Same give as the switch below: the quality pill's own
-                    // inner Flexible only bites once this row bounds it.
-                    if (live) Flexible(child: qualityButton()),
-                    // The watch switch's words yield before the row overflows:
-                    // on a phone width the long locales cannot all stand.
-                    if (live)
-                      Flexible(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: DsSpace.s4,
-                          children: [
-                            DsSwitch(
-                              value: task.enabled,
-                              onChanged: (_) => onToggleWatch?.call(task),
-                              semanticLabel: t.recorder.roomCheckTitle,
-                            ),
-                            Flexible(
-                              child: Text(
-                                t.recorder.roomCheckTitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.typography.caption.copyWith(color: colors.textMuted),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                    // The quality is a control on the card itself: choosing a
+                    // stream is the one setting a subscription is mostly
+                    // about, and a word only the ⋮ sheet could change read as
+                    // a dead label. The watch switch and the rest of the
+                    // verbs still ride the bottom sheet.
+                    //
+                    // The quality and the verb keep their intrinsic widths and
+                    // the spacer takes the rest: a Flexible on either claimed
+                    // an equal share of the free space, and its unspent half
+                    // pushed the verb pair into the middle of the row.
+                    if (live) qualityButton(),
                     const Spacer(),
-                    // The labelled verb yields first, the way the table row's
-                    // does: at a phone width or a large text scale it
-                    // compresses with an ellipsis instead of striping the card.
-                    if (action != null) Flexible(child: action),
-                    detailsButton(),
-                    menuButton(),
+                    ?action,
+                    taskSheetButton(),
                   ],
                 ),
               ],
@@ -2116,6 +2282,17 @@ final class _TaskCard extends ConsumerWidget {
   /// Whether the take's file was deleted from the preview: a settled row
   /// whose recording is gone reads as that, not as saved.
   bool get _fileDeleted => task.state == RecordingTaskState.stopped && task.warning == kRecordingFileDeletedWarning;
+
+  /// The channel's logo from the IPTV mirror, matched by the id the
+  /// subscription filed itself under; empty when the channel left the
+  /// library.
+  String _iptvChannelLogo(WidgetRef ref) {
+    for (final channel in ref.watch(iptvChannelsProvider).channels) {
+      if (channel.id != task.roomId) continue;
+      return (channel.entry.tvgLogo ?? '').trim();
+    }
+    return '';
+  }
 
   /// The tile's letter: the platform id's first rune, uppercased.
   static String platformLetter(String platform) {
@@ -2178,6 +2355,30 @@ final class _BatchMenu extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Asks before dropping the task: the entry goes, the files stay. Shared by
+/// the card's ⋮ menu and the narrow card's actions sheet.
+Future<void> confirmTaskDelete(
+  BuildContext context, {
+  required String roomTitle,
+  required String roomId,
+  required VoidCallback onDelete,
+}) async {
+  final t = context.t;
+  final name = roomTitle.trim().isNotEmpty ? roomTitle.trim() : roomId;
+  final confirmed = await showAppConfirm(
+    context: context,
+    title: t.recorder.deleteTitle(name: name),
+    description: t.recorder.deleteBody,
+    confirmLabel: t.recorder.delete,
+    cancelLabel: t.common.cancel,
+    destructive: true,
+  );
+  // The tap can land after the dialog's host is gone (the list rebuilt
+  // under it); a dead context must not reach the page's store callback.
+  if (!confirmed || !context.mounted) return;
+  onDelete();
 }
 
 /// The card's "⋮" menu: the room, the saved file's folder (when the task
@@ -2296,30 +2497,19 @@ final class _TaskMenu extends StatelessWidget {
   }
 
   /// Asks before dropping the task: the entry goes, the files stay.
-  Future<void> _confirmDelete(BuildContext context) async {
-    final t = context.t;
-    final name = task.roomTitle.trim().isNotEmpty ? task.roomTitle.trim() : task.roomId;
-    final confirmed = await showAppConfirm(
-      context: context,
-      title: t.recorder.deleteTitle(name: name),
-      description: t.recorder.deleteBody,
-      confirmLabel: t.recorder.delete,
-      cancelLabel: t.common.cancel,
-      destructive: true,
-    );
-    // The tap can land after the dialog's host is gone (the list rebuilt
-    // under it); a dead context must not reach the page's store callback.
-    if (!confirmed || !context.mounted) return;
-    onDelete();
-  }
+  Future<void> _confirmDelete(BuildContext context) =>
+      confirmTaskDelete(context, roomTitle: task.roomTitle, roomId: task.roomId, onDelete: onDelete);
 }
 
 /// The card's cover stand-in: the platform's letter on the accent tint, so
-/// a room whose snapshot has no picture keeps the head's shape.
+/// a room whose snapshot has no picture keeps the head's shape. An IPTV row
+/// wears the set's glyph instead — a channel has no letter worth showing,
+/// and the TV mark says which door the take came through.
 final class _CoverFallback extends StatelessWidget {
-  const _CoverFallback({required this.letter});
+  const _CoverFallback({required this.letter, this.tv = false});
 
   final String letter;
+  final bool tv;
 
   @override
   Widget build(BuildContext context) {
@@ -2328,10 +2518,12 @@ final class _CoverFallback extends StatelessWidget {
     return ColoredBox(
       color: colors.accentTint,
       child: Center(
-        child: Text(
-          letter,
-          style: theme.typography.body.copyWith(fontWeight: FontWeight.w700, color: colors.accentText),
-        ),
+        child: tv
+            ? DsIcon(DsIcons.tv, size: 16, color: colors.accentText)
+            : Text(
+                letter,
+                style: theme.typography.body.copyWith(fontWeight: FontWeight.w700, color: colors.accentText),
+              ),
       ),
     );
   }
@@ -2572,12 +2764,11 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
             SettingsChoiceRow<String>(
               leading: const DsIcon(DsIcons.slidersHorizontal),
               title: t.recorder.defaultQualityTitle,
-              description: t.recorder.defaultQualityDesc,
               value: settings.defaultQuality,
               options: [
                 for (final quality in kPreferredResolutionChoices) DsSelectOption(value: quality, label: quality),
               ],
-              onChanged: (value) => controller.defaultQuality = value,
+              onChanged: controller.setDefaultQuality,
             ),
             // The folder is chosen right here now, not only on the storage
             // page: this is where a viewer looks when a recording lands
@@ -2633,7 +2824,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
               title: t.recorder.maxSizeLimitTitle,
               description: t.recorder.maxSizeLimitDesc,
               value: settings.maxSizeMb > 0,
-              onChanged: (value) => controller.maxSizeMb = value ? RecordingSettings.defaults.maxSizeMb : 0,
+              onChanged: (value) => controller.setMaxSizeMb(value ? RecordingSettings.defaults.maxSizeMb : 0),
             ),
             // The bar belongs to the cap above it: with the cap off there is
             // no number to set.
@@ -2649,7 +2840,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
                 divisions: 203,
                 // The slider's 100.4 MB steps land on 401, 502 …; whole
                 // hundreds read cleanly in the detail, capped at the max.
-                onChanged: (value) => controller.maxSizeMb = ((value / 100).round() * 100).clamp(100, 20480),
+                onChanged: (value) => controller.setMaxSizeMb(((value / 100).round() * 100).clamp(100, 20480)),
                 semanticLabel: t.recorder.maxSizeTitle,
               ),
             // A dropdown, not a two-way segmented strip: the container is a
@@ -2664,7 +2855,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
                 DsSelectOption(value: RecordingFileContainer.mpegTs, label: t.recorder.containerTs),
                 DsSelectOption(value: RecordingFileContainer.mp4, label: t.recorder.containerMp4),
               ],
-              onChanged: (value) => controller.container = value,
+              onChanged: controller.setContainer,
             ),
             // The post-recording step the reference runs by default: segments
             // are the crash-safe capture, one MP4 is the file a viewer opens.
@@ -2673,7 +2864,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
               title: t.recorder.combineTitle,
               description: t.recorder.combineDesc,
               value: settings.combineAfterStop,
-              onChanged: (value) => controller.combineAfterStop = value,
+              onChanged: controller.setCombineAfterStop,
             ),
             if (settings.combineAfterStop)
               _RecordSwitch(
@@ -2681,7 +2872,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
                 title: t.recorder.combineDeleteOriginals,
                 description: t.recorder.combineDeleteOriginalsDesc,
                 value: settings.deleteOriginalsAfterCombine,
-                onChanged: (value) => controller.deleteOriginalsAfterCombine = value,
+                onChanged: controller.setDeleteOriginalsAfterCombine,
               ),
             if (settings.combineAfterStop)
               _RecordSwitch(
@@ -2689,7 +2880,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
                 title: t.recorder.transcodeTitle,
                 description: t.recorder.transcodeDesc,
                 value: settings.transcodeAfterCombine,
-                onChanged: (value) => controller.transcodeAfterCombine = value,
+                onChanged: controller.setTranscodeAfterCombine,
               ),
             if (settings.combineAfterStop && settings.transcodeAfterCombine)
               SettingsChoiceRow<int>(
@@ -2701,14 +2892,14 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
                   for (final bitrate in _transcodeBitrateChoices(settings.transcodeBitrateKbps))
                     DsSelectOption(value: bitrate, label: _formatBitrate(bitrate)),
                 ],
-                onChanged: (value) => controller.transcodeBitrateKbps = value,
+                onChanged: controller.setTranscodeBitrateKbps,
               ),
             _RecordSwitch(
               icon: DsIcons.messageCircle,
               title: t.recorder.recordChatTitle,
               description: t.recorder.recordChatDescription,
               value: settings.recordDanmaku,
-              onChanged: (value) => controller.recordDanmaku = value,
+              onChanged: controller.setRecordDanmaku,
             ),
             // A sub-option of the switch above it: with the chat off there is no
             // danmaku file for a gift to join.
@@ -2718,7 +2909,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
                 title: t.recorder.recordChatGiftsTitle,
                 description: t.recorder.recordChatGiftsDesc,
                 value: settings.recordDanmakuGifts,
-                onChanged: (value) => controller.recordDanmakuGifts = value,
+                onChanged: controller.setRecordDanmakuGifts,
               ),
           ],
         ),
@@ -2754,7 +2945,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
           min: 10,
           max: 60,
           divisions: 50,
-          onChanged: (value) => controller.segmentSeconds = value.round() * 60,
+          onChanged: (value) => controller.setSegmentSeconds(value.round() * 60),
           semanticLabel: t.recorder.segmentTitle,
         ),
         _RecordSlider(
@@ -2766,7 +2957,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
           min: 5,
           max: 120,
           divisions: 23,
-          onChanged: (value) => controller.readTimeoutSeconds = value.round(),
+          onChanged: (value) => controller.setReadTimeoutSeconds(value.round()),
           semanticLabel: t.recorder.readTimeoutTitle,
         ),
         _RecordSlider(
@@ -2778,7 +2969,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
           min: 0,
           max: 20,
           divisions: 20,
-          onChanged: (value) => controller.restartLimit = value.round(),
+          onChanged: (value) => controller.setRestartLimit(value.round()),
           semanticLabel: t.recorder.restartTitle,
         ),
         _RecordSlider(
@@ -2790,7 +2981,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
           min: 5,
           max: 120,
           divisions: 23,
-          onChanged: (value) => controller.restartBackoffSeconds = value.round(),
+          onChanged: (value) => controller.setRestartBackoffSeconds(value.round()),
           semanticLabel: t.recorder.backoffTitle,
         ),
         _RecordSlider(
@@ -2802,7 +2993,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
           min: 10,
           max: 300,
           divisions: 29,
-          onChanged: (value) => controller.stallTimeoutSeconds = value.round(),
+          onChanged: (value) => controller.setStallTimeoutSeconds(value.round()),
           semanticLabel: t.recorder.stallTitle,
         ),
         _RecordSwitch(
@@ -2810,21 +3001,21 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
           title: t.recorder.preferBestTitle,
           description: t.recorder.preferBestDescription,
           value: settings.preferBestStream,
-          onChanged: (value) => controller.preferBestStream = value,
+          onChanged: controller.setPreferBestStream,
         ),
         _RecordSwitch(
           icon: DsIcons.circleCheck,
           title: t.recorder.verifyTitle,
           description: t.recorder.verifyDescription,
           value: settings.verifyOutput,
-          onChanged: (value) => controller.verifyOutput = value,
+          onChanged: controller.setVerifyOutput,
         ),
         _RecordSwitch(
           icon: DsIcons.lockCheck,
           title: t.recorder.tlsVerifyTitle,
           description: t.recorder.tlsVerifyDesc,
           value: settings.network.tlsVerify,
-          onChanged: (value) => controller.tlsVerify = value,
+          onChanged: controller.setTlsVerify,
         ),
         // Trusting one's own root is the honest alternative to switching
         // verification off, so it sits beside that switch rather than hidden
@@ -2872,7 +3063,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
               title: t.recorder.keepAliveTitle,
               description: t.recorder.keepAliveDescription,
               value: settings.keepAlive,
-              onChanged: (value) => controller.keepAlive = value,
+              onChanged: controller.setKeepAlive,
             ),
             SettingsChoiceRow<int>(
               leading: const DsIcon(DsIcons.listOrdered),
@@ -2882,7 +3073,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
               options: [
                 for (final size in const [1024, 2048, 4096, 8192]) DsSelectOption(value: size, label: '$size'),
               ],
-              onChanged: (value) => controller.queueSize = value,
+              onChanged: controller.setQueueSize,
             ),
             // Both caps can be lifted: off means the queue's waiting takes
             // start as they come, and takes are not stopped for low free
@@ -2892,7 +3083,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
               title: t.recorder.maxTasksLimitTitle,
               description: t.recorder.maxTasksLimitDesc,
               value: settings.maxTasks > 0,
-              onChanged: (value) => controller.maxTasks = value ? RecordingSettings.defaults.maxTasks : 0,
+              onChanged: (value) => controller.setMaxTasks(value ? RecordingSettings.defaults.maxTasks : 0),
             ),
             if (settings.maxTasks > 0)
               _RecordSlider(
@@ -2904,7 +3095,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
                 min: 1,
                 max: 10,
                 divisions: 9,
-                onChanged: (value) => controller.maxTasks = value.round(),
+                onChanged: (value) => controller.setMaxTasks(value.round()),
                 semanticLabel: t.recorder.maxTasksTitle,
               ),
             _RecordSwitch(
@@ -2912,7 +3103,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
               title: t.recorder.diskWatermarkLimitTitle,
               description: t.recorder.diskWatermarkLimitDesc,
               value: settings.diskWatermarkMb > 0,
-              onChanged: (value) => controller.diskWatermarkMb = value ? RecordingSettings.defaults.diskWatermarkMb : 0,
+              onChanged: (value) => controller.setDiskWatermarkMb(value ? RecordingSettings.defaults.diskWatermarkMb : 0),
             ),
             if (settings.diskWatermarkMb > 0)
               _RecordSlider(
@@ -2924,7 +3115,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
                 min: 50,
                 max: 2048,
                 divisions: 39,
-                onChanged: (value) => controller.diskWatermarkMb = (value / 50).round() * 50,
+                onChanged: (value) => controller.setDiskWatermarkMb((value / 50).round() * 50),
                 semanticLabel: t.recorder.watermarkTitle,
               ),
           ],
@@ -2950,7 +3141,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
   Future<void> _pickFolder() async {
     final t = context.t;
     try {
-      final selected = await FilePicker.getDirectoryPath(dialogTitle: t.settings.storageFolderPick);
+      final selected = (await FilePicker.pickDirectory(dialogTitle: t.settings.storageFolderPick))?.toFilePath();
       if (selected == null || selected.trim().isEmpty) return;
       if (!mounted) return;
       final active = ref.read(recorderEngineProvider).activeRecordingCount;
@@ -3025,7 +3216,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
         showDsToast(context: context, title: t.recorder.caCustomNotPem, status: DsStatus.danger);
         return;
       }
-      ref.read(recordingSettingsProvider.notifier).customCaPath = path;
+      ref.read(recordingSettingsProvider.notifier).setCustomCaPath(path);
       if (!mounted) return;
       showDsToast(
         context: context,
@@ -3040,7 +3231,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
 
   /// Puts the recorder back on the bundled Mozilla store.
   Future<void> _clearCaFile() async {
-    ref.read(recordingSettingsProvider.notifier).customCaPath = '';
+    ref.read(recordingSettingsProvider.notifier).setCustomCaPath('');
     if (!mounted) return;
     showDsToast(context: context, title: context.t.recorder.caCustomCleared);
   }
@@ -3093,7 +3284,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
         (token: '{roomId}', label: t.recorder.namingFieldRoomId),
         (token: '{title}', label: t.recorder.namingFieldTitle),
       ],
-      onCommit: (value) => ref.read(recordingSettingsProvider.notifier).namingTemplate = value,
+      onCommit: (value) => ref.read(recordingSettingsProvider.notifier).setNamingTemplate(value),
     );
   }
 
@@ -3267,7 +3458,7 @@ final class _RecordingCacheSectionState extends ConsumerState<_RecordingCacheSec
       builder: (_) => _CacheLimitDialog(initialMb: ref.read(recordingSettingsProvider).cacheLimitMb),
     );
     if (value == null || !mounted) return;
-    ref.read(recordingSettingsProvider.notifier).cacheLimitMb = value;
+    ref.read(recordingSettingsProvider.notifier).setCacheLimitMb(value);
     await _enforce();
   }
 
@@ -3385,7 +3576,7 @@ final class _RecordingCacheSectionState extends ConsumerState<_RecordingCacheSec
           description: t.recorder.cacheLimitEnabledDesc,
           value: settings.cacheLimitEnabled,
           onChanged: (value) {
-            controller.cacheLimitEnabled = value;
+            controller.setCacheLimitEnabled(value);
             if (value) unawaited(_enforce());
           },
         ),

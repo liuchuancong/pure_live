@@ -31,11 +31,8 @@ final class SelectedModuleController extends Notifier<AppModule> {
     }
   }
 
-  /// The module the shell is showing.
-  AppModule get selected => state;
-
   /// Moves the shell to [module], writing the choice through.
-  set selected(AppModule module) {
+  void select(AppModule module) {
     state = module;
     unawaited(StoragePrefs.setString('browse.module', module.name));
   }

@@ -20,11 +20,8 @@ final class SplashSettingsController extends Notifier<bool> {
     }
   }
 
-  /// Whether the startup mark is shown.
-  bool get enabled => state;
-
   /// Stores the choice.
-  set enabled(bool value) {
+  void setEnabled(bool value) {
     state = value;
     // The write's own failure (a closed store) lands here, not in a zone:
     // a preference; a closed store loses it.

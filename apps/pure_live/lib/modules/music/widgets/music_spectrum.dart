@@ -122,8 +122,8 @@ final class _MusicSpectrumState extends ConsumerState<MusicSpectrum> {
     final (_, quiet) = ref.watch(musicPlayerProvider.select((state) => (state.track, !state.playing || state.muted)));
     final controller = ref.read(musicPlayerProvider.notifier);
     final wantsWave = ui.spectrumStyle == MusicSpectrumStyle.wave;
-    final fft = wantsWave ? null : controller.spectrum;
-    final pcm = wantsWave ? controller.waveform : null;
+    final fft = wantsWave ? null : controller.spectrum();
+    final pcm = wantsWave ? controller.waveform() : null;
     // A backend without taps leaves the stage exactly as it was.
     if ((wantsWave ? pcm : fft) == null) {
       _bind();

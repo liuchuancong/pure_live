@@ -942,7 +942,7 @@ final class _LoudnessMeterState extends ConsumerState<_LoudnessMeter> {
     }
     _sub = ref
         .read(musicPlayerProvider.notifier)
-        .audioEngine
+        .audioEngine()
         .loudnessStream
         .listen(
           (levels) {

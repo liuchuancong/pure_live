@@ -99,8 +99,8 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
     super.initState();
     final controller = ref.read(vodProvider.notifier);
     _kind = ref.read(vodProvider).kind;
-    _order = controller.order;
-    _duration = controller.duration;
+    _order = controller.order();
+    _duration = controller.duration();
     // Only a blank visit lets the field take the first focus: a re-entry
     // opens onto the last search's results and the deep link's word, and
     // the popped-up keyboard would cover them (the huya search's rule).

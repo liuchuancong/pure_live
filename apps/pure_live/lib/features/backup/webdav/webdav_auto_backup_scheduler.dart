@@ -137,7 +137,7 @@ final class WebDavAutoBackupService {
   _Plan? _plan() {
     final settings = _ref.read(webdavAutoBackupSettingsProvider);
     if (!settings.enabled) return null;
-    final account = _ref.read(webdavAccountsProvider.notifier).current;
+    final account = _ref.read(webdavAccountsProvider).current;
     if (account == null) return null;
     final folder = parseWebDavAutoFolder(settings.folder);
     if (folder == null) return null;

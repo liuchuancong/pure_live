@@ -4,13 +4,13 @@ import 'dart:math' as math;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
-import 'package:flutter/material.dart' show Scaffold;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData, KeyDownEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_device/live_device.dart'
     show PlatformScreenAwakeService, PlatformScreenOrientationService, ScreenAwakeService, ScreenOrientationService;
+import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:media_core/media_core.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/app/windows/tray/tray_playback_binding.dart';
@@ -1463,6 +1463,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         resume: handle.position,
         rate: handle.rate,
         muted: handle.muted,
+        volume: handle.volume,
         open: (kernel) => kernel.create(
           source: source,
           config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
@@ -1506,6 +1507,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         resume: handle.position,
         rate: handle.rate,
         muted: handle.muted,
+        volume: handle.volume,
         open: (kernel) => kernel.create(
           source: source,
           config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
@@ -1624,6 +1626,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     hardwareDecoding: ref.read(playbackSettingsProvider).hardwareDecoding,
     tuning: ref.read(playerTuningProvider),
     proxy: null,
+    preset: ref.read(modulePlayerPresetsProvider)[PlayerModuleScope.hongguo],
   );
 
   Future<void> _applyEngineOptions(PlayerHandle handle, {List<EngineOption> extra = const []}) async {
@@ -2056,12 +2059,6 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         _wake();
         unawaited(_toggleWindowFullscreen());
       }),
-      // The stream's own figures: the key every player answers to, over
-      // the same panel the bar's menu item opens.
-      if (!tv)
-        const SingleActivator(LogicalKeyboardKey.keyI): gated(
-          () => ref.read(playerStatsVisibleProvider.notifier).toggle(),
-        ),
       // Escape talks to the open panel first; the panel layer's own
       // focus has usually answered already, this is the fall-through
       // path (the room's picker rule).
@@ -2148,20 +2145,22 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     ],
                   )
                 : SafeArea(
-                    // The page's own Scaffold draws no app bar, so the bottom
-                    // gesture bar's inset is paid here — a phone's last
-                    // comment row would otherwise sit under it.
-                    top: false,
+                    // The page's own Scaffold draws no app bar: the top inset
+                    // is paid here too, because a loaded episode puts the
+                    // picture's strip at the very top where the header used
+                    // to stand, and the bottom gesture bar's inset keeps a
+                    // phone's last comment row off the system bar.
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        PageHeader(
-                          title: _episode == null
-                              ? _error != null && detail == null
-                                    ? t.hongguo.loadFailed
-                                    : detail?.meta.title ?? t.hongguo.opening
-                              : '${detail?.meta.title ?? ''} · ${t.hongguo.episodeLabel(index: _episode!.index)}',
-                        ),
+                        // A loaded episode wears the live room's strip on the
+                        // picture — the way back, the series' name and the
+                        // frame's verbs in one band over the stage — so the
+                        // page has no app bar of its own. Only the states
+                        // with no picture to overlay (reading, failed) keep
+                        // the header line.
+                        if (detail == null)
+                          PageHeader(title: _error != null ? t.hongguo.loadFailed : t.hongguo.opening),
                         Expanded(
                           child: _loading && detail == null
                               // First paint in the page's own silhouette —
@@ -2780,7 +2779,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     // rail and no bar of catalogues — the way back, the close, the transport,
     // the danmaku and the sound, the pin — the picture keeping its gestures.
     final smallWindow =
-        immersive && ref.watch(roomPresentationProvider) == PresentationMode.pip && _presentationNotifier.pipOwnsWindow;
+        immersive && ref.watch(roomPresentationProvider) == PresentationMode.pip && _presentationNotifier.pipOwnsWindow();
     final ladder = _lastLadder;
     final attempted = _attempted;
     final lower = ladder != null && attempted != null
@@ -2836,18 +2835,11 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                       ),
                     ),
                   ),
-                // The stream's own numbers, on the same session switch the room,
-                // the IPTV page and the preview use.
-                if (handle case final player? when ref.watch(playerStatsVisibleProvider))
-                  Positioned.fill(
-                    child: IgnorePointer(child: PlayerStatsOverlay(handle: player)),
-                  ),
+                // The figure rides the picture's middle, the room's own place
+                // for it: the side edges belong to the bars' buttons.
                 if (_volumeHud case final value?)
-                  PositionedDirectional(
-                    end: DsSpace.s20,
-                    top: 0,
-                    bottom: 0,
-                    child: PlayerVolumeHud(value: value),
+                  Positioned.fill(
+                    child: Center(child: PlayerVolumeHud(value: value)),
                   ),
                 // The picture itself is the bar's switch: a press toggles it,
                 // a double press plays or pauses, a held press fast-forwards,
@@ -2881,18 +2873,39 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                 ),
                 if (immersive && showBar && !smallWindow)
                   PositionedDirectional(top: 0, start: 0, end: 0, child: _topStrip(t, detail)),
-                // The stage's own corner cluster: the frame's capture, this
-                // episode's download, and the rest of the picture's switches
-                // gathered under one menu. Fullscreen rides the same cluster
-                // on its top strip, where the way out already lives.
-                if (!immersive && showBar && detail != null)
+                // The in-page stage wears the room's top strip, the same band
+                // every video page draws: the way back and the series' name
+                // in a capsule at the start, the frame's verbs at the end.
+                // With this on the picture the page needs no app bar, and
+                // the way out stays where a viewer's eye already is.
+                if (!immersive && showBar)
                   PositionedDirectional(
-                    top: DsSpace.s12,
-                    end: DsSpace.s12,
-                    // The rail on the picture's edge carries the capture
-                    // verbs; the wide page's stage, whose rail stands beside
-                    // the picture, keeps them here.
-                    child: _stageCornerActions(t, detail),
+                    top: 0,
+                    start: 0,
+                    end: 0,
+                    child: Container(
+                      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
+                      decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
+                      child: Row(
+                        spacing: DsSpace.s8,
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: PlayerCapsuleHead(
+                                title: detail == null
+                                    ? null
+                                    : _episode == null
+                                    ? detail.meta.title
+                                    : '${detail.meta.title} · ${t.hongguo.episodeLabel(index: _episode!.index)}',
+                                onBack: _leave,
+                              ),
+                            ),
+                          ),
+                          if (detail != null) _stageCornerActions(t, detail),
+                        ],
+                      ),
+                    ),
                   ),
                 // A held press says what it is doing; the lock itself is
                 // confirmed by a toast and the bar's speed reading.
@@ -3167,6 +3180,11 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                             anchorKey: _panelAnchors[panel]!,
                             barKey: _barAnchor,
                             width: _panelWidth(panel),
+                            // The speed card is the one picker hung on its
+                            // own button: its list is long enough that a row
+                            // above it reads as floating loose. The short
+                            // cards keep the bar's top.
+                            hugTrigger: panel == _HongguoPanel.speed,
                             child: MouseRegion(
                               onEnter: (_) => _leaveTimer?.cancel(),
                               onExit: (_) => _leavePanelSoon(),
@@ -3247,6 +3265,12 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         _leave();
       },
       onWake: _wake,
+      // The top bar is opaque: hand its drags to the window move the picture
+      // already starts, so grabbing the title moves the window too.
+      onDragStart: () {
+        final window = ref.read(windowsPipWindowProvider);
+        if (window != null) unawaited(window.startDragging());
+      },
       identity: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: nameMax),
         child: Text(
@@ -3426,7 +3450,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     };
     final fit = ref.watch(playbackSettingsProvider).fit;
     final danmaku = ref.watch(hongguoDanmakuSettingsProvider);
-    final pipIn = handle != null && _presentationNotifier.pipAvailable;
+    final pipIn = handle != null && _presentationNotifier.pipAvailable();
     final presentation = ref.watch(roomPresentationProvider);
     final pipInMode = presentation == PresentationMode.pip;
     return MouseRegion(
@@ -3491,7 +3515,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     onPressed: _toggleLock,
                   ),
                   PlayerBarButton(
-                    icon: DsIcons.ellipsisVertical,
+                    icon: DsIcons.ellipsis,
                     label: t.common.more,
                     onPressed: () {
                       _wake();
@@ -3560,28 +3584,6 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                                   ),
                                   DsListSection(
                                     children: [
-                                      PlayerMoreRow(
-                                        label: t.player.statsToggle,
-                                        leading: DsIcons.activity,
-                                        value: null,
-                                        onTap: handle == null
-                                            ? null
-                                            : () {
-                                                ref.read(playerStatsVisibleProvider.notifier).toggle();
-                                                setPanel(() {});
-                                              },
-                                        // Read fresh on the panel's own redraw:
-                                        // the pick flips the provider under the
-                                        // row, and this switch is the first
-                                        // thing the redraw reads.
-                                        trailing: DsSwitch(
-                                          value: ref.read(playerStatsVisibleProvider),
-                                          onChanged: (_) {
-                                            ref.read(playerStatsVisibleProvider.notifier).toggle();
-                                            setPanel(() {});
-                                          },
-                                        ),
-                                      ),
                                       // The timer's panel takes the menu's place: the menu puts
                                       // itself away first.
                                       PlayerMoreRow(
@@ -3995,7 +3997,9 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                   mainAxisSize: MainAxisSize.min,
                   spacing: DsSpace.s4,
                   children: [
-                    DsIcon(icon, size: theme.sizes.iconLg, color: OnVideoColors.inkMuted),
+                    // With room for words the glyph steps aside, the way
+                    // every bar's pickers draw — the folded pass keeps it.
+                    if (compact) DsIcon(icon, size: theme.sizes.iconLg, color: OnVideoColors.inkMuted),
                     if (!compact)
                       ConstrainedBox(
                         constraints: BoxConstraints(maxWidth: panel == _HongguoPanel.episodes ? 168 : 110),

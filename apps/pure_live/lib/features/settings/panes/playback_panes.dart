@@ -25,7 +25,8 @@ import 'package:pure_live/features/settings/playback/playback_settings_providers
         kWindowsPipMinHeightMin,
         kWindowsPipMinWidthMax,
         kWindowsPipMinWidthMin,
-        playbackSettingsProvider;
+        playbackSettingsProvider,
+        playbackStartVolume;
 import 'package:pure_live/features/settings/room/room_switcher_settings.dart' show portraitSwipeSwitchProvider;
 import 'package:pure_live/features/settings/surface/settings_child_entry.dart' show SettingsChildEntry;
 import 'package:pure_live/features/settings/surface/settings_navigation.dart' show openSettingsChild;
@@ -199,7 +200,7 @@ final class QualityAudioPane extends ConsumerWidget {
     final roomOnly = module == AppModule.live;
     final playerModule = _playerModuleOf(module);
     final moduleSettings = playerModule == null ? null : ref.watch(modulePlaybackSettingsProvider(playerModule));
-    final volume = moduleSettings?.volume ?? controller.volume;
+    final volume = moduleSettings?.volume ?? playbackStartVolume(ref.read(playbackSettingsProvider));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
@@ -490,7 +491,7 @@ final class PicturePane extends ConsumerWidget {
               description: t.settings.keepScreenOnDesc,
               control: DsSwitch(
                 value: ref.watch(keepScreenOnProvider),
-                onChanged: (value) => ref.read(keepScreenOnProvider.notifier).enabled = value,
+                onChanged: (value) => ref.read(keepScreenOnProvider.notifier).setEnabled(value),
               ),
             ),
           ],

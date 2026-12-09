@@ -14,11 +14,11 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final notifier = container.read(recordingSettingsProvider.notifier)
-      ..customCaPath = r'D:\certs\corp.pem'
-      ..segmentSeconds = 900
-      ..combineAfterStop = false
-      ..transcodeAfterCombine = true
-      ..recordDanmakuGifts = true;
+      ..setCustomCaPath(r'D:\certs\corp.pem')
+      ..setSegmentSeconds(900)
+      ..setCombineAfterStop(false)
+      ..setTranscodeAfterCombine(true)
+      ..setRecordDanmakuGifts(true);
 
     await notifier.reset();
 

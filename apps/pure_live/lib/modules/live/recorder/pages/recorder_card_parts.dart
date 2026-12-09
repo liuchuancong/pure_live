@@ -54,7 +54,7 @@ final class RecorderPlatformFilterButton extends ConsumerWidget {
       current: current,
       nameOf: (id) => id == kAllPlatforms ? t.recorder.filterAll : nameOf(id),
       iconOf: (id) => id == kAllPlatforms ? null : localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
-      onChanged: (id) => ref.read(recorderPlatformFilterProvider.notifier).selected = id,
+      onChanged: (id) => ref.read(recorderPlatformFilterProvider.notifier).select(id),
     );
 
     if (compact) {
@@ -68,11 +68,14 @@ final class RecorderPlatformFilterButton extends ConsumerWidget {
         // reader hears the group once (DsTooltip's own doc rule).
         excludeFromSemantics: true,
         child: DsButton.icon(
-          variant: DsButtonVariant.secondary,
+          // A funnel, not a bare chevron: alone on the status row the
+          // chevron read as a mystery dropdown, and a narrowed list wears
+          // the tint so the cut is visible without the panel.
+          variant: current == kAllPlatforms ? DsButtonVariant.secondary : DsButtonVariant.tinted,
           size: DsSize.sm,
           semanticLabel: '${t.recorder.filterPlatformGroup}, $label',
           onPressed: open,
-          icon: const DsIcon(DsIcons.chevronDown, size: 16),
+          icon: const DsIcon(DsIcons.listFilter, size: 16),
         ),
       );
     }
