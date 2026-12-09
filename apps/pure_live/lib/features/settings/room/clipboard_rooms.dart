@@ -7,6 +7,7 @@ import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/share/room_share_code.dart' show OwnClipboardTexts, decodeRoomShareCode;
 import 'package:pure_live/shared/shared.dart' show localizedSiteName;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
@@ -67,22 +68,28 @@ ClipboardRoom? clipboardRoomOf(String text) {
       [final id, ...] => id,
       _ => null,
     };
-    return id == null ? null : (platform: 'bilibili', roomId: id);
+    return _numericRoom('bilibili', id);
   }
   if (host == 'live.douyin.com') {
-    final id = segments.firstOrNull;
-    return id == null ? null : (platform: 'douyin', roomId: id);
+    // A non-number on the live host is some page, not a room: the
+    // platform's own resolver takes digits only.
+    return _numericRoom('douyin', segments.firstOrNull);
   }
   if (host == 'douyu.com' || host.endsWith('.douyu.com')) {
     // Topic and event pages are campaigns, not rooms; the numeric id of a
-    // room never sits behind one of these prefixes.
+    // room never sits behind one of these prefixes. A lettered segment is
+    // an alias or a 靓号 — the resolver maps it through the page, so it
+    // names no room here.
     const notRooms = {'topic', 'event', 'home', 'static', 'help', 'app', 'download'};
     final id = notRooms.contains(segments.firstOrNull) ? null : first('douyu.com');
-    return id == null ? null : (platform: 'douyu', roomId: id);
+    return _numericRoom('douyu', id);
   }
   if (host == 'huya.com' || host.endsWith('.huya.com')) {
+    // The video pages (/video/play/{id}.html) start like a room whose id is
+    // the word `video`; they name no room, and the toolbox classifies them.
+    if (segments.firstOrNull == 'video') return null;
     final id = first('huya.com');
-    return id == null ? null : (platform: 'huya', roomId: id);
+    return _numericRoom('huya', id);
   }
   if (host == 'live.kuaishou.com') {
     final index = segments.indexOf('u');
@@ -108,6 +115,16 @@ ClipboardRoom? clipboardRoomOf(String text) {
     return id == null ? null : (platform: 'youtube', roomId: id);
   }
   return null;
+}
+
+/// The room [id] names on [platform], when it is a number: the four
+/// address-numbered platforms (bilibili, douyu, douyin, huya) put a number
+/// in the address for a room, so a lettered segment there is an alias,
+/// a 靓号 or a page — the resolver maps those through the network, not a
+/// room this check can name.
+ClipboardRoom? _numericRoom(String platform, String? id) {
+  if (id == null || !RegExp(r'^\d+$').hasMatch(id)) return null;
+  return (platform: platform, roomId: id);
 }
 
 /// Watches the clipboard when the app gains focus; a recognized room link
@@ -171,7 +188,17 @@ final class _ClipboardRoomWatcherState extends ConsumerState<ClipboardRoomWatche
       return;
     }
     if (text == null || text.trim().isEmpty || !mounted) return;
-    final room = clipboardRoomOf(text);
+    // The app's own shares and copies come back through the clipboard too;
+    // offering the viewer their own text again would make every share a
+    // prompt (the reference's `OwnClipboardTexts`).
+    if (OwnClipboardTexts.contains(text)) return;
+    // A share code wins over a plain link: it reads offline and carries the
+    // room's own words, and the code's room id rides the same dedup as a
+    // link's (the reference decodes the code before any link work).
+    final code = decodeRoomShareCode(text);
+    final room = code != null
+        ? (platform: code.platform, roomId: code.roomId)
+        : clipboardRoomOf(text);
     if (room == null) return;
     final key = '${room.platform}:${room.roomId}';
     // The mounted gate comes first: marking the link handled and only then
@@ -190,9 +217,12 @@ final class _ClipboardRoomWatcherState extends ConsumerState<ClipboardRoomWatche
     // own language; the parser only knows the id.
     final site = container.read(sitesProvider).getById(room.platform);
     final platformName = site == null ? room.platform : localizedSiteName(site);
+    // The code's own words lead when it carries any (a title, else the
+    // streamer's name); a bare link only knows the room's address.
+    final knownTitle = code != null ? (code.title.isNotEmpty ? code.title : code.nick) : '';
     final open = await showAppConfirm(
       context: navigatorContext,
-      title: t.settings.clipboardRoomTitle,
+      title: knownTitle.isEmpty ? t.settings.clipboardRoomTitle : t.settings.clipboardRoomCodeTitle(title: knownTitle),
       description: t.settings.clipboardRoomDesc(platform: platformName, roomId: room.roomId),
       confirmLabel: t.settings.clipboardRoomOpen,
       cancelLabel: t.common.cancel,

@@ -1706,6 +1706,15 @@ class Translations$common$zh_CN {
 	/// zh-CN: '切换排版'
 	String get layout => '切换排版';
 
+	/// zh-CN: '排版'
+	String get layoutName => '排版';
+
+	/// zh-CN: '筛选'
+	String get filter => '筛选';
+
+	/// zh-CN: '平台'
+	String get platformName => '平台';
+
 	/// zh-CN: '切换封面样式'
 	String get stageStyleToggle => '切换封面样式';
 
@@ -3557,6 +3566,9 @@ class Translations$iptv$zh_CN {
 	/// zh-CN: '{playlists: int} 个频道源 · {guides: int} 个节目单'
 	String sourcesSummary({required int playlists, required int guides}) => '${playlists} 个频道源 · ${guides} 个节目单';
 
+	/// zh-CN: '来源列表'
+	String get sourcesSection => '来源列表';
+
 	/// zh-CN: '搜索订阅源…'
 	String get sourcesSearch => '搜索订阅源…';
 
@@ -3803,6 +3815,12 @@ class Translations$iptv$zh_CN {
 	/// zh-CN: '节目单'
 	String get guideTitle => '节目单';
 
+	/// zh-CN: '展开节目单'
+	String get guideExpand => '展开节目单';
+
+	/// zh-CN: '收起节目单'
+	String get guideCollapse => '收起节目单';
+
 	/// zh-CN: '查看录像'
 	String get viewRecordings => '查看录像';
 
@@ -3934,9 +3952,6 @@ class Translations$iptv$zh_CN {
 
 	/// zh-CN: '节目'
 	String get zapperProgrammes => '节目';
-
-	/// zh-CN: '方向键选择，确认键播放或回看，返回键收起。'
-	String get zapperHint => '方向键选择，确认键播放或回看，返回键收起。';
 
 	/// zh-CN: '这个分组没有频道'
 	String get zapperEmptyGroup => '这个分组没有频道';
@@ -5978,6 +5993,69 @@ class Translations$music$zh_CN {
 	/// zh-CN: '右对齐'
 	String get desktopLyricAlignRight => '右对齐';
 
+	/// zh-CN: '气泡皮肤'
+	String get desktopLyricBubbleSection => '气泡皮肤';
+
+	/// zh-CN: '关闭气泡'
+	String get desktopLyricBubbleOff => '关闭气泡';
+
+	/// zh-CN: '神秘太空'
+	String get desktopLyricBubbleSkinSpace => '神秘太空';
+
+	/// zh-CN: '蓝色海洋'
+	String get desktopLyricBubbleSkinOcean => '蓝色海洋';
+
+	/// zh-CN: '冬雪纷飞'
+	String get desktopLyricBubbleSkinSnow => '冬雪纷飞';
+
+	/// zh-CN: '浪漫爱情'
+	String get desktopLyricBubbleSkinRomance => '浪漫爱情';
+
+	/// zh-CN: '森林清晨'
+	String get desktopLyricBubbleSkinForest => '森林清晨';
+
+	/// zh-CN: '气泡透明度'
+	String get desktopLyricBubbleOpacity => '气泡透明度';
+
+	/// zh-CN: '气泡背景的不透明度，越低越透。'
+	String get desktopLyricBubbleOpacityDesc => '气泡背景的不透明度，越低越透。';
+
+	/// zh-CN: '切换单行'
+	String get desktopLyricSingleLine => '切换单行';
+
+	/// zh-CN: '只显示当前一行，隐藏下一行歌词。'
+	String get desktopLyricSingleLineDesc => '只显示当前一行，隐藏下一行歌词。';
+
+	/// zh-CN: '歌词动效'
+	String get desktopLyricEffectSection => '歌词动效';
+
+	/// zh-CN: '主歌词行的动画效果；智能推荐按歌曲挑选。'
+	String get desktopLyricEffectDesc => '主歌词行的动画效果；智能推荐按歌曲挑选。';
+
+	/// zh-CN: '智能推荐'
+	String get desktopLyricEffectAuto => '智能推荐';
+
+	/// zh-CN: '无'
+	String get desktopLyricEffectClassic => '无';
+
+	/// zh-CN: '流光'
+	String get desktopLyricEffectShimmer => '流光';
+
+	/// zh-CN: '呼吸'
+	String get desktopLyricEffectBreathe => '呼吸';
+
+	/// zh-CN: '星光'
+	String get desktopLyricEffectStarlight => '星光';
+
+	/// zh-CN: '弹入'
+	String get desktopLyricEffectBounce => '弹入';
+
+	/// zh-CN: '波浪'
+	String get desktopLyricEffectWave => '波浪';
+
+	/// zh-CN: '霓虹'
+	String get desktopLyricEffectNeon => '霓虹';
+
 	/// zh-CN: '白色'
 	String get desktopLyricColorWhite => '白色';
 
@@ -7364,8 +7442,8 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '恢复默认目录'
 	String get saveDirResetTitle => '恢复默认目录';
 
-	/// zh-CN: '回到下载目录下的默认位置；已保存的录像留在原处，不移动。'
-	String get saveDirResetDesc => '回到下载目录下的默认位置；已保存的录像留在原处，不移动。';
+	/// zh-CN: '恢复默认位置，已有录像不动。'
+	String get saveDirResetDesc => '恢复默认位置，已有录像不动。';
 
 	/// zh-CN: '当前就是默认目录。'
 	String get saveDirDefaultInUse => '当前就是默认目录。';
@@ -7397,8 +7475,8 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '文件命名模板'
 	String get namingTitle => '文件命名模板';
 
-	/// zh-CN: '可用日期、时间、平台、房间号与标题占位符。'
-	String get namingDescription => '可用日期、时间、平台、房间号与标题占位符。';
+	/// zh-CN: '支持日期、平台、标题等占位符。'
+	String get namingDescription => '支持日期、平台、标题等占位符。';
 
 	/// zh-CN: '输入录制文件的命名模板'
 	String get namingDialogHint => '输入录制文件的命名模板';
@@ -7427,11 +7505,11 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '限制单文件大小'
 	String get maxSizeLimitTitle => '限制单文件大小';
 
-	/// zh-CN: '关闭后不按大小结束文件；分段仍按时长切分。'
-	String get maxSizeLimitDesc => '关闭后不按大小结束文件；分段仍按时长切分。';
+	/// zh-CN: '关闭后仅按时长切分。'
+	String get maxSizeLimitDesc => '关闭后仅按时长切分。';
 
-	/// zh-CN: '录制达到上限后自动结束并保存；按 MB 计。'
-	String get maxSizeDescription => '录制达到上限后自动结束并保存；按 MB 计。';
+	/// zh-CN: '达到上限后自动结束并保存。'
+	String get maxSizeDescription => '达到上限后自动结束并保存。';
 
 	/// zh-CN: '筛选'
 	String get filterLabel => '筛选';
@@ -7550,8 +7628,8 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '自定义 CA 证书'
 	String get caCustomTitle => '自定义 CA 证书';
 
-	/// zh-CN: '未设置：录制使用应用内置的 Mozilla 根证书。选择自己的证书束（PEM 文本）可在不关闭校验的前提下信任企业根或自签链路。'
-	String get caCustomDesc => '未设置：录制使用应用内置的 Mozilla 根证书。选择自己的证书束（PEM 文本）可在不关闭校验的前提下信任企业根或自签链路。';
+	/// zh-CN: '未设置：使用内置根证书；可选自己的 PEM 证书束。'
+	String get caCustomDesc => '未设置：使用内置根证书；可选自己的 PEM 证书束。';
 
 	/// zh-CN: '正在使用：{name}'
 	String caCustomPicked({required Object name}) => '正在使用：${name}';
@@ -7706,8 +7784,8 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '分段时长'
 	String get segmentTitle => '分段时长';
 
-	/// zh-CN: '每段录制的长度；段文件在崩溃后仍可播放。'
-	String get segmentDescription => '每段录制的长度；段文件在崩溃后仍可播放。';
+	/// zh-CN: '每段时长，崩溃后仍可播放。'
+	String get segmentDescription => '每段时长，崩溃后仍可播放。';
 
 	/// zh-CN: '{count: int} 分钟'
 	String segmentMinutes({required int count}) => '${count} 分钟';
@@ -7715,8 +7793,8 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '读取超时'
 	String get readTimeoutTitle => '读取超时';
 
-	/// zh-CN: '直播流停止供流后等待多久判定失败。'
-	String get readTimeoutDescription => '直播流停止供流后等待多久判定失败。';
+	/// zh-CN: '停流后多久判定失败。'
+	String get readTimeoutDescription => '停流后多久判定失败。';
 
 	/// zh-CN: '{count: int} 秒'
 	String seconds({required int count}) => '${count} 秒';
@@ -7724,14 +7802,14 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '输入队列'
 	String get queueTitle => '输入队列';
 
-	/// zh-CN: 'FFmpeg 输入包队列大小；直播突发时越大越不容易丢包。'
-	String get queueDescription => 'FFmpeg 输入包队列大小；直播突发时越大越不容易丢包。';
+	/// zh-CN: '输入包队列；越大越抗突发丢包。'
+	String get queueDescription => '输入包队列；越大越抗突发丢包。';
 
 	/// zh-CN: '只录首路音视频'
 	String get preferBestTitle => '只录首路音视频';
 
-	/// zh-CN: '开启时只映射首个视频和音频流，避免多码率文件变成多轨。'
-	String get preferBestDescription => '开启时只映射首个视频和音频流，避免多码率文件变成多轨。';
+	/// zh-CN: '只取首条音视频流，避免多轨。'
+	String get preferBestDescription => '只取首条音视频流，避免多轨。';
 
 	/// zh-CN: '后台保持录制'
 	String get keepAliveTitle => '后台保持录制';
@@ -7748,14 +7826,14 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '校验 HTTPS 证书'
 	String get tlsVerifyTitle => '校验 HTTPS 证书';
 
-	/// zh-CN: '关闭后接受自签名或代理抓包证书；无法确认服务器身份，存在中间人风险。'
-	String get tlsVerifyDesc => '关闭后接受自签名或代理抓包证书；无法确认服务器身份，存在中间人风险。';
+	/// zh-CN: '关闭后接受自签名证书，有中间人风险。'
+	String get tlsVerifyDesc => '关闭后接受自签名证书，有中间人风险。';
 
 	/// zh-CN: '断流重试次数'
 	String get restartTitle => '断流重试次数';
 
-	/// zh-CN: '流中断后 FFmpeg 自动重开的次数；0 表示不重试。'
-	String get restartDescription => '流中断后 FFmpeg 自动重开的次数；0 表示不重试。';
+	/// zh-CN: '中断后自动重开次数，0 不重试。'
+	String get restartDescription => '中断后自动重开次数，0 不重试。';
 
 	/// zh-CN: '{count: int} 次'
 	String restartCount({required int count}) => '${count} 次';
@@ -7769,8 +7847,8 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '卡流判定'
 	String get stallTitle => '卡流判定';
 
-	/// zh-CN: '多久没有新数据就判定为卡流并重开。'
-	String get stallDescription => '多久没有新数据就判定为卡流并重开。';
+	/// zh-CN: '无新数据多久判定卡流。'
+	String get stallDescription => '无新数据多久判定卡流。';
 
 	/// zh-CN: '磁盘余量保护'
 	String get watermarkTitle => '磁盘余量保护';
@@ -7790,11 +7868,11 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '限制同时录制数'
 	String get maxTasksLimitTitle => '限制同时录制数';
 
-	/// zh-CN: '关闭后不限制并发，等待中的任务会按队列顺序开起来。'
-	String get maxTasksLimitDesc => '关闭后不限制并发，等待中的任务会按队列顺序开起来。';
+	/// zh-CN: '关闭后不限制并发。'
+	String get maxTasksLimitDesc => '关闭后不限制并发。';
 
-	/// zh-CN: '达到上限后新的录制请求会被拒绝。'
-	String get maxTasksDescription => '达到上限后新的录制请求会被拒绝。';
+	/// zh-CN: '达到上限后拒绝新任务。'
+	String get maxTasksDescription => '达到上限后拒绝新任务。';
 
 	/// zh-CN: '{count: int} 个'
 	String maxTasksCount({required int count}) => '${count} 个';
@@ -7802,8 +7880,8 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '分段格式'
 	String get containerTitle => '分段格式';
 
-	/// zh-CN: 'TS 更耐中断，MP4 更易被普通播放器打开。'
-	String get containerDescription => 'TS 更耐中断，MP4 更易被普通播放器打开。';
+	/// zh-CN: 'TS 更耐中断，MP4 兼容性更好。'
+	String get containerDescription => 'TS 更耐中断，MP4 兼容性更好。';
 
 	/// zh-CN: 'MPEG-TS'
 	String get containerTs => 'MPEG-TS';
@@ -7814,26 +7892,26 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '结束后合并为 MP4'
 	String get combineTitle => '结束后合并为 MP4';
 
-	/// zh-CN: '录制结束后把分段原样拼接成一个 MP4，不重新编码；合并失败时保留分段。'
-	String get combineDesc => '录制结束后把分段原样拼接成一个 MP4，不重新编码；合并失败时保留分段。';
+	/// zh-CN: '分段原样拼接为 MP4，不重新编码。'
+	String get combineDesc => '分段原样拼接为 MP4，不重新编码。';
 
 	/// zh-CN: '合并后删除原分段'
 	String get combineDeleteOriginals => '合并后删除原分段';
 
-	/// zh-CN: '只留 MP4；关闭时把分段移入同目录的 original 文件夹，方便重新合并。'
-	String get combineDeleteOriginalsDesc => '只留 MP4；关闭时把分段移入同目录的 original 文件夹，方便重新合并。';
+	/// zh-CN: '只保留 MP4；关闭时把分段移入 original 文件夹。'
+	String get combineDeleteOriginalsDesc => '只保留 MP4；关闭时把分段移入 original 文件夹。';
 
 	/// zh-CN: '合并后转码'
 	String get transcodeTitle => '合并后转码';
 
-	/// zh-CN: '把合并后的 MP4 重新编码为 H.264；耗时随录像长度增加，会降低源画质。'
-	String get transcodeDesc => '把合并后的 MP4 重新编码为 H.264；耗时随录像长度增加，会降低源画质。';
+	/// zh-CN: '重新编码为 H.264，耗时且画质有损。'
+	String get transcodeDesc => '重新编码为 H.264，耗时且画质有损。';
 
 	/// zh-CN: '转码码率'
 	String get transcodeBitrateTitle => '转码码率';
 
-	/// zh-CN: '目标视频码率；越高越清晰，文件越大。'
-	String get transcodeBitrateDesc => '目标视频码率；越高越清晰，文件越大。';
+	/// zh-CN: '越高越清晰，文件越大。'
+	String get transcodeBitrateDesc => '越高越清晰，文件越大。';
 
 	/// zh-CN: '播放录像'
 	String get playRecording => '播放录像';
@@ -7856,14 +7934,11 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '同时录制弹幕'
 	String get recordChatTitle => '同时录制弹幕';
 
-	/// zh-CN: '在录像旁存同名弹幕文件，格式见「弹幕 → 弹幕保存格式」；平台需已接入弹幕'
-	String get recordChatDescription => '在录像旁存同名弹幕文件，格式见「弹幕 → 弹幕保存格式」；平台需已接入弹幕';
+	/// zh-CN: '在录像旁存同名弹幕文件。'
+	String get recordChatDescription => '在录像旁存同名弹幕文件。';
 
 	/// zh-CN: '默认录制画质'
 	String get defaultQualityTitle => '默认录制画质';
-
-	/// zh-CN: '开始录制时优先请求这个清晰度；平台不提供时使用当前播放线路。'
-	String get defaultQualityDesc => '开始录制时优先请求这个清晰度；平台不提供时使用当前播放线路。';
 
 	/// zh-CN: '录制缓存'
 	String get cacheTitle => '录制缓存';
@@ -8363,6 +8438,9 @@ class Translations$room$zh_CN {
 	/// zh-CN: '分享失败'
 	String get shareFailed => '分享失败';
 
+	/// zh-CN: '分享口令：{code}'
+	String shareCodeLine({required Object code}) => '分享口令：${code}';
+
 	/// zh-CN: '打开APP'
 	String get openApp => '打开APP';
 
@@ -8743,6 +8821,12 @@ class Translations$room$zh_CN {
 
 	/// zh-CN: '弹幕 关'
 	String get danmakuChipOff => '弹幕 关';
+
+	/// zh-CN: '切换为滚动弹幕'
+	String get danmakuToOverlay => '切换为滚动弹幕';
+
+	/// zh-CN: '切换为列表弹幕'
+	String get danmakuToBottom => '切换为列表弹幕';
 
 	/// zh-CN: 'TA 的视频'
 	String get anchorVideos => 'TA 的视频';
@@ -10901,6 +10985,24 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '加大缓冲与重连退避，用内存换流畅。'
 	String get presetStableNetworkDesc => '加大缓冲与重连退避，用内存换流畅。';
 
+	/// zh-CN: '播放场景'
+	String get presetScopeRowTitle => '播放场景';
+
+	/// zh-CN: '档位按场景分别记忆：直播间、IPTV、点播、红果。'
+	String get presetScopeRowDesc => '档位按场景分别记忆：直播间、IPTV、点播、红果。';
+
+	/// zh-CN: '直播间'
+	String get presetScopeLive => '直播间';
+
+	/// zh-CN: 'IPTV'
+	String get presetScopeIptv => 'IPTV';
+
+	/// zh-CN: '点播'
+	String get presetScopeVod => '点播';
+
+	/// zh-CN: '红果'
+	String get presetScopeHongguo => '红果';
+
 	/// zh-CN: '低延迟'
 	String get presetLowLatency => '低延迟';
 
@@ -11509,9 +11611,6 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '底部显示'
 	String get danmakuDisplayModeBottom => '底部显示';
-
-	/// zh-CN: '以上改动在下一次打开播放器时生效'
-	String get kernelDeferredTip => '以上改动在下一次打开播放器时生效';
 
 	/// zh-CN: '播放内核'
 	String get engineTitle => '播放内核';
@@ -12703,6 +12802,9 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '打开剪贴板中的直播间？'
 	String get clipboardRoomTitle => '打开剪贴板中的直播间？';
+
+	/// zh-CN: '从分享口令识别到「{title}」，打开？'
+	String clipboardRoomCodeTitle({required Object title}) => '从分享口令识别到「${title}」，打开？';
 
 	/// zh-CN: '检测到 {platform} 直播间 {roomId}，打开？'
 	String clipboardRoomDesc({required Object platform, required Object roomId}) => '检测到 ${platform} 直播间 ${roomId}，打开？';
@@ -16203,6 +16305,9 @@ extension on Translations {
 			'common.refreshFailed' => '刷新失败',
 			'common.refresh' => '刷新',
 			'common.layout' => '切换排版',
+			'common.layoutName' => '排版',
+			'common.filter' => '筛选',
+			'common.platformName' => '平台',
 			'common.stageStyleToggle' => '切换封面样式',
 			'common.layoutGrid' => '卡片排版',
 			'common.layoutList' => '列表排版',
@@ -16547,11 +16652,11 @@ extension on Translations {
 			'hongguo.sleep' => '定时停止',
 			'hongguo.sleepOff' => '关闭定时停止',
 			'hongguo.sleepAfter' => ({required Object minutes}) => '${minutes} 分钟后',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.sleepMinutes' => ({required Object count}) => '${count} 分钟后',
 			'hongguo.sleepThisEpisode' => '本集播完',
 			'hongguo.sleepAfterEpisodes' => ({required Object count}) => '再播完 ${count} 集',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.sleepEpisodes' => ({required Object count}) => '再播完 ${count} 集',
 			'hongguo.sleepStopped' => '定时停止已生效 · 观看位置已保存 · 按播放可继续',
 			'hongguo.retryNow' => '立即重试',
@@ -16807,6 +16912,7 @@ extension on Translations {
 			'iptv.autoUpdateHint' => '应用运行期间，已开启自动更新的网络来源会按此间隔刷新。',
 			'iptv.sourcesTitle' => '订阅源管理',
 			'iptv.sourcesSummary' => ({required int playlists, required int guides}) => '${playlists} 个频道源 · ${guides} 个节目单',
+			'iptv.sourcesSection' => '来源列表',
 			'iptv.sourcesSearch' => '搜索订阅源…',
 			'iptv.sourcesNoMatch' => '没有匹配的订阅源',
 			'iptv.sourcesEmptyTitle' => '还没有订阅源',
@@ -16889,6 +16995,8 @@ extension on Translations {
 			'iptv.playerOpenFailedDetail' => '无法播放这条线路，可稍后重试或换一条线路。',
 			'iptv.reconnectAttempt' => ({required Object attempt, required Object total}) => '连接中断，正在重连（${attempt}/${total}）…',
 			'iptv.guideTitle' => '节目单',
+			'iptv.guideExpand' => '展开节目单',
+			'iptv.guideCollapse' => '收起节目单',
 			'iptv.viewRecordings' => '查看录像',
 			'iptv.guideEmpty' => '这一天没有节目',
 			'iptv.today' => '今天',
@@ -16933,7 +17041,6 @@ extension on Translations {
 			'iptv.zapperGroups' => '分组',
 			'iptv.zapperChannels' => '频道',
 			'iptv.zapperProgrammes' => '节目',
-			'iptv.zapperHint' => '方向键选择，确认键播放或回看，返回键收起。',
 			'iptv.zapperEmptyGroup' => '这个分组没有频道',
 			'iptv.lineCount' => ({required Object current, required Object total}) => '线路 ${current}/${total}',
 			'iptv.aspectLabel' => '画面比例',
@@ -17059,13 +17166,13 @@ extension on Translations {
 			'iptv.nameClashRename' => ({required Object name}) => '另存为“${name}”',
 			'iptv.guideNameOf' => ({required Object name}) => '${name} 节目单',
 			'iptv.sort' => '排序',
+			_ => null,
+		} ?? switch (path) {
 			'iptv.sortDefault' => '默认排序',
 			'iptv.sortByName' => '按名称',
 			'iptv.remindersTitle' => '节目提醒',
 			'iptv.remindersEmpty' => '还没有节目提醒',
 			'iptv.remindersEmptyDescription' => '在节目单里预订想看的节目，开播前会提醒你。',
-			_ => null,
-		} ?? switch (path) {
 			'iptv.recordedDuration' => ({required Object elapsed}) => '已录 ${elapsed}',
 			'iptv.reminderMissed' => ({required Object title}) => '已错过「${title}」的预约（应用关闭期间）',
 			'iptv.reminderMissedMany' => ({required int count}) => '${count} 个预约在应用关闭期间已错过',
@@ -17573,13 +17680,13 @@ extension on Translations {
 			'music.desktopLyrics' => '桌面歌词',
 			'music.desktopLyricsOn' => '桌面歌词已开启',
 			'music.desktopLyricsOff' => '桌面歌词已关闭',
+			_ => null,
+		} ?? switch (path) {
 			'music.desktopLyricsUnavailable' => '当前平台没有桌面歌词窗口或未授权',
 			'music.desktopLyricPreviewHint' => '示例：桌面歌词会按下面的样式显示。',
 			'music.desktopLyricEnableDesc' => '在桌面上悬浮显示当前歌词；关闭后保留下面的样式。',
 			'music.desktopLyricLock' => '锁定歌词',
 			'music.desktopLyricLockDesc' => '锁定后鼠标点击穿过歌词窗口，不会挡住下面的程序。',
-			_ => null,
-		} ?? switch (path) {
 			'music.desktopLyricStyleSection' => '样式',
 			'music.desktopLyricLayoutSection' => '布局',
 			'music.desktopLyricShow' => '显示与锁定',
@@ -17612,6 +17719,27 @@ extension on Translations {
 			'music.desktopLyricAlignLeft' => '左对齐',
 			'music.desktopLyricAlignCenter' => '居中',
 			'music.desktopLyricAlignRight' => '右对齐',
+			'music.desktopLyricBubbleSection' => '气泡皮肤',
+			'music.desktopLyricBubbleOff' => '关闭气泡',
+			'music.desktopLyricBubbleSkinSpace' => '神秘太空',
+			'music.desktopLyricBubbleSkinOcean' => '蓝色海洋',
+			'music.desktopLyricBubbleSkinSnow' => '冬雪纷飞',
+			'music.desktopLyricBubbleSkinRomance' => '浪漫爱情',
+			'music.desktopLyricBubbleSkinForest' => '森林清晨',
+			'music.desktopLyricBubbleOpacity' => '气泡透明度',
+			'music.desktopLyricBubbleOpacityDesc' => '气泡背景的不透明度，越低越透。',
+			'music.desktopLyricSingleLine' => '切换单行',
+			'music.desktopLyricSingleLineDesc' => '只显示当前一行，隐藏下一行歌词。',
+			'music.desktopLyricEffectSection' => '歌词动效',
+			'music.desktopLyricEffectDesc' => '主歌词行的动画效果；智能推荐按歌曲挑选。',
+			'music.desktopLyricEffectAuto' => '智能推荐',
+			'music.desktopLyricEffectClassic' => '无',
+			'music.desktopLyricEffectShimmer' => '流光',
+			'music.desktopLyricEffectBreathe' => '呼吸',
+			'music.desktopLyricEffectStarlight' => '星光',
+			'music.desktopLyricEffectBounce' => '弹入',
+			'music.desktopLyricEffectWave' => '波浪',
+			'music.desktopLyricEffectNeon' => '霓虹',
 			'music.desktopLyricColorWhite' => '白色',
 			'music.desktopLyricColorYellow' => '黄色',
 			'music.desktopLyricColorCyan' => '青色',
@@ -18059,18 +18187,20 @@ extension on Translations {
 			'recorder.settingsTitle' => '录制',
 			'recorder.saveDirTitle' => '保存目录',
 			'recorder.saveDirResetTitle' => '恢复默认目录',
-			'recorder.saveDirResetDesc' => '回到下载目录下的默认位置；已保存的录像留在原处，不移动。',
+			'recorder.saveDirResetDesc' => '恢复默认位置，已有录像不动。',
 			'recorder.saveDirDefaultInUse' => '当前就是默认目录。',
 			'recorder.folderInUseTitle' => '有录制正在进行',
 			'recorder.folderInUseBody' => ({required int count}) => '正在录制的 ${count} 个任务会继续写入原目录，完成后文件也留在原目录；新录制才使用新目录，已有文件不会移动。',
 			'recorder.folderInUseConfirm' => '仍然修改',
 			'recorder.folderChangedActive' => '新目录已保存；正在录制的任务仍在原目录',
 			'recorder.resetAll' => '恢复默认设置',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.resetAllConfirmTitle' => '恢复默认设置？',
 			'recorder.resetAllConfirmDesc' => '画质、命名、分段、各类上限、开播检测与缓存都会回到出厂值；保存目录与弹幕保存格式不受影响。',
 			'recorder.resetAllDone' => '已恢复默认设置',
 			'recorder.namingTitle' => '文件命名模板',
-			'recorder.namingDescription' => '可用日期、时间、平台、房间号与标题占位符。',
+			'recorder.namingDescription' => '支持日期、平台、标题等占位符。',
 			'recorder.namingDialogHint' => '输入录制文件的命名模板',
 			'recorder.namingFieldsCaption' => '可用字段（点一下插入）：',
 			'recorder.namingFieldDate' => '日期',
@@ -18080,8 +18210,8 @@ extension on Translations {
 			'recorder.namingFieldTitle' => '标题',
 			'recorder.maxSizeTitle' => '单次录制大小上限',
 			'recorder.maxSizeLimitTitle' => '限制单文件大小',
-			'recorder.maxSizeLimitDesc' => '关闭后不按大小结束文件；分段仍按时长切分。',
-			'recorder.maxSizeDescription' => '录制达到上限后自动结束并保存；按 MB 计。',
+			'recorder.maxSizeLimitDesc' => '关闭后仅按时长切分。',
+			'recorder.maxSizeDescription' => '达到上限后自动结束并保存。',
 			'recorder.filterLabel' => '筛选',
 			'recorder.filterAll' => '全部',
 			'recorder.filterRecording' => '录制中',
@@ -18092,8 +18222,6 @@ extension on Translations {
 			'recorder.stateSaved' => '已保存',
 			'recorder.stateProcessing' => '处理中',
 			'recorder.warningJoinFailed' => '合并失败，已保留分段；可打开文件夹检查',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.warningTranscodeFailed' => '转码失败，已保留未转码的 MP4',
 			'recorder.warningFinalizeFailed' => '收尾处理失败，录制文件已保留',
 			'recorder.warningStaleProcessing' => '上次合并/转码未完成，请检查任务目录',
@@ -18123,7 +18251,7 @@ extension on Translations {
 			'recorder.mergePartial' => ({required int moved, required int failed}) => '已并入 ${moved} 个，${failed} 个未完成',
 			'recorder.mergeFailed' => '合并中断，未能全部完成',
 			'recorder.caCustomTitle' => '自定义 CA 证书',
-			'recorder.caCustomDesc' => '未设置：录制使用应用内置的 Mozilla 根证书。选择自己的证书束（PEM 文本）可在不关闭校验的前提下信任企业根或自签链路。',
+			'recorder.caCustomDesc' => '未设置：使用内置根证书；可选自己的 PEM 证书束。',
 			'recorder.caCustomPicked' => ({required Object name}) => '正在使用：${name}',
 			'recorder.caCustomMissing' => ({required Object name}) => '${name} 已不在原位置，录制会失败；请重新选择或清除',
 			'recorder.caCustomNotPem' => '这不是 PEM 文本的证书束（应包含 -----BEGIN CERTIFICATE-----）',
@@ -18175,49 +18303,49 @@ extension on Translations {
 			'recorder.settingsRecovery' => '分段与恢复',
 			'recorder.settingsRuntime' => '后台与上限',
 			'recorder.segmentTitle' => '分段时长',
-			'recorder.segmentDescription' => '每段录制的长度；段文件在崩溃后仍可播放。',
+			'recorder.segmentDescription' => '每段时长，崩溃后仍可播放。',
 			'recorder.segmentMinutes' => ({required int count}) => '${count} 分钟',
 			'recorder.readTimeoutTitle' => '读取超时',
-			'recorder.readTimeoutDescription' => '直播流停止供流后等待多久判定失败。',
+			'recorder.readTimeoutDescription' => '停流后多久判定失败。',
 			'recorder.seconds' => ({required int count}) => '${count} 秒',
 			'recorder.queueTitle' => '输入队列',
-			'recorder.queueDescription' => 'FFmpeg 输入包队列大小；直播突发时越大越不容易丢包。',
+			'recorder.queueDescription' => '输入包队列；越大越抗突发丢包。',
 			'recorder.preferBestTitle' => '只录首路音视频',
-			'recorder.preferBestDescription' => '开启时只映射首个视频和音频流，避免多码率文件变成多轨。',
+			'recorder.preferBestDescription' => '只取首条音视频流，避免多轨。',
 			'recorder.keepAliveTitle' => '后台保持录制',
 			'recorder.keepAliveDescription' => '录制期间持有后台会话与唤醒锁（Android 前台服务/通知）。',
 			'recorder.verifyTitle' => '结束时校验文件',
 			'recorder.verifyDescription' => '结束前检查分段是否可播放。',
 			'recorder.tlsVerifyTitle' => '校验 HTTPS 证书',
-			'recorder.tlsVerifyDesc' => '关闭后接受自签名或代理抓包证书；无法确认服务器身份，存在中间人风险。',
+			'recorder.tlsVerifyDesc' => '关闭后接受自签名证书，有中间人风险。',
 			'recorder.restartTitle' => '断流重试次数',
-			'recorder.restartDescription' => '流中断后 FFmpeg 自动重开的次数；0 表示不重试。',
+			'recorder.restartDescription' => '中断后自动重开次数，0 不重试。',
 			'recorder.restartCount' => ({required int count}) => '${count} 次',
 			'recorder.backoffTitle' => '重试间隔',
 			'recorder.backoffDescription' => '两次重开之间的等待。',
 			'recorder.stallTitle' => '卡流判定',
-			'recorder.stallDescription' => '多久没有新数据就判定为卡流并重开。',
+			'recorder.stallDescription' => '无新数据多久判定卡流。',
 			'recorder.watermarkTitle' => '磁盘余量保护',
 			'recorder.diskWatermarkLimitTitle' => '磁盘余量保护',
 			'recorder.diskWatermarkLimitDesc' => '关闭后不按剩余空间停止录制。',
 			'recorder.watermarkDescription' => '剩余空间低于该值时停止录制。',
 			'recorder.maxTasksTitle' => '同时录制任务上限',
 			'recorder.maxTasksLimitTitle' => '限制同时录制数',
-			'recorder.maxTasksLimitDesc' => '关闭后不限制并发，等待中的任务会按队列顺序开起来。',
-			'recorder.maxTasksDescription' => '达到上限后新的录制请求会被拒绝。',
+			'recorder.maxTasksLimitDesc' => '关闭后不限制并发。',
+			'recorder.maxTasksDescription' => '达到上限后拒绝新任务。',
 			'recorder.maxTasksCount' => ({required int count}) => '${count} 个',
 			'recorder.containerTitle' => '分段格式',
-			'recorder.containerDescription' => 'TS 更耐中断，MP4 更易被普通播放器打开。',
+			'recorder.containerDescription' => 'TS 更耐中断，MP4 兼容性更好。',
 			'recorder.containerTs' => 'MPEG-TS',
 			'recorder.containerMp4' => '分段 MP4',
 			'recorder.combineTitle' => '结束后合并为 MP4',
-			'recorder.combineDesc' => '录制结束后把分段原样拼接成一个 MP4，不重新编码；合并失败时保留分段。',
+			'recorder.combineDesc' => '分段原样拼接为 MP4，不重新编码。',
 			'recorder.combineDeleteOriginals' => '合并后删除原分段',
-			'recorder.combineDeleteOriginalsDesc' => '只留 MP4；关闭时把分段移入同目录的 original 文件夹，方便重新合并。',
+			'recorder.combineDeleteOriginalsDesc' => '只保留 MP4；关闭时把分段移入 original 文件夹。',
 			'recorder.transcodeTitle' => '合并后转码',
-			'recorder.transcodeDesc' => '把合并后的 MP4 重新编码为 H.264；耗时随录像长度增加，会降低源画质。',
+			'recorder.transcodeDesc' => '重新编码为 H.264，耗时且画质有损。',
 			'recorder.transcodeBitrateTitle' => '转码码率',
-			'recorder.transcodeBitrateDesc' => '目标视频码率；越高越清晰，文件越大。',
+			'recorder.transcodeBitrateDesc' => '越高越清晰，文件越大。',
 			'recorder.playRecording' => '播放录像',
 			'recorder.playExternal' => '用外部播放器播放',
 			'recorder.previewTitle' => '录像预览',
@@ -18225,9 +18353,8 @@ extension on Translations {
 			'recorder.recordChatGiftsTitle' => '录下礼物消息',
 			'recorder.recordChatGiftsDesc' => '把礼物消息按平台给出的文字写进同一条弹幕文件；默认只记聊天。',
 			'recorder.recordChatTitle' => '同时录制弹幕',
-			'recorder.recordChatDescription' => '在录像旁存同名弹幕文件，格式见「弹幕 → 弹幕保存格式」；平台需已接入弹幕',
+			'recorder.recordChatDescription' => '在录像旁存同名弹幕文件。',
 			'recorder.defaultQualityTitle' => '默认录制画质',
-			'recorder.defaultQualityDesc' => '开始录制时优先请求这个清晰度；平台不提供时使用当前播放线路。',
 			'recorder.cacheTitle' => '录制缓存',
 			'recorder.liveCheckGroup' => '开播检测',
 			'recorder.cacheLimitEnabled' => '限制录制缓存',
@@ -18391,6 +18518,7 @@ extension on Translations {
 			'room.replayed' => '之前发的',
 			'room.share' => '分享',
 			'room.shareFailed' => '分享失败',
+			'room.shareCodeLine' => ({required Object code}) => '分享口令：${code}',
 			'room.openApp' => '打开APP',
 			'room.openWeb' => '打开网页',
 			'room.openUnavailable' => '该平台没有提供可打开的链接',
@@ -18518,6 +18646,8 @@ extension on Translations {
 			'room.shortcutChatColumn' => '收起/展开聊天栏',
 			'room.danmakuChip' => '弹幕',
 			'room.danmakuChipOff' => '弹幕 关',
+			'room.danmakuToOverlay' => '切换为滚动弹幕',
+			'room.danmakuToBottom' => '切换为列表弹幕',
 			'room.anchorVideos' => 'TA 的视频',
 			'room.areaEntry' => '所属分区',
 			'room.anchorVideosHint' => '查看 TA 在本平台的视频',
@@ -18578,6 +18708,8 @@ extension on Translations {
 			'search.scopeTitle' => '搜索范围',
 			'search.scopeHint' => '“全部”会同时搜索勾选的平台；至少保留一个。',
 			'search.scopeDomestic' => '国内平台',
+			_ => null,
+		} ?? switch (path) {
 			'search.scopeOverseas' => '海外平台',
 			'search.scopeDomesticOnly' => '仅国内',
 			'search.scopeSelectAll' => '全选',
@@ -18606,8 +18738,6 @@ extension on Translations {
 			'search.coverageShortShowcase' => '只在平台当前推荐的直播里按昵称筛选',
 			'search.coverageShortLocal' => '搜索本机已导入的频道',
 			'search.coverageShortUnavailable' => '暂不支持搜索',
-			_ => null,
-		} ?? switch (path) {
 			'search.noteKuaishou' => '快手：游客搜索可能受限；可在平台账号中登录后重试，或粘贴官方分享链接直接打开直播间。',
 			'search.noteKuaishouShort' => '游客搜索可能受限；支持官方分享短链，可登录后重试',
 			'search.noteAcfun' => 'AcFun：搜索作者，包含直播中和未开播作者；进入房间时重新确认开播状态，粉丝数不代表在线人数。',
@@ -19092,6 +19222,8 @@ extension on Translations {
 			'settings.textScale' => '文本缩放',
 			'settings.textScaleDescription' => '按比例缩放全应用文字；100% 为原始大小。',
 			'settings.backHome' => '返回应用',
+			_ => null,
+		} ?? switch (path) {
 			'settings.navCache' => '缓存',
 			'settings.cacheDescription' => '图片按用途分别缓存，容量、策略与清理。',
 			'settings.cacheSize' => '当前缓存大小',
@@ -19120,8 +19252,6 @@ extension on Translations {
 			'settings.cacheDiskEnabledDesc' => '关闭后图片只走内存。',
 			'settings.cacheFreshness' => '缓存策略',
 			'settings.cacheFreshnessDesc' => '更新优先换新封面，省流量。',
-			_ => null,
-		} ?? switch (path) {
 			'settings.cacheFreshnessFresh' => '更新优先',
 			'settings.cacheFreshnessBalanced' => '均衡',
 			'settings.cacheFreshnessThrifty' => '省流量',
@@ -19235,6 +19365,12 @@ extension on Translations {
 			'settings.presetLowEndDesc' => '限软解线程、降采样、小缓冲，老机器用。',
 			'settings.presetStableNetwork' => '弱网稳定',
 			'settings.presetStableNetworkDesc' => '加大缓冲与重连退避，用内存换流畅。',
+			'settings.presetScopeRowTitle' => '播放场景',
+			'settings.presetScopeRowDesc' => '档位按场景分别记忆：直播间、IPTV、点播、红果。',
+			'settings.presetScopeLive' => '直播间',
+			'settings.presetScopeIptv' => 'IPTV',
+			'settings.presetScopeVod' => '点播',
+			'settings.presetScopeHongguo' => '红果',
 			'settings.presetLowLatency' => '低延迟',
 			'settings.presetLowLatencyDesc' => '最小缓冲、双端丢帧，牺牲抗抖动换低延迟。',
 			'settings.playerPresetApplied' => '已应用预设',
@@ -19438,7 +19574,6 @@ extension on Translations {
 			'settings.danmakuDisplayMode' => '弹幕显示方式',
 			'settings.danmakuDisplayModeOverlay' => '滚动覆盖',
 			'settings.danmakuDisplayModeBottom' => '底部显示',
-			'settings.kernelDeferredTip' => '以上改动在下一次打开播放器时生效',
 			'settings.engineTitle' => '播放内核',
 			'settings.engineDesc' => '直播与视频的播放内核，默认 mpv。',
 			'settings.playerEngineMpv' => 'mpv 播放器',
@@ -19601,6 +19736,8 @@ extension on Translations {
 			'settings.downloadManagerOpenFolder' => '打开文件夹',
 			'settings.downloadFilterAll' => '全部',
 			'settings.downloadFilterEmpty' => '没有符合这个状态的记录',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadFilterEmptyDesc' => '换一个筛选，或先去视频页添加下载。',
 			'settings.downloadKindFilter' => '按类型筛选',
 			'settings.downloadFilterLabel' => '筛选',
@@ -19634,8 +19771,6 @@ extension on Translations {
 			'settings.downloadDeleteSelected' => ({required Object count}) => '删除所选（${count}）',
 			'settings.downloadDeleteAll' => '全部删除',
 			'settings.downloadPause' => '暂停',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadResume' => '继续下载',
 			'settings.downloadSummary' => ({required Object total}) => '共 ${total} 项',
 			'settings.downloadSummaryMoving' => ({required Object total, required Object running}) => '共 ${total} 个任务 · ${running} 个正在下载',
@@ -19838,6 +19973,7 @@ extension on Translations {
 			'settings.preferH264' => '虎牙优先 H.264',
 			'settings.preferH264Desc' => '多种编码时优先 H.264，兼容性更好。',
 			'settings.clipboardRoomTitle' => '打开剪贴板中的直播间？',
+			'settings.clipboardRoomCodeTitle' => ({required Object title}) => '从分享口令识别到「${title}」，打开？',
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => '检测到 ${platform} 直播间 ${roomId}，打开？',
 			'settings.clipboardRoomOpen' => '打开直播间',
 			'settings.backgroundAudioOnly' => '后台仅音频',
@@ -20114,6 +20250,8 @@ extension on Translations {
 			'settings.downloadDirectoryResetDone' => '已恢复默认目录',
 			'settings.downloadDirectoryFailed' => '保存目录未能更新',
 			'settings.downloadDirectory' => '保存目录',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadDeleteFileBody' => '视频文件会被一并删除，此操作无法撤销。',
 			'settings.downloadDeleteFailed' => '文件未能删除',
 			'settings.downloadRecordRemoveFailed' => '下载记录未能移除',
@@ -20148,8 +20286,6 @@ extension on Translations {
 			'shield.similarityMaxCacheSize' => '最大缓存数量',
 			'shield.similarityMaxCacheSizeDescription' => '缓存占用的内存上限。',
 			'shield.similaritySeconds' => ({required Object seconds}) => '${seconds} 秒',
-			_ => null,
-		} ?? switch (path) {
 			'shield.repeatTitle' => '重复弹幕过滤',
 			'shield.repeatEnabled' => '合并重复弹幕',
 			'shield.repeatEnabledDescription' => '相同内容只保留第一条。',

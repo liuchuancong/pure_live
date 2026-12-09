@@ -3,8 +3,7 @@ import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/material.dart' show Scaffold;
-import 'package:flutter/services.dart' show Clipboard, ClipboardData, LogicalKeyboardKey;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
@@ -13,6 +12,7 @@ import 'package:live_device/live_device.dart'
     show PlatformScreenBrightnessService, ScreenBrightnessScope, ScreenBrightnessService;
 import 'package:live_log/live_log.dart' show LiveLog;
 import 'package:live_vod/live_vod.dart';
+import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:media_core/media_core.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/app/windows/tray/tray_playback_binding.dart' show TrayPlaybackBinding;
@@ -76,7 +76,6 @@ import 'package:pure_live/shared/shared.dart'
         PlayerMoreTiles,
         PlayerPipChrome,
         PlayerPipVerb,
-        PlayerStatsOverlay,
         RoomCoverChip,
         SectionHeader,
         cachedImage,
@@ -84,11 +83,10 @@ import 'package:pure_live/shared/shared.dart'
         kPlaybackCompactBreakpoint,
         kRoomCoverScrim,
         playerBarLine,
-        playerStatsVisibleProvider,
+        shareVideoLink,
         showPlayerChoicePanel,
         showPlayerMoreContainer,
         silencePlayer;
-import 'package:share_plus/share_plus.dart' show ShareParams, SharePlus;
 
 /// The season page's own slice of the app log tree.
 final LiveLog vodSeasonLog = appLog.forCategory('vod.season');
@@ -409,7 +407,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     // here — this page owns the fire now and inherits no leftover.
     _sleepTimerNotifier = ref.read(sleepTimerProvider.notifier);
     Timer.run(() => _sleepTimerNotifier.start(null));
-    _sleepTimerNotifier.onFire_ = _onSleepFire;
+    _sleepTimerNotifier.setOnFire(_onSleepFire);
     _kernel = ref.read(playerKernelProvider);
     _progressNotifier = ref.read(vodSeasonProgressProvider.notifier);
     ref.listenManual(roomPresentationProvider, (_, next) => _presentationMode = next, fireImmediately: true);
@@ -501,7 +499,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     // Fully uncovered again: the player page that covered this one took the
     // fire slot down with it, and this page owns the timer's fire from here
     // (a callback registration only — no countdown rides on it).
-    _sleepTimerNotifier.onFire_ = _onSleepFire;
+    _sleepTimerNotifier.setOnFire(_onSleepFire);
     final generation = ++_routePauseGeneration;
     final pausedHandleId = _routePausedHandleId;
     final pause = _routePause;
@@ -602,8 +600,8 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     // The slot is one callback on the app-scope timer, and a page this one
     // replaced arms its own before this late dispose runs — only take the
     // slot down when it still holds this page's word.
-    if (identical(_sleepTimerNotifier.onFire_, _onSleepFire)) {
-      _sleepTimerNotifier.onFire_ = null;
+    if (_sleepTimerNotifier.isOnFire(_onSleepFire)) {
+      _sleepTimerNotifier.setOnFire(null);
     }
     Timer.run(() => _sleepTimerNotifier.start(null));
     // 返回时悬浮播放，the video pages' share of the live room's rule: a
@@ -814,6 +812,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
             hardwareDecoding: ref.read(playbackSettingsProvider).hardwareDecoding,
             tuning: ref.read(playerTuningProvider),
             proxy: ref.read(playerProxyProvider),
+            preset: ref.read(modulePlayerPresetsProvider)[PlayerModuleScope.vod],
           ),
         );
         await handle.setMute(muted: _effectivelyMuted);
@@ -2034,6 +2033,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         resume: handle.position,
         rate: handle.rate,
         muted: handle.muted,
+        volume: handle.volume,
         open: (kernel) => kernel.create(
           source: source,
           config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
@@ -2087,6 +2087,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         resume: handle.position,
         rate: handle.rate,
         muted: handle.muted,
+        volume: handle.volume,
         open: (kernel) => kernel.create(
           source: source,
           config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
@@ -2157,7 +2158,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   /// bar's middle row, where every player keeps them; the strip carries only
   /// the window verbs.
   List<Widget> _pictureVerbs(Translations t, {required bool compact}) => [
-    if (!compact && _playableHandle != null && ref.read(roomPresentationProvider.notifier).pipAvailable)
+    if (!compact && _playableHandle != null && ref.read(roomPresentationProvider.notifier).pipAvailable())
       PlayerBarButton(
         // The frame with the way in while the page holds the picture, and
         // the frame with the way out once the phone's system window does —
@@ -2198,26 +2199,23 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   ];
 
   /// The more container's content, the room's own shape: what the panel does
-  /// as a round tile over one list of settings — the episode's download, the
-  /// home it took when the lock claimed the edge, and the stream's own
-  /// numbers. The StatefulBuilder is the panel's own redraw (the statistics
-  /// switch); the download's percent is the snapshot the panel opened with —
-  /// a tick-driven redraw never reaches an overlay.
+  /// as a round tile over one list of settings — the episode's download and
+  /// the home it took when the lock claimed the edge. The StatefulBuilder is
+  /// the panel's own redraw; the download's percent is the snapshot the panel
+  /// opened with — a tick-driven redraw never reaches an overlay.
   Widget _seasonMoreContent(Translations t, {bool includePictureActions = false}) {
-    final handle = _handle;
     return StatefulBuilder(
       builder: (context, setPanel) {
         final download = _episodeDownload(_episode, live: false);
         final running =
             download != null &&
             (download.phase == VodDownloadPhase.running || download.phase == VodDownloadPhase.queued);
-        final stats = ref.read(playerStatsVisibleProvider);
         final sleepMinutes = ref.read(sleepTimerProvider).minutes;
         final sleep = ref.read(sleepTimerProvider.notifier);
         final pictureActions = <Widget>[
           if (includePictureActions &&
               _playableHandle != null &&
-              ref.read(roomPresentationProvider.notifier).pipAvailable)
+              ref.read(roomPresentationProvider.notifier).pipAvailable())
             PlayerMoreRow(
               label: _presentationMode == PresentationMode.pip ? t.player.pipOff : t.player.pipOn,
               leading: _presentationMode == PresentationMode.pip ? DsIcons.pictureInPicture2 : DsIcons.pictureInPicture,
@@ -2270,32 +2268,6 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
             DsListSection(
               children: [
                 ...pictureActions,
-                // Read fresh on the panel's own redraw: the pick flips the
-                // provider under the row, and this switch is the first thing
-                // the redraw reads.
-                PlayerMoreRow(
-                  label: t.player.statsToggle,
-                  leading: DsIcons.activity,
-                  value: null,
-                  onTap: handle == null
-                      ? null
-                      : () {
-                          ref.read(playerStatsVisibleProvider.notifier).toggle();
-                          setPanel(() {});
-                        },
-                  trailing: DsSwitch(
-                    value: stats,
-                    semanticLabel: t.player.statsToggle,
-                    // The switch answers by the same gate the row does: a
-                    // pane with no engine playing has no stats to show.
-                    onChanged: handle == null
-                        ? null
-                        : (_) {
-                            ref.read(playerStatsVisibleProvider.notifier).toggle();
-                            setPanel(() {});
-                          },
-                  ),
-                ),
                 // A long cinema ends itself; the choices stand on a panel of
                 // their own — the video page's sleep row says the same.
                 PlayerMoreRow(
@@ -2455,10 +2427,6 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
           if (!locked) const SingleActivator(LogicalKeyboardKey.space): _togglePlay,
           if (!locked) const SingleActivator(LogicalKeyboardKey.keyF): _toggleFullscreen,
           if (!locked) const SingleActivator(LogicalKeyboardKey.f11): _toggleWindowFullscreen,
-          // The stream's own figures: the key every player answers to.
-          if (!tv && !locked)
-            const SingleActivator(LogicalKeyboardKey.keyI): () =>
-                ref.read(playerStatsVisibleProvider.notifier).toggle(),
           // A remote's arrows belong to the focus walk while the chrome is up.
           // When it is down they only raise it, the same contract as the archive
           // page; a desktop keyboard keeps the seek and volume steps.
@@ -2782,32 +2750,8 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     final link = episode == null
         ? 'https://www.bilibili.com/bangumi/play/ss${widget.seasonId}'
         : 'https://www.bilibili.com/bangumi/play/ep${episode.id}';
-    final platform = defaultTargetPlatform;
-    final sheet =
-        !kIsWeb &&
-        (platform == TargetPlatform.android ||
-            platform == TargetPlatform.iOS ||
-            platform == TargetPlatform.macOS ||
-            platform == TargetPlatform.windows);
-    if (sheet) {
-      try {
-        final text = title.isEmpty ? link : '$title\n$link';
-        await SharePlus.instance.share(ShareParams(text: text, subject: title.isEmpty ? null : title));
-        return;
-      } on Object {
-        // A platform without a usable sheet falls through to the clipboard.
-      }
-    }
     if (!mounted) return;
-    try {
-      await Clipboard.setData(ClipboardData(text: link));
-    } on Object {
-      if (mounted) {
-        showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
-      }
-      return;
-    }
-    if (mounted) showDsToast(context: context, title: context.t.vod.linkCopied);
+    await shareVideoLink(context, title, link);
   }
 
   /// The picture and its controls; [immersive] drops the page's chrome and
@@ -2833,7 +2777,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     // name, the close, the transport, the sound, the seek line and the pin —
     // the picture keeping its gestures. The mode takes the window, so it only
     // ever stands on the immersive branch.
-    final smallWindow = immersive && _presentationMode == PresentationMode.pip && _presentationNotifier.pipOwnsWindow;
+    final smallWindow = immersive && _presentationMode == PresentationMode.pip && _presentationNotifier.pipOwnsWindow();
     return ClipRRect(
       borderRadius: BorderRadius.circular(immersive || stageOnly ? 0 : theme.radii.overlay),
       child: ColoredBox(
@@ -2874,13 +2818,6 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
               if (_gestureKind case final kind?)
                 Positioned.fill(
                   child: VodGestureTip(kind: kind, value: _gestureValue ?? '', note: _gestureNote),
-                ),
-              // The stream's own numbers, on the same session switch the
-              // room, the archive and every other player answer to — the
-              // switch the more panel's row and the `I` key both flip.
-              if (handle case final player? when ref.watch(playerStatsVisibleProvider))
-                Positioned.fill(
-                  child: IgnorePointer(child: PlayerStatsOverlay(handle: player)),
                 ),
               if (_opening || (transport?.isBuffering ?? false))
                 const Center(child: DsSpinner(style: DsSpinnerStyle(size: 40))),
@@ -3394,6 +3331,10 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                   anchorKey: _speedAnchor,
                   barKey: _barAnchor,
                   width: 180,
+                  // Hung on the button rather than the bar's top: the seek
+                  // row sits above the transport row, and the card reads as
+                  // the speed button's own menu.
+                  hugTrigger: true,
                   child: PlayerOverlayPanel(
                     title: t.player.speed,
                     children: [
@@ -3643,6 +3584,12 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         _leave();
       },
       onWake: _wake,
+      // The top bar is opaque: hand its drags to the window move the picture
+      // already starts, so grabbing the title moves the window too.
+      onDragStart: () {
+        final window = ref.read(windowsPipWindowProvider);
+        if (window != null) unawaited(window.startDragging());
+      },
       identity: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: nameMax),
         child: Text(

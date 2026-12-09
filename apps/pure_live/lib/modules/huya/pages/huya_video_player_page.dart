@@ -2,7 +2,6 @@ import 'dart:async' show StreamSubscription, Timer, unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
-import 'package:flutter/material.dart' show Scaffold;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +10,7 @@ import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_device/live_device.dart'
     show PlatformScreenAwakeService, PlatformScreenOrientationService, ScreenAwakeService, ScreenOrientationService;
 import 'package:live_vod/live_vod.dart';
+import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:media_core/media_core.dart'
     show
         GeometryState,
@@ -221,7 +221,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     // A timer armed with no player alive (the settings' ASMR dialog) dies
     // here: this page owns the fire now and inherits no leftover.
     Timer.run(() => _sleepTimerNotifier.start(null));
-    _sleepTimerNotifier.onFire_ = _onSleepFire;
+    _sleepTimerNotifier.setOnFire(_onSleepFire);
     _kernel = ref.read(playerKernelProvider);
     _globalMute = ref.read(playbackSettingsProvider).globalMute;
     _floatWindowOn = ref.read(playbackSettingsProvider).floatWindow;
@@ -290,7 +290,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     // Fully uncovered again: the player page that covered this one took the
     // fire slot down with it, and this page owns the timer's fire from here
     // (a callback registration only — no countdown rides on it).
-    _sleepTimerNotifier.onFire_ = _onSleepFire;
+    _sleepTimerNotifier.setOnFire(_onSleepFire);
     final covered = _routeCovered;
     final generation = ++_routePauseGeneration;
     final pausedHandleId = _routePausedHandleId;
@@ -551,8 +551,8 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     // The fire slot is one callback on the app-scope timer, and a page this
     // one replaced arms its own before this late dispose runs: only take
     // the slot down when it still holds this page's word.
-    if (identical(_sleepTimerNotifier.onFire_, _onSleepFire)) {
-      _sleepTimerNotifier.onFire_ = null;
+    if (_sleepTimerNotifier.isOnFire(_onSleepFire)) {
+      _sleepTimerNotifier.setOnFire(null);
     }
     Timer.run(() => _sleepTimerNotifier.start(null));
     // A page leaving while a mode owns the window takes the mode with it;
@@ -979,6 +979,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
         resume: handle.position,
         rate: handle.rate,
         muted: handle.muted,
+        volume: handle.volume,
         open: (kernel) => kernel.create(
           source: source,
           config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
@@ -1036,6 +1037,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
         resume: handle.position,
         rate: handle.rate,
         muted: handle.muted,
+        volume: handle.volume,
         open: (kernel) => kernel.create(
           source: source,
           config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
@@ -1246,11 +1248,6 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
               // folds, the page itself only backs out of the mode when none
               // stands (the shared panels' own escape rule).
               const SingleActivator(LogicalKeyboardKey.escape): _escape,
-              // A lock a keyboard could still drive would not be one (the
-              // non-immersive map's rule); only the way out stays.
-              if (!tv && !_locked)
-                const SingleActivator(LogicalKeyboardKey.keyI): () =>
-                    ref.read(playerStatsVisibleProvider.notifier).toggle(),
             },
             child: Focus(autofocus: true, child: _surface(context, detail.value, immersive: true)),
           ),
@@ -1291,9 +1288,6 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
           _wake();
           unawaited(_toggleWindowFullscreen());
         },
-      // The stream's own figures: the key every player answers to.
-      if (!tv && !locked)
-        const SingleActivator(LogicalKeyboardKey.keyI): () => ref.read(playerStatsVisibleProvider.notifier).toggle(),
       // The open picker is the nearest layer: the chord folds it, and only
       // with none standing does it leave the page (the shared panels' own
       // escape rule).
@@ -1545,7 +1539,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     // close, the transport, the sound and the pin — the picture keeping its
     // gestures, its figures and its errors.
     final smallWindow =
-        immersive && ref.watch(roomPresentationProvider) == PresentationMode.pip && _presentationNotifier.pipOwnsWindow;
+        immersive && ref.watch(roomPresentationProvider) == PresentationMode.pip && _presentationNotifier.pipOwnsWindow();
     // The page's own chrome — the strip, the edge column, the bar and the
     // panels that hang off it — rides the clock wherever the small window's
     // shared chrome does not stand in for it.
@@ -1589,12 +1583,6 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                       child: const SizedBox.expand(),
                     ),
                   ),
-                  // The stream's own numbers, on the same session switch the
-                  // room and the other players use.
-                  if (handle case final player? when ref.watch(playerStatsVisibleProvider))
-                    Positioned.fill(
-                      child: IgnorePointer(child: PlayerStatsOverlay(handle: player)),
-                    ),
                   if (_tipKind case final kind?) VodGestureTip(kind: kind, value: _tipValue, note: _tipNote),
                   if (failed)
                     Center(
@@ -1776,6 +1764,10 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                         anchorKey: _speedAnchor,
                         barKey: _barAnchor,
                         width: 220,
+                        // Hung on the button rather than the bar's top: the
+                        // seek row sits above the transport row, and the
+                        // card reads as the speed button's own menu.
+                        hugTrigger: true,
                         child: MouseRegion(
                           onEnter: (_) => _hideTimer?.cancel(),
                           onExit: (_) => _scheduleHide(),
@@ -2009,7 +2001,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     final t = context.t;
     final theme = DsTheme.of(context);
     final presentation = ref.watch(roomPresentationProvider);
-    final pipAvailable = _handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable;
+    final pipAvailable = _handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable();
     // The cluster holds every verb that acts on the picture, in one order on
     // every video page: where the picture goes — the cast, the small window,
     // the app's own corner — and the more door last, all in one glass pill.
@@ -2056,7 +2048,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
         children: [
           ...actions,
           PlayerBarButton(
-            icon: DsIcons.ellipsisVertical,
+            icon: DsIcons.ellipsis,
             label: t.common.more,
             onPressed: () {
               _wake();
@@ -2497,6 +2489,12 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
         _leave();
       },
       onWake: _wake,
+      // The top bar is opaque: hand its drags to the window move the picture
+      // already starts, so grabbing the title moves the window too.
+      onDragStart: () {
+        final window = ref.read(windowsPipWindowProvider);
+        if (window != null) unawaited(window.startDragging());
+      },
       identity: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: nameMax),
         child: Text(
@@ -2741,17 +2739,35 @@ final class _InfoState extends ConsumerState<_Info> {
             children: stats,
           ),
         // The page's own verbs: the download the strip carries, kept here so
-        // it survives the strip settling away.
-        if (widget.onDownload != null)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: DsButton(
-              variant: DsButtonVariant.secondary,
-              size: DsSize.sm,
-              leading: const DsIcon(DsIcons.download, size: 14),
-              onPressed: widget.onDownload,
-              child: Text(t.player.download),
-            ),
+        // it survives the strip settling away, and the share beside it.
+        if (widget.onDownload != null || video.id.isNotEmpty)
+          Wrap(
+            spacing: DsSpace.s8,
+            runSpacing: DsSpace.s8,
+            children: [
+              if (widget.onDownload != null)
+                DsButton(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  leading: const DsIcon(DsIcons.download, size: 14),
+                  onPressed: widget.onDownload,
+                  child: Text(t.player.download),
+                ),
+              if (video.id.isNotEmpty)
+                DsButton(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  leading: const DsIcon(DsIcons.share, size: 14),
+                  onPressed: () => unawaited(
+                    shareVideoLink(
+                      context,
+                      video.title.trim(),
+                      'https://www.huya.com/video/play/${Uri.encodeComponent(video.id)}.html',
+                    ),
+                  ),
+                  child: Text(t.vod.share),
+                ),
+            ],
           ),
         if (brief.isNotEmpty) VodFoldedText(text: brief),
         if (tags.isNotEmpty)

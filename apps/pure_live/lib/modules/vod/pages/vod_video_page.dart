@@ -4,8 +4,7 @@ import 'dart:math' as math;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flame_barrage/flame_barrage.dart' show BarrageController, EmojiAtlas, FlameBarrageWidget;
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/material.dart' show Scaffold;
-import 'package:flutter/services.dart' show Clipboard, ClipboardData, LogicalKeyboardKey;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
@@ -21,6 +20,7 @@ import 'package:live_device/live_device.dart'
         ScreenOrientationService;
 import 'package:live_log/live_log.dart' show LiveLog;
 import 'package:live_vod/live_vod.dart';
+import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:media_core/media_core.dart';
 import 'package:media_core_danmaku/media_core_danmaku.dart' show BarrageItemMapper, DanmakuPlayerBinding;
 import 'package:pure_live/app/app.dart';
@@ -66,7 +66,6 @@ import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/player/player_danmaku_list_panel.dart';
 import 'package:pure_live/shared/shared.dart';
-import 'package:share_plus/share_plus.dart' show ShareParams, SharePlus;
 
 /// One Bilibili archive's page: the player over media_core, the archive's
 /// metadata, its parts, and related archives — Bilibili's own video page,
@@ -477,7 +476,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // A timer armed with no player alive (the settings' ASMR dialog) dies
     // here: this page owns the fire now and inherits no leftover.
     Timer.run(() => _sleepTimerNotifier.start(null));
-    _sleepTimerNotifier.onFire_ = _onSleepFire;
+    _sleepTimerNotifier.setOnFire(_onSleepFire);
     _kernel = ref.read(playerKernelProvider);
     _historyNotifier = ref.read(vodHistoryProvider.notifier);
     _moduleSettings = ref.read(modulePlaybackSettingsProvider(PlayerModule.vod).notifier);
@@ -564,7 +563,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // Fully uncovered again: the player page that covered this one took the
     // fire slot down with it, and this page owns the timer's fire from here
     // (a callback registration only — no countdown rides on it).
-    _sleepTimerNotifier.onFire_ = _onSleepFire;
+    _sleepTimerNotifier.setOnFire(_onSleepFire);
     final generation = ++_routePauseGeneration;
     final pausedHandleId = _routePausedHandleId;
     final pause = _routePause;
@@ -744,8 +743,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       // The fire slot is one callback on the app-scope timer, and a page
       // this one replaced arms its own before this late dispose runs: only
       // take the slot down when it still holds this page's word.
-      if (identical(_sleepTimerNotifier.onFire_, _onSleepFire)) {
-        _sleepTimerNotifier.onFire_ = null;
+      if (_sleepTimerNotifier.isOnFire(_onSleepFire)) {
+        _sleepTimerNotifier.setOnFire(null);
       }
       Timer.run(() => _sleepTimerNotifier.start(null));
       _clearTransportSubscriptions();
@@ -1616,6 +1615,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     hardwareDecoding: ref.read(playbackSettingsProvider).hardwareDecoding,
     tuning: ref.read(playerTuningProvider),
     proxy: ref.read(playerProxyProvider),
+    preset: ref.read(modulePlayerPresetsProvider)[PlayerModuleScope.vod],
   );
 
   Future<void> _applyEngineOptions(PlayerHandle handle, {List<EngineOption> extra = const []}) async {
@@ -2254,6 +2254,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         resume: handle.position,
         rate: handle.rate,
         muted: handle.muted,
+        volume: handle.volume,
         open: (kernel) => kernel.create(
           source: source,
           config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
@@ -2305,6 +2306,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         resume: handle.position,
         rate: handle.rate,
         muted: handle.muted,
+        volume: handle.volume,
         open: (kernel) => kernel.create(
           source: source,
           config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
@@ -2450,33 +2452,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     final part = _partOf(_openedIdentity);
     final suffix = part != null && part.page > 1 ? '?p=${part.page}' : '';
     final link = 'https://www.bilibili.com/video/${detail.bvid}$suffix';
-    final title = detail.title.trim();
-    final platform = defaultTargetPlatform;
-    final sheet =
-        !kIsWeb &&
-        (platform == TargetPlatform.android ||
-            platform == TargetPlatform.iOS ||
-            platform == TargetPlatform.macOS ||
-            platform == TargetPlatform.windows);
-    if (sheet) {
-      try {
-        final text = title.isEmpty ? link : '$title\n$link';
-        await SharePlus.instance.share(ShareParams(text: text, subject: title.isEmpty ? null : title));
-        return;
-      } on Object {
-        // A platform without a usable sheet falls through to the clipboard.
-      }
-    }
     if (!mounted) return;
-    try {
-      await Clipboard.setData(ClipboardData(text: link));
-    } on Object {
-      if (mounted) {
-        showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
-      }
-      return;
-    }
-    if (mounted) showDsToast(context: context, title: context.t.common.copied, status: DsStatus.success);
+    await shareVideoLink(context, detail.title.trim(), link);
   }
 
   /// Collects the archive, or drops it; the station's 个人 page lists what
@@ -2638,7 +2615,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // nothing closes it — and where, being open, it would hold the chrome up
     // for good.
     ref.listen(roomPresentationProvider, (previous, next) {
-      if (next == PresentationMode.pip && _presentationNotifier.pipOwnsWindow) _closePanel(restoreFocus: false);
+      if (next == PresentationMode.pip && _presentationNotifier.pipOwnsWindow()) _closePanel(restoreFocus: false);
     });
     final presentation = ref.watch(roomPresentationProvider);
     final presentationController = ref.read(roomPresentationProvider.notifier);
@@ -2685,10 +2662,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           _wake();
           unawaited(_toggleWindowFullscreen());
         },
-      // The stream's own figures: the key every player answers to, over
-      // the same panel the bar's menu item opens.
-      if (!tv && !locked)
-        const SingleActivator(LogicalKeyboardKey.keyI): () => ref.read(playerStatsVisibleProvider.notifier).toggle(),
       const SingleActivator(LogicalKeyboardKey.escape): _leave,
       // While the bar is down a TV's arrows and OK have nothing to move
       // through, so they raise it; while it is up they stay with focus.
@@ -3047,7 +3020,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // gestures. A phone's picture-in-picture window is the system's and
     // floats over the page, which keeps every bit of its own chrome.
     final smallWindow =
-        immersive && ref.watch(roomPresentationProvider) == PresentationMode.pip && _presentationNotifier.pipOwnsWindow;
+        immersive && ref.watch(roomPresentationProvider) == PresentationMode.pip && _presentationNotifier.pipOwnsWindow();
     // The page's own chrome over the picture: the strip, the bar, the
     // picture's action column and the catalogues that hang from the bar.
     final barUp = showBar && !smallWindow;
@@ -3130,12 +3103,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                         ],
                       ),
                     ),
-                  ),
-                // The stream's own numbers, on the same session switch the room
-                // and the preview use.
-                if (handle case final player? when ref.watch(playerStatsVisibleProvider))
-                  Positioned.fill(
-                    child: IgnorePointer(child: PlayerStatsOverlay(handle: player)),
                   ),
                 // What the last gesture on the picture did, in the corner it
                 // happened in.
@@ -3456,6 +3423,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         _leave();
       },
       onWake: _wake,
+      // The top bar is opaque: hand its drags to the window move the picture
+      // already starts, so grabbing the title moves the window too.
+      onDragStart: () {
+        final window = ref.read(windowsPipWindowProvider);
+        if (window != null) unawaited(window.startDragging());
+      },
       identity: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: nameMax),
         child: Text(
@@ -3631,7 +3604,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   Widget _vodTopStrip(Translations t, VodDetail? detail, {required bool immersive}) {
     final theme = DsTheme.of(context);
     final presentation = ref.watch(roomPresentationProvider);
-    final pipAvailable = _playableHandle != null && ref.read(roomPresentationProvider.notifier).pipAvailable;
+    final pipAvailable = _playableHandle != null && ref.read(roomPresentationProvider.notifier).pipAvailable();
     // The cluster holds every verb that acts on the picture, in one order on
     // every video page: the uploader's follow first, then where the picture
     // goes — the cast, the small window, the app's own corner — and the more
@@ -3717,7 +3690,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           ),
         );
         final moreButton = PlayerBarButton(
-          icon: DsIcons.ellipsisVertical,
+          icon: DsIcons.ellipsis,
           label: t.common.more,
           onPressed: () {
             _wake();
@@ -3752,8 +3725,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 // The caption yields before the verbs do: between the strip's
                 // breakpoint and the pill's own leash the three rigid pills
                 // would overrun the row, so the title is the one that bends.
-                if (!compactActions) Flexible(child: caption),
-                const Spacer(),
+                // It takes an Expanded slot rather than a loose Flexible
+                // beside a Spacer: two flex children would split the slack,
+                // and the caption's unused share stayed on the row's end —
+                // the verbs floated a pill's width off the picture's corner.
+                if (!compactActions)
+                  Expanded(
+                    child: Align(alignment: AlignmentDirectional.centerStart, child: caption),
+                  )
+                else
+                  const Spacer(),
                 if (_playableHandle != null) actionsPill,
               ],
             ),
@@ -3831,7 +3812,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     final handle = _playableHandle;
     return StatefulBuilder(
       builder: (context, setPanel) {
-        final pipAvailable = handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable;
+        final pipAvailable = handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable();
         final pictureActions = <Widget>[
           if (handle?.canCaptureScreenshot ?? false)
             PlayerMoreRow(
@@ -3882,7 +3863,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         ];
         final download = _partDownloadOnce();
         final fit = ref.read(playbackSettingsProvider).fit;
-        final stats = ref.read(playerStatsVisibleProvider);
         final skip = ref.read(vodPlaybackSettingsProvider).skipHeadTail;
         final sleepMinutes = ref.read(sleepTimerProvider).minutes;
         // The picks run on a panel of their own, once this container is gone,
@@ -3941,31 +3921,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             ),
             DsListSection(
               children: [
-                // Read fresh on the panel's own redraw: the pick flips the
-                // provider under the row, and this switch is the first thing
-                // the redraw reads.
-                PlayerMoreRow(
-                  label: t.player.statsToggle,
-                  leading: DsIcons.activity,
-                  value: null,
-                  onTap: handle == null
-                      ? null
-                      : () {
-                          ref.read(playerStatsVisibleProvider.notifier).toggle();
-                          setPanel(() {});
-                        },
-                  trailing: DsSwitch(
-                    value: stats,
-                    semanticLabel: t.player.statsToggle,
-                    // The switch answers by the same gate the row does.
-                    onChanged: handle == null
-                        ? null
-                        : (_) {
-                            ref.read(playerStatsVisibleProvider.notifier).toggle();
-                            setPanel(() {});
-                          },
-                  ),
-                ),
                 PlayerMoreRow(
                   label: t.settings.fit,
                   leading: DsIcons.scaling,
@@ -4523,7 +4478,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 mainAxisSize: MainAxisSize.min,
                 spacing: DsSpace.s4,
                 children: [
-                  DsIcon(icon, size: theme.sizes.iconLg, color: ink),
+                  // With room for words the glyph steps aside — 「1080P ⌃」
+                  // reads the way the room bar's pickers draw it — and the
+                  // folded pass keeps the glyph alone.
+                  if (compact) DsIcon(icon, size: theme.sizes.iconLg, color: ink),
                   if (!compact)
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 110),

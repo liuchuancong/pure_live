@@ -1,12 +1,10 @@
 import 'dart:async' show unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/material.dart' show Scaffold;
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:pure_live/app/app.dart' show RouteNames;
 import 'package:pure_live/app/routing/navigation/route_observer.dart' show routeObserverProvider;
 import 'package:pure_live/l10n/translations.dart';
@@ -29,7 +27,6 @@ import 'package:pure_live/modules/hongguo/widgets/hongguo_episode_shelf.dart' sh
 import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart'
     show HongguoProgressStripe, HongguoSeriesCard, HongguoShelf, hongguoDurationText;
 import 'package:pure_live/shared/shared.dart';
-import 'package:share_plus/share_plus.dart' show ShareParams, SharePlus;
 
 /// One series' page: the series' own head, the episode shelf, its reviews and
 /// related works.
@@ -279,32 +276,8 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
   Future<void> _share() async {
     final title = widget.detail.meta.title.trim();
     final link = '$kHongguoSite/detail?series_id=${Uri.encodeComponent(widget.seriesId)}';
-    final platform = defaultTargetPlatform;
-    final sheet =
-        !kIsWeb &&
-        (platform == TargetPlatform.android ||
-            platform == TargetPlatform.iOS ||
-            platform == TargetPlatform.macOS ||
-            platform == TargetPlatform.windows);
-    if (sheet) {
-      try {
-        final text = title.isEmpty ? link : '$title\n$link';
-        await SharePlus.instance.share(ShareParams(text: text, subject: title.isEmpty ? null : title));
-        return;
-      } on Object {
-        // A platform without a usable sheet falls through to the clipboard.
-      }
-    }
     if (!mounted) return;
-    try {
-      await Clipboard.setData(ClipboardData(text: link));
-    } on Object {
-      if (mounted) {
-        showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
-      }
-      return;
-    }
-    if (mounted) showDsToast(context: context, title: context.t.hongguo.shareCopied);
+    await shareVideoLink(context, title, link);
   }
 
   /// The checkpoint worth resuming — a finished series keeps its row in the

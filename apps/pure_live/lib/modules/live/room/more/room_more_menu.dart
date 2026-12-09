@@ -11,7 +11,7 @@ import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/room/chat/room_record_tab.dart' show showRoomRecordManager;
 import 'package:pure_live/modules/live/room/controller/room_controller.dart';
-import 'package:pure_live/modules/live/room/page/room_details.dart' show copyRoomLink, openRoomExternally, shareRoom;
+import 'package:pure_live/modules/live/room/page/room_details.dart' show openRoomExternally;
 import 'package:pure_live/modules/live/room/page/room_layout_mode.dart' show RoomLayoutScope;
 import 'package:pure_live/modules/live/room/page/room_screenshot.dart' show takeRoomScreenshot;
 import 'package:pure_live/modules/live/room/page/room_shortcuts.dart' show RoomShortcutBinding, showRoomShortcuts;

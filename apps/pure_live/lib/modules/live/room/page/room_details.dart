@@ -2,7 +2,6 @@ import 'dart:async' show Timer, unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
@@ -15,7 +14,6 @@ import 'package:pure_live/modules/live/room/page/room_follow.dart' show toggleRo
 import 'package:pure_live/modules/live/room/room_links.dart' show openAnchorVideos, openRoomArea;
 import 'package:pure_live/modules/live/toolbox/direct_link_dialog.dart' show showRoomDirectLinks;
 import 'package:pure_live/shared/shared.dart';
-import 'package:share_plus/share_plus.dart' show ShareParams, SharePlus;
 import 'package:url_launcher/url_launcher.dart' show LaunchMode, launchUrl;
 
 /// The room's details: who is streaming, what is on, the numbers, the room's
@@ -416,7 +414,7 @@ final class _RoomFactsListState extends ConsumerState<_RoomFactsList> {
                   leading: const DsIcon(DsIcons.hash),
                   detail: Text(room.ref.roomId),
                   trailing: copyHint,
-                  onPressed: () => unawaited(copyRoomValue(context, room.ref.roomId)),
+                  onPressed: () => unawaited(copyText(context, room.ref.roomId)),
                 ),
                 if (link.isNotEmpty)
                   DsListRow(
@@ -424,7 +422,7 @@ final class _RoomFactsListState extends ConsumerState<_RoomFactsList> {
                     leading: const DsIcon(DsIcons.link2),
                     detail: Text(_withoutScheme(link)),
                     trailing: copyHint,
-                    onPressed: () => unawaited(copyRoomValue(context, link)),
+                    onPressed: () => unawaited(copyText(context, link)),
                   ),
               ],
             ),
@@ -520,62 +518,6 @@ final class _Actions extends StatelessWidget {
       },
     );
   }
-}
-
-/// Copies [value] and says so.
-Future<void> copyRoomValue(BuildContext context, String value) async {
-  if (value.trim().isEmpty) return;
-  try {
-    await Clipboard.setData(ClipboardData(text: value));
-  } on Object {
-    if (context.mounted) {
-      showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
-    }
-    return;
-  }
-  if (context.mounted) showDsToast(context: context, title: context.t.room.copied);
-}
-
-/// Copies the room's own link (the web page, else the share link).
-Future<void> copyRoomLink(BuildContext context, LiveRoom room) => copyRoomValue(context, roomLinkOf(room));
-
-/// The room's link as the app hands it out: its web page first, then the
-/// platform's share link.
-String roomLinkOf(LiveRoom room) {
-  for (final candidate in [room.links.webUrl, room.links.shareUrl]) {
-    final value = candidate?.trim() ?? '';
-    if (value.isNotEmpty) return value;
-  }
-  return '';
-}
-
-/// Shares [room] through the system sheet where one exists, else copies
-/// its link (and with no link at all, says the share failed).
-Future<void> shareRoom(BuildContext context, LiveRoom room) async {
-  final title = room.content.title.trim();
-  final link = roomLinkOf(room);
-  final text = [title, link].where((part) => part.isNotEmpty).join('\n');
-  if (text.isEmpty) {
-    if (context.mounted) showDsToast(context: context, title: context.t.room.shareFailed);
-    return;
-  }
-  final platform = defaultTargetPlatform;
-  final sheet =
-      !kIsWeb &&
-      (platform == TargetPlatform.android ||
-          platform == TargetPlatform.iOS ||
-          platform == TargetPlatform.macOS ||
-          platform == TargetPlatform.windows);
-  if (sheet) {
-    try {
-      await SharePlus.instance.share(ShareParams(text: text, subject: title.isEmpty ? null : title));
-      return;
-    } on Object {
-      // A platform without a usable sheet falls through to the clipboard.
-    }
-  }
-  if (!context.mounted) return;
-  await copyRoomValue(context, link.isEmpty ? text : link);
 }
 
 /// Opens [room] where the platform itself shows it: the app's own scheme on

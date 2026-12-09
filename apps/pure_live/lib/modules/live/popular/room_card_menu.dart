@@ -8,7 +8,6 @@ import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/favorites/data/follow_repository.dart' show followsProvider;
 import 'package:pure_live/modules/live/favorites/widgets/follow_tag_picker.dart' show showFollowTagPicker;
-import 'package:pure_live/modules/live/room/page/room_details.dart' show copyRoomLink, roomLinkOf, shareRoom;
 import 'package:pure_live/modules/live/toolbox/direct_link_dialog.dart' show showRoomDirectLinks;
 import 'package:pure_live/shared/shared.dart';
 

@@ -642,6 +642,9 @@ class _Translations$common$en extends Translations$common$zh_CN {
 	@override String get refreshFailed => 'Refresh failed';
 	@override String get refresh => 'Refresh';
 	@override String get layout => 'Switch layout';
+	@override String get layoutName => 'Layout';
+	@override String get filter => 'Filter';
+	@override String get platformName => 'Platform';
 	@override String get stageStyleToggle => 'Switch cover style';
 	@override String get layoutGrid => 'Card layout';
 	@override String get layoutList => 'List layout';
@@ -1289,6 +1292,7 @@ class _Translations$iptv$en extends Translations$iptv$zh_CN {
 	@override String get autoUpdateHint => 'While the app is running, remote sources with auto update on refresh at this interval.';
 	@override String get sourcesTitle => 'Subscription sources';
 	@override String sourcesSummary({required int playlists, required int guides}) => '${playlists} playlists · ${guides} guides';
+	@override String get sourcesSection => 'Sources';
 	@override String get sourcesSearch => 'Search sources…';
 	@override String get sourcesNoMatch => 'No sources match';
 	@override String get sourcesEmptyTitle => 'No subscription sources';
@@ -1371,6 +1375,8 @@ class _Translations$iptv$en extends Translations$iptv$zh_CN {
 	@override String get playerOpenFailedDetail => 'This line could not be played. Retry later or switch to another line.';
 	@override String reconnectAttempt({required Object attempt, required Object total}) => 'Connection lost — reconnecting (${attempt}/${total})…';
 	@override String get guideTitle => 'Guide';
+	@override String get guideExpand => 'Show guide';
+	@override String get guideCollapse => 'Hide guide';
 	@override String get viewRecordings => 'View recordings';
 	@override String get guideEmpty => 'No programmes on this day';
 	@override String get today => 'Today';
@@ -1415,7 +1421,6 @@ class _Translations$iptv$en extends Translations$iptv$zh_CN {
 	@override String get zapperGroups => 'Groups';
 	@override String get zapperChannels => 'Channels';
 	@override String get zapperProgrammes => 'Programmes';
-	@override String get zapperHint => 'Arrow keys to move, OK to play or replay, back to close.';
 	@override String get zapperEmptyGroup => 'No channels in this group';
 	@override String lineCount({required Object current, required Object total}) => 'Line ${current}/${total}';
 	@override String get aspectLabel => 'Aspect';
@@ -2108,6 +2113,27 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get desktopLyricAlignLeft => 'Left';
 	@override String get desktopLyricAlignCenter => 'Center';
 	@override String get desktopLyricAlignRight => 'Right';
+	@override String get desktopLyricBubbleSection => 'Bubble skins';
+	@override String get desktopLyricBubbleOff => 'No bubble';
+	@override String get desktopLyricBubbleSkinSpace => 'Mystery space';
+	@override String get desktopLyricBubbleSkinOcean => 'Blue ocean';
+	@override String get desktopLyricBubbleSkinSnow => 'Winter snowfall';
+	@override String get desktopLyricBubbleSkinRomance => 'Romance';
+	@override String get desktopLyricBubbleSkinForest => 'Morning forest';
+	@override String get desktopLyricBubbleOpacity => 'Bubble opacity';
+	@override String get desktopLyricBubbleOpacityDesc => 'How opaque the bubble backdrop is; lower is more transparent.';
+	@override String get desktopLyricSingleLine => 'Single line';
+	@override String get desktopLyricSingleLineDesc => 'Show only the current line and hide the upcoming one.';
+	@override String get desktopLyricEffectSection => 'Lyric effects';
+	@override String get desktopLyricEffectDesc => 'The animated flourish on the main lyric line; Auto picks one per song.';
+	@override String get desktopLyricEffectAuto => 'Auto';
+	@override String get desktopLyricEffectClassic => 'None';
+	@override String get desktopLyricEffectShimmer => 'Shimmer';
+	@override String get desktopLyricEffectBreathe => 'Breathe';
+	@override String get desktopLyricEffectStarlight => 'Starlight';
+	@override String get desktopLyricEffectBounce => 'Bounce';
+	@override String get desktopLyricEffectWave => 'Wave';
+	@override String get desktopLyricEffectNeon => 'Neon';
 	@override String get desktopLyricColorWhite => 'White';
 	@override String get desktopLyricColorYellow => 'Yellow';
 	@override String get desktopLyricColorCyan => 'Cyan';
@@ -2600,7 +2626,7 @@ class _Translations$recorder$en extends Translations$recorder$zh_CN {
 	@override String get settingsTitle => 'Recording';
 	@override String get saveDirTitle => 'Save directory';
 	@override String get saveDirResetTitle => 'Use the default folder';
-	@override String get saveDirResetDesc => 'Back to the default under the download folder; recordings already saved stay where they are.';
+	@override String get saveDirResetDesc => 'Back to the default; saved recordings stay.';
 	@override String get folderInUseTitle => 'A recording is in progress';
 	@override String folderInUseBody({required int count}) => '${count} take(s) will keep writing to the old folder and their files stay there; only new recordings use the new folder, and existing files are not moved.';
 	@override String get folderInUseConfirm => 'Change anyway';
@@ -2611,7 +2637,7 @@ class _Translations$recorder$en extends Translations$recorder$zh_CN {
 	@override String get resetAllConfirmDesc => 'Quality, naming, segments, limits, live check and cache return to their defaults; the save folder and danmaku formats are left as they are.';
 	@override String get resetAllDone => 'Recording settings reset';
 	@override String get namingTitle => 'File naming template';
-	@override String get namingDescription => 'Date, time, platform, room id and title placeholders are available.';
+	@override String get namingDescription => 'Date, platform, room id and title placeholders.';
 	@override String get namingDialogHint => 'Enter the naming template for recording files';
 	@override String get namingFieldsCaption => 'Fields you can use (tap to insert):';
 	@override String get namingFieldDate => 'Date';
@@ -2621,8 +2647,8 @@ class _Translations$recorder$en extends Translations$recorder$zh_CN {
 	@override String get namingFieldTitle => 'Title';
 	@override String get maxSizeTitle => 'Recording size cap';
 	@override String get maxSizeLimitTitle => 'Limit each file\'s size';
-	@override String get maxSizeLimitDesc => 'When off, a take is not ended by size; segments are still cut by duration.';
-	@override String get maxSizeDescription => 'Ends the take once it reaches the cap; measured in MB.';
+	@override String get maxSizeLimitDesc => 'Off: segments are cut by duration only.';
+	@override String get maxSizeDescription => 'Ends the take at the cap.';
 	@override String get filterLabel => 'Filter';
 	@override String get filterAll => 'All';
 	@override String get filterRecording => 'Recording';
@@ -2661,7 +2687,7 @@ class _Translations$recorder$en extends Translations$recorder$zh_CN {
 	@override String mergePartial({required int moved, required int failed}) => 'Merged ${moved}; ${failed} did not finish';
 	@override String get mergeFailed => 'The merge stopped early; not every take was brought over';
 	@override String get caCustomTitle => 'Custom CA bundle';
-	@override String get caCustomDesc => 'Not set: recordings trust the bundled Mozilla store. Picking your own bundle (PEM text) trusts a corporate root or a self-signed chain without switching verification off.';
+	@override String get caCustomDesc => 'Not set: the bundled root store is used. An optional PEM bundle can be trusted instead.';
 	@override String caCustomPicked({required Object name}) => 'In use: ${name}';
 	@override String caCustomMissing({required Object name}) => '${name} is no longer where the row found it — recordings will fail; pick it again or clear it';
 	@override String get caCustomNotPem => 'That is not a PEM certificate bundle (it should contain -----BEGIN CERTIFICATE-----)';
@@ -2714,49 +2740,49 @@ class _Translations$recorder$en extends Translations$recorder$zh_CN {
 	@override String get settingsRecovery => 'Segments and recovery';
 	@override String get settingsRuntime => 'Background and limits';
 	@override String get segmentTitle => 'Segment length';
-	@override String get segmentDescription => 'How long each segment runs; finished segments stay playable after a crash.';
+	@override String get segmentDescription => 'Segment length; they stay playable after a crash.';
 	@override String segmentMinutes({required int count}) => '${count} min';
 	@override String get readTimeoutTitle => 'Read timeout';
-	@override String get readTimeoutDescription => 'How long a silent live input is waited for before the read fails.';
+	@override String get readTimeoutDescription => 'How long a silent stream waits before failing.';
 	@override String seconds({required int count}) => '${count} s';
 	@override String get queueTitle => 'Input queue';
-	@override String get queueDescription => 'The FFmpeg input packet queue; a larger one absorbs live bursts.';
+	@override String get queueDescription => 'Input packet queue; larger absorbs bursts.';
 	@override String get preferBestTitle => 'First audio and video only';
-	@override String get preferBestDescription => 'Map only the first video and audio streams, so a multi-bitrate source does not become a multi-track file.';
+	@override String get preferBestDescription => 'Use only the first video and audio streams.';
 	@override String get keepAliveTitle => 'Keep recording in the background';
 	@override String get keepAliveDescription => 'Hold a background session and wake lock while recording (Android foreground service and notification).';
 	@override String get verifyTitle => 'Verify on stop';
 	@override String get verifyDescription => 'Check the segments are playable before the session ends.';
 	@override String get tlsVerifyTitle => 'Verify HTTPS certificates';
-	@override String get tlsVerifyDesc => 'Off accepts self-signed or proxy-intercepted certificates; the server\'s identity is then unverified and interception is possible.';
+	@override String get tlsVerifyDesc => 'Off accepts self-signed certificates; interception is possible.';
 	@override String get restartTitle => 'Stream retries';
-	@override String get restartDescription => 'How often FFmpeg reopens a broken stream; 0 disables retries.';
+	@override String get restartDescription => 'Reopen attempts after a break; 0 disables retries.';
 	@override String restartCount({required int count}) => '${count}×';
 	@override String get backoffTitle => 'Retry pause';
 	@override String get backoffDescription => 'The wait between two reopen attempts.';
 	@override String get stallTitle => 'Stall timeout';
-	@override String get stallDescription => 'How long without new data counts as a stalled stream and reopens it.';
+	@override String get stallDescription => 'Silence before the stream counts as stalled.';
 	@override String get watermarkTitle => 'Free-space floor';
 	@override String get diskWatermarkLimitTitle => 'Stop on low disk space';
 	@override String get diskWatermarkLimitDesc => 'When off, a capture does not stop for low free space.';
 	@override String get watermarkDescription => 'Stop recording when free space falls below this.';
 	@override String get maxTasksTitle => 'Concurrent recordings';
 	@override String get maxTasksLimitTitle => 'Limit concurrent recordings';
-	@override String get maxTasksLimitDesc => 'When off, no concurrency cap applies; waiting takes start in queue order.';
-	@override String get maxTasksDescription => 'New recording requests are refused once this many run.';
+	@override String get maxTasksLimitDesc => 'Off: no concurrency cap.';
+	@override String get maxTasksDescription => 'New requests are refused at the cap.';
 	@override String maxTasksCount({required int count}) => '${count}';
 	@override String get containerTitle => 'Segment container';
-	@override String get containerDescription => 'TS survives interruptions best; MP4 opens in ordinary players.';
+	@override String get containerDescription => 'TS survives interruptions; MP4 plays anywhere.';
 	@override String get containerTs => 'MPEG-TS';
 	@override String get containerMp4 => 'Fragmented MP4';
 	@override String get combineTitle => 'Join into one MP4';
-	@override String get combineDesc => 'After the take ends, its segments are copied into one MP4 without re-encoding; a failed join keeps the segments.';
+	@override String get combineDesc => 'Joins the segments into one MP4 without re-encoding.';
 	@override String get combineDeleteOriginals => 'Delete segments after joining';
-	@override String get combineDeleteOriginalsDesc => 'Keep only the MP4; off moves the segments into an original folder beside it so the join can be retried.';
+	@override String get combineDeleteOriginalsDesc => 'Keep only the MP4; off moves segments to original/.';
 	@override String get transcodeTitle => 'Re-encode after joining';
-	@override String get transcodeDesc => 'Re-encodes the joined MP4 to H.264; it takes longer with the recording\'s length and lowers the source quality.';
+	@override String get transcodeDesc => 'Re-encodes to H.264; slower and lossy.';
 	@override String get transcodeBitrateTitle => 'Transcode bitrate';
-	@override String get transcodeBitrateDesc => 'Target video bitrate; higher is clearer and larger.';
+	@override String get transcodeBitrateDesc => 'Higher is clearer and larger.';
 	@override String get playRecording => 'Play recording';
 	@override String get playExternal => 'Play in an external player';
 	@override String get previewTitle => 'Recording preview';
@@ -2764,9 +2790,8 @@ class _Translations$recorder$en extends Translations$recorder$zh_CN {
 	@override String get recordChatGiftsTitle => 'Record gift messages';
 	@override String get recordChatGiftsDesc => 'Writes gift messages, in the text the platform gives, into the same danmaku file; the chat alone is the default.';
 	@override String get recordChatTitle => 'Record chat';
-	@override String get recordChatDescription => 'Save live chat beside each video in the formats chosen under Danmaku → Danmaku save formats; needs a platform with remote chat';
+	@override String get recordChatDescription => 'Saves live chat beside the video.';
 	@override String get defaultQualityTitle => 'Default recording quality';
-	@override String get defaultQualityDesc => 'Ask the platform for this quality when a recording starts; when it is unavailable, the current playback line is used.';
 	@override String get cacheTitle => 'Recording cache';
 	@override String get liveCheckGroup => 'Live check';
 	@override String get cacheLimitEnabled => 'Limit the recording cache';
@@ -2939,6 +2964,7 @@ class _Translations$room$en extends Translations$room$zh_CN {
 	@override String get replayed => 'sent before';
 	@override String get share => 'Share';
 	@override String get shareFailed => 'The share failed';
+	@override String shareCodeLine({required Object code}) => 'Share code: ${code}';
 	@override String get openApp => 'Open app';
 	@override String get openWeb => 'Open web';
 	@override String get openUnavailable => 'This platform offers no link to open';
@@ -3066,6 +3092,8 @@ class _Translations$room$en extends Translations$room$zh_CN {
 	@override String get shortcutChatColumn => 'Fold/unfold the chat column';
 	@override String get danmakuChip => 'Danmaku';
 	@override String get danmakuChipOff => 'Danmaku off';
+	@override String get danmakuToOverlay => 'Switch to scrolling danmaku';
+	@override String get danmakuToBottom => 'Switch to list danmaku';
 	@override String get anchorVideos => 'Their videos';
 	@override String get areaEntry => 'Category';
 	@override String get anchorVideosHint => 'Their videos on this platform';
@@ -3797,6 +3825,12 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get presetLowEndDesc => 'Capped software threads, downsampling, small buffer; for old machines.';
 	@override String get presetStableNetwork => 'Stable on weak networks';
 	@override String get presetStableNetworkDesc => 'Bigger buffers and reconnect backoff; memory for fewer stalls.';
+	@override String get presetScopeRowTitle => 'Playback scene';
+	@override String get presetScopeRowDesc => 'Recipes are remembered per scene: live rooms, IPTV, VOD and Hongguo.';
+	@override String get presetScopeLive => 'Live rooms';
+	@override String get presetScopeIptv => 'IPTV';
+	@override String get presetScopeVod => 'Video on demand';
+	@override String get presetScopeHongguo => 'Hongguo';
 	@override String get presetLowLatency => 'Low latency';
 	@override String get presetLowLatencyDesc => 'Minimum buffering, frames dropped on both sides; delay over stability.';
 	@override String get playerPresetApplied => 'Preset applied';
@@ -4000,7 +4034,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get danmakuDisplayMode => 'Danmaku display mode';
 	@override String get danmakuDisplayModeOverlay => 'Scrolling overlay';
 	@override String get danmakuDisplayModeBottom => 'Bottom list';
-	@override String get kernelDeferredTip => 'These changes take effect the next time a player opens';
 	@override String get engineTitle => 'Playback engine';
 	@override String get engineDesc => 'The live and video kernel; mpv by default.';
 	@override String get playerEngineMpv => 'MPV Player';
@@ -4398,6 +4431,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get preferH264 => 'Huya: prefer H.264';
 	@override String get preferH264Desc => 'Picks H.264 when the platform offers several.';
 	@override String get clipboardRoomTitle => 'Open the room from the clipboard?';
+	@override String clipboardRoomCodeTitle({required Object title}) => 'A share code names the room “${title}”. Open it?';
 	@override String clipboardRoomDesc({required Object platform, required Object roomId}) => 'Found a ${platform} room ${roomId}. Open it?';
 	@override String get clipboardRoomOpen => 'Open room';
 	@override String get backgroundAudioOnly => 'Audio only in background';
@@ -6072,6 +6106,9 @@ extension on TranslationsEn {
 			'common.refreshFailed' => 'Refresh failed',
 			'common.refresh' => 'Refresh',
 			'common.layout' => 'Switch layout',
+			'common.layoutName' => 'Layout',
+			'common.filter' => 'Filter',
+			'common.platformName' => 'Platform',
 			'common.stageStyleToggle' => 'Switch cover style',
 			'common.layoutGrid' => 'Card layout',
 			'common.layoutList' => 'List layout',
@@ -6416,11 +6453,11 @@ extension on TranslationsEn {
 			'hongguo.sleep' => 'Sleep timer',
 			'hongguo.sleepOff' => 'Turn off',
 			'hongguo.sleepAfter' => ({required Object minutes}) => 'In ${minutes} min',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.sleepMinutes' => ({required Object count}) => '${count} min left',
 			'hongguo.sleepThisEpisode' => 'After this episode',
 			'hongguo.sleepAfterEpisodes' => ({required Object count}) => 'After ${count} more',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.sleepEpisodes' => ({required Object count}) => '${count} episodes left',
 			'hongguo.sleepStopped' => 'Sleep timer stopped playback · position saved · press play to continue',
 			'hongguo.retryNow' => 'Retry now',
@@ -6676,6 +6713,7 @@ extension on TranslationsEn {
 			'iptv.autoUpdateHint' => 'While the app is running, remote sources with auto update on refresh at this interval.',
 			'iptv.sourcesTitle' => 'Subscription sources',
 			'iptv.sourcesSummary' => ({required int playlists, required int guides}) => '${playlists} playlists · ${guides} guides',
+			'iptv.sourcesSection' => 'Sources',
 			'iptv.sourcesSearch' => 'Search sources…',
 			'iptv.sourcesNoMatch' => 'No sources match',
 			'iptv.sourcesEmptyTitle' => 'No subscription sources',
@@ -6758,6 +6796,8 @@ extension on TranslationsEn {
 			'iptv.playerOpenFailedDetail' => 'This line could not be played. Retry later or switch to another line.',
 			'iptv.reconnectAttempt' => ({required Object attempt, required Object total}) => 'Connection lost — reconnecting (${attempt}/${total})…',
 			'iptv.guideTitle' => 'Guide',
+			'iptv.guideExpand' => 'Show guide',
+			'iptv.guideCollapse' => 'Hide guide',
 			'iptv.viewRecordings' => 'View recordings',
 			'iptv.guideEmpty' => 'No programmes on this day',
 			'iptv.today' => 'Today',
@@ -6802,7 +6842,6 @@ extension on TranslationsEn {
 			'iptv.zapperGroups' => 'Groups',
 			'iptv.zapperChannels' => 'Channels',
 			'iptv.zapperProgrammes' => 'Programmes',
-			'iptv.zapperHint' => 'Arrow keys to move, OK to play or replay, back to close.',
 			'iptv.zapperEmptyGroup' => 'No channels in this group',
 			'iptv.lineCount' => ({required Object current, required Object total}) => 'Line ${current}/${total}',
 			'iptv.aspectLabel' => 'Aspect',
@@ -6928,13 +6967,13 @@ extension on TranslationsEn {
 			'iptv.nameClashRename' => ({required Object name}) => 'Save as “${name}”',
 			'iptv.guideNameOf' => ({required Object name}) => '${name} guide',
 			'iptv.sort' => 'Sort',
+			_ => null,
+		} ?? switch (path) {
 			'iptv.sortDefault' => 'Default order',
 			'iptv.sortByName' => 'By name',
 			'iptv.remindersTitle' => 'Programme reminders',
 			'iptv.remindersEmpty' => 'No programme reminders yet',
 			'iptv.remindersEmptyDescription' => 'Book a programme in the guide and this app reminds you before it starts.',
-			_ => null,
-		} ?? switch (path) {
 			'iptv.recordedDuration' => ({required Object elapsed}) => 'Recorded ${elapsed}',
 			'iptv.reminderMissed' => ({required Object title}) => 'Missed “${title}” while the app was closed',
 			'iptv.reminderMissedMany' => ({required int count}) => '${count} reminders were missed while the app was closed',
@@ -7442,13 +7481,13 @@ extension on TranslationsEn {
 			'music.desktopLyrics' => 'Desktop lyrics',
 			'music.desktopLyricsOn' => 'Desktop lyrics shown',
 			'music.desktopLyricsOff' => 'Desktop lyrics hidden',
+			_ => null,
+		} ?? switch (path) {
 			'music.desktopLyricsUnavailable' => 'This platform has no desktop lyric window, or the permission was refused',
 			'music.desktopLyricPreviewHint' => 'A sample of how the overlay will look.',
 			'music.desktopLyricEnableDesc' => 'Float the current lyric over the desktop; turning it off keeps the style below.',
 			'music.desktopLyricLock' => 'Lock the lyrics',
 			'music.desktopLyricLockDesc' => 'A locked window lets clicks pass through to the app underneath.',
-			_ => null,
-		} ?? switch (path) {
 			'music.desktopLyricStyleSection' => 'Style',
 			'music.desktopLyricLayoutSection' => 'Layout',
 			'music.desktopLyricShow' => 'Show & lock',
@@ -7481,6 +7520,27 @@ extension on TranslationsEn {
 			'music.desktopLyricAlignLeft' => 'Left',
 			'music.desktopLyricAlignCenter' => 'Center',
 			'music.desktopLyricAlignRight' => 'Right',
+			'music.desktopLyricBubbleSection' => 'Bubble skins',
+			'music.desktopLyricBubbleOff' => 'No bubble',
+			'music.desktopLyricBubbleSkinSpace' => 'Mystery space',
+			'music.desktopLyricBubbleSkinOcean' => 'Blue ocean',
+			'music.desktopLyricBubbleSkinSnow' => 'Winter snowfall',
+			'music.desktopLyricBubbleSkinRomance' => 'Romance',
+			'music.desktopLyricBubbleSkinForest' => 'Morning forest',
+			'music.desktopLyricBubbleOpacity' => 'Bubble opacity',
+			'music.desktopLyricBubbleOpacityDesc' => 'How opaque the bubble backdrop is; lower is more transparent.',
+			'music.desktopLyricSingleLine' => 'Single line',
+			'music.desktopLyricSingleLineDesc' => 'Show only the current line and hide the upcoming one.',
+			'music.desktopLyricEffectSection' => 'Lyric effects',
+			'music.desktopLyricEffectDesc' => 'The animated flourish on the main lyric line; Auto picks one per song.',
+			'music.desktopLyricEffectAuto' => 'Auto',
+			'music.desktopLyricEffectClassic' => 'None',
+			'music.desktopLyricEffectShimmer' => 'Shimmer',
+			'music.desktopLyricEffectBreathe' => 'Breathe',
+			'music.desktopLyricEffectStarlight' => 'Starlight',
+			'music.desktopLyricEffectBounce' => 'Bounce',
+			'music.desktopLyricEffectWave' => 'Wave',
+			'music.desktopLyricEffectNeon' => 'Neon',
 			'music.desktopLyricColorWhite' => 'White',
 			'music.desktopLyricColorYellow' => 'Yellow',
 			'music.desktopLyricColorCyan' => 'Cyan',
@@ -7928,18 +7988,20 @@ extension on TranslationsEn {
 			'recorder.settingsTitle' => 'Recording',
 			'recorder.saveDirTitle' => 'Save directory',
 			'recorder.saveDirResetTitle' => 'Use the default folder',
-			'recorder.saveDirResetDesc' => 'Back to the default under the download folder; recordings already saved stay where they are.',
+			'recorder.saveDirResetDesc' => 'Back to the default; saved recordings stay.',
 			'recorder.folderInUseTitle' => 'A recording is in progress',
 			'recorder.folderInUseBody' => ({required int count}) => '${count} take(s) will keep writing to the old folder and their files stay there; only new recordings use the new folder, and existing files are not moved.',
 			'recorder.folderInUseConfirm' => 'Change anyway',
 			'recorder.folderChangedActive' => 'New folder saved; the running takes are still in the old folder',
 			'recorder.saveDirDefaultInUse' => 'The default folder is already in use.',
 			'recorder.resetAll' => 'Reset to defaults',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.resetAllConfirmTitle' => 'Reset recording settings?',
 			'recorder.resetAllConfirmDesc' => 'Quality, naming, segments, limits, live check and cache return to their defaults; the save folder and danmaku formats are left as they are.',
 			'recorder.resetAllDone' => 'Recording settings reset',
 			'recorder.namingTitle' => 'File naming template',
-			'recorder.namingDescription' => 'Date, time, platform, room id and title placeholders are available.',
+			'recorder.namingDescription' => 'Date, platform, room id and title placeholders.',
 			'recorder.namingDialogHint' => 'Enter the naming template for recording files',
 			'recorder.namingFieldsCaption' => 'Fields you can use (tap to insert):',
 			'recorder.namingFieldDate' => 'Date',
@@ -7949,8 +8011,8 @@ extension on TranslationsEn {
 			'recorder.namingFieldTitle' => 'Title',
 			'recorder.maxSizeTitle' => 'Recording size cap',
 			'recorder.maxSizeLimitTitle' => 'Limit each file\'s size',
-			'recorder.maxSizeLimitDesc' => 'When off, a take is not ended by size; segments are still cut by duration.',
-			'recorder.maxSizeDescription' => 'Ends the take once it reaches the cap; measured in MB.',
+			'recorder.maxSizeLimitDesc' => 'Off: segments are cut by duration only.',
+			'recorder.maxSizeDescription' => 'Ends the take at the cap.',
 			'recorder.filterLabel' => 'Filter',
 			'recorder.filterAll' => 'All',
 			'recorder.filterRecording' => 'Recording',
@@ -7961,8 +8023,6 @@ extension on TranslationsEn {
 			'recorder.stateProcessing' => 'Processing',
 			'recorder.warningJoinFailed' => 'Join failed; the segments are kept in the folder',
 			'recorder.warningTranscodeFailed' => 'Transcode failed; the untranscoded MP4 is kept',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.warningFinalizeFailed' => 'Post-processing failed; the recording files are kept',
 			'recorder.warningStaleProcessing' => 'The last join/transcode did not finish; check the task folder',
 			'recorder.warningDiskLow' => 'Free space ran low and the recording stopped; the segments are kept',
@@ -7991,7 +8051,7 @@ extension on TranslationsEn {
 			'recorder.mergePartial' => ({required int moved, required int failed}) => 'Merged ${moved}; ${failed} did not finish',
 			'recorder.mergeFailed' => 'The merge stopped early; not every take was brought over',
 			'recorder.caCustomTitle' => 'Custom CA bundle',
-			'recorder.caCustomDesc' => 'Not set: recordings trust the bundled Mozilla store. Picking your own bundle (PEM text) trusts a corporate root or a self-signed chain without switching verification off.',
+			'recorder.caCustomDesc' => 'Not set: the bundled root store is used. An optional PEM bundle can be trusted instead.',
 			'recorder.caCustomPicked' => ({required Object name}) => 'In use: ${name}',
 			'recorder.caCustomMissing' => ({required Object name}) => '${name} is no longer where the row found it — recordings will fail; pick it again or clear it',
 			'recorder.caCustomNotPem' => 'That is not a PEM certificate bundle (it should contain -----BEGIN CERTIFICATE-----)',
@@ -8044,49 +8104,49 @@ extension on TranslationsEn {
 			'recorder.settingsRecovery' => 'Segments and recovery',
 			'recorder.settingsRuntime' => 'Background and limits',
 			'recorder.segmentTitle' => 'Segment length',
-			'recorder.segmentDescription' => 'How long each segment runs; finished segments stay playable after a crash.',
+			'recorder.segmentDescription' => 'Segment length; they stay playable after a crash.',
 			'recorder.segmentMinutes' => ({required int count}) => '${count} min',
 			'recorder.readTimeoutTitle' => 'Read timeout',
-			'recorder.readTimeoutDescription' => 'How long a silent live input is waited for before the read fails.',
+			'recorder.readTimeoutDescription' => 'How long a silent stream waits before failing.',
 			'recorder.seconds' => ({required int count}) => '${count} s',
 			'recorder.queueTitle' => 'Input queue',
-			'recorder.queueDescription' => 'The FFmpeg input packet queue; a larger one absorbs live bursts.',
+			'recorder.queueDescription' => 'Input packet queue; larger absorbs bursts.',
 			'recorder.preferBestTitle' => 'First audio and video only',
-			'recorder.preferBestDescription' => 'Map only the first video and audio streams, so a multi-bitrate source does not become a multi-track file.',
+			'recorder.preferBestDescription' => 'Use only the first video and audio streams.',
 			'recorder.keepAliveTitle' => 'Keep recording in the background',
 			'recorder.keepAliveDescription' => 'Hold a background session and wake lock while recording (Android foreground service and notification).',
 			'recorder.verifyTitle' => 'Verify on stop',
 			'recorder.verifyDescription' => 'Check the segments are playable before the session ends.',
 			'recorder.tlsVerifyTitle' => 'Verify HTTPS certificates',
-			'recorder.tlsVerifyDesc' => 'Off accepts self-signed or proxy-intercepted certificates; the server\'s identity is then unverified and interception is possible.',
+			'recorder.tlsVerifyDesc' => 'Off accepts self-signed certificates; interception is possible.',
 			'recorder.restartTitle' => 'Stream retries',
-			'recorder.restartDescription' => 'How often FFmpeg reopens a broken stream; 0 disables retries.',
+			'recorder.restartDescription' => 'Reopen attempts after a break; 0 disables retries.',
 			'recorder.restartCount' => ({required int count}) => '${count}×',
 			'recorder.backoffTitle' => 'Retry pause',
 			'recorder.backoffDescription' => 'The wait between two reopen attempts.',
 			'recorder.stallTitle' => 'Stall timeout',
-			'recorder.stallDescription' => 'How long without new data counts as a stalled stream and reopens it.',
+			'recorder.stallDescription' => 'Silence before the stream counts as stalled.',
 			'recorder.watermarkTitle' => 'Free-space floor',
 			'recorder.diskWatermarkLimitTitle' => 'Stop on low disk space',
 			'recorder.diskWatermarkLimitDesc' => 'When off, a capture does not stop for low free space.',
 			'recorder.watermarkDescription' => 'Stop recording when free space falls below this.',
 			'recorder.maxTasksTitle' => 'Concurrent recordings',
 			'recorder.maxTasksLimitTitle' => 'Limit concurrent recordings',
-			'recorder.maxTasksLimitDesc' => 'When off, no concurrency cap applies; waiting takes start in queue order.',
-			'recorder.maxTasksDescription' => 'New recording requests are refused once this many run.',
+			'recorder.maxTasksLimitDesc' => 'Off: no concurrency cap.',
+			'recorder.maxTasksDescription' => 'New requests are refused at the cap.',
 			'recorder.maxTasksCount' => ({required int count}) => '${count}',
 			'recorder.containerTitle' => 'Segment container',
-			'recorder.containerDescription' => 'TS survives interruptions best; MP4 opens in ordinary players.',
+			'recorder.containerDescription' => 'TS survives interruptions; MP4 plays anywhere.',
 			'recorder.containerTs' => 'MPEG-TS',
 			'recorder.containerMp4' => 'Fragmented MP4',
 			'recorder.combineTitle' => 'Join into one MP4',
-			'recorder.combineDesc' => 'After the take ends, its segments are copied into one MP4 without re-encoding; a failed join keeps the segments.',
+			'recorder.combineDesc' => 'Joins the segments into one MP4 without re-encoding.',
 			'recorder.combineDeleteOriginals' => 'Delete segments after joining',
-			'recorder.combineDeleteOriginalsDesc' => 'Keep only the MP4; off moves the segments into an original folder beside it so the join can be retried.',
+			'recorder.combineDeleteOriginalsDesc' => 'Keep only the MP4; off moves segments to original/.',
 			'recorder.transcodeTitle' => 'Re-encode after joining',
-			'recorder.transcodeDesc' => 'Re-encodes the joined MP4 to H.264; it takes longer with the recording\'s length and lowers the source quality.',
+			'recorder.transcodeDesc' => 'Re-encodes to H.264; slower and lossy.',
 			'recorder.transcodeBitrateTitle' => 'Transcode bitrate',
-			'recorder.transcodeBitrateDesc' => 'Target video bitrate; higher is clearer and larger.',
+			'recorder.transcodeBitrateDesc' => 'Higher is clearer and larger.',
 			'recorder.playRecording' => 'Play recording',
 			'recorder.playExternal' => 'Play in an external player',
 			'recorder.previewTitle' => 'Recording preview',
@@ -8094,9 +8154,8 @@ extension on TranslationsEn {
 			'recorder.recordChatGiftsTitle' => 'Record gift messages',
 			'recorder.recordChatGiftsDesc' => 'Writes gift messages, in the text the platform gives, into the same danmaku file; the chat alone is the default.',
 			'recorder.recordChatTitle' => 'Record chat',
-			'recorder.recordChatDescription' => 'Save live chat beside each video in the formats chosen under Danmaku → Danmaku save formats; needs a platform with remote chat',
+			'recorder.recordChatDescription' => 'Saves live chat beside the video.',
 			'recorder.defaultQualityTitle' => 'Default recording quality',
-			'recorder.defaultQualityDesc' => 'Ask the platform for this quality when a recording starts; when it is unavailable, the current playback line is used.',
 			'recorder.cacheTitle' => 'Recording cache',
 			'recorder.liveCheckGroup' => 'Live check',
 			'recorder.cacheLimitEnabled' => 'Limit the recording cache',
@@ -8260,6 +8319,7 @@ extension on TranslationsEn {
 			'room.replayed' => 'sent before',
 			'room.share' => 'Share',
 			'room.shareFailed' => 'The share failed',
+			'room.shareCodeLine' => ({required Object code}) => 'Share code: ${code}',
 			'room.openApp' => 'Open app',
 			'room.openWeb' => 'Open web',
 			'room.openUnavailable' => 'This platform offers no link to open',
@@ -8387,6 +8447,8 @@ extension on TranslationsEn {
 			'room.shortcutChatColumn' => 'Fold/unfold the chat column',
 			'room.danmakuChip' => 'Danmaku',
 			'room.danmakuChipOff' => 'Danmaku off',
+			'room.danmakuToOverlay' => 'Switch to scrolling danmaku',
+			'room.danmakuToBottom' => 'Switch to list danmaku',
 			'room.anchorVideos' => 'Their videos',
 			'room.areaEntry' => 'Category',
 			'room.anchorVideosHint' => 'Their videos on this platform',
@@ -8447,6 +8509,8 @@ extension on TranslationsEn {
 			'search.scopeTitle' => 'Search scope',
 			'search.scopeHint' => '“All” searches every ticked platform; keep at least one.',
 			'search.scopeDomestic' => 'Domestic',
+			_ => null,
+		} ?? switch (path) {
 			'search.scopeOverseas' => 'Overseas',
 			'search.scopeDomesticOnly' => 'Domestic only',
 			'search.scopeSelectAll' => 'Select all',
@@ -8475,8 +8539,6 @@ extension on TranslationsEn {
 			'search.coverageShortShowcase' => 'A nickname filter over the current showcase',
 			'search.coverageShortLocal' => 'Searches imported channels',
 			'search.coverageShortUnavailable' => 'Search is unavailable',
-			_ => null,
-		} ?? switch (path) {
 			'search.noteKuaishou' => 'Kuaishou: guest searches may be limited; sign in to a platform account and retry, or paste an official share link to open the room directly.',
 			'search.noteKuaishouShort' => 'Guest searches may be limited; official share links work — sign in and retry',
 			'search.noteAcfun' => 'AcFun: searches creators, live and offline; the live state is confirmed on entering the room, and follower counts are not viewers.',
@@ -8961,6 +9023,8 @@ extension on TranslationsEn {
 			'settings.textScale' => 'Text scale',
 			'settings.textScaleDescription' => 'Scales all text in the app; 100% is the original size.',
 			'settings.backHome' => 'Back to app',
+			_ => null,
+		} ?? switch (path) {
 			'settings.navCache' => 'Cache',
 			'settings.cacheDescription' => 'Images cached by purpose, with capacity, freshness and cleanup.',
 			'settings.cacheSize' => 'Current cache size',
@@ -8989,8 +9053,6 @@ extension on TranslationsEn {
 			'settings.cacheDiskEnabledDesc' => 'Off, images stay in memory only.',
 			'settings.cacheFreshness' => 'Freshness',
 			'settings.cacheFreshnessDesc' => 'Refreshes favour new covers; data saved.',
-			_ => null,
-		} ?? switch (path) {
 			'settings.cacheFreshnessFresh' => 'Update first',
 			'settings.cacheFreshnessBalanced' => 'Balanced',
 			'settings.cacheFreshnessThrifty' => 'Save data',
@@ -9104,6 +9166,12 @@ extension on TranslationsEn {
 			'settings.presetLowEndDesc' => 'Capped software threads, downsampling, small buffer; for old machines.',
 			'settings.presetStableNetwork' => 'Stable on weak networks',
 			'settings.presetStableNetworkDesc' => 'Bigger buffers and reconnect backoff; memory for fewer stalls.',
+			'settings.presetScopeRowTitle' => 'Playback scene',
+			'settings.presetScopeRowDesc' => 'Recipes are remembered per scene: live rooms, IPTV, VOD and Hongguo.',
+			'settings.presetScopeLive' => 'Live rooms',
+			'settings.presetScopeIptv' => 'IPTV',
+			'settings.presetScopeVod' => 'Video on demand',
+			'settings.presetScopeHongguo' => 'Hongguo',
 			'settings.presetLowLatency' => 'Low latency',
 			'settings.presetLowLatencyDesc' => 'Minimum buffering, frames dropped on both sides; delay over stability.',
 			'settings.playerPresetApplied' => 'Preset applied',
@@ -9307,7 +9375,6 @@ extension on TranslationsEn {
 			'settings.danmakuDisplayMode' => 'Danmaku display mode',
 			'settings.danmakuDisplayModeOverlay' => 'Scrolling overlay',
 			'settings.danmakuDisplayModeBottom' => 'Bottom list',
-			'settings.kernelDeferredTip' => 'These changes take effect the next time a player opens',
 			'settings.engineTitle' => 'Playback engine',
 			'settings.engineDesc' => 'The live and video kernel; mpv by default.',
 			'settings.playerEngineMpv' => 'MPV Player',
@@ -9470,6 +9537,8 @@ extension on TranslationsEn {
 			'settings.downloadManagerOpenFolder' => 'Open folder',
 			'settings.downloadFilterAll' => 'All',
 			'settings.downloadFilterEmpty' => 'Nothing under this status',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadFilterEmptyDesc' => 'Pick another filter, or add a download from a video page first.',
 			'settings.downloadKindFilter' => 'Filter by kind',
 			'settings.downloadFilterLabel' => 'Filter',
@@ -9503,8 +9572,6 @@ extension on TranslationsEn {
 			'settings.downloadDeleteSelected' => ({required Object count}) => 'Delete selected (${count})',
 			'settings.downloadDeleteAll' => 'Delete all',
 			'settings.downloadPause' => 'Pause',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadResume' => 'Resume',
 			'settings.downloadSummary' => ({required Object total}) => '${total} items',
 			'settings.downloadSummaryMoving' => ({required Object total, required Object running}) => '${total} tasks · ${running} downloading',
@@ -9707,6 +9774,7 @@ extension on TranslationsEn {
 			'settings.preferH264' => 'Huya: prefer H.264',
 			'settings.preferH264Desc' => 'Picks H.264 when the platform offers several.',
 			'settings.clipboardRoomTitle' => 'Open the room from the clipboard?',
+			'settings.clipboardRoomCodeTitle' => ({required Object title}) => 'A share code names the room “${title}”. Open it?',
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => 'Found a ${platform} room ${roomId}. Open it?',
 			'settings.clipboardRoomOpen' => 'Open room',
 			'settings.backgroundAudioOnly' => 'Audio only in background',
@@ -9983,6 +10051,8 @@ extension on TranslationsEn {
 			'settings.downloadDirectoryResetDone' => 'Back to the default folder',
 			'settings.downloadDirectoryFailed' => 'Couldn\'t update the save location',
 			'settings.downloadDirectory' => 'Save location',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadDeleteFileBody' => 'The video file is deleted with it; this cannot be undone.',
 			'settings.downloadDeleteFailed' => 'Couldn\'t delete the file',
 			'settings.downloadRecordRemoveFailed' => 'Couldn\'t remove the download record',
@@ -10017,8 +10087,6 @@ extension on TranslationsEn {
 			'shield.similarityMaxCacheSize' => 'Maximum cache size',
 			'shield.similarityMaxCacheSizeDescription' => 'Caps the cache memory.',
 			'shield.similaritySeconds' => ({required Object seconds}) => '${seconds} seconds',
-			_ => null,
-		} ?? switch (path) {
 			'shield.repeatTitle' => 'Repeated danmaku filter',
 			'shield.repeatEnabled' => 'Collapse repeats',
 			'shield.repeatEnabledDescription' => 'Keep only the first copy.',

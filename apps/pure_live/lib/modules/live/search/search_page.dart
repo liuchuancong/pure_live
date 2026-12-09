@@ -12,7 +12,6 @@ import 'package:live_sites/live_sites.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/live/areas/areas.dart' show areaLayoutProvider;
@@ -67,6 +66,11 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
   /// room detection) can overwrite the tool while this page sits idle, and
   /// its room must not stand in for this draft's link.
   ResolvedRoom? _resolvedLinkRoom;
+
+  /// The video page the draft's link names in its own address (bilibili's
+  /// video or season, a hongguo series, a huya video): no walk to run, the
+  /// banner offers it the moment the typing rests.
+  VideoParseTarget? _resolvedVideoTarget;
 
   /// The viewer's local filters over the received results.
   _SearchSort _sort = _SearchSort.smart;
@@ -134,6 +138,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     if (_linkIn(word) == null) {
       _checkedLink = null;
       _resolvedLinkRoom = null;
+      _resolvedVideoTarget = null;
     }
     setState(() => _draft = word);
     _suggestDebounce?.cancel();
@@ -143,6 +148,16 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
       if (link != null && link != _checkedLink) {
         _checkedLink = link;
         _resolvedLinkRoom = null;
+        _resolvedVideoTarget = null;
+        // A video page names itself in the address: classified at once, no
+        // walk to run, and the banner offers it without waiting.
+        final target = ParseTarget.classify(link);
+        if (target is VideoParseTarget) {
+          ref.read(linkToolProvider.notifier).reset();
+          setState(() => _resolvedVideoTarget = target);
+          return;
+        }
+        setState(() => _resolvedVideoTarget = null);
         // The previous room's answer must not stand in for this link while
         // the platforms are still being asked.
         ref.read(linkToolProvider.notifier).reset();
@@ -180,6 +195,14 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     // The ask already ran while the word was being typed: submit opens the
     // room it found instead of walking every platform a second time.
     if (link != null && link == _checkedLink) {
+      final video = _resolvedVideoTarget;
+      if (video != null) {
+        // A newer submit owns the page now: a slow answer from this one
+        // must not open its video over the newer word's search.
+        if (seq != _submitSeq) return;
+        await context.push(video.location);
+        return;
+      }
       final room = _resolvedLinkRoom;
       if (room != null) {
         // A newer submit owns the page now: a slow resolve from this one
@@ -225,14 +248,20 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
   }
 
   /// A phone asks for the result's conditions in a panel; a wider window
-  /// keeps them in the field row's popover.
+  /// keeps them in the field row's popover. The target's layout switch is
+  /// the panel's one segmented row — the head no longer carries a second
+  /// verb for it.
   void _openFilterPanel() {
+    final target = ref.read(searchProvider).target;
     unawaited(
       showAppPanel<void>(
         context: context,
         builder: (context) => AppPanel(
           title: Text(context.t.search.filterTitle),
+          minChildHeight: 0,
           child: _SearchFilterPanel(
+            target: target,
+            layoutRow: _searchLayoutRow(target),
             sort: _sort,
             options: [
               for (final sort in _SearchSort.values) DsSelectOption(value: sort, label: _sortLabel(context, sort)),
@@ -285,8 +314,10 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     // Only a link this page's own ask resolved is offered; an ordinary URL
     // in the field is just text until the search runs — and another
     // surface's answer sitting in the shared tool must not vouch for this
-    // link.
-    final showLink = link != null && link == _checkedLink && _resolvedLinkRoom != null;
+    // link. A video page names itself in the address, so the same ask
+    // offers it without waiting.
+    final video = link != null && link == _checkedLink ? _resolvedVideoTarget : null;
+    final showLink = link != null && link == _checkedLink && (_resolvedLinkRoom != null || video != null);
     final failed = ref.watch(searchFailuresProvider);
     final failureNames = [for (final id in failed) _platformName(id)].join(localeListJoiner);
     final failureKey = ([...failed]..sort()).join('|');
@@ -306,7 +337,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
       // The reference re-runs the field's text on the new scope instead of
       // discarding what the viewer typed.
       final word = _draft.trim().isEmpty ? search.query.trim() : _draft.trim();
-      ref.read(searchSiteIdProvider.notifier).selected = id;
+      ref.read(searchSiteIdProvider.notifier).select(id);
       if (word.isEmpty) {
         unawaited(ref.read(searchProvider.notifier).search(''));
         return;
@@ -344,9 +375,8 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                 current: scope,
                 nameOf: _platformName,
                 semanticLabel: context.t.search.targetsLabel,
-                showPlatformWall: !narrow,
-                // The head row ends in the target's own layout switch (the
-                // page draws it after the tabs), so the tabs carry none.
+                // The wall rides the row at every width: the narrow head no
+                // longer repeats the platform switch with a second icon.
                 showLayoutToggle: false,
                 // The panel's way to the hide/reorder setting.
                 onManagePlatforms: managePlatforms,
@@ -359,45 +389,10 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                   ? _TargetSegments(targets: targets, selected: search.target, onChanged: switchTarget)
                   : null;
               if (narrow) {
-                // The verb flips the shown target's own shapes: the areas
-                // results answer to the areas tile/row preference, not the
-                // rooms one, so a narrow window keeps its own entry (the
-                // areas page's narrow head carries the same verb).
-                final areaLayout = search.target == LiveSearchTarget.areas ? ref.watch(areaLayoutProvider) : null;
-                return PageHeadActionsScope(
-                  owner: NavigationItem.search,
-                  actions: [
-                    if (areaLayout == null)
-                      layoutHeadVerb(context, ref)
-                    else
-                      HeadVerb(
-                        icon: areaLayout == AreaCardLayout.tile ? DsIcons.layoutGrid : DsIcons.layoutList,
-                        label: context.t.common.layout,
-                        onPressed: () => unawaited(
-                          ref
-                              .read(areaLayoutProvider.notifier)
-                              .set(areaLayout == AreaCardLayout.tile ? AreaCardLayout.row : AreaCardLayout.tile),
-                        ),
-                      ),
-                    if (platforms.isNotEmpty)
-                      HeadVerb(
-                        icon: DsIcons.earth,
-                        label: context.t.common.switchPlatform,
-                        onPressed: () => unawaited(
-                          showPlatformPickerPanel(
-                            context,
-                            platforms: platforms,
-                            current: scope,
-                            nameOf: _platformName,
-                            iconOf: (id) => localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
-                            onChanged: chooseScope,
-                            onManagePlatforms: managePlatforms,
-                          ),
-                        ),
-                      ),
-                  ],
-                  child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 44), child: tabs),
-                );
+                // The narrow row keeps the tabs alone: the platform wall
+                // rides their end, and the field row's filter button already
+                // carries the result conditions and the layout switch.
+                return ConstrainedBox(constraints: const BoxConstraints(minHeight: 44), child: tabs);
               }
               return ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 44),
@@ -406,7 +401,6 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                   children: [
                     ?targetSwitch,
                     Expanded(child: tabs),
-                    _SearchLayoutToggle(target: search.target),
                   ],
                 ),
               );
@@ -461,6 +455,8 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                     semanticLabel: context.t.search.filterTitle,
                     style: const DsPopoverStyle(width: 264),
                     contentBuilder: (context) => _SearchFilterPanel(
+                      target: search.target,
+                      layoutRow: _searchLayoutRow(search.target),
                       sort: _sort,
                       options: [
                         for (final sort in _SearchSort.values)
@@ -610,7 +606,12 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                 // The room is already resolved: the button opens it, it
                 // does not walk the platforms a second time.
                 onPressed: () {
+                  final video = _resolvedVideoTarget;
                   final room = _resolvedLinkRoom;
+                  if (video != null) {
+                    unawaited(context.push(video.location));
+                    return;
+                  }
                   if (room == null) return;
                   unawaited(openRoom(context, platform: room.platform, roomId: room.roomId));
                 },
@@ -831,7 +832,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
 
   /// Whether the result's conditions are offered: a committed search whose
   /// results can be sorted or thinned (the areas list cannot).
-  bool _showFilters(SearchState search) => search.query.isNotEmpty && search.target != LiveSearchTarget.areas;
+  bool _showFilters(SearchState search) => search.query.isNotEmpty;
 
   /// Whether the completions panel shows: only while a draft that is not the
   /// committed query has completions to offer.
@@ -1217,13 +1218,22 @@ final class _SearchHistory extends ConsumerWidget {
 /// here even though the page behind it rebuilds apart from the overlay.
 final class _SearchFilterPanel extends StatefulWidget {
   const _SearchFilterPanel({
+    required this.target,
     required this.sort,
     required this.options,
     required this.includeOffline,
     required this.onSortChanged,
     required this.onIncludeOfflineChanged,
     required this.onReset,
+    this.layoutRow,
   });
+
+  /// The target whose conditions the panel speaks for: the areas results
+  /// carry the layout switch alone, the others the sort and the offline cut.
+  final LiveSearchTarget target;
+
+  /// The target's layout switch as a row; null when the target has none.
+  final Widget? layoutRow;
 
   /// The order in force.
   final _SearchSort sort;
@@ -1263,41 +1273,48 @@ final class _SearchFilterPanelState extends State<_SearchFilterPanel> {
   Widget build(BuildContext context) {
     final t = context.t;
     final active = _sort != _SearchSort.smart || !_includeOffline;
+    // The areas results have one condition — the shape of their cards — and
+    // no sort or offline cut; every other target shows the conditions and,
+    // when it has one, its layout row at the panel's foot.
+    final conditions = widget.target != LiveSearchTarget.areas;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s12,
       children: [
-        DsField(
-          label: Text(t.search.sort),
-          child: AdaptiveChoiceField<_SearchSort>(
-            value: _sort,
-            title: t.search.sort,
-            semanticLabel: t.search.sort,
-            onChanged: (sort) {
-              setState(() => _sort = sort);
-              widget.onSortChanged(sort);
+        if (conditions) ...[
+          DsField(
+            label: Text(t.search.sort),
+            child: AdaptiveChoiceField<_SearchSort>(
+              value: _sort,
+              title: t.search.sort,
+              semanticLabel: t.search.sort,
+              onChanged: (sort) {
+                setState(() => _sort = sort);
+                widget.onSortChanged(sort);
+              },
+              options: widget.options,
+            ),
+          ),
+          DsSwitch(
+            value: _includeOffline,
+            label: Text(t.search.includeOffline),
+            onChanged: (value) {
+              setState(() => _includeOffline = value);
+              widget.onIncludeOfflineChanged(value);
             },
-            options: widget.options,
           ),
-        ),
-        DsSwitch(
-          value: _includeOffline,
-          label: Text(t.search.includeOffline),
-          onChanged: (value) {
-            setState(() => _includeOffline = value);
-            widget.onIncludeOfflineChanged(value);
-          },
-        ),
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: DsButton(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            onPressed: active ? _reset : null,
-            child: Text(t.search.filterReset),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: DsButton(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              onPressed: active ? _reset : null,
+              child: Text(t.search.filterReset),
+            ),
           ),
-        ),
+        ],
+        ?widget.layoutRow,
       ],
     );
   }
@@ -1859,65 +1876,46 @@ final class _RoomSkeletonGrid extends ConsumerWidget {
   }
 }
 
-/// The head row's layout switch, one pair per target: the rooms' grid and
-/// list follow the browse choice; the streamers' small row is the only
-/// shape its card has, so the grid's segment stands disabled; the areas'
-/// pair is the areas page's own tile and row choice.
-final class _SearchLayoutToggle extends ConsumerWidget {
-  const _SearchLayoutToggle({required this.target});
+/// The target's layout switch as the filter panel's row: the feeds' pair
+/// for rooms, the areas page's own tile and row choice for areas, and
+/// nothing for the streamers — their small row is the only shape the card
+/// has.
+Widget? _searchLayoutRow(LiveSearchTarget target) => switch (target) {
+  LiveSearchTarget.rooms => const LayoutFilterRow(),
+  LiveSearchTarget.areas => const _SearchAreaLayoutFilterRow(),
+  LiveSearchTarget.anchors => null,
+};
 
-  /// The target whose shapes the switch speaks for.
-  final LiveSearchTarget target;
+/// The areas results' layout row: the areas page's own tile/row pair, bound
+/// to the same preference, so flipping it in search shows in the areas page.
+final class _SearchAreaLayoutFilterRow extends ConsumerWidget {
+  const _SearchAreaLayoutFilterRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    return switch (target) {
-      LiveSearchTarget.rooms => const LayoutToggle(),
-      LiveSearchTarget.anchors => DsTooltip(
-        excludeFromSemantics: true,
-        message: t.common.layout,
-        child: DsSegmentedControl<CardLayout>(
-          value: CardLayout.list,
-          onChanged: (_) {},
-          semanticLabel: t.common.layout,
-          segments: [
-            DsSegment(
-              value: CardLayout.grid,
-              enabled: false,
-              icon: const DsIcon(DsIcons.layoutGrid, size: 16),
-              semanticLabel: t.common.layoutGrid,
-            ),
-            DsSegment(
-              value: CardLayout.list,
-              icon: const DsIcon(DsIcons.layoutList, size: 16),
-              semanticLabel: t.common.layoutList,
-            ),
-          ],
-        ),
+    final layout = ref.watch(areaLayoutProvider);
+    return DsListRow(
+      leading: DsIcon(layout == AreaCardLayout.tile ? DsIcons.layoutGrid : DsIcons.layoutList),
+      title: Text(t.common.layoutName),
+      trailing: DsSegmentedControl<AreaCardLayout>(
+        value: layout,
+        onChanged: (value) => unawaited(ref.read(areaLayoutProvider.notifier).set(value)),
+        semanticLabel: t.common.layout,
+        segments: [
+          DsSegment(
+            value: AreaCardLayout.tile,
+            icon: const DsIcon(DsIcons.layoutGrid, size: 16),
+            semanticLabel: t.areas.iconTop,
+          ),
+          DsSegment(
+            value: AreaCardLayout.row,
+            icon: const DsIcon(DsIcons.layoutList, size: 16),
+            semanticLabel: t.areas.iconLeft,
+          ),
+        ],
       ),
-      LiveSearchTarget.areas => DsTooltip(
-        excludeFromSemantics: true,
-        message: t.common.layout,
-        child: DsSegmentedControl<AreaCardLayout>(
-          value: ref.watch(areaLayoutProvider),
-          onChanged: (layout) => unawaited(ref.read(areaLayoutProvider.notifier).set(layout)),
-          semanticLabel: t.common.layout,
-          segments: [
-            DsSegment(
-              value: AreaCardLayout.tile,
-              icon: const DsIcon(DsIcons.layoutGrid, size: 16),
-              semanticLabel: t.areas.iconTop,
-            ),
-            DsSegment(
-              value: AreaCardLayout.row,
-              icon: const DsIcon(DsIcons.layoutList, size: 16),
-              semanticLabel: t.areas.iconLeft,
-            ),
-          ],
-        ),
-      ),
-    };
+    );
   }
 }
 

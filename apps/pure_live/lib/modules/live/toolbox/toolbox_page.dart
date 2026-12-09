@@ -17,6 +17,8 @@ import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/live/toolbox/direct_link_dialog.dart';
 import 'package:pure_live/modules/live/toolbox/log_settings_section.dart';
+import 'package:pure_live/modules/live/toolbox/parse_target.dart'
+    show ParseTarget, RoomParseTarget, ShortLinkParseTarget, VideoParseTarget;
 import 'package:pure_live/modules/live/toolbox/toolbox_controllers.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -101,7 +103,7 @@ final class _LinkPaneState extends ConsumerState<_LinkPane> {
     super.dispose();
   }
 
-  /// Offers the clipboard's link text when the field is still empty.
+  /// Offers the clipboard's text when the field is still empty.
   Future<void> _readClipboard() async {
     if (!mounted || _field.text.trim().isNotEmpty) return;
     final String? text;
@@ -112,7 +114,11 @@ final class _LinkPaneState extends ConsumerState<_LinkPane> {
       return;
     }
     if (!mounted || text == null || text.isEmpty || _field.text.trim().isNotEmpty) return;
-    if (LinkToolController.linkUriOf(text) == null) return;
+    // Only a text that names something the app opens is offered: a share
+    // code, a room page, a video page or a short link. Any URL-bearing
+    // string would once fill the field (and every resolve would answer
+    // 无法解析), which read as the app pasting what the viewer copied.
+    if (ParseTarget.classify(text) == null) return;
     _field.text = text;
     _edited();
   }
@@ -125,9 +131,28 @@ final class _LinkPaneState extends ConsumerState<_LinkPane> {
     if (hasText != _hasText) setState(() => _hasText = hasText);
   }
 
-  /// Resolves the field's text; on a room, opens it.
+  /// Resolves the field's text; on a room or a video, opens it.
   Future<void> _open() async {
     FocusManager.instance.primaryFocus?.unfocus();
+    // Local first: a share code, a room page, a video page, or the page a
+    // short link lands on opens without the resolver walk — the walk knows
+    // rooms only, and an address that names its own target needs no walk.
+    var target = ParseTarget.classify(_field.text);
+    if (target is ShortLinkParseTarget) {
+      target = await ParseTarget.resolveShortLink(target.uri) ?? target;
+    }
+    if (target is RoomParseTarget) {
+      if (!mounted) return;
+      unawaited(context.push(RoomRoute(platform: target.platform, roomId: target.roomId).location));
+      return;
+    }
+    if (target is VideoParseTarget) {
+      if (!mounted) return;
+      unawaited(context.push(target.location));
+      return;
+    }
+    // Everything else — alias rooms, the platforms only a resolver owns —
+    // is the walk's job, with its failure toasts.
     await ref.read(linkToolProvider.notifier).resolve(_field.text);
     if (!mounted) return;
     final link = ref.read(linkToolProvider);
