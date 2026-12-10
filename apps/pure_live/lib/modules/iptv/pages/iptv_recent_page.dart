@@ -3,17 +3,17 @@ import 'dart:async' show Timer, unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:live_iptv/live_iptv.dart';
 import 'package:pure_live/app/app.dart' show RouteNames;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart' show HeadVerb, PageHeadActionsScope;
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/iptv/controllers/iptv_browse_settings.dart'
+import 'package:pure_live/modules/iptv/browse/iptv_browse_settings.dart'
     show IptvBrowseSettings, iptvBrowseSettingsProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_now_playing.dart' show iptvNowPlayingProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_recent.dart';
+import 'package:pure_live/modules/iptv/library/iptv_controller.dart' show iptvLibraryProvider;
+import 'package:pure_live/modules/iptv/now_playing/iptv_now_playing.dart' show iptvNowPlayingProvider;
+import 'package:pure_live/modules/iptv/recent/iptv_recent.dart';
 import 'package:pure_live/modules/iptv/views/iptv_group_rail.dart';
 import 'package:pure_live/modules/iptv/views/iptv_guide_panel.dart' show iptvStartOfDay;
 import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvChannelLogo, IptvNowCell, IptvOnAirEqualizer;

@@ -6,8 +6,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_reminders.dart'
+import 'package:pure_live/modules/iptv/library/iptv_controller.dart' show iptvLibraryProvider;
+import 'package:pure_live/modules/iptv/reminders/iptv_reminders.dart'
     show IptvReminder, IptvReminderToggle, iptvRemindersProvider;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/shared.dart' show LiveWindow;

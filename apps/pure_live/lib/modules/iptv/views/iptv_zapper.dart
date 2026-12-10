@@ -8,9 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart';
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_browse_settings.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_reminders.dart' show iptvRemindersProvider;
+import 'package:pure_live/modules/iptv/browse/iptv_browse_settings.dart';
+import 'package:pure_live/modules/iptv/library/iptv_controller.dart' show iptvLibraryProvider;
+import 'package:pure_live/modules/iptv/reminders/iptv_reminders.dart' show iptvRemindersProvider;
 import 'package:pure_live/modules/iptv/views/iptv_group_rail.dart' show iptvGroupsListed;
 import 'package:pure_live/modules/iptv/views/iptv_guide_panel.dart'
     show IptvProgrammeTimes, catchupAvailabilityOf, iptvStartOfDay, toggleIptvReminder;

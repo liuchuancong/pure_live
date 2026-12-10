@@ -1,8 +1,12 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'iptv_channel_selection.g.dart';
 
 typedef IptvChannelSelection = ({String? channelId, bool play});
 
-final class IptvChannelSelectionController extends Notifier<IptvChannelSelection> {
+@Riverpod(keepAlive: true, name: 'iptvChannelSelectionProvider')
+
+final class IptvChannelSelectionController extends _$IptvChannelSelectionController {
   @override
   IptvChannelSelection build() => (channelId: null, play: false);
 
@@ -24,7 +28,3 @@ final class IptvChannelSelectionController extends Notifier<IptvChannelSelection
     state = (channelId: null, play: false);
   }
 }
-
-final iptvChannelSelectionProvider = NotifierProvider<IptvChannelSelectionController, IptvChannelSelection>(
-  IptvChannelSelectionController.new,
-);

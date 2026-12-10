@@ -1,13 +1,15 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:live_iptv/live_iptv.dart' show EpgSourceX;
+import 'package:live_iptv/live_iptv.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvPlaylistIsRemote;
-import 'package:pure_live/modules/iptv/controllers/iptv_epg_controller.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_sources_controller.dart';
+import 'package:pure_live/modules/iptv/epg/iptv_epg_controller.dart';
+import 'package:pure_live/modules/iptv/library/iptv_controller.dart' show iptvPlaylistIsRemote;
+import 'package:pure_live/modules/iptv/sources/iptv_sources_controller.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'iptv_auto_update.g.dart';
 
 /// The update intervals, from two hours through one week.
 enum IptvUpdateInterval {
@@ -55,7 +57,8 @@ const String _intervalPref = 'iptv.update.hours';
 /// restored backup writes this key straight into the store, and a
 /// controller still holding its pre-restore snapshot would ignore the
 /// restored interval (the updater reads this provider every tick).
-final class IptvUpdateIntervalController extends Notifier<IptvUpdateInterval> {
+@Riverpod(name: 'iptvUpdateIntervalProvider')
+final class IptvUpdateIntervalController extends _$IptvUpdateIntervalController {
   StreamSubscription<Set<String>>? _subscription;
   Timer? _reload;
 
@@ -117,11 +120,6 @@ final class IptvUpdateIntervalController extends Notifier<IptvUpdateInterval> {
   }
 }
 
-/// The chosen interval.
-final iptvUpdateIntervalProvider = NotifierProvider<IptvUpdateIntervalController, IptvUpdateInterval>(
-  IptvUpdateIntervalController.new,
-);
-
 /// The reference's launch auto-sync switch: off by default, so an ordinary
 /// launch stays network-idle. When off, the guide updater does nothing even
 /// for sources whose own auto-update flag is on.
@@ -131,7 +129,8 @@ const String _autoSyncPref = 'iptv.autoSync';
 /// above: a restored backup writes the key straight into the store, and a
 /// controller on its pre-restore snapshot would flip it back on the next
 /// toggle.
-final class IptvAutoSyncController extends Notifier<bool> {
+@Riverpod(keepAlive: true, name: 'iptvAutoSyncProvider')
+final class IptvAutoSyncController extends _$IptvAutoSyncController {
   StreamSubscription<Set<String>>? _subscription;
   Timer? _reload;
 
@@ -176,9 +175,6 @@ final class IptvAutoSyncController extends Notifier<bool> {
     }
   }
 }
-
-/// The launch auto-sync switch.
-final iptvAutoSyncProvider = NotifierProvider<IptvAutoSyncController, bool>(IptvAutoSyncController.new);
 
 /// Keeps the network playlists, and the network guides that asked for
 /// automatic updates, current.
@@ -301,8 +297,9 @@ final class IptvAutoUpdater {
 }
 
 /// The process-wide guide updater, started by the app root.
-final iptvAutoUpdaterProvider = Provider<IptvAutoUpdater>((ref) {
+@Riverpod(keepAlive: true)
+IptvAutoUpdater iptvAutoUpdater(Ref ref) {
   final updater = IptvAutoUpdater(ref);
   ref.onDispose(updater.dispose);
   return updater;
-});
+}

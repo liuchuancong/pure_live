@@ -3,11 +3,13 @@ import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:desen_ui/desen_ui.dart' show DsStatus, showDsToast;
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
 import 'package:pure_live/app/routing/navigation/root_navigator.dart' show rootNavigatorKey;
 import 'package:pure_live/l10n/translations.dart' show t;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'iptv_reminders.g.dart';
 
 /// The preference the module's programme reminders (预约) are kept under.
 const String kIptvRemindersKey = 'iptv.reminders';
@@ -102,7 +104,9 @@ const int kIptvReminderCap = 100;
 /// restored backup writes this key straight into the store, and a
 /// controller still holding its pre-restore snapshot would flatten the
 /// restored reminders the next time any reminder is armed or cleared.
-final class IptvRemindersController extends Notifier<List<IptvReminder>> {
+@Riverpod(keepAlive: true, name: 'iptvRemindersProvider')
+
+final class IptvRemindersController extends _$IptvRemindersController {
   StreamController<IptvReminder> _fired = StreamController<IptvReminder>.broadcast();
   Timer? _timer;
   StreamSubscription<Set<String>>? _subscription;
@@ -306,8 +310,3 @@ final class IptvRemindersController extends Notifier<List<IptvReminder>> {
     }
   }
 }
-
-/// The module's programme reminders.
-final iptvRemindersProvider = NotifierProvider<IptvRemindersController, List<IptvReminder>>(
-  IptvRemindersController.new,
-);

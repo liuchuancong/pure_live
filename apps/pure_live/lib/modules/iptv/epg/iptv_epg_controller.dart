@@ -1,14 +1,16 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart';
 import 'package:live_log/live_log.dart' show LogLevel;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/l10n/translations.dart' show t;
-import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart'
+import 'package:pure_live/modules/iptv/library/iptv_controller.dart'
     show iptvImporterProvider, iptvLibraryProvider, readyIptvImporter;
-import 'package:pure_live/modules/iptv/controllers/iptv_source_updates.dart';
+import 'package:pure_live/modules/iptv/source_updates/iptv_source_updates.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'iptv_epg_controller.g.dart';
 
 /// The preference the chosen guide source is kept under.
 const String _activeGuidePref = 'iptv.guide.active';
@@ -46,7 +48,9 @@ IptvEpgState _initial(String? activeId) => (
 /// programmes and mappings only; the active guide moves to the next source
 /// when the deleted one was in use, so the page never points at a guide
 /// that no longer exists.
-final class IptvEpgController extends Notifier<IptvEpgState> {
+@Riverpod(keepAlive: true, name: 'iptvEpgProvider')
+
+final class IptvEpgController extends _$IptvEpgController {
   StreamSubscription<void>? _subscription;
   IptvLibrary? _listened;
   StreamSubscription<Set<String>>? _prefSubscription;
@@ -430,6 +434,3 @@ final class IptvEpgController extends Notifier<IptvEpgState> {
 
 /// A sentinel separating "leave the error as it is" from "set it to null".
 const Object _noError = Object();
-
-/// The guide source manager's state.
-final iptvEpgProvider = NotifierProvider<IptvEpgController, IptvEpgState>(IptvEpgController.new);

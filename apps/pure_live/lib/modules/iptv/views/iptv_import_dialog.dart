@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:pure_live/app/app.dart' show RouteNames;
-import 'package:pure_live/modules/iptv/controllers/iptv_import_flow.dart';
+import 'package:pure_live/modules/iptv/import/iptv_import_flow.dart';
 
 /// Opens the import page as [launch] says.
 ///

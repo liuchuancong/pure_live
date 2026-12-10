@@ -9,9 +9,9 @@ import 'package:media_core_live/media_core_live.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_user_agent.dart'
+import 'package:pure_live/modules/iptv/user_agent/iptv_user_agent.dart'
     show iptvHeadersWithUserAgent, iptvUserAgentProvider;
-import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
+import 'package:pure_live/shared/player/teardown/player_teardown.dart' show silencePlayer;
 
 /// A channel row's hover preview: resting on the row half a second floats a
 /// small window beside it playing the channel itself, muted, and leaving the

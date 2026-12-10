@@ -1,9 +1,13 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'iptv_now_playing.g.dart';
 
 /// The channel the module's embedded player is showing right now, by library
 /// id — the channel list reads it to keep the on-air row marked and revealed,
 /// and clears it when the player closes. Null while nothing plays.
-final class IptvNowPlayingController extends Notifier<String?> {
+@Riverpod(keepAlive: true, name: 'iptvNowPlayingProvider')
+
+final class IptvNowPlayingController extends _$IptvNowPlayingController {
   @override
   String? build() => null;
 
@@ -20,6 +24,3 @@ final class IptvNowPlayingController extends Notifier<String?> {
     if (state == channelId) state = null;
   }
 }
-
-/// The channel on air in the module's own player.
-final iptvNowPlayingProvider = NotifierProvider<IptvNowPlayingController, String?>(IptvNowPlayingController.new);

@@ -1,13 +1,15 @@
 import 'dart:async' show unawaited;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
-import 'package:pure_live/app/providers/network/network_providers.dart' show networkFactoryProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_epg_controller.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_sources_controller.dart';
+import 'package:pure_live/app/providers/network/network/network_providers.dart' show networkFactoryProvider;
+import 'package:pure_live/modules/iptv/epg/iptv_epg_controller.dart';
+import 'package:pure_live/modules/iptv/library/iptv_controller.dart' show iptvLibraryProvider;
+import 'package:pure_live/modules/iptv/sources/iptv_sources_controller.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'iptv_import_flow.g.dart';
 
 /// What is being imported.
 enum IptvImportKind {
@@ -107,7 +109,8 @@ final class IptvImportLaunch {
 /// probes read the library and network directly (read-only looks, no
 /// writes), and closing the page mid-way leaves nothing half-written — a
 /// preview is never stored.
-final class IptvImportFlow extends Notifier<IptvImportFlowState> {
+@riverpod
+final class IptvImportFlow extends _$IptvImportFlow {
   /// The preview ask this notifier is on. Each preview entry bumps it, and
   /// a settled read answers only when its ask is still the newest: the
   /// routed downloads retry per mirror candidate and can finish out of
@@ -554,7 +557,3 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     checkingAccount: checkingAccount ?? state.checkingAccount,
   );
 }
-
-/// One import page's flow; it goes with the page.
-final NotifierProvider<IptvImportFlow, IptvImportFlowState> iptvImportFlowProvider =
-    NotifierProvider.autoDispose<IptvImportFlow, IptvImportFlowState>(IptvImportFlow.new);

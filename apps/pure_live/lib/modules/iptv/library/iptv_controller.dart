@@ -5,11 +5,14 @@ import 'package:live_iptv/live_iptv.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
 import 'package:live_storage/live_storage.dart';
 import 'package:pure_live/app/app.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_browse_settings.dart'
+import 'package:pure_live/modules/iptv/browse/iptv_browse_settings.dart'
     show IptvChannelOrder, iptvBrowseSettingsProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_user_agent.dart'
-    show iptvUserAgentProvider, normalizedIptvUserAgent;
 import 'package:pure_live/modules/iptv/data/iptv_fetch_routes.dart' show routedIptvBytesFetcher, routedIptvFetcher;
+import 'package:pure_live/modules/iptv/user_agent/iptv_user_agent.dart'
+    show iptvUserAgentProvider, normalizedIptvUserAgent;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'iptv_controller.g.dart';
 
 /// The IPTV library over its shared JSON store (one namespace, one process).
 ///
@@ -25,13 +28,15 @@ import 'package:pure_live/modules/iptv/data/iptv_fetch_routes.dart' show routedI
 /// spinning forever.
 const Duration _storeOpenTimeout = Duration(seconds: 8);
 
-final iptvLibraryProvider = FutureProvider<IptvLibrary>((ref) async {
+@Riverpod(keepAlive: true)
+
+Future<IptvLibrary> iptvLibrary(Ref ref) async {
   final store = await StorageStores.instance.openStore(IptvKeys.table).timeout(_storeOpenTimeout);
   final library = IptvLibrary(StorageIptvStore(JsonListStore(store)));
   await library.load();
   ref.onDispose(() => unawaited(library.dispose()));
   return library;
-});
+}
 
 /// The importer every playlist and guide write goes through, over the open
 /// library.
@@ -43,7 +48,9 @@ final iptvLibraryProvider = FutureProvider<IptvLibrary>((ref) async {
 /// GBK list or a gzipped one arrives as the text it is. Null while the
 /// library is still opening — an import cannot land before the store it
 /// writes to exists.
-final iptvImporterProvider = Provider<IptvImporter?>((ref) {
+@Riverpod(keepAlive: true)
+
+IptvImporter? iptvImporter(Ref ref) {
   final library = ref.watch(iptvLibraryProvider).value;
   if (library == null) return null;
   // The factory hands every `api` caller the same transport; closing it here
@@ -74,7 +81,7 @@ final iptvImporterProvider = Provider<IptvImporter?>((ref) {
     ),
     log: appLog.forCategory('iptv.import'),
   );
-});
+}
 
 /// The importer once the library has opened, waiting for it a while: an
 /// import screen can open while the store is still reading its documents,
@@ -165,7 +172,8 @@ const int kIptvRevealStep = 60;
 /// playlist re-imported by whatever surface gains that job, arrives here
 /// without anyone telling this page. Nothing here knows a site: the
 /// library is the source, not `preferredSiteProvider`.
-final class IptvChannelsController extends Notifier<IptvChannelsState> {
+@Riverpod(keepAlive: true, name: 'iptvChannelsProvider')
+final class IptvChannelsController extends _$IptvChannelsController {
   StreamSubscription<void>? _subscription;
   IptvLibrary? _listened;
 
@@ -455,14 +463,13 @@ final class IptvChannelsController extends Notifier<IptvChannelsState> {
   static int _capped(int value, int max) => value > max ? max : value;
 }
 
-/// The channels page's state.
-final iptvChannelsProvider = NotifierProvider<IptvChannelsController, IptvChannelsState>(IptvChannelsController.new);
-
 /// A word handed to the module's channel search from outside (the toolbar's
 /// field): the page showing it takes it once — into its field and the
 /// channels controller — and clears it, so a back-and-forth never replays
 /// it.
-final class IptvSearchHandoffController extends Notifier<String?> {
+@Riverpod(keepAlive: true, name: 'iptvSearchHandoffProvider')
+
+final class IptvSearchHandoffController extends _$IptvSearchHandoffController {
   @override
   String? build() => null;
 
@@ -477,8 +484,3 @@ final class IptvSearchHandoffController extends Notifier<String?> {
     return word;
   }
 }
-
-/// The word the module's channel search should take next.
-final iptvSearchHandoffProvider = NotifierProvider<IptvSearchHandoffController, String?>(
-  IptvSearchHandoffController.new,
-);

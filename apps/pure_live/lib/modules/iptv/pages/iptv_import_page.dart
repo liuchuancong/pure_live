@@ -12,7 +12,7 @@ import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/iptv/controllers/iptv_import_flow.dart';
+import 'package:pure_live/modules/iptv/import/iptv_import_flow.dart';
 import 'package:pure_live/modules/iptv/views/iptv_import_preview_pane.dart';
 import 'package:pure_live/modules/iptv/views/iptv_import_source_pane.dart';
 import 'package:pure_live/shared/shared.dart';

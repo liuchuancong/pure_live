@@ -2,9 +2,11 @@ import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'iptv_recent.g.dart';
 
 /// The preference the IPTV module's watch history is kept under.
 const String kIptvRecentKey = 'iptv.recent';
@@ -32,7 +34,9 @@ final class IptvRecentEntry {
 /// restored backup writes this key straight into the store, and a
 /// controller still holding its pre-restore snapshot would flatten the
 /// restored list on the next played channel.
-final class IptvRecentController extends Notifier<List<IptvRecentEntry>> {
+@Riverpod(keepAlive: true, name: 'iptvRecentProvider')
+
+final class IptvRecentController extends _$IptvRecentController {
   StreamSubscription<Set<String>>? _subscription;
   Timer? _reload;
 
@@ -131,6 +135,3 @@ final class IptvRecentController extends Notifier<List<IptvRecentEntry>> {
     }
   }
 }
-
-/// The IPTV module's watch history.
-final iptvRecentProvider = NotifierProvider<IptvRecentController, List<IptvRecentEntry>>(IptvRecentController.new);

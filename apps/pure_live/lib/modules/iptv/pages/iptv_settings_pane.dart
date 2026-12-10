@@ -11,8 +11,8 @@ import 'package:pure_live/features/settings/surface/settings_sections.dart';
 import 'package:pure_live/features/settings/surface/settings_widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
-import 'package:pure_live/modules/iptv/controllers/iptv_browse_settings.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_user_agent.dart' show iptvUserAgentProvider;
+import 'package:pure_live/modules/iptv/browse/iptv_browse_settings.dart';
+import 'package:pure_live/modules/iptv/user_agent/iptv_user_agent.dart' show iptvUserAgentProvider;
 import 'package:pure_live/modules/iptv/views/iptv_group_rail.dart' show iptvGroupLabel, iptvGroupsListed;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 

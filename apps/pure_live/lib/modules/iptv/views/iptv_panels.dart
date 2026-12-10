@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_iptv/live_iptv.dart' show IptvChannel, IptvPlaylist, IptvProgrammeSlot;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_sources_controller.dart';
+import 'package:pure_live/modules/iptv/sources/iptv_sources_controller.dart';
 import 'package:pure_live/shared/shared.dart' show cachedImage;
 
 /// The playlist source's own picker: 全部来源, then one line per playlist

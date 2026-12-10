@@ -2,7 +2,8 @@ import 'dart:async' show TimeoutException;
 
 import 'package:live_iptv/live_iptv.dart' show IptvBytesFetcher, IptvFetcher;
 import 'package:live_net/live_net.dart' show ConnectFailure, HttpStatusFailure, TimeoutFailure;
-import 'package:pure_live/app/providers/network/github_mirror_provider.dart' show GithubMirrorState, kGithubRawOrigin;
+import 'package:pure_live/app/providers/network/mirror/github_mirror_provider.dart'
+    show GithubMirrorState, kGithubRawOrigin;
 
 /// The raw-file address of a GitHub page link, or null when [url] is not one.
 ///

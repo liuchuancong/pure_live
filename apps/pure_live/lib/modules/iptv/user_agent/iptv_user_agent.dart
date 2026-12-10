@@ -1,7 +1,9 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'iptv_user_agent.g.dart';
 
 /// The reference's `customIptvUserAgent`: one User-Agent for IPTV downloads
 /// and playback requests. Empty uses the app's normal client identity.
@@ -14,7 +16,9 @@ const String kIptvUserAgentKey = 'iptv.userAgent';
 /// restored backup writes this key straight into the store, and a
 /// controller still holding its pre-restore snapshot would stamp the old
 /// agent back on the next edit.
-final class IptvUserAgentController extends Notifier<String> {
+@Riverpod(keepAlive: true, name: 'iptvUserAgentProvider')
+
+final class IptvUserAgentController extends _$IptvUserAgentController {
   StreamSubscription<Set<String>>? _subscription;
   Timer? _reload;
 
@@ -64,9 +68,6 @@ final class IptvUserAgentController extends Notifier<String> {
     }
   }
 }
-
-/// The custom IPTV User-Agent, or empty when the app default is used.
-final iptvUserAgentProvider = NotifierProvider<IptvUserAgentController, String>(IptvUserAgentController.new);
 
 /// The header value to send, or null when the viewer left the field empty.
 /// The value rides every request's headers verbatim, and the adapters refuse

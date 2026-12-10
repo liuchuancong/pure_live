@@ -6,8 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart';
 
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_browse_settings.dart' show iptvBrowseSettingsProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
+import 'package:pure_live/modules/iptv/browse/iptv_browse_settings.dart' show iptvBrowseSettingsProvider;
+import 'package:pure_live/modules/iptv/library/iptv_controller.dart' show iptvLibraryProvider;
 import 'package:pure_live/modules/iptv/views/iptv_guide_panel.dart' show iptvClockLabel;
 import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvChannelLogo;
 
@@ -105,8 +105,7 @@ final class _IptvCompactChannelBarState extends ConsumerState<IptvCompactChannel
           // The bar without the channel's identity is the programme's own
           // row: the capsule above already tells wide from wide, so the
           // programme may take the room it used to share with the name.
-          final showProgrammeInline =
-              programme != null && constraints.maxWidth >= (widget.showIdentity ? 560 : 360);
+          final showProgrammeInline = programme != null && constraints.maxWidth >= (widget.showIdentity ? 560 : 360);
           final compactActions = constraints.maxWidth < 460;
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
@@ -118,26 +117,26 @@ final class _IptvCompactChannelBarState extends ConsumerState<IptvCompactChannel
                   Expanded(
                     flex: showProgrammeInline ? 2 : 3,
                     child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 2,
-                    children: [
-                      Text(
-                        entry.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.bodyStrong.copyWith(color: colors.text),
-                      ),
-                      if (facts.isNotEmpty)
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 2,
+                      children: [
                         Text(
-                          facts,
+                          entry.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.typography.caption.copyWith(color: colors.textMuted),
+                          style: theme.typography.bodyStrong.copyWith(color: colors.text),
                         ),
-                    ],
+                        if (facts.isNotEmpty)
+                          Text(
+                            facts,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.caption.copyWith(color: colors.textMuted),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
                 if (programme != null && (showProgrammeInline || !widget.showIdentity))
                   Expanded(
                     flex: 3,
@@ -233,23 +232,23 @@ final class _IptvCompactChannelBarState extends ConsumerState<IptvCompactChannel
                     if (widget.showIdentity)
                       DsTooltip(
                         message: channel.favorite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
-                      // Tooltip and the button label are the same words at
-                      // runtime: exclude the tooltip so the reader hears the
-                      // action once (DsTooltip's own doc rule).
-                      excludeFromSemantics: true,
-                      child: DsButton.icon(
-                        variant: channel.favorite ? DsButtonVariant.secondary : DsButtonVariant.ghost,
-                        size: DsSize.sm,
-                        semanticLabel: channel.favorite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
-                        onPressed: widget.onToggleFavourite,
-                        icon: DsIcon(
-                          channel.favorite ? DsIcons.heart : DsIcons.heartPlus,
-                          size: 16,
-                          fill: channel.favorite ? true : null,
-                          color: channel.favorite ? colors.danger.signal : colors.textMuted,
+                        // Tooltip and the button label are the same words at
+                        // runtime: exclude the tooltip so the reader hears the
+                        // action once (DsTooltip's own doc rule).
+                        excludeFromSemantics: true,
+                        child: DsButton.icon(
+                          variant: channel.favorite ? DsButtonVariant.secondary : DsButtonVariant.ghost,
+                          size: DsSize.sm,
+                          semanticLabel: channel.favorite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
+                          onPressed: widget.onToggleFavourite,
+                          icon: DsIcon(
+                            channel.favorite ? DsIcons.heart : DsIcons.heartPlus,
+                            size: 16,
+                            fill: channel.favorite ? true : null,
+                            color: channel.favorite ? colors.danger.signal : colors.textMuted,
+                          ),
                         ),
                       ),
-                    ),
                     if (compactActions)
                       DsTooltip(
                         // The button already speaks its own label; the tip

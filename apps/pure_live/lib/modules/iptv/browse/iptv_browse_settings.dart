@@ -1,12 +1,14 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart' show IptvLibrary, iptvGroupKeyOf;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
-import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
+import 'package:pure_live/modules/iptv/library/iptv_controller.dart' show iptvLibraryProvider;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'iptv_browse_settings.g.dart';
 
 /// The order the channels page lists under: the library's own ranking
 /// (pinned, dial number, group), or the alphabet.
@@ -104,7 +106,9 @@ final Set<String> _kIptvBrowsePrefsKeys = {
 };
 
 /// Owns the browse switches, one preference each.
-final class IptvBrowseSettingsController extends Notifier<IptvBrowseSettings> {
+@Riverpod(keepAlive: true, name: 'iptvBrowseSettingsProvider')
+
+final class IptvBrowseSettingsController extends _$IptvBrowseSettingsController {
   StreamSubscription<Set<String>>? _subscription;
   Timer? _reload;
 
@@ -215,11 +219,6 @@ final class IptvBrowseSettingsController extends Notifier<IptvBrowseSettings> {
   }
 }
 
-/// The module's browse switches.
-final iptvBrowseSettingsProvider = NotifierProvider<IptvBrowseSettingsController, IptvBrowseSettings>(
-  IptvBrowseSettingsController.new,
-);
-
 /// One group as the settings page lists it: its name, how many channels it
 /// holds, and whether the module leaves it out of the lists and the zapping.
 typedef IptvGroupRow = ({String name, int channels, bool hidden});
@@ -230,7 +229,8 @@ typedef IptvGroupRow = ({String name, int channels, bool hidden});
 /// The library owns the fact ([IptvLibrary.setGroupHidden]); this mirrors it
 /// and writes through the same seam, which is why un-hiding a group gives
 /// back exactly the line-up that was there before.
-final class IptvGroupsController extends Notifier<List<IptvGroupRow>> {
+@Riverpod(keepAlive: true, name: 'iptvGroupsProvider')
+final class IptvGroupsController extends _$IptvGroupsController {
   StreamSubscription<Object?>? _changes;
 
   @override
@@ -304,6 +304,3 @@ final class IptvGroupsController extends Notifier<List<IptvGroupRow>> {
     if (ref.mounted) state = _rows(library);
   }
 }
-
-/// The library's groups, largest first as the library orders them.
-final iptvGroupsProvider = NotifierProvider<IptvGroupsController, List<IptvGroupRow>>(IptvGroupsController.new);

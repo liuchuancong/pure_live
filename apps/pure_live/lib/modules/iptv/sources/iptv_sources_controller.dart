@@ -1,12 +1,14 @@
 import 'dart:async' show StreamSubscription, unawaited;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart';
 import 'package:live_log/live_log.dart' show LogLevel;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
-import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_epg_controller.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_source_updates.dart';
+import 'package:pure_live/modules/iptv/epg/iptv_epg_controller.dart';
+import 'package:pure_live/modules/iptv/library/iptv_controller.dart';
+import 'package:pure_live/modules/iptv/source_updates/iptv_source_updates.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'iptv_sources_controller.g.dart';
 
 /// What the playlist-source manager holds: the library's playlists and its
 /// channel count, the import in flight, the per-source operations running,
@@ -33,7 +35,9 @@ IptvSourcesState _initial() =>
 /// viewer's favourites and order) across a sync. The guide sources have
 /// their own controller, [IptvEpgController]; "sync all" runs both halves
 /// so one button refreshes the whole module.
-final class IptvSourcesController extends Notifier<IptvSourcesState> {
+@Riverpod(keepAlive: true, name: 'iptvSourcesProvider')
+
+final class IptvSourcesController extends _$IptvSourcesController {
   StreamSubscription<void>? _subscription;
   IptvLibrary? _listened;
 
@@ -345,6 +349,3 @@ final class IptvSourcesController extends Notifier<IptvSourcesState> {
     syncAll: dropSyncAll ? null : (syncAll ?? state.syncAll),
   );
 }
-
-/// The playlist source manager's state.
-final iptvSourcesProvider = NotifierProvider<IptvSourcesController, IptvSourcesState>(IptvSourcesController.new);

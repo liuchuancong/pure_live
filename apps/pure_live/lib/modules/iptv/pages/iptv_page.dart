@@ -1,26 +1,25 @@
-import 'dart:async' show Timer, unawaited;
+import 'dart:async' show Timer, scheduleMicrotask, unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:live_iptv/live_iptv.dart';
 import 'package:media_core/media_core.dart' show PresentationMode;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
-
-import 'package:pure_live/modules/iptv/controllers/iptv_browse_settings.dart'
+import 'package:pure_live/modules/iptv/browse/iptv_browse_settings.dart'
     show IptvChannelOrder, iptvBrowseSettingsProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_channel_selection.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_epg_controller.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_now_playing.dart' show iptvNowPlayingProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_reminders.dart' show iptvRemindersProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_sources_controller.dart';
+import 'package:pure_live/modules/iptv/channel_selection/iptv_channel_selection.dart';
+import 'package:pure_live/modules/iptv/epg/iptv_epg_controller.dart';
+import 'package:pure_live/modules/iptv/library/iptv_controller.dart';
+import 'package:pure_live/modules/iptv/now_playing/iptv_now_playing.dart' show iptvNowPlayingProvider;
 import 'package:pure_live/modules/iptv/pages/iptv_play_page.dart' show IptvPlayPage;
+import 'package:pure_live/modules/iptv/reminders/iptv_reminders.dart' show iptvRemindersProvider;
+import 'package:pure_live/modules/iptv/sources/iptv_sources_controller.dart';
 import 'package:pure_live/modules/iptv/views/iptv_channel_preview.dart';
 import 'package:pure_live/modules/iptv/views/iptv_group_rail.dart';
 import 'package:pure_live/modules/iptv/views/iptv_guide_panel.dart' show showIptvGuide;
@@ -214,7 +213,7 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
 
   @override
   void dispose() {
-    if (_selection.playRequested()) Timer.run(_selection.clearPlayRequest);
+    if (_selection.playRequested()) scheduleMicrotask(_selection.clearPlayRequest);
     _scroll
       ..removeListener(_loadMoreNearEnd)
       ..dispose();

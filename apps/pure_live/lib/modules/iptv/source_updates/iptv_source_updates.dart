@@ -1,5 +1,7 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'iptv_source_updates.g.dart';
 
 final class IptvSourceFailure {
   const IptvSourceFailure({required this.at, this.failure, this.statusCode});
@@ -9,7 +11,9 @@ final class IptvSourceFailure {
   final int? statusCode;
 }
 
-final class IptvSourceUpdates extends Notifier<Map<String, IptvSourceFailure>> {
+@Riverpod(keepAlive: true)
+
+final class IptvSourceUpdates extends _$IptvSourceUpdates {
   @override
   Map<String, IptvSourceFailure> build() => const {};
 
@@ -32,7 +36,3 @@ final class IptvSourceUpdates extends Notifier<Map<String, IptvSourceFailure>> {
 
   void forgot(String key) => succeeded(key);
 }
-
-final iptvSourceUpdatesProvider = NotifierProvider<IptvSourceUpdates, Map<String, IptvSourceFailure>>(
-  IptvSourceUpdates.new,
-);

@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, Timer, unawaited;
+import 'dart:async' show StreamSubscription, Timer, scheduleMicrotask, unawaited;
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
@@ -6,7 +6,7 @@ import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/services.dart' show KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:live_device/live_device.dart'
     show PlatformScreenAwakeService, PlatformScreenOrientationService, ScreenAwakeService, ScreenOrientationService;
 import 'package:live_iptv/live_iptv.dart';
@@ -19,23 +19,27 @@ import 'package:pure_live/app/app.dart';
 import 'package:pure_live/app/windows/tray/tray_playback_binding.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_browse_settings.dart' show iptvBrowseSettingsProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_channel_selection.dart'
+import 'package:pure_live/modules/iptv/browse/iptv_browse_settings.dart' show iptvBrowseSettingsProvider;
+import 'package:pure_live/modules/iptv/channel_selection/iptv_channel_selection.dart'
     show IptvChannelSelectionController, iptvChannelSelectionProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvChannelsProvider, iptvLibraryProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_now_playing.dart'
+import 'package:pure_live/modules/iptv/library/iptv_controller.dart' show iptvChannelsProvider, iptvLibraryProvider;
+import 'package:pure_live/modules/iptv/now_playing/iptv_now_playing.dart'
     show IptvNowPlayingController, iptvNowPlayingProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_recent.dart' show iptvRecentProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_reminders.dart' show IptvReminder, iptvRemindersProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_user_agent.dart'
+import 'package:pure_live/modules/iptv/recent/iptv_recent.dart' show iptvRecentProvider;
+import 'package:pure_live/modules/iptv/reminders/iptv_reminders.dart' show IptvReminder, iptvRemindersProvider;
+import 'package:pure_live/modules/iptv/user_agent/iptv_user_agent.dart'
     show iptvHeadersWithUserAgent, iptvUserAgentProvider;
 import 'package:pure_live/modules/iptv/views/iptv_guide_panel.dart'
     show IptvGuidePanel, catchupUrlOf, iptvClockLabel, showIptvGuide;
 import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvChannelLogo;
 import 'package:pure_live/modules/iptv/views/iptv_zapper.dart' show IptvZapper;
 import 'package:pure_live/modules/live/recorder/recorder.dart';
-import 'package:pure_live/modules/live/room/player/sleep_timer.dart' show SleepTimerController, sleepTimerProvider;
+import 'package:pure_live/modules/live/room/player/sleep_timer/sleep_timer.dart'
+    show SleepTimerController, sleepTimerProvider;
 import 'package:pure_live/shared/shared.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'iptv_play_page.g.dart';
 
 /// One IPTV channel on media_core's own player: the playlist entry's URL
 /// and headers, the alternatives as the line menu, the guide's current
@@ -50,14 +54,14 @@ typedef IptvPlayLaunch = ({IptvChannel channel, EpgProgramme? catchupProgramme, 
 /// floating mini window: the pane keeps its own engine (paused and silenced
 /// by the handoff), so returning resumes where it stands instead of opening
 /// the stream again from zero.
-final class IptvPaneResume extends Notifier<int> {
+@Riverpod(keepAlive: true)
+
+final class IptvPaneResume extends _$IptvPaneResume {
   @override
   int build() => 0;
 
   void ping() => state++;
 }
-
-final iptvPaneResumeProvider = NotifierProvider<IptvPaneResume, int>(IptvPaneResume.new);
 
 /// The picture's shape as the bar's menu cycles it — the reference's 画面比例
 /// chip: the stream's own shape, a fixed 16:9 or 4:3 frame, or a picture
@@ -435,7 +439,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     _sleepTimerNotifier = ref.read(sleepTimerProvider.notifier);
     // A timer armed with no player alive (the settings' ASMR dialog) dies
     // here: this page owns the fire now and inherits no leftover.
-    Timer.run(() => _sleepTimerNotifier.start(null));
+    scheduleMicrotask(() => _sleepTimerNotifier.start(null));
     _sleepTimerNotifier.setOnFire(_onSleepFire);
     WidgetsBinding.instance.addObserver(this);
     _globalMute = ref.read(playbackSettingsProvider).globalMute;
@@ -634,7 +638,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     if (_sleepTimerNotifier.isOnFire(_onSleepFire)) {
       _sleepTimerNotifier.setOnFire(null);
     }
-    Timer.run(() => _sleepTimerNotifier.start(null));
+    scheduleMicrotask(() => _sleepTimerNotifier.start(null));
     WidgetsBinding.instance.removeObserver(this);
     _backgroundGate?.dispose();
     _backgroundGate = null;
@@ -656,7 +660,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     // in-place switch means a newer page's mark must not be wiped by the
     // one leaving.
     final leavingChannel = _onAirChannel;
-    Timer.run(() {
+    scheduleMicrotask(() {
       if (leavingChannel != null) _nowPlaying.clearIf(leavingChannel);
     });
     final player = _handle?.id;
