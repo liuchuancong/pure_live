@@ -439,3 +439,105 @@ mixin $AreaRoomsRoute on GoRouteData {
   @override
   void replace(BuildContext context) => context.replace(location);
 }
+
+// **************************************************************************
+// RiverpodGenerator
+// **************************************************************************
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, type=warning
+/// Where a window opens when no route is named.
+
+@ProviderFor(windowInitialRoute)
+final windowInitialRouteProvider = WindowInitialRouteProvider._();
+
+/// Where a window opens when no route is named.
+
+final class WindowInitialRouteProvider
+    extends $FunctionalProvider<String, String, String>
+    with $Provider<String> {
+  /// Where a window opens when no route is named.
+  WindowInitialRouteProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'windowInitialRouteProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$windowInitialRouteHash();
+
+  @$internal
+  @override
+  $ProviderElement<String> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  String create(Ref ref) {
+    return windowInitialRoute(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(String value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<String>(value),
+    );
+  }
+}
+
+String _$windowInitialRouteHash() =>
+    r'f5813cb03f9046d95b593bab05b9854d4b7ff768';
+
+/// The primary window's default router, used by the mobile/TV roots and by
+/// tests that build the app without an OS window.
+
+@ProviderFor(appRouter)
+final appRouterProvider = AppRouterProvider._();
+
+/// The primary window's default router, used by the mobile/TV roots and by
+/// tests that build the app without an OS window.
+
+final class AppRouterProvider
+    extends $FunctionalProvider<GoRouter, GoRouter, GoRouter>
+    with $Provider<GoRouter> {
+  /// The primary window's default router, used by the mobile/TV roots and by
+  /// tests that build the app without an OS window.
+  AppRouterProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'appRouterProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$appRouterHash();
+
+  @$internal
+  @override
+  $ProviderElement<GoRouter> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  GoRouter create(Ref ref) {
+    return appRouter(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(GoRouter value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<GoRouter>(value),
+    );
+  }
+}
+
+String _$appRouterHash() => r'ef99116d5c96b7daa1314737201b4cdec931d446';
