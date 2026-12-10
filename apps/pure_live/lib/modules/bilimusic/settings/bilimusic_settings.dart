@@ -2,10 +2,12 @@ import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:live_vod/live_vod.dart' show VodDashAudio, VodPlayInfo, VodSubtitleTrack;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'bilimusic_settings.g.dart';
 
 /// Preferred subtitle track picking strategy for BiliMusic lyrics.
 enum BiliSubtitlePreference {
@@ -253,7 +255,8 @@ final class BiliMusicSettings {
 const String _kBiliMusicSettingsKey = 'bilimusic.settings.v1';
 
 /// Reads and persists [BiliMusicSettings].
-final class BiliMusicSettingsController extends Notifier<BiliMusicSettings> {
+@Riverpod(keepAlive: true, name: 'biliMusicSettingsProvider')
+final class BiliMusicSettingsController extends _$BiliMusicSettingsController {
   StreamSubscription<Set<String>>? _subscription;
   Timer? _reload;
 
@@ -365,10 +368,6 @@ final class BiliMusicSettingsController extends Notifier<BiliMusicSettings> {
 
   void setQueueRestore({required bool value}) => _commit(state.copyWith(queueRestore: value));
 }
-
-final biliMusicSettingsProvider = NotifierProvider<BiliMusicSettingsController, BiliMusicSettings>(
-  BiliMusicSettingsController.new,
-);
 
 /// The DASH audio the play answer carries at this tier, or the nearest tier
 /// down — the one picker the player and the downloader share, so a playback

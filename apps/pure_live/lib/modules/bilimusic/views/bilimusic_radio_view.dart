@@ -7,11 +7,11 @@ import 'package:live_vod/live_vod.dart' show BilibiliVodClient, VodVideo;
 
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_downloads.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
+import 'package:pure_live/modules/bilimusic/downloads/bilimusic_downloads.dart';
+import 'package:pure_live/modules/bilimusic/library/bilimusic_library.dart';
+import 'package:pure_live/modules/bilimusic/playback/bilimusic_playback.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_video_actions.dart';
-import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
 import 'package:pure_live/shared/network/failure_text.dart' show vodFailureText;
 import 'package:pure_live/shared/shared.dart' show MusicSectionHead;
 import 'package:pure_live/shared/widgets/skeletons.dart' show SkeletonRows;

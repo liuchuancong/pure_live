@@ -3,8 +3,8 @@ import 'package:flutter/widgets.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart';
-import 'package:pure_live/shared/player/on_video_colors.dart';
+import 'package:pure_live/modules/bilimusic/library/bilimusic_models.dart';
+import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 import 'package:pure_live/shared/shared.dart' show MusicRowPill, MusicRowPillTone, cachedImage;
 
 const double _kBiliIndexWidth = 28;

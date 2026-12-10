@@ -1,28 +1,25 @@
-import 'dart:async' show unawaited;
+import 'dart:async';
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/services.dart' show KeyDownEvent, KeyRepeatEvent, LogicalKeyboardKey;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouter, GoRouterHelper;
-import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
+import 'package:go_router/go_router.dart';
+import 'package:live_cache/live_cache.dart';
 
-import 'package:pure_live/app/app.dart' show RouteNames;
-import 'package:pure_live/app/providers/providers.dart' show TrayPlaybackAction, TrayPlaybackSnapshot;
-import 'package:pure_live/app/windows/context/app_window_context.dart' show appWindowContextProvider;
-import 'package:pure_live/app/windows/tray/tray_playback_binding.dart' show TrayPlaybackBinding;
+import 'package:pure_live/app/app.dart';
+import 'package:pure_live/app/windows/tray/tray_playback_binding.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_eq.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_settings.dart';
+import 'package:pure_live/modules/bilimusic/eq/bilimusic_eq.dart';
+import 'package:pure_live/modules/bilimusic/library/bilimusic_library.dart';
+import 'package:pure_live/modules/bilimusic/playback/bilimusic_playback.dart';
+import 'package:pure_live/modules/bilimusic/settings/bilimusic_settings.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart';
-import 'package:pure_live/modules/bilimusic/views/bilimusic_queue_panel.dart' show biliOpenQueuePanel;
-import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart' show biliFormatClock;
-import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart' show musicEqProvider;
-import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart' show kMusicRates, kMusicSleepMinutes;
-import 'package:pure_live/shared/enums/app_module.dart' show AppModule;
-import 'package:pure_live/shared/shared.dart' show cachedImage, playerRateLabel;
+import 'package:pure_live/modules/bilimusic/views/bilimusic_queue_panel.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
+import 'package:pure_live/modules/music/playback/eq/config/music_eq_config.dart';
+import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart';
+import 'package:pure_live/shared/shared.dart';
 
 export 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart' show biliPlayModeIcon, biliPlayModeLabel;
 

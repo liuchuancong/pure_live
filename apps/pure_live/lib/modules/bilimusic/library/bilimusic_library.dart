@@ -1,11 +1,13 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart';
+import 'package:pure_live/modules/bilimusic/library/bilimusic_models.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'bilimusic_library.g.dart';
 
 /// How many recent plays the library keeps; older ones fall off the tail.
 const int kBiliRecordCap = 100;
@@ -13,7 +15,8 @@ const int kBiliRecordCap = 100;
 /// Owns the BiliMusic library: 我喜欢的, the viewer's own playlists and the
 /// recent plays. Every mutation writes the whole document back under one
 /// stored key, so a restart reads exactly what the last action left.
-final class BiliMusicLibraryController extends Notifier<BiliMusicLibrary> {
+@Riverpod(keepAlive: true, name: 'biliMusicLibraryProvider')
+final class BiliMusicLibraryController extends _$BiliMusicLibraryController {
   static const String _storeKey = 'bilimusic.library.v1';
 
   StreamSubscription<Set<String>>? _subscription;
@@ -240,8 +243,3 @@ final class BiliMusicLibraryController extends Notifier<BiliMusicLibrary> {
     );
   }
 }
-
-/// The BiliMusic library's provider.
-final biliMusicLibraryProvider = NotifierProvider<BiliMusicLibraryController, BiliMusicLibrary>(
-  BiliMusicLibraryController.new,
-);

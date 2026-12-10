@@ -1,58 +1,26 @@
-import 'dart:async' show StreamSubscription, Timer, unawaited;
-import 'dart:convert' show jsonDecode, jsonEncode;
-import 'dart:math' show Random;
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:live_net/live_net.dart' show ClientProfile;
-import 'package:live_storage/live_storage.dart' show StoragePrefs;
-import 'package:live_vod/live_vod.dart'
-    show
-        BilibiliVodClient,
-        LyricLookup,
-        LyricQuery,
-        VodFailure,
-        VodLyric,
-        VodPlayInfo,
-        VodSubtitleLine,
-        VodSubtitleTrack;
-import 'package:media_core/media_core.dart'
-    show
-        PlayerAdapterCompleted,
-        PlayerAdapterErrorEvent,
-        PlayerAdapterEvent,
-        PlayerConfig,
-        PlayerHandle,
-        PlayerHandlePlayback,
-        PlayerId,
-        PlayerSource,
-        PlayerTransportState,
-        SourceFormat,
-        SourceHeaders,
-        SourceId,
-        SourceProtocol,
-        SourceType;
-import 'package:media_core_mpv_audio/media_core_mpv_audio.dart' show MpvAudioPlayerAdapter, kMpvAudioBackendId;
-
-import 'package:pure_live/app/app.dart'
-    show AudioOwner, AudioOwnerKind, audioArbiterProvider, networkFactoryProvider, playerKernelProvider;
-import 'package:pure_live/app/logging/app_log.dart' show appLog;
+import 'package:live_net/live_net.dart';
+import 'package:live_storage/live_storage.dart';
+import 'package:live_vod/live_vod.dart';
+import 'package:media_core/media_core.dart';
+import 'package:media_core_mpv_audio/media_core_mpv_audio.dart';
+import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_downloads.dart' show biliMusicDownloadsProvider;
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_eq.dart' show biliMusicEqProvider;
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart' show biliMusicLibraryProvider;
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_settings.dart'
-    show
-        BiliAudioQuality,
-        BiliAudioQualityPick,
-        BiliDashTierOf,
-        BiliLyricSource,
-        BiliSubtitlePreference,
-        biliMusicSettingsProvider,
-        biliPickSubtitleTrack;
-import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart';
-import 'package:pure_live/modules/music/controller/playback/eq/music_eq_engine_effects.dart';
-import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/modules/bilimusic/downloads/bilimusic_downloads.dart';
+import 'package:pure_live/modules/bilimusic/eq/bilimusic_eq.dart';
+import 'package:pure_live/modules/bilimusic/library/bilimusic_library.dart';
+import 'package:pure_live/modules/bilimusic/library/bilimusic_models.dart';
+import 'package:pure_live/modules/bilimusic/settings/bilimusic_settings.dart';
+import 'package:pure_live/modules/music/playback/eq/config/music_eq_config.dart';
+import 'package:pure_live/modules/music/playback/eq/dsp/music_eq_engine_effects.dart';
+import 'package:pure_live/modules/vod/browse/vod_controller.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'bilimusic_playback.g.dart';
 
 /// One lyric line the player page highlights: when it starts, when it leaves
 /// and the words.
@@ -107,7 +75,8 @@ enum BiliPlayMode {
 }
 
 /// One-shot handoff from the shell's inline search bar into BiliMusicPage.
-final class BiliMusicSearchHandoffController extends Notifier<String?> {
+@Riverpod(keepAlive: true, name: 'biliMusicSearchHandoffProvider')
+final class BiliMusicSearchHandoffController extends _$BiliMusicSearchHandoffController {
   @override
   String? build() => null;
 
@@ -125,10 +94,6 @@ final class BiliMusicSearchHandoffController extends Notifier<String?> {
     return word;
   }
 }
-
-final biliMusicSearchHandoffProvider = NotifierProvider<BiliMusicSearchHandoffController, String?>(
-  BiliMusicSearchHandoffController.new,
-);
 
 /// The player's visible state: the song, its queue, the transport's own
 /// figures, the tier it asked for against the tier it got, and the lyric
@@ -306,7 +271,8 @@ final class BiliMusicPlayback {
 /// sleep timer, and the lyric sheet — the archive's subtitles, LRCLIB
 /// behind them — plus the offline rule: a downloaded file plays before the
 /// network is asked.
-final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
+@Riverpod(keepAlive: true, name: 'biliMusicPlaybackProvider', dependencies: [playerKernel])
+final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
   PlayerHandle? _handle;
   PlayerId? _playerId;
   StreamSubscription<PlayerTransportState>? _transport;
@@ -1657,12 +1623,6 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     return message.contains(RegExp('[一-鿿]'));
   }
 }
-
-/// The BiliMusic engine's provider.
-final biliMusicPlaybackProvider = NotifierProvider<BiliMusicPlaybackController, BiliMusicPlayback>(
-  BiliMusicPlaybackController.new,
-  dependencies: [playerKernelProvider],
-);
 
 /// Parses an LRC text into timed lines — the LRCLIB sheet's shape. A plain
 /// (untimed) text comes back as one zero-length line the page shows still.

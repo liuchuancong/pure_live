@@ -6,14 +6,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 
-import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart'
     show confirmClearFinished, openDownloadedPath;
 import 'package:pure_live/features/settings/settings.dart' show SettingsSection, openSettingsSectionStandalone;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_downloads.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
+import 'package:pure_live/modules/bilimusic/downloads/bilimusic_downloads.dart';
+import 'package:pure_live/modules/bilimusic/playback/bilimusic_playback.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart' show biliQualityLabel, biliQualityShortLabel;
 import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart' show biliFormatClock;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';

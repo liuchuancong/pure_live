@@ -1,4 +1,4 @@
-import 'dart:async' show Completer, Timer, unawaited;
+import 'dart:async' show Completer, Timer, scheduleMicrotask, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:io' show Directory, File, FileMode, FileSystemException, HttpClient, HttpException, IOSink, Platform;
 
@@ -9,11 +9,14 @@ import 'package:live_vod/live_vod.dart' show LyricLookup, LyricQuery, VodFailure
 
 import 'package:pure_live/app/app.dart' show networkFactoryProvider;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
-import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_settings.dart';
-import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/modules/bilimusic/library/bilimusic_models.dart';
+import 'package:pure_live/modules/bilimusic/settings/bilimusic_settings.dart';
+import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'bilimusic_downloads.g.dart';
 
 /// The preference the BiliMusic download queue is kept under.
 const String kBiliMusicDownloadsKey = 'bilimusic.downloads.v1';
@@ -178,7 +181,8 @@ final class BiliDownloadTask {
 ///
 /// Audio's shape keeps this simpler than video's: one essence per task, no
 /// merge, no post-processing — the finished file plays as it is.
-final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>> {
+@Riverpod(keepAlive: true, name: 'biliMusicDownloadsProvider')
+final class BiliMusicDownloadsController extends _$BiliMusicDownloadsController {
   final Map<String, HttpClient> _clients = {};
   final Map<String, Completer<void>> _cancellations = {};
   final Map<String, Future<void>> _workers = {};
@@ -211,7 +215,7 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
     // Tasks read back as `queued` (a restart restored a `running` row) have
     // no enqueue behind them — without this first kick they would sit there
     // until some unrelated action pumped (the vod pipeline's same rule).
-    Timer.run(_pump);
+    scheduleMicrotask(_pump);
     return _lastSnapshot = _readTasks();
   }
 
@@ -799,11 +803,6 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
     return tasks.take(kBiliMusicDownloadsRestoreCap).toList(growable: false);
   }
 }
-
-/// The BiliMusic download queue's provider.
-final biliMusicDownloadsProvider = NotifierProvider<BiliMusicDownloadsController, List<BiliDownloadTask>>(
-  BiliMusicDownloadsController.new,
-);
 
 /// Deletes [file], answering whether it went.
 Future<bool> _delete(File file) async {

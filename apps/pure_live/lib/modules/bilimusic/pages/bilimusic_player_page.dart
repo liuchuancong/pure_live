@@ -7,35 +7,34 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_lyric/flutter_lyric.dart' as fl;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_sites/live_sites.dart' show SiteIds;
 import 'package:live_vod/live_vod.dart' show VodVideo;
-
 import 'package:pure_live/app/app.dart' show RouteNames;
 import 'package:pure_live/app/background/glass/live_glass.dart' show kLiveGlassHeroFrostSigma;
-import 'package:pure_live/app/providers/boot/environment_providers.dart' show adaptiveDeviceProvider;
+import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/app/windows/chrome/window_chrome.dart'
     show WindowCaptionControls, WindowChromeState, WindowDragArea;
 import 'package:pure_live/features/account/account.dart' show accountsProvider;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_eq.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_settings.dart';
+import 'package:pure_live/modules/bilimusic/eq/bilimusic_eq.dart';
+import 'package:pure_live/modules/bilimusic/library/bilimusic_library.dart';
+import 'package:pure_live/modules/bilimusic/library/bilimusic_models.dart';
+import 'package:pure_live/modules/bilimusic/playback/bilimusic_playback.dart';
+import 'package:pure_live/modules/bilimusic/settings/bilimusic_settings.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_queue_panel.dart' show biliOpenQueuePanel;
 import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart' show biliFormatClock;
-import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart'
+import 'package:pure_live/modules/music/lyric/settings/music_lyric_settings.dart'
     show MusicLyricAlignment, musicLyricsSettingsProvider;
-import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart' show musicEqProvider;
+import 'package:pure_live/modules/music/playback/eq/config/music_eq_config.dart' show musicEqProvider;
 import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart' show kMusicRates;
-import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
 import 'package:pure_live/shared/lyric/pure_lyric_adapter.dart';
-import 'package:pure_live/shared/player/on_video_colors.dart';
-import 'package:pure_live/shared/player/player_bar_tier.dart' show PlayerBarButton;
-import 'package:pure_live/shared/player/player_overlay.dart' show PlayerGlassPill;
+import 'package:pure_live/shared/player/control_bar/player_bar_tier.dart' show PlayerBarButton;
+import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
+import 'package:pure_live/shared/player/overlay/player_overlay.dart' show PlayerGlassPill;
 import 'package:pure_live/shared/shared.dart' show cachedImage, playerRateLabel;
 import 'package:pure_live/shared/widgets/music_stage_artwork.dart';
 

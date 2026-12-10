@@ -1,13 +1,14 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
+import 'package:pure_live/modules/music/playback/eq/config/music_eq_config.dart';
+import 'package:pure_live/modules/music/playback/eq/dsp/music_eq_engine_effects.dart';
+import 'package:pure_live/modules/music/playback/eq/presets/music_eq_custom_presets.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart';
-import 'package:pure_live/modules/music/controller/playback/eq/music_eq_custom_presets.dart';
-import 'package:pure_live/modules/music/controller/playback/eq/music_eq_engine_effects.dart';
+part 'bilimusic_eq.g.dart';
 
 /// The preference the BiliMusic sound-effect configuration is kept under —
 /// the Music module's model, the module's own store.
@@ -21,7 +22,8 @@ const String kBiliMusicEqKey = 'bilimusic.eq';
 /// silently retune the local library. A viewer who wants the two to move
 /// together sets 跟随 Music 音效 in the settings, and the playback
 /// controller reads the Music provider instead of this one.
-final class BiliMusicEqController extends Notifier<MusicEqConfig> {
+@Riverpod(keepAlive: true, name: 'biliMusicEqProvider')
+final class BiliMusicEqController extends _$BiliMusicEqController {
   /// The last configuration this controller published. The dispose flush
   /// writes this, not `state` — by the time onDispose runs the state getter
   /// is already off-limits, and the write it guarded was silently dropping
@@ -167,6 +169,3 @@ final class BiliMusicEqController extends Notifier<MusicEqConfig> {
     }
   }
 }
-
-/// The BiliMusic module's sound-effect configuration.
-final biliMusicEqProvider = NotifierProvider<BiliMusicEqController, MusicEqConfig>(BiliMusicEqController.new);

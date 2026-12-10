@@ -8,9 +8,9 @@ import 'package:live_sites/live_sites.dart' show SiteIds;
 import 'package:pure_live/features/account/account.dart' show AccountPane;
 import 'package:pure_live/features/settings/surface/settings_widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_settings.dart';
+import 'package:pure_live/modules/bilimusic/library/bilimusic_library.dart';
+import 'package:pure_live/modules/bilimusic/playback/bilimusic_playback.dart';
+import 'package:pure_live/modules/bilimusic/settings/bilimusic_settings.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart'
     show biliOpenEqQuickSheet, biliPlayModeLabel, biliQualityLabel;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
