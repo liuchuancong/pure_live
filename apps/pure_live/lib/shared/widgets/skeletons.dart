@@ -81,8 +81,10 @@ final class SkeletonRows extends StatelessWidget {
     // Shrink-wrapped on purpose: some hosts hand an unbounded column down
     // (a scrollable AppPanel, a page's SingleChildScrollView) and a viewport
     // there would throw; the rows are a few hundred px, so the host scrolls
-    // them instead. The sweep and the "loading" announcement are the card
-    // grid's dialect, inherited here.
+    // them instead. A host that hands a bounded height only fits the rows
+    // that fit: a fixed 260 px shelf held the eight-row shape as a 212 px
+    // overflow at boot. The sweep and the "loading" announcement are the
+    // card grid's dialect, inherited here.
     return Semantics(
       container: true,
       liveRegion: true,
@@ -91,36 +93,44 @@ final class SkeletonRows extends StatelessWidget {
         child: DsShimmer(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: DsSpace.s12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final _ in List<int>.generate(rows, (index) => index))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: DsSpace.s12),
-                    child: Row(
-                      spacing: DsSpace.s12,
-                      children: [
-                        DsSkeleton.circle(size: leading),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: DsSpace.s8,
-                            children: [
-                              const DsSkeleton(width: double.infinity, height: 14),
-                              // The short bar cedes to a narrower host instead of
-                              // tearing the row's column.
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 140),
-                                child: const DsSkeleton(width: double.infinity, height: 12),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final slot = leading + DsSpace.s12;
+                final visible = constraints.hasBoundedHeight
+                    ? (constraints.maxHeight / slot).floor().clamp(1, rows)
+                    : rows;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final _ in List<int>.generate(visible, (index) => index))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: DsSpace.s12),
+                        child: Row(
+                          spacing: DsSpace.s12,
+                          children: [
+                            DsSkeleton.circle(size: leading),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: DsSpace.s8,
+                                children: [
+                                  const DsSkeleton(width: double.infinity, height: 14),
+                                  // The short bar cedes to a narrower host instead of
+                                  // tearing the row's column.
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 140),
+                                    child: const DsSkeleton(width: double.infinity, height: 12),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
+                            if (trailing) const DsSkeleton(width: 48, height: 12),
+                          ],
                         ),
-                        if (trailing) const DsSkeleton(width: 48, height: 12),
-                      ],
-                    ),
-                  ),
-              ],
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ),
