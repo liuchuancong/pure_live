@@ -3,11 +3,11 @@
 /// per-platform URLs.
 library;
 
-export 'room_search_picker.dart';
-export 'search_capability.dart';
-export 'search_controller.dart';
-export 'search_page.dart';
-export 'search_scope.dart';
-export 'web_live_urls.dart';
-export 'web_search_page.dart';
-export 'web_search_urls.dart';
+export 'picker/room_search_picker.dart';
+export 'scope/search_scope.dart';
+export 'search/search_capability.dart';
+export 'search/search_controller.dart';
+export 'search/search_page.dart';
+export 'web/web_live_urls.dart';
+export 'web/web_search_page.dart';
+export 'web/web_search_urls.dart';

@@ -3,12 +3,12 @@ import 'dart:async' show Timer;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pure_live/features/settings/playback/playback_settings_providers.dart'
+import 'package:pure_live/features/settings/playback/playback/playback_settings_providers.dart'
     show asmrSleepDurationLabel, kAsmrSleepMinuteChoices;
 import 'package:pure_live/l10n/translations.dart';
 
-import 'package:pure_live/modules/live/room/page/room_details.dart' show RoomDetailsPanel;
-import 'package:pure_live/modules/live/room/player/sleep_timer.dart' show sleepTimerProvider;
+import 'package:pure_live/modules/live/room/page/details/room_details.dart' show RoomDetailsPanel;
+import 'package:pure_live/modules/live/room/player/sleep_timer/sleep_timer.dart' show sleepTimerProvider;
 import 'package:pure_live/shared/widgets/app_panel.dart';
 
 /// The room's side panels: the sheets that linger beside the picture while

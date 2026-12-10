@@ -8,14 +8,14 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:live_sites/live_sites.dart' show LiveArea, LiveRoom, SiteIds;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/live/archive/archive_navigation.dart' show openArchives;
-import 'package:pure_live/modules/live/areas/controllers/areas_controller.dart';
+import 'package:pure_live/modules/live/archive/catalog/archive_navigation.dart' show openArchives;
+import 'package:pure_live/modules/live/areas/areas/areas_controller.dart';
 import 'package:pure_live/modules/live/room/controller/room_controller.dart';
-import 'package:pure_live/modules/live/room/page/room_status.dart' show RoomPictureKind, pictureStateOf;
+import 'package:pure_live/modules/live/room/page/status/room_status.dart' show RoomPictureKind, pictureStateOf;
 
 /// Opens the partition's room list for [room]'s own area: the identity
 /// bar's and the details hero's `平台 · 分区` line lead here. An area the

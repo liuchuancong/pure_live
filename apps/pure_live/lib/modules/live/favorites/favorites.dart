@@ -4,11 +4,11 @@ library;
 
 export 'alerts/live_alert_events.dart';
 export 'alerts/live_alerts.dart';
-export 'data/favorite_rules.dart';
-export 'data/favorites_inline_search.dart';
-export 'data/favorites_view.dart';
-export 'data/follow_repository.dart';
-export 'data/follow_tags.dart';
 export 'pages/favorites_page.dart';
 export 'pages/follow_tags_pane.dart';
+export 'repository/follow_repository.dart';
+export 'rules/favorite_rules.dart';
+export 'search/favorites_inline_search.dart';
+export 'tags/follow_tags.dart';
+export 'view/favorites_view.dart';
 export 'widgets/follow_tag_picker.dart';

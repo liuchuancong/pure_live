@@ -4,9 +4,9 @@ import 'dart:io' show File, Platform;
 import 'package:live_net/live_net.dart' show DioFactory;
 import 'package:live_sites/live_sites.dart' show LiveRoom, LiveRoomProvider, LiveSiteRegistry, createBuiltInLiveSites;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
-import 'package:pure_live/app/providers/boot/user_notification_providers.dart'
+import 'package:pure_live/app/providers/boot/notification/user_notification_providers.dart'
     show enableUserNotifications, postLiveAlert;
-import 'package:pure_live/features/settings/browse/live_alert_settings.dart' show kLiveAlertCheckInterval;
+import 'package:pure_live/features/settings/browse/alerts/live_alert_settings.dart' show kLiveAlertCheckInterval;
 import 'package:pure_live/modules/live/favorites/alerts/live_alert_watch.dart' show LiveAlertRoom, LiveAlertWatchFile;
 import 'package:pure_live/modules/live/favorites/alerts/live_alerts.dart' show LiveAlertTracker;
 import 'package:workmanager/workmanager.dart' show Constraints, ExistingPeriodicWorkPolicy, NetworkType, Workmanager;

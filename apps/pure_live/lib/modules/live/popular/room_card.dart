@@ -9,7 +9,7 @@ import 'package:live_sites/live_sites.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/live/favorites/data/follow_repository.dart' show followsProvider;
+import 'package:pure_live/modules/live/favorites/repository/follow_repository.dart' show followsProvider;
 import 'package:pure_live/shared/shared.dart';
 
 /// One recommended room as a card. The two designs — the grid tile and the

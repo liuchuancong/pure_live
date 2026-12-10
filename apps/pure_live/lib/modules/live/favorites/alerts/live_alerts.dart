@@ -14,8 +14,8 @@ import 'package:pure_live/modules/live/favorites/alerts/live_alert_events.dart'
     show LiveAlertObserver, liveAlertObserver;
 import 'package:pure_live/modules/live/favorites/alerts/live_alert_watch.dart'
     show LiveAlertRoom, LiveAlertTexts, LiveAlertWatch, LiveAlertWatchFile, liveAlertBodyOf, writeLiveAlertWatch;
-import 'package:pure_live/modules/live/favorites/data/follow_repository.dart' show followsProvider;
-import 'package:pure_live/modules/live/favorites/data/follow_tags.dart' show FollowTag, followTagsProvider;
+import 'package:pure_live/modules/live/favorites/repository/follow_repository.dart' show followsProvider;
+import 'package:pure_live/modules/live/favorites/tags/follow_tags.dart' show FollowTag, followTagsProvider;
 import 'package:pure_live/shared/shared.dart';
 
 /// Tells which rooms began a broadcast, once per broadcast.

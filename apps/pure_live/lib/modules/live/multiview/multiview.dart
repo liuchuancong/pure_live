@@ -2,7 +2,7 @@
 /// state of each pane's playback.
 library;
 
-export 'multiview_controller.dart';
-export 'multiview_page.dart';
-export 'multiview_playback.dart';
-export 'multiview_search_handoff.dart';
+export 'page/multiview_page.dart';
+export 'playback/multiview_playback.dart';
+export 'search_handoff/multiview_search_handoff.dart';
+export 'wall/multiview_controller.dart';

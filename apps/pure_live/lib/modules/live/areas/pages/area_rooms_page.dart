@@ -9,8 +9,8 @@ import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
-import 'package:pure_live/modules/live/areas/controllers/area_rooms_controller.dart';
 import 'package:pure_live/modules/live/areas/data/area_follow_repository.dart';
+import 'package:pure_live/modules/live/areas/rooms/area_rooms_controller.dart';
 import 'package:pure_live/modules/live/popular/popular.dart';
 import 'package:pure_live/shared/shared.dart';
 

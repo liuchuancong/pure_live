@@ -2,6 +2,6 @@
 /// and the dialog that sets its cap.
 library;
 
-export 'history_limit_dialog.dart';
-export 'history_page.dart';
-export 'history_repository.dart';
+export 'dialog/history_limit_dialog.dart';
+export 'page/history_page.dart';
+export 'repository/history_repository.dart';

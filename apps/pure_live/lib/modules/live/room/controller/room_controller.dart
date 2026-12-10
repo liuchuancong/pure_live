@@ -2,7 +2,8 @@ import 'dart:async' show StreamSubscription, Timer, scheduleMicrotask, unawaited
 import 'dart:collection' show ListQueue;
 
 import 'package:flame_barrage/flame_barrage.dart';
-import 'package:flutter/foundation.dart' show BindingBase, TargetPlatform, defaultTargetPlatform, kDebugMode, kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show BindingBase, TargetPlatform, defaultTargetPlatform, kDebugMode, kIsWeb, visibleForTesting;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // The adapters' verdict type: the open's reads return it, so a violating
@@ -14,7 +15,7 @@ import 'package:media_core/media_core.dart';
 import 'package:media_core_danmaku/media_core_danmaku.dart';
 import 'package:media_core_live/media_core_live.dart';
 import 'package:pure_live/app/app.dart';
-import 'package:pure_live/features/account/account_providers.dart' show accountsProvider;
+import 'package:pure_live/features/account/core/account_providers.dart' show accountsProvider;
 // The settings barrel's DanmakuStyle is the stored look; this file builds
 // media_core_danmaku's.
 import 'package:pure_live/features/settings/settings.dart' hide DanmakuStyle;
@@ -22,18 +23,21 @@ import 'package:pure_live/l10n/translations.dart' as l10n;
 import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/history/history.dart';
 import 'package:pure_live/modules/live/recorder/recorder.dart';
-import 'package:pure_live/modules/live/room/chat/gift_chat_filter.dart' show GiftChatFilter;
-import 'package:pure_live/modules/live/room/chat/gift_flights.dart' show GiftFlights;
-import 'package:pure_live/modules/live/room/chat/gift_text.dart' show giftLineTier;
-import 'package:pure_live/modules/live/room/chat/membership_cards.dart' show membershipCard;
-import 'package:pure_live/modules/live/room/chat/room_super_chats.dart' show roomSuperChatsProvider;
+import 'package:pure_live/modules/live/room/chat/gifts/gift_chat_filter.dart' show GiftChatFilter;
+import 'package:pure_live/modules/live/room/chat/gifts/gift_flights.dart' show GiftFlights;
+import 'package:pure_live/modules/live/room/chat/gifts/gift_text.dart' show giftLineTier;
+import 'package:pure_live/modules/live/room/chat/gifts/membership_cards.dart' show membershipCard;
+import 'package:pure_live/modules/live/room/chat/super_chats/room_super_chats.dart' show roomSuperChatsProvider;
 import 'package:pure_live/modules/live/room/controller/room_open_timing.dart'
     show RoomOpenProxy, RoomOpenStage, RoomOpenTiming, kSlowEntryBudget;
-import 'package:pure_live/modules/live/room/player/room_playlist.dart' show roomPlaylistProvider;
+import 'package:pure_live/modules/live/room/player/playlist/room_playlist.dart' show roomPlaylistProvider;
 import 'package:pure_live/modules/live/shield/shield.dart';
 import 'package:pure_live/shared/network/failure_text.dart';
-import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
+import 'package:pure_live/shared/player/teardown/player_teardown.dart' show silencePlayer;
 import 'package:pure_live/shared/rooms/auto_room_switch.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'room_controller.g.dart';
 
 /// How many chat lines the page keeps; older leave first.
 const int kRoomChatLimit = 200;
@@ -587,7 +591,10 @@ final class _BridgeTransport implements DanmakuTransport {
 /// lines — a busy room's gifts do not push the talk out (the reference's
 /// D07.1) — and at most [kRoomGiftLinesPerSecond] new gift lines start a
 /// second, a valuable one getting its line all the same.
-final class RoomChatController extends Notifier<List<LiveMessage>> {
+@Riverpod(keepAlive: true, name: 'roomChatProvider')
+
+
+final class RoomChatController extends _$RoomChatController {
   /// The combos' replacements and the removals' tests remembered for the
   /// lists that hold older lines; the least recent goes first.
   static const int _keptTraces = 64;
@@ -640,7 +647,6 @@ final class RoomChatController extends Notifier<List<LiveMessage>> {
 
   /// How many gift lines there are.
   int giftLines() => _gifts;
-
 
   /// The tests of the removals after the first [count] of them, oldest
   /// first, for a list that holds older lines than the feed (the reference's
@@ -852,9 +858,6 @@ final class RoomChatController extends Notifier<List<LiveMessage>> {
   }
 }
 
-/// The open room's chat lines.
-final roomChatProvider = NotifierProvider<RoomChatController, List<LiveMessage>>(RoomChatController.new);
-
 /// One line the room raises for the viewer about a login (a Bilibili
 /// connection that only sees masked names, a Twitch cookie the server
 /// refused). Its `id` rises with every hint, so the same words twice in
@@ -863,7 +866,8 @@ typedef RoomHint = ({int id, String text});
 
 /// The room's hint channel: the controller has no context to toast with, so
 /// it pushes here and the visible page shows it.
-final class RoomHintController extends Notifier<RoomHint?> {
+@Riverpod(keepAlive: true, name: 'roomHintProvider')
+final class RoomHintController extends _$RoomHintController {
   int _lastId = 0;
 
   @override
@@ -872,9 +876,6 @@ final class RoomHintController extends Notifier<RoomHint?> {
   /// Raises [text] once for the room page to toast.
   void show(String text) => state = (id: ++_lastId, text: text);
 }
-
-/// The open room's one-line hints.
-final roomHintProvider = NotifierProvider<RoomHintController, RoomHint?>(RoomHintController.new);
 
 /// What the room's chat column keeps on screen about its own login: the words
 /// and the platform whose sign-in would fix them.
@@ -890,7 +891,8 @@ typedef RoomChatNotice = ({String siteId, String text});
 /// Twitch cookie, a Bilibili socket that only sees masked names) and it goes
 /// away on its own when the next connection stops looking like that, so an
 /// old complaint cannot outlive the login that caused it.
-final class RoomChatNoticeController extends Notifier<RoomChatNotice?> {
+@Riverpod(keepAlive: true, name: 'roomChatNoticeProvider')
+final class RoomChatNoticeController extends _$RoomChatNoticeController {
   @override
   RoomChatNotice? build() => null;
 
@@ -906,11 +908,6 @@ final class RoomChatNoticeController extends Notifier<RoomChatNotice?> {
   void clear() => state = null;
 }
 
-/// The open room's standing login notice.
-final roomChatNoticeProvider = NotifierProvider<RoomChatNoticeController, RoomChatNotice?>(
-  RoomChatNoticeController.new,
-);
-
 /// What one entry into a room cost, stage by stage: the numbers behind "this
 /// room opens slowly", kept for the room's own details panel because a viewer
 /// is not going to open a log file to answer a question the app asked them.
@@ -924,7 +921,8 @@ typedef RoomOpenRecord = ({
 });
 
 /// The last entry's timings.
-final class RoomOpenRecordController extends Notifier<RoomOpenRecord?> {
+@Riverpod(keepAlive: true, name: 'roomOpenRecordProvider')
+final class RoomOpenRecordController extends _$RoomOpenRecordController {
   @override
   RoomOpenRecord? build() => null;
 
@@ -945,11 +943,6 @@ final class RoomOpenRecordController extends Notifier<RoomOpenRecord?> {
   void clear() => state = null;
 }
 
-/// The stage timings of the room's most recent entry.
-final roomOpenRecordProvider = NotifierProvider<RoomOpenRecordController, RoomOpenRecord?>(
-  RoomOpenRecordController.new,
-);
-
 /// One open live room: its detail, its play plan, the playback over
 /// media_core's live controller, and the danmaku session beside it.
 ///
@@ -957,7 +950,10 @@ final roomOpenRecordProvider = NotifierProvider<RoomOpenRecordController, RoomOp
 /// same room or another — resets the state, tears the old playback and
 /// danmaku session down, and starts over. The room's identity is not the
 /// provider's identity: it is just the room being watched.
-final class RoomController extends Notifier<RoomState> {
+@Riverpod(keepAlive: true, name: 'roomProvider', dependencies: [roomPlaybackStandby])
+
+
+final class RoomController extends _$RoomController {
   LivePlaybackController? _playback;
   RoomPlaybackSession? _session;
   RoomPlaybackStandby? _standby;
@@ -3389,15 +3385,10 @@ final class RoomController extends Notifier<RoomState> {
   }
 }
 
-/// The open room's state (one room at a time; the route owns the page).
-final roomProvider = NotifierProvider<RoomController, RoomState>(
-  RoomController.new,
-  dependencies: [roomPlaybackStandbyProvider],
-);
-
 /// The open room's flying danmaku engine (the flame widget's controller);
 /// null until the room's danmaku pipeline exists.
-final barrageProvider = Provider<BarrageController?>((ref) {
+@Riverpod(keepAlive: true, dependencies: [RoomController])
+BarrageController? barrage(Ref ref) {
   ref.watch(roomProvider);
   return ref.read(roomProvider.notifier).barrage();
-}, dependencies: [roomProvider]);
+}

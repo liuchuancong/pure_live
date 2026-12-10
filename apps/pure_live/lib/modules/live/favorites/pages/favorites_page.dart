@@ -9,11 +9,11 @@ import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
-import 'package:pure_live/modules/live/favorites/data/favorite_rules.dart';
-import 'package:pure_live/modules/live/favorites/data/favorites_inline_search.dart';
-import 'package:pure_live/modules/live/favorites/data/favorites_view.dart';
-import 'package:pure_live/modules/live/favorites/data/follow_repository.dart';
-import 'package:pure_live/modules/live/favorites/data/follow_tags.dart' show followTagsProvider;
+import 'package:pure_live/modules/live/favorites/repository/follow_repository.dart';
+import 'package:pure_live/modules/live/favorites/rules/favorite_rules.dart';
+import 'package:pure_live/modules/live/favorites/search/favorites_inline_search.dart';
+import 'package:pure_live/modules/live/favorites/tags/follow_tags.dart' show followTagsProvider;
+import 'package:pure_live/modules/live/favorites/view/favorites_view.dart';
 import 'package:pure_live/modules/live/popular/popular.dart' show RoomCard, RoomCardMenu;
 import 'package:pure_live/shared/shared.dart';
 

@@ -3,14 +3,14 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:live_sites/live_sites.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
-import 'package:pure_live/modules/live/areas/controllers/areas_controller.dart';
+import 'package:pure_live/modules/live/areas/areas/areas_controller.dart';
 import 'package:pure_live/modules/live/areas/data/area_follow_repository.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -254,9 +254,9 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
       // off the shelf back to the platform's antenna.
       icon: view == AreasView.platform ? DsIcons.heart : DsIcons.antenna,
       label: other,
-      onPressed: () => ref.read(areasViewProvider.notifier).select(
-        view == AreasView.platform ? AreasView.followed : AreasView.platform,
-      ),
+      onPressed: () => ref
+          .read(areasViewProvider.notifier)
+          .select(view == AreasView.platform ? AreasView.followed : AreasView.platform),
     );
     final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
 

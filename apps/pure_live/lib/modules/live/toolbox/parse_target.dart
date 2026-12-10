@@ -13,7 +13,7 @@ library;
 import 'dart:io' show HttpClient, HttpHeaders;
 
 import 'package:pure_live/app/routing/navigation/route_names.dart' show RouteNames;
-import 'package:pure_live/features/settings/room/clipboard_rooms.dart' show clipboardRoomOf;
+import 'package:pure_live/features/settings/room/clipboard/clipboard_rooms.dart' show clipboardRoomOf;
 import 'package:pure_live/modules/live/toolbox/link_text.dart' show LinkText;
 import 'package:pure_live/shared/share/room_share_code.dart' show decodeRoomShareCode, maxShareCodeText;
 
@@ -67,7 +67,8 @@ sealed class ParseTarget {
         final short = local is ShortLinkParseTarget;
         if (!short) return local;
         client ??= HttpClient()..connectionTimeout = hopTimeout;
-        final request = await client.getUrl(current)..followRedirects = false;
+        final request = await client.getUrl(current)
+          ..followRedirects = false;
         final response = await request.close().timeout(hopTimeout);
         // The Location is the answer; the page itself is never wanted.
         await response.drain<void>().timeout(hopTimeout);

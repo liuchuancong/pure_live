@@ -1,9 +1,11 @@
 import 'dart:async' show TimeoutException;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/modules/live/toolbox/link_text.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'toolbox_controllers.g.dart';
 
 /// The room a resolved link points at.
 typedef ResolvedRoom = ({String platform, String roomId, Uri url});
@@ -40,7 +42,9 @@ enum LinkToolFailure {
 ///
 /// A newer resolve replaces an older one: answers from a superseded run are
 /// dropped, not written over the newer one's state.
-final class LinkToolController extends Notifier<LinkToolState> {
+@Riverpod(keepAlive: true, name: 'linkToolProvider')
+
+final class LinkToolController extends _$LinkToolController {
   /// How long one platform's resolve may take.
   static const Duration _perSiteTimeout = Duration(seconds: 12);
 
@@ -213,7 +217,8 @@ typedef PlatformProbeState = ({bool running, Map<String, PlatformProbeNode> node
 /// Tests the platforms' endpoints the way the network tool does — the
 /// discovery feed, else the hot list — for one platform on demand or for
 /// every probe-able platform in a bounded sweep.
-final class PlatformProbeController extends Notifier<PlatformProbeState> {
+@Riverpod(keepAlive: true, name: 'platformProbeProvider')
+final class PlatformProbeController extends _$PlatformProbeController {
   /// How long one probe may take before it counts as unreachable.
   static const Duration _timeout = Duration(seconds: 15);
 
@@ -316,11 +321,3 @@ List<LiveSite> probeSites(Iterable<LiveSite> sites) => [
   for (final site in sites)
     if (site.capability<LiveDiscoveryProvider>() != null || site.capability<LiveHotProvider>() != null) site,
 ];
-
-/// The link tool's state.
-final linkToolProvider = NotifierProvider<LinkToolController, LinkToolState>(LinkToolController.new);
-
-/// The node test's state.
-final platformProbeProvider = NotifierProvider<PlatformProbeController, PlatformProbeState>(
-  PlatformProbeController.new,
-);

@@ -1,10 +1,10 @@
-import 'dart:async' show Timer, unawaited;
+import 'dart:async' show scheduleMicrotask, unawaited;
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:live_sites/live_sites.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
@@ -678,7 +678,7 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
     // showing must not be what the search page opens on.
     final scope = _scopeNotifier;
     if (scope != null) {
-      Timer.run(scope.restorePersistedScope);
+      scheduleMicrotask(scope.restorePersistedScope);
     }
     _scroll.dispose();
     super.dispose();

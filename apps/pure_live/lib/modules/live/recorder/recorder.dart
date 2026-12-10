@@ -6,19 +6,19 @@
 /// scope.
 library;
 
-export 'data/recorder_library_filter.dart';
-export 'data/recorder_platform_filter.dart';
-export 'data/recorder_search_handoff.dart';
-export 'data/recording_covers.dart';
-export 'data/recording_library.dart';
-export 'data/recording_preview.dart';
-export 'data/recording_repository.dart';
-export 'data/recording_settings.dart';
-export 'data/recording_task.dart';
-export 'engine/recorder_engine.dart';
-export 'engine/recording_chat_writer.dart';
-export 'engine/recording_monitor.dart';
-export 'engine/stream_resolver.dart';
-export 'pages/recorder_card_parts.dart';
-export 'pages/recorder_library_pane.dart';
-export 'pages/recorder_page.dart';
+export 'covers/recording_covers.dart';
+export 'engine/chat/recording_chat_writer.dart';
+export 'engine/engine/recorder_engine.dart';
+export 'engine/monitor/recording_monitor.dart';
+export 'engine/resolver/stream_resolver.dart';
+export 'library/recording_library.dart';
+export 'library/recording_preview.dart';
+export 'library_filter/recorder_library_filter.dart';
+export 'pages/cards/recorder_card_parts.dart';
+export 'pages/library_pane/recorder_library_pane.dart';
+export 'pages/page/recorder_page.dart';
+export 'platform_filter/recorder_platform_filter.dart';
+export 'repository/recording_repository.dart';
+export 'repository/recording_task.dart';
+export 'search_handoff/recorder_search_handoff.dart';
+export 'settings/recording_settings.dart';

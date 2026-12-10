@@ -6,19 +6,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:live_sites/live_sites.dart';
 import 'package:media_core/media_core.dart';
-import 'package:pure_live/app/providers/boot/environment_providers.dart' show platformRuntimeProvider;
+import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show platformRuntimeProvider;
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/live/room/chat/room_record_tab.dart' show showRoomRecordManager;
+import 'package:pure_live/modules/live/room/chat/tabs/room_record_tab.dart' show showRoomRecordManager;
 import 'package:pure_live/modules/live/room/controller/room_controller.dart';
-import 'package:pure_live/modules/live/room/page/room_details.dart' show openRoomExternally;
-import 'package:pure_live/modules/live/room/page/room_layout_mode.dart' show RoomLayoutScope;
-import 'package:pure_live/modules/live/room/page/room_screenshot.dart' show takeRoomScreenshot;
-import 'package:pure_live/modules/live/room/page/room_shortcuts.dart' show RoomShortcutBinding, showRoomShortcuts;
+import 'package:pure_live/modules/live/room/page/details/room_details.dart' show openRoomExternally;
+import 'package:pure_live/modules/live/room/page/layout/room_layout_mode.dart' show RoomLayoutScope;
+import 'package:pure_live/modules/live/room/page/screenshot/room_screenshot.dart' show takeRoomScreenshot;
+import 'package:pure_live/modules/live/room/page/shortcuts/room_shortcuts.dart'
+    show RoomShortcutBinding, showRoomShortcuts;
 import 'package:pure_live/modules/live/room/panels/room_panel.dart' show showRoomDetails, showRoomSleepTimer;
-import 'package:pure_live/modules/live/room/player/room_switcher.dart'
+import 'package:pure_live/modules/live/room/player/sleep_timer/sleep_timer.dart' show sleepTimerProvider;
+import 'package:pure_live/modules/live/room/player/switcher/room_switcher.dart'
     show roomSwitcherDockedProvider, showRoomSwitcher;
-import 'package:pure_live/modules/live/room/player/sleep_timer.dart' show sleepTimerProvider;
 import 'package:pure_live/shared/shared.dart';
 
 /// Opens the room's more container: the shared players' container — the

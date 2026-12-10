@@ -1,8 +1,10 @@
 import 'dart:async' show StreamSubscription, unawaited;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart';
 import 'package:live_storage/live_storage.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'area_follow_repository.g.dart';
 
 /// The areas the viewer follows, one entry per `platform:areaId`.
 ///
@@ -110,10 +112,11 @@ final class AreaFollowRepository {
 }
 
 /// The area-follows repository (one namespace, one process).
-final areaFollowRepositoryProvider = FutureProvider<AreaFollowRepository>((ref) async {
+@Riverpod(keepAlive: true)
+Future<AreaFollowRepository> areaFollowRepository(Ref ref) async {
   final store = await StorageStores.instance.openStore('area_follows');
   return AreaFollowRepository(store);
-});
+}
 
 /// What the followed-areas view holds: the followed areas, whether the
 /// repository has answered yet, and what went wrong when it could not.
@@ -121,7 +124,8 @@ typedef FollowedAreasState = ({bool ready, List<LiveArea> areas, String? error})
 
 /// Mirrors the area-follows repository into the widget tree, so a follow
 /// made on the areas page or the rooms page lands everywhere at once.
-final class FollowedAreasController extends Notifier<FollowedAreasState> {
+@Riverpod(keepAlive: true, name: 'followedAreasProvider')
+final class FollowedAreasController extends _$FollowedAreasController {
   StreamSubscription<void>? _subscription;
 
   /// The repository the subscription listens to: a retry may open a new
@@ -225,8 +229,3 @@ final class FollowedAreasController extends Notifier<FollowedAreasState> {
     await repository.toggle(area);
   }
 }
-
-/// The followed areas.
-final followedAreasProvider = NotifierProvider<FollowedAreasController, FollowedAreasState>(
-  FollowedAreasController.new,
-);

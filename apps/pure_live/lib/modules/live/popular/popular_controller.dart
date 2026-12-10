@@ -2,13 +2,15 @@ import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart';
 import 'package:live_storage/live_storage.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/account/account.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/shared/shared.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'popular_controller.g.dart';
 
 /// The unsupported error a platform without recommendations carries. One
 /// const for the writer here and the page's translator: the verdict is
@@ -55,7 +57,8 @@ PopularFeedState _initial(int pageSize) =>
 /// request window (`roomFeedRequestSize`), with cursors where the platform
 /// uses them and identity dedupe across pages. The phone shows the whole
 /// catalogue as it grows; the desktop shows one page of the chosen size.
-final class PopularCatalogController extends Notifier<Map<String, PopularFeedState>> {
+@Riverpod(keepAlive: true, name: 'popularCatalogProvider')
+final class PopularCatalogController extends _$PopularCatalogController {
   /// Each platform's walk through its own pages and cursor.
   final Map<String, RoomWalk> _walks = {};
 
@@ -443,14 +446,10 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
   }
 }
 
-/// The popular page's per-platform feeds.
-final popularCatalogProvider = NotifierProvider<PopularCatalogController, Map<String, PopularFeedState>>(
-  PopularCatalogController.new,
-);
-
 /// The popular page's shown platform, remembered across visits under
 /// `browse.popular.site`; the first platform when never chosen.
-final class PopularSiteController extends Notifier<String> {
+@Riverpod(name: 'popularSiteProvider')
+final class PopularSiteController extends _$PopularSiteController {
   /// The key the shown platform lives under.
   static const String key = 'browse.popular.site';
 
@@ -522,13 +521,12 @@ final class PopularSiteController extends Notifier<String> {
   }
 }
 
-/// The popular page's shown platform.
-final popularSiteProvider = NotifierProvider<PopularSiteController, String>(PopularSiteController.new);
-
 /// The popular page's inline search word, or null while it browses: the
 /// toolbar's field submits into the page itself — the results grid takes
 /// the feed's place under a search bar, ESC or the × returns to browsing.
-final class PopularInlineSearchController extends Notifier<String?> {
+@Riverpod(keepAlive: true, name: 'popularInlineSearchProvider')
+
+final class PopularInlineSearchController extends _$PopularInlineSearchController {
   @override
   String? build() => null;
 
@@ -538,8 +536,3 @@ final class PopularInlineSearchController extends Notifier<String?> {
   /// Returns to browsing.
   void clear() => state = null;
 }
-
-/// The popular page's inline search word.
-final popularInlineSearchProvider = NotifierProvider<PopularInlineSearchController, String?>(
-  PopularInlineSearchController.new,
-);

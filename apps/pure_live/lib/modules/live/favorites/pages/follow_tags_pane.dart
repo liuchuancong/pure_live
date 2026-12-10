@@ -5,8 +5,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
-import 'package:pure_live/modules/live/favorites/data/follow_repository.dart' show followsProvider;
-import 'package:pure_live/modules/live/favorites/data/follow_tags.dart';
+import 'package:pure_live/modules/live/favorites/repository/follow_repository.dart' show followsProvider;
+import 'package:pure_live/modules/live/favorites/tags/follow_tags.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// Follow tags (the reference's `TagsPage`, reached from its platforms
