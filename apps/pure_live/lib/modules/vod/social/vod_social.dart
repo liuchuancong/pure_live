@@ -1,24 +1,28 @@
 import 'dart:async' show unawaited;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show NotifierProviderFamily;
 import 'package:live_sites/live_sites.dart' show SiteIds;
 import 'package:live_vod/live_vod.dart';
 
-import 'package:pure_live/features/account/account_providers.dart' show accountsProvider;
-import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/features/account/core/account_providers.dart' show accountsProvider;
+import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'vod_social.g.dart';
 
 /// The viewer Bilibili's nav endpoint sees. A guest is a normal answer rather
 /// than a failure: the pages that need a sign-in read `isLogin` and show the
 /// invitation, because being signed out at Bilibili is not an error here.
-final vodAccountProvider = FutureProvider<VodAccount>((ref) => ref.watch(vodClientProvider).account());
+@Riverpod(keepAlive: true)
+Future<VodAccount> vodAccount(Ref ref) => ref.watch(vodClientProvider).account();
 
 /// The signed-in viewer's 稍后再看 list.
-final FutureProvider<List<VodVideo>> vodWatchLaterProvider = FutureProvider<List<VodVideo>>((ref) async {
+@riverpod
+Future<List<VodVideo>> vodWatchLater(Ref ref) async {
   final account = await ref.watch(vodAccountProvider.future);
   if (!account.isLogin) return const [];
   return await ref.watch(vodClientProvider).watchLater();
-});
+}
 
 /// The seasons the signed-in viewer follows, paged by the shelf's scroll.
 typedef VodFollowingState = ({
@@ -38,18 +42,14 @@ VodFollowingState _followingInitial() =>
 
 /// One 追番 shelf. The account change starts a new shelf, so a late page from
 /// the previous viewer never lands in the current one.
-final class VodFollowingController extends Notifier<VodFollowingState> {
-  VodFollowingController(this.type);
-
-  /// The station's shelf type: 1 番剧, 2 影视.
-  final int type;
-
+@Riverpod(name: 'vodFollowingProvider')
+final class VodFollowingController extends _$VodFollowingController {
   int _generation = 0;
   int? _failedPage;
   Future<void>? _flight;
 
   @override
-  VodFollowingState build() {
+  VodFollowingState build(int type) {
     ref.watch(accountsProvider.select((accounts) => accounts.credentials[SiteIds.bilibili]?.userId));
     _generation++;
     _failedPage = null;
@@ -151,10 +151,6 @@ final class VodFollowingController extends Notifier<VodFollowingState> {
   }
 }
 
-/// The viewer's 追番 shelves, one controller per station type.
-final NotifierProviderFamily<VodFollowingController, VodFollowingState, int> vodFollowingProvider =
-    NotifierProvider.family<VodFollowingController, VodFollowingState, int>(VodFollowingController.new);
-
 /// The dynamic feed's state: the posts read so far, the cursor for the next
 /// page, and the in-flight flag.
 typedef VodDynamicsState = ({
@@ -174,7 +170,8 @@ VodDynamicsState _dynamicsInitial() =>
 
 /// The signed-in viewer's dynamic feed, cursored: each page asks with the
 /// cursor the last one answered, and the feed ends when the answer says so.
-final class VodDynamicsController extends Notifier<VodDynamicsState> {
+@Riverpod(name: 'vodDynamicsProvider')
+final class VodDynamicsController extends _$VodDynamicsController {
   int _generation = 0;
   String? _failedOffset;
   Future<void>? _flight;
@@ -288,9 +285,6 @@ final class VodDynamicsController extends Notifier<VodDynamicsState> {
   }
 }
 
-/// The viewer's dynamic feed.
-final vodDynamicsProvider = NotifierProvider<VodDynamicsController, VodDynamicsState>(VodDynamicsController.new);
-
 /// One archive's comment page state.
 typedef VodCommentsState = ({
   List<VodComment> comments,
@@ -309,7 +303,8 @@ VodCommentsState _commentsInitial() =>
     (comments: const [], total: 0, nextPage: 1, hasMore: true, loading: false, sort: 1, error: null);
 
 /// The comments under an archive, cached per aid and paged by demand.
-final class VodCommentsController extends Notifier<Map<int, VodCommentsState>> {
+@Riverpod(name: 'vodCommentsProvider')
+final class VodCommentsController extends _$VodCommentsController {
   /// The orders the comments read in: Bilibili's 最热 and 最新.
   static const int sortHot = 1;
   static const int sortNewest = 2;
@@ -440,18 +435,14 @@ final class VodCommentsController extends Notifier<Map<int, VodCommentsState>> {
   );
 }
 
-/// The archives' comments.
-final vodCommentsProvider = NotifierProvider<VodCommentsController, Map<int, VodCommentsState>>(
-  VodCommentsController.new,
-);
-
 // ---- The signed-in viewer's verdicts (the write surface) ----
 
 /// Whether the bilibili cookie can speak the write endpoints: the pasted
 /// credential carries the csrf token (`bili_jct`). The access-key session —
 /// the app scan sign-in — is a different credential model these web
 /// endpoints do not take, and the pages keep their read-only shape for it.
-final vodWriteReadyProvider = Provider<bool>((ref) => ref.watch(vodClientProvider).canWrite);
+@riverpod
+bool vodWriteReady(Ref ref) => ref.watch(vodClientProvider).canWrite;
 
 /// One archive's like verdict and whether its relation read is in flight.
 typedef VodLikeState = ({bool? liked, bool loading});
@@ -459,17 +450,13 @@ typedef VodLikeState = ({bool? liked, bool loading});
 /// One archive's like verdict: whether the signed-in viewer's like stands.
 /// A guest reads null — the action row keeps its read-only shape — and the
 /// verdict is read as one viewer, the credential changing starting it over.
-final class VodLikeController extends Notifier<VodLikeState> {
-  VodLikeController(this.aid);
-
-  /// The archive the verdict speaks of.
-  final int aid;
-
+@Riverpod(name: 'vodLikeProvider')
+final class VodLikeController extends _$VodLikeController {
   int _generation = 0;
   bool _writing = false;
 
   @override
-  VodLikeState build() {
+  VodLikeState build(int aid) {
     ref.watch(accountsProvider.select((accounts) => accounts.credentials[SiteIds.bilibili]?.userId));
     _generation++;
     _writing = false;
@@ -531,26 +518,18 @@ final class VodLikeController extends Notifier<VodLikeState> {
   }
 }
 
-/// One archive's like verdict.
-final NotifierProviderFamily<VodLikeController, VodLikeState, int> vodLikeProvider =
-    NotifierProvider.family<VodLikeController, VodLikeState, int>(VodLikeController.new);
-
 /// One uploader's follow verdict and whether its first relation read is in flight.
 typedef VodFollowUpState = ({bool? followed, bool loading});
 
 /// One uploader's follow verdict: whether the signed-in viewer follows them.
 /// A guest reads null — the uploader row keeps its door without the chip.
-final class VodFollowUpController extends Notifier<VodFollowUpState> {
-  VodFollowUpController(this.mid);
-
-  /// The uploader the verdict speaks of.
-  final int mid;
-
+@Riverpod(name: 'vodFollowUpProvider')
+final class VodFollowUpController extends _$VodFollowUpController {
   int _generation = 0;
   bool _writing = false;
 
   @override
-  VodFollowUpState build() {
+  VodFollowUpState build(int mid) {
     ref.watch(accountsProvider.select((accounts) => accounts.credentials[SiteIds.bilibili]?.userId));
     _generation++;
     _writing = false;
@@ -609,7 +588,3 @@ final class VodFollowUpController extends Notifier<VodFollowUpState> {
     }
   }
 }
-
-/// One uploader's follow verdict.
-final NotifierProviderFamily<VodFollowUpController, VodFollowUpState, int> vodFollowUpProvider =
-    NotifierProvider.family<VodFollowUpController, VodFollowUpState, int>(VodFollowUpController.new);

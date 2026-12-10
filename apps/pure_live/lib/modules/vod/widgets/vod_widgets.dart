@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/vod/controller/vod_card_settings.dart';
+import 'package:pure_live/modules/vod/cards/vod_card_settings.dart';
 import 'package:pure_live/modules/vod/widgets/vod_preview.dart';
 import 'package:pure_live/shared/shared.dart';
 

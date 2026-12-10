@@ -7,10 +7,10 @@ import 'package:live_sites/live_sites.dart' show SiteIds;
 import 'package:pure_live/features/account/account.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/vod/controller/vod_app_login.dart';
-import 'package:pure_live/modules/vod/controller/vod_playback_settings.dart';
-import 'package:pure_live/modules/vod/controller/vod_settings.dart';
+import 'package:pure_live/modules/vod/login/vod_app_login.dart';
 import 'package:pure_live/modules/vod/pages/vod_card_preview_page.dart' show showVodCardPreview;
+import 'package:pure_live/modules/vod/playback/vod_playback_settings.dart';
+import 'package:pure_live/modules/vod/settings/vod_settings.dart';
 import 'package:pure_live/modules/vod/widgets/vod_app_login_dialog.dart' show showVodAppLogin;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 

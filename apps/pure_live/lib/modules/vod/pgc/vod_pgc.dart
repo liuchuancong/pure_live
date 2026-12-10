@@ -1,10 +1,11 @@
 import 'dart:async' show unawaited;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 import 'package:live_vod/live_vod.dart';
 
-import 'package:pure_live/modules/vod/controller/vod_controller.dart' show kVodFetchTimeout, vodClientProvider;
+import 'package:pure_live/modules/vod/browse/vod_controller.dart' show kVodFetchTimeout, vodClientProvider;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'vod_pgc.g.dart';
 
 /// The cinema's six catalogues, in the reference's tab order: Bilibili's own
 /// season types — anime, movie, documentary, guochuang, tv, variety.
@@ -37,7 +38,8 @@ VodSeasonFeedState seasonFeedInitial({bool loading = false}) =>
 /// A catalogue is cursored rather than paged: each answer names the cursor
 /// the next one asks with, and the walk ends when the catalogue says so or
 /// when a cursor repeats (a catalogue cannot be walked in place).
-final class VodPgcController extends Notifier<Map<int, VodSeasonFeedState>> {
+@Riverpod(name: 'vodPgcProvider')
+final class VodPgcController extends _$VodPgcController {
   int _generation = 0;
   final Map<int, int> _failedCursors = {};
 
@@ -152,13 +154,8 @@ final class VodPgcController extends Notifier<Map<int, VodSeasonFeedState>> {
   );
 }
 
-/// The cinema's catalogues.
-final vodPgcProvider = NotifierProvider<VodPgcController, Map<int, VodSeasonFeedState>>(VodPgcController.new);
-
 /// One season's page: blurb, episodes and whether the viewer follows it.
-final FutureProviderFamily<VodSeasonDetail, int> vodSeasonDetailProvider = FutureProvider.family<VodSeasonDetail, int>((
-  ref,
-  seasonId,
-) {
+@riverpod
+Future<VodSeasonDetail> vodSeasonDetail(Ref ref, int seasonId) {
   return ref.watch(vodClientProvider).seasonDetail(seasonId: seasonId).timeout(kVodFetchTimeout);
-});
+}

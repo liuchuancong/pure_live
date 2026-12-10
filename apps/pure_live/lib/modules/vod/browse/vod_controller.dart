@@ -1,14 +1,15 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 import 'package:live_net/live_net.dart' show ClientProfile, LiveHttp;
 import 'package:live_sites/live_sites.dart' show SiteIds;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/account/account.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'vod_controller.g.dart';
 
 /// The search page's tabs: four of the reference's result kinds (the live
 /// one this module does not carry is left out).
@@ -68,7 +69,8 @@ VodState _initial(VodSearchKind kind) => (
 /// query or kind always wins: an answer from a search that was replaced
 /// drains without writing. The page asks for every load — a notifier never
 /// loads from inside its own build.
-final class VodController extends Notifier<VodState> {
+@Riverpod(name: 'vodProvider')
+final class VodController extends _$VodController {
   int _generation = 0;
   int _stagnant = 0;
 
@@ -250,7 +252,8 @@ const Duration kVodFetchTimeout = Duration(seconds: 20);
 /// fixed endpoints (bounded retries, caching only where a call opts in) —
 /// and the transport stays behind [LiveHttp], so proxies and cookies remain
 /// the app shell's business.
-final vodClientProvider = Provider<BilibiliVodClient>((ref) {
+@Riverpod(keepAlive: true)
+BilibiliVodClient vodClient(Ref ref) {
   // The transport is the process's own: [DioFactory.create] hands the same
   // instance to every `api` caller, so closing it here — which this provider
   // recomputes on every sign-in — would kill the next request of the whole
@@ -263,25 +266,20 @@ final vodClientProvider = Provider<BilibiliVodClient>((ref) {
       ? ''
       : credential.cookies.entries.map((entry) => '${entry.key}=${entry.value}').join('; ');
   return BilibiliVodClient(http, cookie: cookie, log: appLog.forCategory('vod.api'));
-});
+}
 
 /// One uploader's card: the follower count, the archive count and the
 /// signature the video page's row reads. A station that refuses the call, or
 /// an account with no card to give, answers null — the row then keeps the two
 /// lines the archive's own detail carries.
-final FutureProviderFamily<VodUser?, int> vodUploaderCardProvider = FutureProvider.family<VodUser?, int>((
-  ref,
-  mid,
-) async {
+@riverpod
+Future<VodUser?> vodUploaderCard(Ref ref, int mid) async {
   try {
     return await ref.watch(vodClientProvider).user(mid).timeout(kVodFetchTimeout);
   } on Object {
     return null;
   }
-});
-
-/// The vod page's state.
-final vodProvider = NotifierProvider<VodController, VodState>(VodController.new);
+}
 
 /// The browse feeds the video station opens: the home recommendation feed,
 /// the site-wide popular list, and a region's recommendation feed (paged).
@@ -308,7 +306,8 @@ String vodFeedKey(VodFeedKind kind, {int id = 0}) => switch (kind) {
 /// The station's browse feeds, cached per key (switching tabs keeps what
 /// was loaded). Each feed loads its first page on `open`; the page asks,
 /// never the build.
-final class VodFeedController extends Notifier<Map<String, VodFeedState>> {
+@Riverpod(name: 'vodFeedProvider')
+final class VodFeedController extends _$VodFeedController {
   /// Pages in a row that brought nothing new, per feed key.
   final Map<String, int> _stagnant = {};
 
@@ -455,9 +454,6 @@ final class VodFeedController extends Notifier<Map<String, VodFeedState>> {
   );
 }
 
-/// The video station's browse feeds.
-final vodFeedProvider = NotifierProvider<VodFeedController, Map<String, VodFeedState>>(VodFeedController.new);
-
 /// One UP主's space videos, paged: what a live room's anchor door opens
 /// onto, and the station's own space listing besides.
 final class VodUploaderState {
@@ -495,7 +491,8 @@ final class VodUploaderState {
 }
 
 /// One UP主's space videos, paged.
-final class VodUploaderController extends Notifier<VodUploaderState> {
+@Riverpod(name: 'vodUploaderProvider')
+final class VodUploaderController extends _$VodUploaderController {
   int _generation = 0;
   int? _failedPage;
 
@@ -594,9 +591,6 @@ final class VodUploaderController extends Notifier<VodUploaderState> {
   }
 }
 
-/// One UP主's space page.
-final vodUploaderProvider = NotifierProvider<VodUploaderController, VodUploaderState>(VodUploaderController.new);
-
 /// The preference key the viewer's recent vod searches live under.
 const String kVodSearchHistoryKey = 'vod.search.history';
 
@@ -605,7 +599,8 @@ const int kVodSearchHistoryLimit = 20;
 
 /// The queries the viewer searched, newest first — the reference's
 /// 搜索历史, the same list the other stations keep about themselves.
-final class VodSearchHistoryController extends Notifier<List<String>> {
+@Riverpod(name: 'vodSearchHistoryProvider')
+final class VodSearchHistoryController extends _$VodSearchHistoryController {
   StreamSubscription<Set<String>>? _subscription;
   Timer? _reload;
 
@@ -701,8 +696,3 @@ final class VodSearchHistoryController extends Notifier<List<String>> {
     }
   }
 }
-
-/// The viewer's recent searches.
-final vodSearchHistoryProvider = NotifierProvider<VodSearchHistoryController, List<String>>(
-  VodSearchHistoryController.new,
-);

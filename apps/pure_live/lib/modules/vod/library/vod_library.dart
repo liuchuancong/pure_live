@@ -2,10 +2,12 @@ import 'dart:async' show Completer, StreamSubscription, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:live_vod/live_vod.dart' show VodDetail, VodVideo;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'vod_library.g.dart';
 
 /// The preference the video station's collected archives are kept under.
 const String kVodFavouritesKey = 'vod.favourites';
@@ -123,7 +125,8 @@ final class VodSavedVideo {
 /// a restored backup writes this key straight into the preference store,
 /// and a shelf still holding its pre-restore snapshot would stamp the
 /// restored list flat on the next toggle.
-final class VodFavouritesController extends Notifier<List<VodSavedVideo>> {
+@Riverpod(name: 'vodFavouritesProvider')
+final class VodFavouritesController extends _$VodFavouritesController {
   VodFavouritesController({Future<void> Function(String key, String value)? write})
     : _write = write ?? StoragePrefs.setString;
 
@@ -250,11 +253,6 @@ final class VodFavouritesController extends Notifier<List<VodSavedVideo>> {
       _write(kVodFavouritesKey, jsonEncode([for (final video in videos) video.toJson()]));
 }
 
-/// The collected archives.
-final vodFavouritesProvider = NotifierProvider<VodFavouritesController, List<VodSavedVideo>>(
-  VodFavouritesController.new,
-);
-
 /// One archive the player has written a position for.
 @immutable
 final class VodHistoryEntry {
@@ -280,7 +278,9 @@ final class VodHistoryEntry {
 /// entries out of the preference store and follows the store's change
 /// stream, so finishing a video or starting another updates the page without
 /// a second copy of the data.
-final class VodHistoryController extends Notifier<List<VodHistoryEntry>> {
+@Riverpod(keepAlive: true, name: 'vodHistoryProvider')
+
+final class VodHistoryController extends _$VodHistoryController {
   StreamSubscription<Set<String>>? _subscription;
 
   /// The read after a write: playback stores a checkpoint every few
@@ -566,9 +566,6 @@ final class VodHistoryController extends Notifier<List<VodHistoryEntry>> {
   }
 }
 
-/// The archive history.
-final vodHistoryProvider = NotifierProvider<VodHistoryController, List<VodHistoryEntry>>(VodHistoryController.new);
-
 /// The preference prefix one series' continue checkpoint lives under — the
 /// season page writes one per series, and the manifest gate reviews the
 /// prefix as a computed key, the way it reviews the archive history's.
@@ -665,7 +662,9 @@ final class VodSkipPoints {
 /// The season page writes one checkpoint per series on every episode open;
 /// this notifier reads them out of the preference store and follows the
 /// store's change stream, the same way the archive history does.
-final class VodSeasonProgressController extends Notifier<List<VodSeasonProgress>> {
+@Riverpod(keepAlive: true, name: 'vodSeasonProgressProvider')
+
+final class VodSeasonProgressController extends _$VodSeasonProgressController {
   StreamSubscription<Set<String>>? _subscription;
 
   /// The read after a write, settled like the history's — one read shortly
@@ -832,8 +831,3 @@ final class VodSeasonProgressController extends Notifier<List<VodSeasonProgress>
     }
   }
 }
-
-/// The seasons' continue checkpoints.
-final vodSeasonProgressProvider = NotifierProvider<VodSeasonProgressController, List<VodSeasonProgress>>(
-  VodSeasonProgressController.new,
-);

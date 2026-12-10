@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/vod/controller/vod_card_settings.dart';
+import 'package:pure_live/modules/vod/cards/vod_card_settings.dart';
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart';
 import 'package:pure_live/shared/grids/grids.dart' show ratioCardTileHeight;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';

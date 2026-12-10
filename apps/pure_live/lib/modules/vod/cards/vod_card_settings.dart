@@ -2,9 +2,11 @@ import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart';
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'vod_card_settings.g.dart';
 
 /// One piece a Bilibili card draws. The cards' layout is fixed — the live
 /// module's cover ink, the counts in capsules at the cover foot's start, the
@@ -101,7 +103,9 @@ final class VodCardVisibility {
 const String kVodCardPrefsKey = 'interface.vodCard';
 
 /// Owns the browse cards' visibility under `interface.vodCard`.
-final class VodCardSettingsController extends Notifier<VodCardVisibility> {
+@Riverpod(keepAlive: true, name: 'vodCardSettingsProvider')
+
+final class VodCardSettingsController extends _$VodCardSettingsController {
   StreamSubscription<Set<String>>? _subscription;
   Timer? _reload;
 
@@ -166,8 +170,3 @@ final class VodCardSettingsController extends Notifier<VodCardVisibility> {
   Future<void> setElement(VodCardElement element, {required bool visible}) =>
       set(state.withElement(element, visible: visible));
 }
-
-/// The card visibility every browse grid draws.
-final vodCardSettingsProvider = NotifierProvider<VodCardSettingsController, VodCardVisibility>(
-  VodCardSettingsController.new,
-);

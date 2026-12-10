@@ -8,7 +8,7 @@ import 'package:live_vod/live_vod.dart' show BilibiliTvLogin, VodTvLoginFailure;
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:pure_live/app/app.dart' show networkFactoryProvider;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/vod/controller/vod_app_login.dart';
+import 'package:pure_live/modules/vod/login/vod_app_login.dart';
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 

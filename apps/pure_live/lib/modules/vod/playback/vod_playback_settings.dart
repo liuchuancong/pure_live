@@ -1,11 +1,13 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/shared.dart' show playerRateLabel;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'vod_playback_settings.g.dart';
 
 /// The speeds the station offers, the reference's own list (0.5×–2×).
 enum VodSpeedChoice {
@@ -189,7 +191,8 @@ const String kVodLongPressSpeedPrefsKey = 'vod.playback.longPressSpeed';
 const String kVodSeekPreviewPrefsKey = 'vod.playback.seekPreview';
 
 /// Owns the station's playback choices.
-final class VodPlaybackSettingsController extends Notifier<VodPlaybackSettings> {
+@Riverpod(keepAlive: true, name: 'vodPlaybackSettingsProvider')
+final class VodPlaybackSettingsController extends _$VodPlaybackSettingsController {
   StreamSubscription<Set<String>>? _subscription;
   Timer? _reload;
 
@@ -384,8 +387,3 @@ final class VodPlaybackSettingsController extends Notifier<VodPlaybackSettings> 
     }
   }
 }
-
-/// The station's playback choices.
-final vodPlaybackSettingsProvider = NotifierProvider<VodPlaybackSettingsController, VodPlaybackSettings>(
-  VodPlaybackSettingsController.new,
-);

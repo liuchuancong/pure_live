@@ -1,8 +1,10 @@
 import 'dart:async' show unawaited;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:live_vod/live_vod.dart' show BilibiliAppClient, TvLoginResult;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'vod_app_login.g.dart';
 
 /// The app interface's sign-in: the access token the gRPC channel speaks and
 /// the device id it was issued to. Null until the viewer scans the TV QR.
@@ -13,7 +15,8 @@ const String _deviceIdPref = 'vod.app.deviceId';
 const String _midPref = 'vod.app.mid';
 
 /// Owns the app sign-in.
-final class VodAppLoginController extends Notifier<VodAppSession?> {
+@Riverpod(keepAlive: true, name: 'vodAppSessionProvider')
+final class VodAppLoginController extends _$VodAppLoginController {
   @override
   VodAppSession? build() {
     try {
@@ -61,14 +64,12 @@ final class VodAppLoginController extends Notifier<VodAppSession?> {
   }
 }
 
-/// The app sign-in, when one exists.
-final vodAppSessionProvider = NotifierProvider<VodAppLoginController, VodAppSession?>(VodAppLoginController.new);
-
 /// The app playback client, alive while a sign-in exists.
-final vodAppClientProvider = Provider<BilibiliAppClient?>((ref) {
+@Riverpod(keepAlive: true)
+BilibiliAppClient? vodAppClient(Ref ref) {
   final session = ref.watch(vodAppSessionProvider);
   if (session == null) return null;
   final client = BilibiliAppClient(accessKey: session.accessKey, buvid: session.deviceId);
   ref.onDispose(() => unawaited(client.close()));
   return client;
-});
+}

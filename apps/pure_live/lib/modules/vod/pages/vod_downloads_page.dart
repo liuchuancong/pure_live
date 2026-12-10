@@ -8,9 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:path/path.dart' as p;
 
-import 'package:pure_live/app/providers/boot/storage_providers.dart'
-    show appPathsProvider, storageFolderOverridesProvider;
-import 'package:pure_live/app/providers/settings/storage_folder_provider.dart' show StorageFolder;
+import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/app/providers/settings/storage/storage_folder_provider.dart'
+    show storageFolderOverridesProvider;
+import 'package:pure_live/app/providers/settings/storage/storage_folder_provider.dart' show StorageFolder;
 import 'package:pure_live/features/media_preview/media_preview_item.dart' show MediaPreviewItem;
 import 'package:pure_live/features/media_preview/media_preview_page.dart' show openMediaPreview;
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart'
@@ -19,8 +20,8 @@ import 'package:pure_live/features/settings/settings.dart'
     show SettingsChoiceRow, SettingsConfigRow, SettingsSection, openModuleItem, openSettingsSectionStandalone;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/vod/controller/vod_downloads.dart';
-import 'package:pure_live/modules/vod/controller/vod_settings.dart' show VodQualityChoice;
+import 'package:pure_live/modules/vod/downloads/vod_downloads.dart';
+import 'package:pure_live/modules/vod/settings/vod_settings.dart' show VodQualityChoice;
 import 'package:pure_live/modules/vod/vod.dart' show VodStatePane;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/network/failure_text.dart';

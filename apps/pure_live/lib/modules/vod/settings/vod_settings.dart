@@ -1,8 +1,10 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'vod_settings.g.dart';
 
 /// The quality a Bilibili video opens with, as the source's numeric `qn`.
 ///
@@ -60,7 +62,8 @@ const String _qualityPref = 'vod.quality.qn';
 
 /// The station's starting-quality preference, read at boot and written on
 /// every change; the video page asks the source for it when it opens a part.
-final class VodQualityController extends Notifier<VodQualityChoice> {
+@Riverpod(name: 'vodQualityProvider')
+final class VodQualityController extends _$VodQualityController {
   StreamSubscription<Set<String>>? _subscription;
   Timer? _reload;
 
@@ -114,6 +117,3 @@ final class VodQualityController extends Notifier<VodQualityChoice> {
     }
   }
 }
-
-/// The station's starting quality.
-final vodQualityProvider = NotifierProvider<VodQualityController, VodQualityChoice>(VodQualityController.new);

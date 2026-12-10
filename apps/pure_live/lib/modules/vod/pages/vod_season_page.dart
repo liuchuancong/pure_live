@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, Timer, unawaited;
+import 'dart:async' show StreamSubscription, Timer, scheduleMicrotask, unawaited;
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_device/live_device.dart'
     show PlatformScreenBrightnessService, ScreenBrightnessScope, ScreenBrightnessService;
@@ -19,18 +19,19 @@ import 'package:pure_live/app/windows/tray/tray_playback_binding.dart' show Tray
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/live/room/page/chat_splitter.dart' show ChatSplitter;
-import 'package:pure_live/modules/live/room/player/sleep_timer.dart' show SleepTimerController, sleepTimerProvider;
-import 'package:pure_live/modules/vod/controller/vod_app_login.dart' show vodAppClientProvider;
-import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
-import 'package:pure_live/modules/vod/controller/vod_downloads.dart';
-import 'package:pure_live/modules/vod/controller/vod_library.dart'
+import 'package:pure_live/modules/live/room/page/layout/chat_splitter.dart' show ChatSplitter;
+import 'package:pure_live/modules/live/room/player/sleep_timer/sleep_timer.dart'
+    show SleepTimerController, sleepTimerProvider;
+import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/modules/vod/downloads/vod_downloads.dart';
+import 'package:pure_live/modules/vod/library/vod_library.dart'
     show VodSeasonProgress, VodSeasonProgressController, vodSeasonProgressProvider;
-import 'package:pure_live/modules/vod/controller/vod_pgc.dart';
-import 'package:pure_live/modules/vod/controller/vod_playback_settings.dart'
+import 'package:pure_live/modules/vod/login/vod_app_login.dart' show vodAppClientProvider;
+import 'package:pure_live/modules/vod/pgc/vod_pgc.dart';
+import 'package:pure_live/modules/vod/playback/vod_playback_settings.dart'
     show VodApiType, VodFinishAction, VodSpeedChoice, vodPlaybackSettingsProvider;
-import 'package:pure_live/modules/vod/controller/vod_settings.dart' show vodQualityProvider;
-import 'package:pure_live/modules/vod/controller/vod_social.dart' show vodWriteReadyProvider;
+import 'package:pure_live/modules/vod/settings/vod_settings.dart' show vodQualityProvider;
+import 'package:pure_live/modules/vod/social/vod_social.dart' show vodWriteReadyProvider;
 import 'package:pure_live/modules/vod/widgets/vod_jump_dialog.dart' show showVodJumpDialog;
 import 'package:pure_live/modules/vod/widgets/vod_media_source.dart'
     show
@@ -47,13 +48,13 @@ import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show VodFoldedText, VodRailDoor, VodStatePane, vodDurationText;
 import 'package:pure_live/shared/enums/app_module.dart' show AppModule;
 import 'package:pure_live/shared/network/failure_text.dart';
-import 'package:pure_live/shared/player/on_video_colors.dart';
-import 'package:pure_live/shared/player/player_bar_choice.dart' show PlayerBarChoice;
-import 'package:pure_live/shared/player/player_bar_tier.dart' show PlayerBarButton, PlayerBarTier;
-import 'package:pure_live/shared/player/player_control_bar.dart' show PlayerBarRows, PlayerControlBar;
-import 'package:pure_live/shared/player/player_overlay.dart'
+import 'package:pure_live/shared/player/control_bar/player_bar_choice.dart' show PlayerBarChoice;
+import 'package:pure_live/shared/player/control_bar/player_bar_tier.dart' show PlayerBarButton, PlayerBarTier;
+import 'package:pure_live/shared/player/control_bar/player_control_bar.dart' show PlayerBarRows, PlayerControlBar;
+import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
+import 'package:pure_live/shared/player/overlay/player_overlay.dart'
     show PlayerGlassPill, PlayerOverlayPanel, PlayerPanelHost, PlayerPanelOption;
-import 'package:pure_live/shared/player/player_seek_layer.dart' show PlayerSeekLayer;
+import 'package:pure_live/shared/player/seek/player_seek_layer.dart' show PlayerSeekLayer;
 import 'package:pure_live/shared/shared.dart'
     show
         AdaptiveLayoutScope,
@@ -406,7 +407,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     // a timer armed with no player alive (the settings' ASMR dialog) dies
     // here — this page owns the fire now and inherits no leftover.
     _sleepTimerNotifier = ref.read(sleepTimerProvider.notifier);
-    Timer.run(() => _sleepTimerNotifier.start(null));
+    scheduleMicrotask(() => _sleepTimerNotifier.start(null));
     _sleepTimerNotifier.setOnFire(_onSleepFire);
     _kernel = ref.read(playerKernelProvider);
     _progressNotifier = ref.read(vodSeasonProgressProvider.notifier);
@@ -603,7 +604,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     if (_sleepTimerNotifier.isOnFire(_onSleepFire)) {
       _sleepTimerNotifier.setOnFire(null);
     }
-    Timer.run(() => _sleepTimerNotifier.start(null));
+    scheduleMicrotask(() => _sleepTimerNotifier.start(null));
     // 返回时悬浮播放，the video pages' share of the live room's rule: a
     // playing episode leaves into the in-app mini window instead of dying,
     // and this page's engine is torn down right behind the handoff.

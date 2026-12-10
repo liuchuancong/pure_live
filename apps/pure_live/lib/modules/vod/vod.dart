@@ -3,14 +3,10 @@
 /// settings pane and the player chrome the video pages share.
 library;
 
-export 'controller/vod_card_settings.dart';
-export 'controller/vod_controller.dart';
-export 'controller/vod_downloads.dart';
-export 'controller/vod_library.dart';
-export 'controller/vod_pgc.dart';
-export 'controller/vod_playback_settings.dart';
-export 'controller/vod_settings.dart';
-export 'controller/vod_social.dart';
+export 'browse/vod_controller.dart';
+export 'cards/vod_card_settings.dart';
+export 'downloads/vod_downloads.dart';
+export 'library/vod_library.dart';
 export 'pages/vod_downloads_page.dart';
 export 'pages/vod_page.dart';
 export 'pages/vod_personal_page.dart';
@@ -21,6 +17,10 @@ export 'pages/vod_season_page.dart';
 export 'pages/vod_settings_pane.dart';
 export 'pages/vod_uploader_page.dart';
 export 'pages/vod_video_page.dart';
+export 'pgc/vod_pgc.dart';
+export 'playback/vod_playback_settings.dart';
+export 'settings/vod_settings.dart';
+export 'social/vod_social.dart';
 export 'widgets/vod_jump_dialog.dart';
 export 'widgets/vod_media_source.dart';
 export 'widgets/vod_picture_gestures.dart';

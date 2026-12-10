@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, Timer, unawaited;
+import 'dart:async' show StreamSubscription, Timer, scheduleMicrotask, unawaited;
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_device/live_device.dart'
     show
@@ -26,19 +26,20 @@ import 'package:media_core_danmaku/media_core_danmaku.dart' show BarrageItemMapp
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/app/windows/tray/tray_playback_binding.dart' show TrayPlaybackBinding;
 import 'package:pure_live/features/account/account.dart' show showBilibiliWebLoginPage;
-import 'package:pure_live/features/account/bilibili_web_cookies.dart' show bilibiliWebLoginAvailable;
+import 'package:pure_live/features/account/bilibili/bilibili_web_cookies.dart' show bilibiliWebLoginAvailable;
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
-import 'package:pure_live/modules/live/room/page/chat_splitter.dart' show ChatSplitter;
-import 'package:pure_live/modules/live/room/player/sleep_timer.dart' show SleepTimerController, sleepTimerProvider;
-import 'package:pure_live/modules/vod/controller/vod_app_login.dart' show vodAppClientProvider;
-import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider, vodUploaderCardProvider;
-import 'package:pure_live/modules/vod/controller/vod_downloads.dart';
-import 'package:pure_live/modules/vod/controller/vod_library.dart';
-import 'package:pure_live/modules/vod/controller/vod_playback_settings.dart';
-import 'package:pure_live/modules/vod/controller/vod_settings.dart' show vodQualityProvider;
-import 'package:pure_live/modules/vod/controller/vod_social.dart'
+import 'package:pure_live/modules/live/room/page/layout/chat_splitter.dart' show ChatSplitter;
+import 'package:pure_live/modules/live/room/player/sleep_timer/sleep_timer.dart'
+    show SleepTimerController, sleepTimerProvider;
+import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider, vodUploaderCardProvider;
+import 'package:pure_live/modules/vod/downloads/vod_downloads.dart';
+import 'package:pure_live/modules/vod/library/vod_library.dart';
+import 'package:pure_live/modules/vod/login/vod_app_login.dart' show vodAppClientProvider;
+import 'package:pure_live/modules/vod/playback/vod_playback_settings.dart';
+import 'package:pure_live/modules/vod/settings/vod_settings.dart' show vodQualityProvider;
+import 'package:pure_live/modules/vod/social/vod_social.dart'
     show VodCommentsController, vodCommentsProvider, vodFollowUpProvider, vodLikeProvider, vodWriteReadyProvider;
 import 'package:pure_live/modules/vod/widgets/vod_jump_dialog.dart' show showVodJumpDialog;
 import 'package:pure_live/modules/vod/widgets/vod_media_source.dart'
@@ -64,7 +65,7 @@ import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
         vodDurationText,
         vodSubtitleTrackLabel;
 import 'package:pure_live/shared/network/failure_text.dart';
-import 'package:pure_live/shared/player/player_danmaku_list_panel.dart';
+import 'package:pure_live/shared/player/danmaku/player_danmaku_list_panel.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// One Bilibili archive's page: the player over media_core, the archive's
@@ -475,7 +476,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     _sleepTimerNotifier = ref.read(sleepTimerProvider.notifier);
     // A timer armed with no player alive (the settings' ASMR dialog) dies
     // here: this page owns the fire now and inherits no leftover.
-    Timer.run(() => _sleepTimerNotifier.start(null));
+    scheduleMicrotask(() => _sleepTimerNotifier.start(null));
     _sleepTimerNotifier.setOnFire(_onSleepFire);
     _kernel = ref.read(playerKernelProvider);
     _historyNotifier = ref.read(vodHistoryProvider.notifier);
@@ -746,7 +747,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       if (_sleepTimerNotifier.isOnFire(_onSleepFire)) {
         _sleepTimerNotifier.setOnFire(null);
       }
-      Timer.run(() => _sleepTimerNotifier.start(null));
+      scheduleMicrotask(() => _sleepTimerNotifier.start(null));
       _clearTransportSubscriptions();
       // Detach already retired the binding and nulled the field
       // ([_clearTransportSubscriptions]); a dispose after it would always
@@ -3020,7 +3021,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // gestures. A phone's picture-in-picture window is the system's and
     // floats over the page, which keeps every bit of its own chrome.
     final smallWindow =
-        immersive && ref.watch(roomPresentationProvider) == PresentationMode.pip && _presentationNotifier.pipOwnsWindow();
+        immersive &&
+        ref.watch(roomPresentationProvider) == PresentationMode.pip &&
+        _presentationNotifier.pipOwnsWindow();
     // The page's own chrome over the picture: the strip, the bar, the
     // picture's action column and the catalogues that hang from the bar.
     final barUp = showBar && !smallWindow;

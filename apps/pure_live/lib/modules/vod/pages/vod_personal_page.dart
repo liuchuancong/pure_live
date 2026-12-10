@@ -3,15 +3,15 @@ import 'dart:async' show Timer, unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart' show browseLayoutProvider, browseSettingsProvider;
 import 'package:pure_live/features/account/account.dart' show showBilibiliWebLoginPage;
-import 'package:pure_live/features/account/bilibili_web_cookies.dart' show bilibiliWebLoginAvailable;
+import 'package:pure_live/features/account/bilibili/bilibili_web_cookies.dart' show bilibiliWebLoginAvailable;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/vod/controller/vod_library.dart';
-import 'package:pure_live/modules/vod/controller/vod_social.dart';
+import 'package:pure_live/modules/vod/library/vod_library.dart';
+import 'package:pure_live/modules/vod/social/vod_social.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedAction, VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show

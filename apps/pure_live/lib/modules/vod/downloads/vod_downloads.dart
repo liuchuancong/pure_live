@@ -1,18 +1,20 @@
-import 'dart:async' show Completer, Timer, unawaited;
+import 'dart:async' show Completer, Timer, scheduleMicrotask, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:io' show Directory, File, FileMode, FileSystemException, HttpClient, HttpException, IOSink;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:live_vod/live_vod.dart' show VodFailure;
 import 'package:path/path.dart' as p;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
-import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
-import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
-import 'package:pure_live/modules/vod/controller/vod_download.dart' show freeDownloadFile, vodDownloadFileName;
-import 'package:pure_live/modules/vod/controller/vod_settings.dart' show VodQualityChoice;
+import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/modules/vod/downloads/vod_download.dart' show freeDownloadFile, vodDownloadFileName;
+import 'package:pure_live/modules/vod/settings/vod_settings.dart' show VodQualityChoice;
 import 'package:pure_live/shared/shared.dart'
     show BilibiliDanmakuXml, danmakuSaveFormatsProvider, deleteDanmakuSidecars, writeDanmakuFiles;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'vod_downloads.g.dart';
 
 /// The preference the download queue is kept under.
 const String kVodDownloadsKey = 'vod.downloads';
@@ -232,7 +234,8 @@ final class VodDownloadItem {
 }
 
 /// How many lanes the queue runs at once.
-final class VodDownloadSettingsController extends Notifier<int> {
+@Riverpod(keepAlive: true, name: 'vodDownloadSettingsProvider')
+final class VodDownloadSettingsController extends _$VodDownloadSettingsController {
   @override
   int build() {
     try {
@@ -257,11 +260,6 @@ final class VodDownloadSettingsController extends Notifier<int> {
   }
 }
 
-/// The lane count for the station's download queue.
-final vodDownloadSettingsProvider = NotifierProvider<VodDownloadSettingsController, int>(
-  VodDownloadSettingsController.new,
-);
-
 /// The most automatic retries a failed run gives itself; zero is off.
 const String _kRetryAttempts = 'vod.download.retryAttempts';
 
@@ -269,7 +267,8 @@ const String _kRetryAttempts = 'vod.download.retryAttempts';
 const String _kRetryDelay = 'vod.download.retryDelaySeconds';
 
 /// How many times a failed download retries itself.
-final class VodDownloadRetryController extends Notifier<int> {
+@Riverpod(keepAlive: true, name: 'vodDownloadRetryProvider')
+final class VodDownloadRetryController extends _$VodDownloadRetryController {
   /// The choices the settings row offers.
   static const List<int> choices = [0, 1, 2, 3];
 
@@ -297,11 +296,9 @@ final class VodDownloadRetryController extends Notifier<int> {
   }
 }
 
-/// The retry count for the station's download queue.
-final vodDownloadRetryProvider = NotifierProvider<VodDownloadRetryController, int>(VodDownloadRetryController.new);
-
 /// The wait between two automatic retries, in seconds.
-final class VodDownloadRetryDelayController extends Notifier<int> {
+@Riverpod(keepAlive: true, name: 'vodDownloadRetryDelayProvider')
+final class VodDownloadRetryDelayController extends _$VodDownloadRetryDelayController {
   /// The choices the settings row offers.
   static const List<int> choices = [5, 10, 30, 60];
 
@@ -328,18 +325,14 @@ final class VodDownloadRetryDelayController extends Notifier<int> {
   }
 }
 
-/// The retry delay for the station's download queue.
-final vodDownloadRetryDelayProvider = NotifierProvider<VodDownloadRetryDelayController, int>(
-  VodDownloadRetryDelayController.new,
-);
-
 /// The preference the download quality is kept under, its own choice so the
 /// viewer can save in a higher rendition than they watch in.
 const String _kDownloadQn = 'vod.download.qn';
 
 /// The rendition a download asks the source for, read at enqueue time and
 /// written on every change.
-final class VodDownloadQualityController extends Notifier<VodQualityChoice> {
+@Riverpod(keepAlive: true, name: 'vodDownloadQualityProvider')
+final class VodDownloadQualityController extends _$VodDownloadQualityController {
   @override
   VodQualityChoice build() {
     try {
@@ -365,17 +358,13 @@ final class VodDownloadQualityController extends Notifier<VodQualityChoice> {
   }
 }
 
-/// The quality a download fetches by default.
-final vodDownloadQualityProvider = NotifierProvider<VodDownloadQualityController, VodQualityChoice>(
-  VodDownloadQualityController.new,
-);
-
 /// The preference the danmaku sidecar toggle is kept under.
 const String _kDownloadDanmaku = 'vod.download.danmaku';
 
 /// Whether a finished download also writes the danmaku sidecars the viewer
 /// chose; on until the viewer says otherwise.
-final class VodDownloadDanmakuController extends Notifier<bool> {
+@Riverpod(keepAlive: true, name: 'vodDownloadDanmakuProvider')
+final class VodDownloadDanmakuController extends _$VodDownloadDanmakuController {
   @override
   bool build() {
     try {
@@ -399,11 +388,6 @@ final class VodDownloadDanmakuController extends Notifier<bool> {
   }
 }
 
-/// Whether downloads write danmaku sidecars.
-final vodDownloadDanmakuProvider = NotifierProvider<VodDownloadDanmakuController, bool>(
-  VodDownloadDanmakuController.new,
-);
-
 /// Why a running task was told to stop.
 enum _VodStop { pause, drop }
 
@@ -416,7 +400,8 @@ enum _VodStop { pause, drop }
 /// on from there with a range request. When a file completes, the danmaku
 /// sidecars the viewer chose are written beside it, the way the video page
 /// used to do for its one-shot download.
-final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
+@Riverpod(keepAlive: true, name: 'vodDownloadsProvider')
+final class VodDownloadsController extends _$VodDownloadsController {
   final List<VodDownloadItem> _items = [];
   final Map<String, HttpClient> _clients = {};
   final Map<String, _VodStop> _stops = {};
@@ -464,7 +449,7 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
       }
       _clients.clear();
     });
-    Timer.run(_pump);
+    scheduleMicrotask(_pump);
     return List.unmodifiable(_items);
   }
 
@@ -1131,11 +1116,6 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
 final class _Stopped implements Exception {
   const _Stopped();
 }
-
-/// The station's download queue.
-final vodDownloadsProvider = NotifierProvider<VodDownloadsController, List<VodDownloadItem>>(
-  VodDownloadsController.new,
-);
 
 /// The task for one part, when the queue has it. [key] is the archive's
 /// bvid, or `ep<epId>` for a cinema episode.
