@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart'
     show LiveAnchor, LiveArea, LiveRoom, LiveStatus, RoomAudience, RoomBroadcast, RoomContent;
-import 'package:pure_live/features/settings/room/room_card_settings.dart';
+import 'package:pure_live/features/settings/room/cards/room_card_settings.dart';
 import 'package:pure_live/features/settings/surface/settings_preview.dart';
 import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';

@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, unawaited;
+import 'dart:async' show StreamSubscription, scheduleMicrotask, unawaited;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,9 +26,10 @@ import 'package:pure_live/modules/live/multiview/multiview.dart'
     show MultiviewPlaybackController, multiviewPlaybackProvider;
 import 'package:pure_live/modules/live/room/room.dart';
 import 'package:pure_live/modules/music/music.dart' show MusicPlayerController, musicPlayerProvider;
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart';
 import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart'
     show MusicQueueOpenRequestController, musicQueueOpenRequestProvider;
-import 'package:pure_live/shared/player/cast_dialog.dart';
+import 'package:pure_live/shared/player/cast/cast_dialog.dart';
 
 /// One OS window's root.
 ///
@@ -274,7 +275,12 @@ final class _WindowMessagesState extends ConsumerState<_WindowMessages> {
 
   @override
   void dispose() {
-    _trayRegistry.unregisterWindow(widget.viewId);
+    // The registry is shared, keepAlive state: a write during unmount trips
+    // Riverpod's build-phase guard, so the window's rows leave just after
+    // the tree finalizes (the same deferral the playback binding uses).
+    final registry = _trayRegistry;
+    final viewId = widget.viewId;
+    scheduleMicrotask(() => registry.unregisterWindow(viewId));
     unawaited(_subscription?.cancel() ?? Future<void>.value());
     super.dispose();
   }

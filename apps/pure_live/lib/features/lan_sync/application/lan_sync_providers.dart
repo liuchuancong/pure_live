@@ -1,12 +1,11 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:io' show Platform;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_lan_sync/live_lan_sync.dart';
 import 'package:live_sites/live_sites.dart' show LiveRoom;
 import 'package:live_storage/live_storage.dart' show StoragePrefs, StorageStores;
 import 'package:pure_live/app/logging/app_log.dart';
-import 'package:pure_live/app/providers/settings/settings_refresh.dart' show refreshSettings;
+import 'package:pure_live/app/providers/settings/refresh/settings_refresh.dart' show refreshSettings;
 import 'package:pure_live/features/backup/panes/backup_actions.dart' show includeSecretsAllowed;
 import 'package:pure_live/features/lan_sync/data/drift_lan_sync_store.dart';
 import 'package:pure_live/features/lan_sync/data/favorites_sync_adapter.dart';
@@ -17,6 +16,9 @@ import 'package:pure_live/features/lan_sync/data/secure_credential_store.dart';
 import 'package:pure_live/features/lan_sync/data/sync_scopes.dart';
 import 'package:pure_live/features/lan_sync/data/tls_identity_provider.dart';
 import 'package:pure_live/modules/live/favorites/favorites.dart' show followRepositoryProvider;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'lan_sync_providers.g.dart';
 
 /// The persisted settings of the feature (spec §6: configuration over
 /// runtime state over page state). Lives in `StoragePrefs` under
@@ -98,7 +100,8 @@ Future<void> writeLanSyncSettings(LanSyncSettings settings) async {
 
 /// The settings notifier: persists on every change; the runtime provider
 /// watches it and starts or stops the machinery.
-final class LanSyncSettingsController extends Notifier<LanSyncSettings> {
+@Riverpod(keepAlive: true, name: 'lanSyncSettingsProvider')
+final class LanSyncSettingsController extends _$LanSyncSettingsController {
   @override
   LanSyncSettings build() => readLanSyncSettings();
 
@@ -135,30 +138,27 @@ final class LanSyncSettingsController extends Notifier<LanSyncSettings> {
   }
 }
 
-/// The settings provider.
-final lanSyncSettingsProvider = NotifierProvider<LanSyncSettingsController, LanSyncSettings>(
-  LanSyncSettingsController.new,
-);
-
 /// The engine's logger over the app's log tree.
 final LanSyncLogger lanSyncLogger = LanSyncLogger(appLog.forCategory('lan_sync'));
 
 /// The identity, generated on first use and stable afterwards.
-final tlsIdentityProvider = FutureProvider<TlsIdentity>((ref) async {
+@Riverpod(keepAlive: true)
+Future<TlsIdentity> tlsIdentity(Ref ref) async {
   final settings = ref.watch(lanSyncSettingsProvider);
   return await DeviceTlsIdentity.ensure(
     credentials: const SecureVaultCredentialStore(),
     deviceName: settings.deviceName,
   );
-});
+}
 
 /// The sync store over the app's database namespaces.
-final lanSyncStoreProvider = FutureProvider<DriftLanSyncStore>((ref) => DriftLanSyncStore.open());
+@Riverpod(keepAlive: true)
+Future<DriftLanSyncStore> lanSyncStore(Ref ref) => DriftLanSyncStore.open();
 
 /// The snapshot ledger the change detector and the adapters share.
-final lanSyncLedgerProvider = FutureProvider<ScopeSnapshotLedger>(
-  (ref) async => ScopeSnapshotLedger(await StorageStores.instance.openStore('lan_sync_snapshots')),
-);
+@Riverpod(keepAlive: true)
+Future<ScopeSnapshotLedger> lanSyncLedger(Ref ref) async =>
+    ScopeSnapshotLedger(await StorageStores.instance.openStore('lan_sync_snapshots'));
 
 /// Everything running while the feature is on: engine, server, pairing,
 /// discovery, the change detector and the network watch. Built when the
@@ -368,7 +368,8 @@ final class LanSyncRuntime {
 
 /// The runtime, or null while the feature is off. Disposal stops the server
 /// and discovery.
-final lanSyncRuntimeProvider = FutureProvider<LanSyncRuntime?>((ref) async {
+@Riverpod(keepAlive: true)
+Future<LanSyncRuntime?> lanSyncRuntime(Ref ref) async {
   final settings = ref.watch(lanSyncSettingsProvider);
   if (!settings.enabled) return null;
   final scopes = settings.activeScopes;
@@ -492,21 +493,23 @@ final lanSyncRuntimeProvider = FutureProvider<LanSyncRuntime?>((ref) async {
   }
   ref.onDispose(runtime.dispose);
   return runtime;
-});
+}
 
 /// Incoming pairing requests while a window is open; never emits while the
 /// feature is off.
-final incomingPairingsProvider = StreamProvider<IncomingPairing>((ref) {
+@Riverpod(keepAlive: true)
+Stream<IncomingPairing> incomingPairings(Ref ref) {
   final runtime = switch (ref.watch(lanSyncRuntimeProvider)) {
     AsyncData(:final value) => value,
     _ => null,
   };
   if (runtime == null) return const Stream<IncomingPairing>.empty();
   return runtime.responder.requests;
-});
+}
 
 /// The conflicts waiting for the user, re-read on every engine event.
-final lanSyncConflictsProvider = StreamProvider<List<SyncConflict>>((ref) async* {
+@Riverpod(keepAlive: true)
+Stream<List<SyncConflict>> lanSyncConflicts(Ref ref) async* {
   final runtime = await ref.watch(lanSyncRuntimeProvider.future);
   if (runtime == null) {
     yield const [];
@@ -516,7 +519,7 @@ final lanSyncConflictsProvider = StreamProvider<List<SyncConflict>>((ref) async*
   await for (final _ in runtime.engine.events) {
     yield await runtime.pendingConflicts();
   }
-});
+}
 
 /// A favorite room's sync payload: the room's full JSON, exactly what the
 /// repository stores.

@@ -4,5 +4,5 @@
 /// `app/background/glass`.
 library;
 
-export 'dynamic_color_provider.dart';
-export 'text_scale_provider.dart';
+export 'dynamic_color/dynamic_color_provider.dart';
+export 'text_scale/text_scale_provider.dart';

@@ -2,15 +2,15 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart' show biliMusicSearchHandoffProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart';
+import 'package:pure_live/modules/bilimusic/playback/bilimusic_playback.dart' show biliMusicSearchHandoffProvider;
+import 'package:pure_live/modules/iptv/library/iptv_controller.dart';
 import 'package:pure_live/modules/live/areas/areas.dart';
 import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/history/history.dart';
 import 'package:pure_live/modules/live/multiview/multiview.dart' show multiviewSearchHandoffProvider;
 import 'package:pure_live/modules/live/popular/popular.dart';
 import 'package:pure_live/modules/live/recorder/recorder.dart';
-import 'package:pure_live/modules/music/controller/browse/music_search.dart';
+import 'package:pure_live/modules/music/browse/search/music_search.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// The word a page's toolbar search takes: its hint and where the word goes.

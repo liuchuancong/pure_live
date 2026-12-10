@@ -1,6 +1,6 @@
 import 'dart:ui' show Color;
 
-import 'package:pure_live/app/background/library/background_presets.dart' show gradientAlignments;
+import 'package:pure_live/app/background/library/library/background_presets.dart' show gradientAlignments;
 import 'package:pure_live/app/background/tone/analysis/background_luminance.dart';
 import 'package:pure_live/app/background/tone/analysis/background_models.dart';
 import 'package:pure_live/app/background/tone/analysis/background_regions.dart';

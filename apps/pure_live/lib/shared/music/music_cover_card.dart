@@ -5,7 +5,7 @@ import 'package:live_cache/live_cache.dart' show ImageCachePolicies, ImageCacheP
 import 'package:pure_live/shared/grids/room_cover_chip.dart' show kRoomCoverScrim;
 import 'package:pure_live/shared/images/app_image_cache.dart' show cachedImage;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart' show AdaptiveLayoutScope;
-import 'package:pure_live/shared/player/on_video_colors.dart';
+import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 
 /// The information block's designed height under a square cover card: the
 /// name in two lines plus one metadata line. The measure grid tiles count

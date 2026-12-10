@@ -1,7 +1,9 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/shared/enums/navigation_item.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'tool_order.g.dart';
 
 /// The order key. It has exactly one writer — the order editor's save — so
 /// the sidebar's tools block keeps the default order until the viewer has
@@ -14,7 +16,8 @@ const String kToolOrderKey = 'tools.menuOrder';
 /// The order persists under [kToolOrderKey] as the items' names; an entry
 /// the list does not know (a tool added later) keeps the default order at
 /// its end, so a stored order can never drop a tool.
-final class ToolOrderController extends Notifier<List<NavigationItem>> {
+@Riverpod(name: 'toolOrderProvider')
+final class ToolOrderController extends _$ToolOrderController {
   @override
   List<NavigationItem> build() {
     try {
@@ -50,6 +53,3 @@ final class ToolOrderController extends Notifier<List<NavigationItem>> {
     }
   }
 }
-
-/// The sidebar's tools, in the viewer's order.
-final toolOrderProvider = NotifierProvider<ToolOrderController, List<NavigationItem>>(ToolOrderController.new);

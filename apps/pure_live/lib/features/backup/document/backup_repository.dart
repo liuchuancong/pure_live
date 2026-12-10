@@ -1,19 +1,21 @@
 import 'dart:async' show Completer;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart' show IptvKeys;
 import 'package:live_storage/live_storage.dart';
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/features/backup/document/backup_document.dart';
 import 'package:pure_live/features/backup/document/backup_settings.dart';
 import 'package:pure_live/features/backup/document/restore_preview.dart';
-import 'package:pure_live/features/backup/webdav/webdav_settings.dart' show appSecretStoreProvider;
+import 'package:pure_live/features/backup/webdav/settings/webdav_settings.dart' show appSecretStoreProvider;
 import 'package:pure_live/modules/live/areas/areas.dart';
 import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/history/history.dart';
-import 'package:pure_live/modules/live/multiview/multiview_controller.dart' show multiviewRepositoryProvider;
-import 'package:pure_live/modules/live/recorder/data/recording_repository.dart';
-import 'package:pure_live/modules/live/recorder/data/recording_task.dart';
+import 'package:pure_live/modules/live/multiview/wall/multiview_controller.dart' show multiviewRepositoryProvider;
+import 'package:pure_live/modules/live/recorder/repository/recording_repository.dart';
+import 'package:pure_live/modules/live/recorder/repository/recording_task.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'backup_repository.g.dart';
 
 /// Why a restore was refused before it touched anything: this device is
 /// still recording or finishing a take, and the restore would clear the
@@ -393,11 +395,13 @@ final class BackupRepository {
 /// start. Its own provider rather than the repository's field: the
 /// repository is rebuilt when a store it reads reopens, and a lock that
 /// went with it would let a second restore start under the first.
-final backupRestoreLockProvider = Provider<BackupRestoreLock>((ref) => BackupRestoreLock());
+@Riverpod(keepAlive: true)
+BackupRestoreLock backupRestoreLock(Ref ref) => BackupRestoreLock();
 
 /// The backup repository (the four user-data namespaces, the vault when
 /// it opens, one process).
-final backupRepositoryProvider = FutureProvider<BackupRepository>((ref) async {
+@Riverpod(keepAlive: true)
+Future<BackupRepository> backupRepository(Ref ref) async {
   final restoreLock = ref.watch(backupRestoreLockProvider);
   final follows = await ref.watch(followRepositoryProvider.future);
   final history = await ref.watch(historyRepositoryProvider.future);
@@ -445,7 +449,7 @@ final backupRepositoryProvider = FutureProvider<BackupRepository>((ref) async {
     secrets: secrets,
     restoreLock: restoreLock,
   );
-});
+}
 
 /// What the stores, the settings subset and the vault hold right now, per
 /// section, for the pane's summary row and the picker's counts.
@@ -455,6 +459,6 @@ final backupRepositoryProvider = FutureProvider<BackupRepository>((ref) async {
 /// its next (re)build — and a rebuild forced by a restore's `invalidate`
 /// then lands inside a widget build, which Riverpod refuses ("tried to
 /// modify a provider while the widget tree was building").
-final backupSummaryProvider = Provider<AsyncValue<Map<BackupSection, int>>>(
-  (ref) => ref.watch(backupRepositoryProvider).whenData((repository) => repository.summary()),
-);
+@Riverpod(keepAlive: true)
+AsyncValue<Map<BackupSection, int>> backupSummary(Ref ref) =>
+    ref.watch(backupRepositoryProvider).whenData((repository) => repository.summary());

@@ -5,10 +5,12 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/app/app.dart';
-import 'package:pure_live/features/settings/playback/module_player_presets.dart'
+import 'package:pure_live/app/providers/player/backend/player_backend_providers.dart';
+import 'package:pure_live/features/settings/playback/playback/playback_settings_providers.dart'
+    show playbackSettingsProvider;
+import 'package:pure_live/features/settings/playback/presets/module_player_presets.dart'
     show PlayerModuleScope, availablePresetsForScope, modulePlayerPresetsProvider;
-import 'package:pure_live/features/settings/playback/playback_settings_providers.dart' show playbackSettingsProvider;
-import 'package:pure_live/features/settings/playback/player_tuning.dart';
+import 'package:pure_live/features/settings/playback/tuning/player_tuning.dart';
 import 'package:pure_live/features/settings/surface/settings_child_entry.dart' show SettingsChildEntry;
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection;
 import 'package:pure_live/features/settings/surface/settings_widgets.dart'
@@ -227,9 +229,7 @@ final class _PlayerPresetSectionState extends ConsumerState<_PlayerPresetSection
           // not offered: it stays visible until something available is picked.
           value: available.contains(active) ? active : null,
           placeholder: _presetName(t, active),
-          options: [
-            for (final preset in available) DsSelectOption(value: preset, label: _presetName(t, preset)),
-          ],
+          options: [for (final preset in available) DsSelectOption(value: preset, label: _presetName(t, preset))],
           onChanged: (preset) {
             ref.read(modulePlayerPresetsProvider.notifier).setModulePreset(_scope, preset);
             showDsToast(context: context, title: t.settings.playerPresetApplied);

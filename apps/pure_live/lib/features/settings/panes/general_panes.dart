@@ -8,12 +8,13 @@ import 'package:live_shell/live_shell.dart' show CloseAction;
 import 'package:material_ui/material_ui.dart' show showLicensePage;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pure_live/app/app.dart';
-import 'package:pure_live/features/settings/browse/live_alert_settings.dart' show liveAlertSettingsProvider;
+import 'package:pure_live/features/settings/browse/alerts/live_alert_settings.dart' show liveAlertSettingsProvider;
 import 'package:pure_live/features/settings/dialogs/config_preview_dialog.dart' show showConfigPreview;
 import 'package:pure_live/features/settings/dialogs/live_alert_tags_dialog.dart' show showLiveAlertTagsDialog;
 import 'package:pure_live/features/settings/general/auto_shutdown_section.dart' show AutoShutdownSection;
 import 'package:pure_live/features/settings/general/settings_order_list.dart' show SettingsOrderList;
-import 'package:pure_live/features/settings/room/auto_room_switch_settings.dart' show autoRoomSwitchProvider;
+import 'package:pure_live/features/settings/room/auto_switch/auto_room_switch_settings.dart'
+    show autoRoomSwitchProvider;
 import 'package:pure_live/features/settings/surface/settings_child_entry.dart' show SettingsChildEntry;
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection;
 import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
@@ -21,7 +22,7 @@ import 'package:pure_live/features/version/version.dart'
     show showDownloadPage, showReleaseHistory, showUpdateDialog, versionCheckProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/layouts.dart' show AppMark;
-import 'package:pure_live/modules/live/favorites/data/follow_tags.dart' show followTagsProvider;
+import 'package:pure_live/modules/live/favorites/tags/follow_tags.dart' show followTagsProvider;
 import 'package:pure_live/shared/shared.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode, launchUrl;
 

@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:pure_live/app/app.dart';
-import 'package:pure_live/features/settings/browse/sites_display_provider.dart'
+import 'package:pure_live/features/settings/browse/sites/sites_display_provider.dart'
     show sitesDisplayProvider, sitesOrderProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/shared.dart';

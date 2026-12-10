@@ -13,7 +13,7 @@ import 'package:pure_live/layouts/location_breadcrumb.dart';
 import 'package:pure_live/layouts/tv/tv_exit_confirm.dart';
 import 'package:pure_live/modules/bilimusic/bilimusic.dart' show BiliMusicNowPlayingBar;
 import 'package:pure_live/modules/hongguo/hongguo.dart' show hongguoLibraryProvider;
-import 'package:pure_live/modules/live/favorites/data/follow_repository.dart' show followsProvider;
+import 'package:pure_live/modules/live/favorites/repository/follow_repository.dart' show followsProvider;
 import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart' show MusicNowPlayingBar;
 import 'package:pure_live/shared/shared.dart';
 

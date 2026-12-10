@@ -2,7 +2,7 @@
 /// ring and the notification channel.
 library;
 
-export 'environment_providers.dart';
-export 'log_providers.dart';
-export 'storage_providers.dart';
-export 'user_notification_providers.dart';
+export 'environment/environment_providers.dart';
+export 'log/log_providers.dart';
+export 'notification/user_notification_providers.dart';
+export 'storage/storage_providers.dart';

@@ -3,14 +3,14 @@
 /// reads out of what is stored, and the pane the settings surface shows.
 library;
 
-export 'account_pane.dart';
-export 'account_platforms.dart';
-export 'account_providers.dart';
-export 'account_repository.dart';
-export 'account_state.dart';
-export 'bilibili_accounts.dart';
-export 'bilibili_web_cookies.dart';
-export 'bilibili_web_login_page.dart';
-export 'douyu_cookie_saved_at.dart';
-export 'douyu_login_store.dart';
-export 'platform_cookie_page.dart';
+export 'bilibili/bilibili_accounts.dart';
+export 'bilibili/bilibili_web_cookies.dart';
+export 'bilibili/bilibili_web_login_page.dart';
+export 'core/account_providers.dart';
+export 'core/account_repository.dart';
+export 'core/account_state.dart';
+export 'douyu_cookie/douyu_cookie_saved_at.dart';
+export 'douyu_login/douyu_login_store.dart';
+export 'pane/account_pane.dart';
+export 'platforms/account_platforms.dart';
+export 'platforms/platform_cookie_page.dart';

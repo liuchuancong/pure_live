@@ -16,7 +16,7 @@ import 'package:pure_live/app/background/glass/app_component_glass.dart' show Ap
 import 'package:pure_live/app/background/glass/live_glass.dart' show liveGlassSurfaceFill;
 import 'package:pure_live/app/background/settings/background_settings.dart'
     show BackgroundGlassMode, backgroundSettingsProvider;
-import 'package:pure_live/app/background/tone/background_tone.dart' show backgroundToneProvider;
+import 'package:pure_live/app/background/tone/tone/background_tone.dart' show backgroundToneProvider;
 import 'package:pure_live/app/background/wallpaper/app_background.dart' show AppBackground;
 import 'package:pure_live/app/bootstrap/live_scroll_behavior.dart' show LiveScrollBehavior;
 import 'package:pure_live/app/bootstrap/proxy_http_overrides.dart' show appProxyLookup;
@@ -25,13 +25,13 @@ import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/providers.dart';
 import 'package:pure_live/app/routing/router/app_router.dart' show RecorderRoute, appRouterProvider;
 import 'package:pure_live/app/theme/fonts/font_defaults.dart' show loadGoogleFont;
-import 'package:pure_live/app/theme/fonts/free_font_store.dart' show freeFontStoreProvider;
+import 'package:pure_live/app/theme/fonts/free/store/free_font_store.dart' show freeFontStoreProvider;
 import 'package:pure_live/app/theme/settings/stored_theme.dart' show readStoredAppThemeSettings;
 import 'package:pure_live/app/theme/settings/theme_persistence.dart';
 import 'package:pure_live/app/theme/settings/theme_settings.dart' show AppThemeScope, AppThemeSettings;
 import 'package:pure_live/app/windows/context/refresh_rate_interaction_scope.dart' show RefreshRateInteractionScope;
-import 'package:pure_live/features/backup/cloud/cloud_callback.dart' show cloudCallbackBindingProvider;
-import 'package:pure_live/features/backup/webdav/webdav_auto_backup_scheduler.dart'
+import 'package:pure_live/features/backup/cloud/callback/cloud_callback.dart' show cloudCallbackBindingProvider;
+import 'package:pure_live/features/backup/webdav/scheduler/webdav_auto_backup_scheduler.dart'
     show webdavAutoBackupSchedulerProvider;
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/features/version/version.dart';
@@ -40,8 +40,8 @@ import 'package:pure_live/layouts/layouts.dart';
 import 'package:pure_live/modules/iptv/iptv.dart';
 import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/recorder/recorder.dart';
-import 'package:pure_live/modules/music/controller/music_deeplink_binding.dart';
-import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicModulePlayerGuardProvider;
+import 'package:pure_live/modules/music/deeplink/music_deeplink_binding.dart';
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicModulePlayerGuardProvider;
 import 'package:pure_live/shared/shared.dart';
 
 /// The root: `DsApp` over the viewer's theme settings — the seed from the

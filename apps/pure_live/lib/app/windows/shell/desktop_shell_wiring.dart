@@ -25,12 +25,12 @@ import 'package:pure_live/app/windows/chrome/window_close_dialog.dart' show show
 import 'package:pure_live/app/windows/shell/tray_recording_quit.dart' show confirmRecordingQuit;
 import 'package:pure_live/app/windows/tray/desktop_tray_controller.dart' show DesktopTrayController;
 import 'package:pure_live/features/settings/settings.dart' show playbackSettingsProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_downloads.dart' show hongguoDownloadsProvider;
-import 'package:pure_live/modules/huya/controller/huya_downloads.dart' show huyaDownloadsProvider;
-import 'package:pure_live/modules/live/recorder/data/recording_repository.dart' show recordingTasksProvider;
-import 'package:pure_live/modules/live/recorder/engine/recorder_engine.dart' show recorderEngineProvider;
-import 'package:pure_live/modules/music/controller/library/music_downloads.dart' show musicDownloadsProvider;
-import 'package:pure_live/modules/vod/controller/vod_downloads.dart' show vodDownloadsProvider;
+import 'package:pure_live/modules/hongguo/downloads/hongguo_downloads.dart' show hongguoDownloadsProvider;
+import 'package:pure_live/modules/huya/downloads/huya_downloads.dart' show huyaDownloadsProvider;
+import 'package:pure_live/modules/live/recorder/engine/engine/recorder_engine.dart' show recorderEngineProvider;
+import 'package:pure_live/modules/live/recorder/repository/recording_repository.dart' show recordingTasksProvider;
+import 'package:pure_live/modules/music/library/downloads/music_downloads.dart' show musicDownloadsProvider;
+import 'package:pure_live/modules/vod/downloads/vod_downloads.dart' show vodDownloadsProvider;
 
 /// Starts the primary window's shell exactly once.
 ///

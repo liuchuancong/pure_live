@@ -1,7 +1,9 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
 import 'package:pure_live/shared/danmaku/danmaku_format.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'danmaku_save_formats.g.dart';
 
 /// The key the saved-danmaku formats are kept under.
 const String kDanmakuSaveFormatsKey = 'danmaku.saveFormats';
@@ -12,7 +14,8 @@ const String kDanmakuSaveFormatsKey = 'danmaku.saveFormats';
 /// chat file and a downloaded video's sidecar — because they save the same
 /// thing. XML is the default and is never the only possible state: turning the
 /// last format off leaves XML on, so a save always writes something.
-final class DanmakuSaveFormatsController extends Notifier<Set<DanmakuFormat>> {
+@Riverpod(keepAlive: true, name: 'danmakuSaveFormatsProvider')
+final class DanmakuSaveFormatsController extends _$DanmakuSaveFormatsController {
   @override
   Set<DanmakuFormat> build() {
     try {
@@ -57,8 +60,3 @@ final class DanmakuSaveFormatsController extends Notifier<Set<DanmakuFormat>> {
     }
   }
 }
-
-/// The formats saved danmaku takes.
-final danmakuSaveFormatsProvider = NotifierProvider<DanmakuSaveFormatsController, Set<DanmakuFormat>>(
-  DanmakuSaveFormatsController.new,
-);

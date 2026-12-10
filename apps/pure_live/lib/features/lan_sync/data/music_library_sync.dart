@@ -5,12 +5,12 @@ import 'package:live_lan_sync/live_lan_sync.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
-import 'package:pure_live/app/providers/settings/settings_refresh.dart' show refreshSettings;
+import 'package:pure_live/app/providers/settings/refresh/settings_refresh.dart' show refreshSettings;
 import 'package:pure_live/features/lan_sync/data/scoped_sync.dart' show ScopeSnapshotLedger, ScopeSource;
 import 'package:pure_live/features/lan_sync/data/sync_scopes.dart' show LanSyncScope;
-import 'package:pure_live/modules/music/controller/library/music_dislikes.dart'
+import 'package:pure_live/modules/music/library/dislikes/music_dislikes.dart'
     show kMusicDislikeLimit, kMusicDislikesKey;
-import 'package:pure_live/modules/music/controller/library/music_library.dart'
+import 'package:pure_live/modules/music/library/library/music_library.dart'
     show
         kMusicFavouritesKey,
         kMusicRecentKey,
@@ -19,9 +19,9 @@ import 'package:pure_live/modules/music/controller/library/music_library.dart'
         musicTrackKey,
         musicTrackToJson,
         serializeMusicLibraryWrite;
-import 'package:pure_live/modules/music/controller/library/music_playlists.dart'
+import 'package:pure_live/modules/music/library/playlists/music_playlists.dart'
     show MusicPlaylist, kMusicPlaylistLimit, kMusicPlaylistsKey;
-import 'package:pure_live/modules/music/controller/lyric/music_lyric_overrides.dart'
+import 'package:pure_live/modules/music/lyric/overrides/music_lyric_overrides.dart'
     show kMusicLyricOverrideLimit, kMusicLyricOverridesKey;
 
 /// The music library's entity ids. One playlist, one collected song, one

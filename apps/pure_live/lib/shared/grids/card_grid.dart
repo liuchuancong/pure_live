@@ -7,7 +7,7 @@ import 'package:flutter/services.dart' show HardwareKeyboard, KeyUpEvent, Logica
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/app/app.dart' show BrowseSettings, browseSettingsProvider;
-import 'package:pure_live/features/settings/room/room_card_settings.dart'
+import 'package:pure_live/features/settings/room/cards/room_card_settings.dart'
     show kRoomCardCoverRatio, kRoomCardInfoExtent, roomCardTileHeight;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/layouts.dart' show TvGrowOnFocus;

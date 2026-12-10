@@ -1,109 +1,29 @@
-import 'dart:async' show StreamSubscription, Timer, unawaited;
-import 'dart:convert' show utf8;
-import 'dart:io' show Directory, File;
-import 'dart:isolate' show Isolate;
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flame_barrage/flame_barrage.dart'
-    show BarrageConfig, BarrageController, BarrageItem, EmojiAtlas, FlameBarrageWidget;
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/gestures.dart' show PointerScrollEvent;
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flame_barrage/flame_barrage.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
-import 'package:live_device/live_device.dart' show PlatformScreenOrientationService, ScreenOrientationService;
-import 'package:media_core/media_core.dart'
-    show
-        GeometryState,
-        PlayerAdapterCompleted,
-        PlayerAdapterEvent,
-        PlayerConfig,
-        PlayerHandle,
-        PlayerHandleLifecycle,
-        PlayerHandlePlayback,
-        PlayerHandleRecovery,
-        PlayerId,
-        PlayerTransportState,
-        PresentationMode;
-import 'package:media_core_danmaku/media_core_danmaku.dart' show BarrageItemMapper, DanmakuPlayerBinding;
-import 'package:open_file/open_file.dart' show OpenFile, ResultType;
+import 'package:live_cache/live_cache.dart';
+import 'package:live_device/live_device.dart';
+import 'package:media_core/media_core.dart';
+import 'package:media_core_danmaku/media_core_danmaku.dart';
+import 'package:open_file/open_file.dart';
 import 'package:path/path.dart' as p;
 
-import 'package:pure_live/app/app.dart'
-    show
-        AudioArbiterController,
-        AudioOwner,
-        AudioOwnerKind,
-        RoomPresentationController,
-        RouteCaptionTail,
-        adaptiveDeviceProvider,
-        appPathsProvider,
-        audioArbiterProvider,
-        desktopWindowHostProvider,
-        fullscreenDriverProvider,
-        isPrimaryWindowProvider,
-        pipDriverProvider,
-        resolvedFontFamily,
-        roomLeaveProvider,
-        roomPresentationProvider,
-        rootNavigatorKey,
-        routeCaptionTitle,
-        windowsPipWindowProvider;
-import 'package:pure_live/app/logging/app_log.dart' show appLog;
-import 'package:pure_live/app/providers/player/player_backend_providers.dart' show playerKernelBackendProvider;
+import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/media_preview/media_preview_item.dart';
-import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart' show openDownloadedPath;
-import 'package:pure_live/features/settings/pages/wallpaper_video_player.dart' show WallpaperVideoPlayer;
-import 'package:pure_live/features/settings/settings.dart'
-    show
-        PlaybackFit,
-        PlayerModule,
-        danmakuEffectiveFpsProvider,
-        danmakuStyleProvider,
-        fitLabels,
-        modulePlaybackSettingsProvider,
-        playbackSettingsProvider;
+import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart';
+import 'package:pure_live/features/settings/pages/wallpaper_video_player.dart';
+import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/shared/player/on_video_colors.dart';
-import 'package:pure_live/shared/shared.dart'
-    show
-        AdaptiveLayoutScope,
-        DanmakuFormat,
-        FloatingVideoHandoff,
-        FloatingVideoWindow,
-        PlaybackLayout,
-        PlaybackWindowClass,
-        PlayerBarButton,
-        PlayerBarChoice,
-        PlayerBarTier,
-        PlayerChoiceOption,
-        PlayerDanmakuQuickControls,
-        PlayerGlassPill,
-        PlayerMoreHues,
-        PlayerMoreRow,
-        PlayerMoreTile,
-        PlayerMoreTiles,
-        PlayerOverlayPanel,
-        PlayerPanelHost,
-        PlayerPanelOption,
-        PlayerPipChrome,
-        PlayerStatsOverlay,
-        PlayerVolumeHud,
-        applyFullscreenOrientation,
-        cachedImage,
-        capturePlayerFrame,
-        danmakuFileFor,
-        formatDownloadBytes,
-        playerBarrageConfig,
-        playerRateLabel,
-        playerStatsVisibleProvider,
-        showCastUriDialog,
-        showDanmakuAdvancedPanel,
-        showPlayerChoicePanel,
-        showPlayerMoreContainer,
-        silencePlayer;
-import 'package:pure_live/shared/widgets/app_dialog.dart';
+import 'package:pure_live/shared/shared.dart';
 
 /// Opens the media preview over [items], on the entry at [initialIndex].
 ///

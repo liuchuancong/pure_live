@@ -17,16 +17,17 @@ import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_inline_search.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/layouts/tv/tv_page_shell.dart' show TvPageShell;
-import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart' show biliMusicSearchHandoffProvider;
-import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvSearchHandoffProvider;
-import 'package:pure_live/modules/live/areas/controllers/areas_controller.dart' show areasInlineSearchProvider;
-import 'package:pure_live/modules/live/favorites/data/favorites_inline_search.dart' show favoritesInlineSearchProvider;
+import 'package:pure_live/modules/bilimusic/playback/bilimusic_playback.dart' show biliMusicSearchHandoffProvider;
+import 'package:pure_live/modules/iptv/library/iptv_controller.dart' show iptvSearchHandoffProvider;
+import 'package:pure_live/modules/live/areas/areas/areas_controller.dart' show areasInlineSearchProvider;
+import 'package:pure_live/modules/live/favorites/search/favorites_inline_search.dart'
+    show favoritesInlineSearchProvider;
 import 'package:pure_live/modules/live/history/history.dart' show historySearchHandoffProvider;
 import 'package:pure_live/modules/live/multiview/multiview.dart' show multiviewSearchHandoffProvider;
 import 'package:pure_live/modules/live/popular/popular_controller.dart' show popularInlineSearchProvider;
 import 'package:pure_live/modules/live/recorder/recorder.dart' show recorderSearchHandoffProvider;
 import 'package:pure_live/modules/live/toolbox/toolbox_page.dart' show LogsSettingsButton;
-import 'package:pure_live/modules/music/controller/browse/music_search.dart' show musicSearchHandoffProvider;
+import 'package:pure_live/modules/music/browse/search/music_search.dart' show musicSearchHandoffProvider;
 import 'package:pure_live/shared/shared.dart';
 
 // No `show` clause: a wrapped import is what the save-time import organizer

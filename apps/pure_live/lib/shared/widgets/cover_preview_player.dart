@@ -7,7 +7,7 @@ import 'package:media_core/media_core.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
+import 'package:pure_live/shared/player/teardown/player_teardown.dart' show silencePlayer;
 
 /// What a cover preview plays: the resolved source and, when the address
 /// needs returning (a loopback decrypt relay's entry, say), the call that

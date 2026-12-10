@@ -3,7 +3,9 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show immutable, kIsWeb;
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'background_guide.g.dart';
 
 /// What this phone's system does to an app playing in the background, read
 /// where Android lets an app read it, and the system pages that change it,
@@ -663,12 +665,10 @@ final class BackgroundGuideChannel {
 }
 
 /// The native side (tests replace it).
-final Provider<BackgroundGuideChannel> backgroundGuideChannelProvider = Provider<BackgroundGuideChannel>(
-  (ref) => const BackgroundGuideChannel(),
-);
+@riverpod
+BackgroundGuideChannel backgroundGuideChannel(Ref ref) => const BackgroundGuideChannel();
 
 /// What the phone says now; read again when the app comes back from a system
 /// page.
-final FutureProvider<BackgroundStatus?> backgroundStatusProvider = FutureProvider.autoDispose<BackgroundStatus?>(
-  (ref) => ref.watch(backgroundGuideChannelProvider).status(),
-);
+@riverpod
+Future<BackgroundStatus?> backgroundStatus(Ref ref) => ref.watch(backgroundGuideChannelProvider).status();

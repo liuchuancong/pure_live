@@ -10,12 +10,12 @@ import 'package:pure_live/app/windows/tray/tray_menu.dart'
     show TrayDownloadStatus, TrayRecordingStatus, composeTrayMenu, parsePlaybackMenuId;
 import 'package:pure_live/features/settings/settings.dart' show playbackSettingsProvider;
 import 'package:pure_live/l10n/translations.dart' show t;
-import 'package:pure_live/modules/hongguo/controller/hongguo_downloads.dart';
-import 'package:pure_live/modules/huya/controller/huya_downloads.dart';
-import 'package:pure_live/modules/live/recorder/data/recording_repository.dart' show recordingTasksProvider;
-import 'package:pure_live/modules/live/recorder/engine/recorder_engine.dart' show recorderEngineProvider;
-import 'package:pure_live/modules/music/controller/library/music_downloads.dart' show musicDownloadsProvider;
-import 'package:pure_live/modules/vod/controller/vod_downloads.dart';
+import 'package:pure_live/modules/hongguo/downloads/hongguo_downloads.dart';
+import 'package:pure_live/modules/huya/downloads/huya_downloads.dart';
+import 'package:pure_live/modules/live/recorder/engine/engine/recorder_engine.dart' show recorderEngineProvider;
+import 'package:pure_live/modules/live/recorder/repository/recording_repository.dart' show recordingTasksProvider;
+import 'package:pure_live/modules/music/library/downloads/music_downloads.dart' show musicDownloadsProvider;
+import 'package:pure_live/modules/vod/downloads/vod_downloads.dart';
 import 'package:pure_live/shared/enums/app_module.dart';
 import 'package:pure_live/shared/enums/navigation_item.dart';
 

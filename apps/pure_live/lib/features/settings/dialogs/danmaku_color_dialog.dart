@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_platform/live_platform.dart' show FormFactor;
 
 import 'package:pure_live/app/app.dart';
-import 'package:pure_live/features/settings/danmaku/danmaku_style_providers.dart'
+import 'package:pure_live/features/settings/danmaku/style/danmaku_style_providers.dart'
     show danmakuColorLabel, kDanmakuColorChoices;
 import 'package:pure_live/features/settings/dialogs/color_picker.dart';
 import 'package:pure_live/l10n/translations.dart';

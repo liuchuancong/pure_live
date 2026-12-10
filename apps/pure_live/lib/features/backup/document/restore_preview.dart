@@ -1,6 +1,6 @@
 import 'package:live_iptv/live_iptv.dart' show IptvKeys;
 import 'package:pure_live/features/backup/document/backup_document.dart';
-import 'package:pure_live/modules/live/multiview/multiview_controller.dart' show MultiviewRepository;
+import 'package:pure_live/modules/live/multiview/wall/multiview_controller.dart' show MultiviewRepository;
 
 /// How one section of the device changes in a restore: its entries now and
 /// after, and the ones the restore adds and removes, told apart by identity

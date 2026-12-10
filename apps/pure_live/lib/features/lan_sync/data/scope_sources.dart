@@ -1,21 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart' show IptvKeys;
 import 'package:live_storage/live_storage.dart';
-import 'package:pure_live/app/providers/settings/settings_refresh.dart' show refreshSettings;
+import 'package:pure_live/app/providers/settings/refresh/settings_refresh.dart' show refreshSettings;
 import 'package:pure_live/features/backup/document/backup_repository.dart' show BackupRepository;
 import 'package:pure_live/features/backup/document/backup_settings.dart';
 import 'package:pure_live/features/backup/panes/backup_actions.dart' show includeSecretsAllowed;
-import 'package:pure_live/features/backup/webdav/webdav_settings.dart' show appSecretStoreProvider;
+import 'package:pure_live/features/backup/webdav/settings/webdav_settings.dart' show appSecretStoreProvider;
 import 'package:pure_live/features/lan_sync/data/music_library_sync.dart' show musicLibraryScopeSource;
 import 'package:pure_live/features/lan_sync/data/scoped_sync.dart' show ScopeSource;
 import 'package:pure_live/features/lan_sync/data/sync_scopes.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
+import 'package:pure_live/modules/iptv/library/iptv_controller.dart' show iptvLibraryProvider;
 import 'package:pure_live/modules/live/areas/areas.dart' show areaFollowRepositoryProvider;
 import 'package:pure_live/modules/live/history/history.dart' show historyRepositoryProvider;
-import 'package:pure_live/modules/live/multiview/multiview_controller.dart'
+import 'package:pure_live/modules/live/multiview/wall/multiview_controller.dart'
     show multiviewProvider, multiviewRepositoryProvider;
-import 'package:pure_live/modules/live/recorder/data/recording_repository.dart' show recordingRepositoryProvider;
-import 'package:pure_live/modules/live/recorder/data/recording_task.dart';
+import 'package:pure_live/modules/live/recorder/repository/recording_repository.dart' show recordingRepositoryProvider;
+import 'package:pure_live/modules/live/recorder/repository/recording_task.dart';
 
 /// Where each scope's data lives in this app, as the one [ScopeSource]
 /// shape the adapter and the change detector share. The favorites are not

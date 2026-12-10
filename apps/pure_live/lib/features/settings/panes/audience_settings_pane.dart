@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart' show LiveAudienceCapability, LiveAudienceOnlineAvailability, LiveSite;
 import 'package:pure_live/app/app.dart';
-import 'package:pure_live/features/settings/browse/audience_metric_provider.dart';
+import 'package:pure_live/features/settings/browse/audience/audience_metric_provider.dart';
 import 'package:pure_live/features/settings/surface/settings_widgets.dart'
     show SettingsChoiceRow, SettingsConfigRow, SettingsHint;
 import 'package:pure_live/l10n/translations.dart';

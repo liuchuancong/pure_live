@@ -1,15 +1,14 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:live_shell/live_shell.dart' show WindowRole;
 import 'package:live_shell_desktop/live_shell_desktop.dart' show DesktopMessageBus, DesktopNavigate;
 import 'package:live_sites/live_sites.dart' show LiveRoom;
 import 'package:multiview_desktop/multiview_desktop.dart' show MultiViewDesktop;
-
 import 'package:pure_live/app/app.dart';
+import 'package:pure_live/modules/live/room/player/playlist/room_playlist.dart';
 import 'package:pure_live/modules/live/room/room.dart';
-
 import 'package:pure_live/shared/navigation/room_seed.dart' show forgetRoomSeed, rememberRoomSeed;
 
 /// Opens a live room the host's way: in its own window on the desktop —

@@ -1,5 +1,5 @@
 import 'package:live_shell/live_shell.dart' show TrayAction, TrayDivider, TrayEntry, TrayHeading, TraySubmenu;
-import 'package:pure_live/app/providers/window/tray_playback.dart';
+import 'package:pure_live/app/providers/window/tray/tray_playback.dart';
 import 'package:pure_live/l10n/translations.dart' show t;
 import 'package:pure_live/shared/enums/app_module.dart';
 import 'package:pure_live/shared/enums/navigation_item.dart';

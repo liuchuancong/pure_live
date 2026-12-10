@@ -7,8 +7,8 @@ import 'package:live_device/live_device.dart' show SystemProxyEndpoint, SystemPr
 import 'package:live_platform/live_platform.dart' show FormFactor;
 
 import 'package:pure_live/app/app.dart' show platformRuntimeProvider;
-import 'package:pure_live/app/providers/network/network_providers.dart' show ProxyMode, proxySettingsProvider;
-import 'package:pure_live/app/providers/network/system_proxy_provider.dart' show systemProxyProvider;
+import 'package:pure_live/app/providers/network/network/network_providers.dart' show ProxyMode, proxySettingsProvider;
+import 'package:pure_live/app/providers/network/proxy/system_proxy_provider.dart' show systemProxyProvider;
 import 'package:pure_live/features/settings/panes/github_mirror_pane.dart' show GithubMirrorSection;
 import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';

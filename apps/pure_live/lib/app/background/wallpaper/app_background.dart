@@ -17,15 +17,19 @@ import 'package:live_uikit_background/live_uikit_background.dart'
         SolidBackground,
         VideoBackground;
 import 'package:pure_live/app/background/glass/live_glass.dart' show kLiveGlassCoverFrostSigma;
-import 'package:pure_live/app/background/library/background_presets.dart' show gradientAlignments;
+import 'package:pure_live/app/background/library/library/background_presets.dart' show gradientAlignments;
 import 'package:pure_live/app/background/settings/background_settings.dart';
 import 'package:pure_live/app/background/tone/analysis/background_scrim.dart' show backgroundScrimWashFor;
-import 'package:pure_live/app/background/tone/background_tone.dart'
+import 'package:pure_live/app/background/tone/tone/background_tone.dart'
     show backgroundScrimOpacityFor, backgroundToneProvider;
 import 'package:pure_live/app/background/wallpaper/background_video_source.dart';
-import 'package:pure_live/modules/live/multiview/multiview_playback.dart' show multiviewPlaybackProvider;
+import 'package:pure_live/modules/live/multiview/playback/multiview_playback.dart' show multiviewPlaybackProvider;
+import 'package:pure_live/modules/live/room/controller/room_controller.dart';
 import 'package:pure_live/modules/live/room/room.dart';
 import 'package:pure_live/shared/shared.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'app_background.g.dart';
 
 /// Tells the shell whether a wallpaper is under it, so the shell's own
 /// fill can turn translucent (the theme's surface otherwise covers it).
@@ -206,7 +210,9 @@ final class AppBackgroundScrim extends StatelessWidget {
 /// download manager opens a second preview on top of the first, and the one
 /// that closes must not stand the wallpaper back up while its sibling still
 /// decodes.
-final class BackgroundPreviewOpenController extends Notifier<int> {
+@Riverpod(keepAlive: true, name: 'backgroundPreviewOpenProvider')
+
+final class BackgroundPreviewOpenController extends _$BackgroundPreviewOpenController {
   @override
   int build() => 0;
 
@@ -219,8 +225,3 @@ final class BackgroundPreviewOpenController extends Notifier<int> {
     if (state > 0) state -= 1;
   }
 }
-
-/// See [BackgroundPreviewOpenController].
-final backgroundPreviewOpenProvider = NotifierProvider<BackgroundPreviewOpenController, int>(
-  BackgroundPreviewOpenController.new,
-);

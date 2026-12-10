@@ -9,11 +9,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/shared.dart' show NavigationItem;
 import 'package:pure_live/shared/widgets/app_panel.dart' show AppPanel, showAppPanel;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'page_head_actions.g.dart';
 
 /// One page instance's narrow-mode verbs, registered under a lifecycle key.
 typedef PageHeadActions = ({NavigationItem owner, List<Widget> actions, bool active, int revision});
 
-final class PageHeadActionsController extends Notifier<Map<Object, PageHeadActions>> {
+@Riverpod(keepAlive: true, name: 'pageHeadActionsProvider')
+
+final class PageHeadActionsController extends _$PageHeadActionsController {
   int _revision = 0;
 
   @override
@@ -37,10 +42,6 @@ final class PageHeadActionsController extends Notifier<Map<Object, PageHeadActio
 
   int nextRevision() => ++_revision;
 }
-
-final pageHeadActionsProvider = NotifierProvider<PageHeadActionsController, Map<Object, PageHeadActions>>(
-  PageHeadActionsController.new,
-);
 
 /// Keeps a page's head verbs tied to that page instance's lifetime.
 final class PageHeadActionsScope extends StatefulWidget {

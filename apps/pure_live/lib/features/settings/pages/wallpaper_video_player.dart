@@ -1,30 +1,14 @@
-import 'dart:async' show StreamSubscription, Timer, unawaited;
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:media_core/media_core.dart'
-    show
-        EngineOption,
-        MediaPlayerView,
-        PlayerConfig,
-        PlayerHandle,
-        PlayerHandleEngineOptions,
-        PlayerHandlePlayback,
-        PlayerKernel,
-        PlayerSource,
-        SourceFormat,
-        SourceId,
-        SourceProtocol,
-        SourceType;
-import 'package:media_core_media_kit/media_core_media_kit.dart' show MediaKitAdapterFactory;
-import 'package:pure_live/app/routing/navigation/route_observer.dart' show routeObserverProvider;
+import 'package:media_core/media_core.dart';
+import 'package:media_core_media_kit/media_core_media_kit.dart';
+import 'package:pure_live/app/routing/navigation/route_observer.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/shared/player/on_video_colors.dart' show OnVideoColors;
-import 'package:pure_live/shared/player/player_seek_layer.dart' show PlayerSeekLayer;
-import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
-import 'package:pure_live/shared/shared.dart' show PlayerBarButton;
+import 'package:pure_live/shared/shared.dart';
 
 /// The clip's own stage: the app's media_core player with its transport over
 /// the picture's bottom edge — the clip's line with skip ±10s at its ends,

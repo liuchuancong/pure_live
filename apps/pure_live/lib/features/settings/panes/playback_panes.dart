@@ -9,10 +9,11 @@ import 'package:pure_live/features/settings/dialogs/asmr_sleep_dialog.dart' show
 import 'package:pure_live/features/settings/general/refresh_rate_section.dart' show RefreshRateSection;
 import 'package:pure_live/features/settings/general/tv_preferences.dart' show tvMenuExpandedProvider;
 import 'package:pure_live/features/settings/general/window_size_row.dart' show WindowSizeRow;
-import 'package:pure_live/features/settings/playback/floating_window_settings.dart' show floatingWindowSettingsProvider;
-import 'package:pure_live/features/settings/playback/module_playback_settings.dart'
+import 'package:pure_live/features/settings/playback/floating_window/floating_window_settings.dart'
+    show floatingWindowSettingsProvider;
+import 'package:pure_live/features/settings/playback/module/module_playback_settings.dart'
     show PlayerModule, modulePlaybackSettingsProvider;
-import 'package:pure_live/features/settings/playback/playback_settings_providers.dart'
+import 'package:pure_live/features/settings/playback/playback/playback_settings_providers.dart'
     show
         PlaybackFit,
         asmrSleepDurationLabel,
@@ -27,13 +28,13 @@ import 'package:pure_live/features/settings/playback/playback_settings_providers
         kWindowsPipMinWidthMin,
         playbackSettingsProvider,
         playbackStartVolume;
-import 'package:pure_live/features/settings/room/room_switcher_settings.dart' show portraitSwipeSwitchProvider;
+import 'package:pure_live/features/settings/room/switcher/room_switcher_settings.dart' show portraitSwipeSwitchProvider;
 import 'package:pure_live/features/settings/surface/settings_child_entry.dart' show SettingsChildEntry;
 import 'package:pure_live/features/settings/surface/settings_navigation.dart' show openSettingsChild;
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection;
 import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/live/recorder/pages/recorder_page.dart' show RecordingSettingsPane;
+import 'package:pure_live/modules/live/recorder/pages/page/recorder_page.dart' show RecordingSettingsPane;
 import 'package:pure_live/shared/shared.dart' show AppModule;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 

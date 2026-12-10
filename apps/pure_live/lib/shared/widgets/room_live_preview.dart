@@ -12,7 +12,7 @@ import 'package:media_core_live/media_core_live.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
+import 'package:pure_live/shared/player/teardown/player_teardown.dart' show silencePlayer;
 
 /// A card's hover preview: the room's own live picture, played on the card
 /// the cover stood in for.

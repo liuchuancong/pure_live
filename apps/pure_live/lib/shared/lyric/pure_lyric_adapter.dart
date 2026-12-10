@@ -3,10 +3,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_lyric/flutter_lyric.dart' as fl;
 import 'package:live_vod/live_vod.dart' show VodSubtitleLine;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
-import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart'
+import 'package:pure_live/modules/music/lyric/settings/music_lyric_settings.dart'
     show MusicLyricAlignment, MusicLyricStyle, MusicLyricsSettings;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart' show musicDurationText;
-import 'package:pure_live/shared/player/on_video_colors.dart';
+import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 
 /// Converts a parsed [audio.LyricDocument] from `media_core_audio` into a
 /// `flutter_lyric` 4.x [fl.LyricDocument], preserving native word-level timing,

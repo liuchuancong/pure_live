@@ -1,6 +1,6 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
-import 'package:pure_live/shared/player/on_video_colors.dart';
+import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 
 /// A small translucent capsule laid over a room's cover: the title, the
 /// audience figure, a platform mark. Dark enough to read on bright and dark

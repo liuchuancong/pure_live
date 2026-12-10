@@ -126,7 +126,9 @@ enum LanSyncScope {
     },
     settingsPlayback: {'playback', 'player', 'room', 'refresh'},
     settingsDanmaku: {'danmaku'},
-    settingsMusic: {'music'},
+    // The Bilibili music module's own keys ride the music scope: they are
+    // the same listener's settings, split by module rather than by meaning.
+    settingsMusic: {'music', 'bilimusic'},
     settingsRecorder: {'recorder'},
     settingsModules: {
       'iptv', 'hongguo', 'vod', 'sites', 'browse', 'areas', 'follow', 'history', 'cache',

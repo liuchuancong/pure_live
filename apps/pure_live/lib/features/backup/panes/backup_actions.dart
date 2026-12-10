@@ -8,14 +8,14 @@ import 'package:live_storage/live_storage.dart';
 import 'package:open_file/open_file.dart' show OpenFile, ResultType;
 import 'package:path/path.dart' as p;
 import 'package:pure_live/app/app.dart';
-import 'package:pure_live/features/backup/cloud/legacy_backup_importer.dart' show LegacyBackupImporter;
+import 'package:pure_live/features/backup/cloud/service/legacy_backup_importer.dart' show LegacyBackupImporter;
 import 'package:pure_live/features/backup/document/backup_document.dart';
 import 'package:pure_live/features/backup/document/backup_repository.dart';
-import 'package:pure_live/features/backup/webdav/webdav_accounts.dart';
-import 'package:pure_live/features/backup/webdav/webdav_client.dart';
-import 'package:pure_live/features/backup/webdav/webdav_settings.dart' show webDavVault;
-import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
-import 'package:pure_live/modules/live/multiview/multiview_controller.dart' show multiviewProvider;
+import 'package:pure_live/features/backup/webdav/accounts/webdav_accounts.dart';
+import 'package:pure_live/features/backup/webdav/client/webdav_client.dart';
+import 'package:pure_live/features/backup/webdav/settings/webdav_settings.dart' show webDavVault;
+import 'package:pure_live/modules/iptv/library/iptv_controller.dart' show iptvLibraryProvider;
+import 'package:pure_live/modules/live/multiview/wall/multiview_controller.dart' show multiviewProvider;
 
 // The backup pane's actions, one function per row: capture the document,
 // read and write it as a local file, apply a file or a downloaded one, and

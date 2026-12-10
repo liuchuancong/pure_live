@@ -1,7 +1,7 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 
-import 'package:pure_live/l10n/translations.dart' show BuildContextTranslationsExtension;
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/widgets/app_dialog_host.dart' show appDialogHost;
 
 /// The room a dialog's words keep even when they are one line: below it a

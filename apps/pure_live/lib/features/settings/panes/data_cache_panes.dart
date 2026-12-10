@@ -13,7 +13,7 @@ import 'package:pure_live/features/settings/surface/settings_page_action.dart' s
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection;
 import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/live/recorder/engine/recorder_engine.dart' show recorderEngineProvider;
+import 'package:pure_live/modules/live/recorder/engine/engine/recorder_engine.dart' show recorderEngineProvider;
 import 'package:pure_live/shared/shared.dart';
 
 /// The folders every kind of file lives in: one row per movable folder with

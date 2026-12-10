@@ -1,7 +1,7 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 
-import 'package:pure_live/features/settings/browse/twitch_languages_provider.dart'
+import 'package:pure_live/features/settings/browse/languages/twitch_languages_provider.dart'
     show kTwitchLanguageCodes, kTwitchLegacyLanguages;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';

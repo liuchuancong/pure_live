@@ -1,13 +1,15 @@
 import 'dart:async' show unawaited;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_cache/live_cache.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
 
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
-import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/app/providers/cache/cache_settings.dart';
-import 'package:pure_live/app/providers/network/network_providers.dart' show networkFactoryProvider;
+import 'package:pure_live/app/providers/network/network/network_providers.dart' show networkFactoryProvider;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'cache_providers.g.dart';
 
 /// The process's one cache manager.
 ///
@@ -15,7 +17,8 @@ import 'package:pure_live/app/providers/network/network_providers.dart' show net
 /// (the settings row says so), so a running manager never swaps trees. The
 /// transport comes from the app's own factory, so every image follows the
 /// proxy in force and lands in the network log like any other request.
-final liveCacheManagerProvider = Provider<LiveCacheManager>((ref) {
+@Riverpod(keepAlive: true)
+LiveCacheManager liveCacheManager(Ref ref) {
   final folders = ref.read(appPathsProvider);
   final http = ref.read(networkFactoryProvider).create(profile: ClientProfile.media);
   final manager = LiveCacheManager(
@@ -26,16 +29,12 @@ final liveCacheManagerProvider = Provider<LiveCacheManager>((ref) {
   );
   ref.onDispose(() => unawaited(manager.dispose()));
   return manager;
-});
-
-/// The cache choices the settings pane edits.
-final liveCacheSettingsProvider = NotifierProvider<LiveCacheSettingsController, LiveCacheSettings>(
-  LiveCacheSettingsController.new,
-);
+}
 
 /// Owns the stored cache choices; a write lands in the store and the running
 /// manager reads the new limits on its next request.
-final class LiveCacheSettingsController extends Notifier<LiveCacheSettings> {
+@Riverpod(keepAlive: true, name: 'liveCacheSettingsProvider')
+final class LiveCacheSettingsController extends _$LiveCacheSettingsController {
   @override
   LiveCacheSettings build() => LiveCacheSettings.read();
 
@@ -65,18 +64,20 @@ final class LiveCacheSettingsController extends Notifier<LiveCacheSettings> {
 /// The root reads this once, and `refreshSettings` invalidates the settings
 /// provider after a restore, which rebuilds this one and applies the restored
 /// limits without a restart.
-final liveCacheConfigSyncProvider = Provider<void>((ref) {
+@Riverpod(keepAlive: true)
+void liveCacheConfigSync(Ref ref) {
   final settings = ref.watch(liveCacheSettingsProvider);
   final manager = ref.read(liveCacheManagerProvider);
   unawaited(manager.updateConfig(settings.toConfig()));
-});
+}
 
 /// A snapshot of the cache's counters for the settings pane.
 ///
 /// Invalidate it after a cleanup; it never scans the folder on its own beyond
 /// the index the manager already keeps.
-final cacheStatisticsProvider = FutureProvider<CacheStatistics>((ref) async {
+@Riverpod(keepAlive: true)
+Future<CacheStatistics> cacheStatistics(Ref ref) async {
   final manager = ref.watch(liveCacheManagerProvider);
   await manager.initialize();
   return manager.statistics();
-});
+}

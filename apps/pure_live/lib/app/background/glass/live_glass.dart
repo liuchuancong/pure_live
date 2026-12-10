@@ -1,14 +1,16 @@
 import 'dart:math' show min;
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_device/live_device.dart' show PlatformDeviceIdentityService;
 import 'package:live_platform/live_platform.dart' show PlatformKind;
 import 'package:pure_live/app/background/settings/background_settings.dart';
-import 'package:pure_live/app/background/tone/background_tone.dart';
-import 'package:pure_live/app/providers/boot/environment_providers.dart' show platformKindProvider;
+import 'package:pure_live/app/background/tone/tone/background_tone.dart';
+import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show platformKindProvider;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 export 'package:pure_live/app/background/glass/glass_level.dart';
+
+part 'live_glass.g.dart';
 
 /// The frost radius behind every floating layer — dialogs, panels, menus,
 /// popovers, notices, the text-selection bar and the navigation capsule. The
@@ -134,21 +136,23 @@ double liveGlassSurfaceFill({required BackgroundSettings settings, required bool
     );
 
 /// The policy for the whole app: saved choices against the device's cost.
-final liveGlassPolicyProvider = Provider<LiveGlassPolicy>((ref) {
+@riverpod
+LiveGlassPolicy liveGlassPolicy(Ref ref) {
   return LiveGlassPolicy.resolve(
     settings: ref.watch(backgroundSettingsProvider),
     android: ref.watch(platformKindProvider) == PlatformKind.android,
     memoryMegabytes: ref.watch(deviceMemoryMegabytesProvider).value,
   );
-});
+}
 
 /// The device's physical memory for the frost decision; null where the
 /// platform reports none or the read fails.
-final deviceMemoryMegabytesProvider = FutureProvider<int?>((ref) async {
+@Riverpod(keepAlive: true)
+Future<int?> deviceMemoryMegabytes(Ref ref) async {
   try {
     final identity = await const PlatformDeviceIdentityService().read();
     return identity.memoryMegabytes;
   } on Object {
     return null;
   }
-});
+}

@@ -3,7 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pure_live/features/backup/cloud/cloud_controller.dart' show cloudControllerProvider;
+import 'package:pure_live/features/backup/cloud/controller/cloud_controller.dart' show cloudControllerProvider;
 import 'package:pure_live/features/backup/document/backup_document.dart';
 import 'package:pure_live/features/backup/document/backup_repository.dart' show backupSummaryProvider;
 import 'package:pure_live/features/backup/panes/backup_actions.dart';

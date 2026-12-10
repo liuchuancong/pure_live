@@ -1,7 +1,7 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/live/recorder/data/recording_task.dart';
+import 'package:pure_live/modules/live/recorder/repository/recording_task.dart';
 
 /// What a recording task looks like to the viewer, derived once for every
 /// surface: the bar's pill and word, the centre's status row, its tone and

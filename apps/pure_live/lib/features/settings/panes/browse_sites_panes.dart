@@ -3,14 +3,14 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:pure_live/app/app.dart';
-import 'package:pure_live/features/settings/browse/audience_metric_provider.dart' show audienceMetricProvider;
-import 'package:pure_live/features/settings/browse/platform_preferences_provider.dart'
+import 'package:pure_live/features/settings/browse/audience/audience_metric_provider.dart' show audienceMetricProvider;
+import 'package:pure_live/features/settings/browse/languages/twitch_languages_provider.dart'
+    show twitchLanguagesProvider;
+import 'package:pure_live/features/settings/browse/platforms/platform_preferences_provider.dart'
     show preferH264Provider, youtubeAllChatProvider;
-import 'package:pure_live/features/settings/browse/sites_display_provider.dart'
+import 'package:pure_live/features/settings/browse/sites/sites_display_provider.dart'
     show sitesDisplayProvider, sitesOrderProvider;
-import 'package:pure_live/features/settings/browse/twitch_languages_provider.dart' show twitchLanguagesProvider;
 import 'package:pure_live/features/settings/dialogs/prefer_platform_dialog.dart' show showPreferPlatformDialog;
 import 'package:pure_live/features/settings/dialogs/twitch_languages_dialog.dart'
     show showTwitchLanguagesDialog, twitchLanguagesSummary;

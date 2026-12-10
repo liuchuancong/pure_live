@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
-import 'package:pure_live/app/providers/settings/storage_folder_provider.dart' show AppFolders;
+import 'package:pure_live/app/providers/settings/storage/storage_folder_provider.dart' show AppFolders;
 
 /// Carries the pre-`live_cache` layout into the new one, once.
 ///

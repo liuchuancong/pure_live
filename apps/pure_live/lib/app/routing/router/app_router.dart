@@ -21,9 +21,9 @@ import 'package:pure_live/modules/hongguo/hongguo.dart'
     show HongguoPage, HongguoPlayerPage, HongguoSeriesPage, HongguoView;
 import 'package:pure_live/modules/huya/huya.dart' show HuyaSearchPage, HuyaUploaderPage, HuyaVideoPlayerPage;
 import 'package:pure_live/modules/iptv/iptv.dart';
-import 'package:pure_live/modules/live/archive/archive_catalog_page.dart';
-import 'package:pure_live/modules/live/archive/archive_navigation.dart';
-import 'package:pure_live/modules/live/archive/archive_player_page.dart';
+import 'package:pure_live/modules/live/archive/catalog/archive_catalog_page.dart';
+import 'package:pure_live/modules/live/archive/catalog/archive_navigation.dart';
+import 'package:pure_live/modules/live/archive/playback/archive_player_page.dart';
 import 'package:pure_live/modules/live/areas/areas.dart';
 import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/history/history.dart';
@@ -37,6 +37,7 @@ import 'package:pure_live/modules/music/music.dart'
     show MusicAlbumPage, MusicArtistPage, MusicEffectsPage, MusicPage, MusicPlayerPage;
 import 'package:pure_live/modules/vod/vod.dart';
 import 'package:pure_live/shared/shared.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'app_router.g.dart';
 
@@ -532,7 +533,8 @@ final class AreaRoomsRoute extends GoRouteData with $AreaRoomsRoute {
 }
 
 /// Where a window opens when no route is named.
-final windowInitialRouteProvider = Provider<String>((ref) => const PopularRoute().location);
+@Riverpod(keepAlive: true)
+String windowInitialRoute(Ref ref) => const PopularRoute().location;
 
 /// Builds one window's router.
 ///
@@ -789,7 +791,10 @@ GoRouter buildAppRouter({
 
 /// The primary window's default router, used by the mobile/TV roots and by
 /// tests that build the app without an OS window.
-final appRouterProvider = Provider<GoRouter>((ref) {
+@Riverpod(keepAlive: true)
+
+
+GoRouter appRouter(Ref ref) {
   final router = buildAppRouter(
     initialLocation: ref.watch(windowInitialRouteProvider),
     navigatorKey: rootNavigatorKey,
@@ -797,7 +802,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   );
   ref.onDispose(router.dispose);
   return router;
-});
+}
 
 /// A player route keeps the window's caption strip while it is a windowed
 /// page; a presentation that fills the window hides it, exactly as the system

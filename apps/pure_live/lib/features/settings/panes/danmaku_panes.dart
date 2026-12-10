@@ -8,25 +8,25 @@ import 'package:live_storage/live_storage.dart';
 import 'package:media_core_danmaku/media_core_danmaku.dart'
     show BarrageItemMapper, DanmakuColor, DanmakuMessage, DanmakuMessageType, DanmakuPlacement, DanmakuStyle;
 import 'package:pure_live/app/app.dart';
-import 'package:pure_live/features/settings/danmaku/chat_display_settings.dart'
+import 'package:pure_live/features/settings/danmaku/chat/chat_display_settings.dart'
     show chatGiftsAboveTierProvider, chatShowGiftsProvider;
-import 'package:pure_live/features/settings/danmaku/danmaku_fixed_providers.dart'
+import 'package:pure_live/features/settings/danmaku/fixed/danmaku_fixed_providers.dart'
     show
         danmakuFixedBottomProvider,
         danmakuFixedDurationProvider,
         danmakuFixedTopProvider,
         kDanmakuFixedDurationMax,
         kDanmakuFixedDurationMin;
-import 'package:pure_live/features/settings/danmaku/danmaku_hold_provider.dart' show danmakuHoldProvider;
+import 'package:pure_live/features/settings/danmaku/hold/danmaku_hold_provider.dart' show danmakuHoldProvider;
 // The app's DanmakuStyle record and media_core's per-message override share a
 // name; the engine's one is the one this page builds sample messages with.
-import 'package:pure_live/features/settings/danmaku/danmaku_style_providers.dart' hide DanmakuStyle;
+import 'package:pure_live/features/settings/danmaku/style/danmaku_style_providers.dart' hide DanmakuStyle;
 import 'package:pure_live/features/settings/dialogs/color_picker.dart' show ColorDot, colorPickerHexLabel;
 import 'package:pure_live/features/settings/dialogs/danmaku_color_dialog.dart' show showDanmakuColorDialog;
 import 'package:pure_live/features/settings/pages/font_manager_page.dart' show fontFamilyLabel, showFontManagerPage;
-import 'package:pure_live/features/settings/playback/pip_danmaku_scale_provider.dart'
+import 'package:pure_live/features/settings/playback/pip_danmaku/pip_danmaku_scale_provider.dart'
     show kPipDanmakuScaleMax, kPipDanmakuScaleMin, pipDanmakuScaleProvider;
-import 'package:pure_live/features/settings/playback/playback_settings_providers.dart'
+import 'package:pure_live/features/settings/playback/playback/playback_settings_providers.dart'
     show DanmakuDisplayMode, playbackSettingsProvider;
 import 'package:pure_live/features/settings/surface/settings_preview.dart';
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection, settingsChildrenOf;
@@ -34,8 +34,8 @@ import 'package:pure_live/features/settings/surface/settings_widgets.dart' show 
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/shield/shield.dart' show ShieldPane;
 import 'package:pure_live/shared/danmaku/danmaku.dart' show DanmakuSaveFormatsSection;
-import 'package:pure_live/shared/player/barrage_config.dart' show playerBarrageConfig;
-import 'package:pure_live/shared/player/on_video_colors.dart' show OnVideoColors;
+import 'package:pure_live/shared/player/danmaku/barrage_config.dart' show playerBarrageConfig;
+import 'package:pure_live/shared/player/overlay/on_video_colors.dart' show OnVideoColors;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The danmaku settings' categories: the flying layer's own controls, the

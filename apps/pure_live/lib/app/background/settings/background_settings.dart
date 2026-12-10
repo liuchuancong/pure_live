@@ -4,12 +4,14 @@ import 'dart:typed_data' show Uint8List;
 
 import 'package:file_picker/file_picker.dart' show FilePicker, FileType, PlatformFile;
 import 'package:flutter/painting.dart' show BoxFit, Color;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:path/path.dart' as p;
-import 'package:pure_live/app/background/library/background_presets.dart';
-import 'package:pure_live/app/background/tone/background_thumbnails.dart' show backgroundClipStillsProvider;
+import 'package:pure_live/app/background/library/library/background_presets.dart';
+import 'package:pure_live/app/background/tone/thumbnails/background_thumbnails.dart' show backgroundClipStillsProvider;
 import 'package:pure_live/app/providers/providers.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'background_settings.g.dart';
 
 /// What the app paints behind every page.
 enum BackgroundKind {
@@ -268,7 +270,8 @@ final class BackgroundSettings {
 
 /// Owns the background choices and copies picked files into the app's own
 /// data area, so a picked file survives its picker's temporary location.
-final class BackgroundSettingsController extends Notifier<BackgroundSettings> {
+@Riverpod(keepAlive: true, name: 'backgroundSettingsProvider')
+final class BackgroundSettingsController extends _$BackgroundSettingsController {
   /// The persisted parameter names.
   static const _kindKey = 'background.kind';
   static const _imageUrlKey = 'background.imageUrl';
@@ -728,8 +731,3 @@ String _encodeGradient(BackgroundSettings value) {
   }
   return '${value.gradientDeg}|${parts.join(',')}';
 }
-
-/// The background choices.
-final backgroundSettingsProvider = NotifierProvider<BackgroundSettingsController, BackgroundSettings>(
-  BackgroundSettingsController.new,
-);

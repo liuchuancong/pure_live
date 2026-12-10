@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/app/background/glass/live_glass.dart';
 import 'package:pure_live/app/background/settings/background_settings.dart';
-import 'package:pure_live/app/background/tone/background_tone.dart';
+import 'package:pure_live/app/background/tone/tone/background_tone.dart';
 
 /// Paints the floating family — dialogs, panels, menus, popovers, notices and
 /// the text-selection bar — with the fill and frost the floating opacity

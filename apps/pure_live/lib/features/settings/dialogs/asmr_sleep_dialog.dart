@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:pure_live/app/app.dart';
-import 'package:pure_live/features/settings/playback/playback_settings_providers.dart'
+import 'package:pure_live/features/settings/playback/playback/playback_settings_providers.dart'
     show
         asmrSleepDurationLabel,
         kAsmrSleepMinuteChoices,
@@ -15,6 +15,7 @@ import 'package:pure_live/features/settings/playback/playback_settings_providers
         playbackSettingsProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
+import 'package:pure_live/modules/live/room/player/sleep_timer/sleep_timer.dart';
 import 'package:pure_live/modules/live/room/room.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 

@@ -1,5 +1,7 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_shell/live_shell.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'app_window_context.g.dart';
 
 /// What one OS view knows about itself.
 ///
@@ -36,6 +38,8 @@ final class AppWindowContext {
 }
 
 /// The current view's context; overridden by every `AppWindowRoot`.
-final appWindowContextProvider = Provider<AppWindowContext>(
-  (ref) => throw StateError('appWindowContextProvider must be overridden per window'),
-);
+@Riverpod(keepAlive: true)
+
+
+AppWindowContext appWindowContext(Ref ref) =>
+    throw StateError('appWindowContextProvider must be overridden per window');

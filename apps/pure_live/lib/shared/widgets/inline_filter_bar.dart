@@ -1,25 +1,19 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show NotifierProviderFamily;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/shared/enums/navigation_item.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'inline_filter_bar.g.dart';
 
 /// The word a page's toolbar search handed to the list on screen: the page
 /// filters its own loaded content by it, the live module's list pages'
 /// way. One slot per page, keyed by the page's navigation item.
-final NotifierProviderFamily<InlineFilterController, String?, NavigationItem> inlineFilterProvider =
-    NotifierProvider.family<InlineFilterController, String?, NavigationItem>(InlineFilterController.new);
-
-final class InlineFilterController extends Notifier<String?> {
-  InlineFilterController(this.page);
-
-  /// The page whose list this slot filters.
-  final NavigationItem page;
-
+@Riverpod(name: 'inlineFilterProvider')
+final class InlineFilterController extends _$InlineFilterController {
   @override
-  String? build() => null;
+  String? build(NavigationItem page) => null;
 
   /// Filters by [word] (null or empty returns to the whole list).
   void search(String? word) => state = (word == null || word.trim().isEmpty) ? null : word.trim();

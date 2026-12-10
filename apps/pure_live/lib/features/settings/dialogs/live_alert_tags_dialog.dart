@@ -3,7 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pure_live/features/settings/browse/live_alert_settings.dart' show liveAlertSettingsProvider;
+import 'package:pure_live/features/settings/browse/alerts/live_alert_settings.dart' show liveAlertSettingsProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';
