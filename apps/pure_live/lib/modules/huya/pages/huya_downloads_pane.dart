@@ -4,12 +4,12 @@ import 'dart:io' show File;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart'
     show downloadStampOf, openDownloadedPath;
 import 'package:pure_live/features/settings/surface/settings_navigation.dart' show openModuleItem;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/huya/controller/huya_downloads.dart';
+import 'package:pure_live/modules/huya/downloads/huya_downloads.dart';
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart'
     show

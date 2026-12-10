@@ -3,12 +3,12 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart'
     show confirmClearFinished, openDownloadedPath;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/huya/controller/huya_downloads.dart';
+import 'package:pure_live/modules/huya/downloads/huya_downloads.dart';
 import 'package:pure_live/modules/huya/pages/huya_downloads_pane.dart'
     show huyaFileMissing, huyaRowPhaseOf, huyaTaskCard;
 import 'package:pure_live/shared/shared.dart'

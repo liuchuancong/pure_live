@@ -1,15 +1,17 @@
-import 'dart:async' show Completer, Timer, unawaited;
+import 'dart:async' show Completer, Timer, scheduleMicrotask, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:io' show Directory, File, FileMode, FileSystemException, HttpClient, HttpException, RandomAccessFile;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:live_vod/live_vod.dart' show HuyaVideoApi, HuyaVideoDetail, HuyaVideoQuality, VodFailure;
 import 'package:path/path.dart' as p;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
-import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
-import 'package:pure_live/modules/huya/controller/huya_video.dart' show huyaVideoApiProvider;
-import 'package:pure_live/modules/vod/controller/vod_download.dart' show freeDownloadFile, vodDownloadFileName;
+import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/modules/huya/video/huya_video.dart' show huyaVideoApiProvider;
+import 'package:pure_live/modules/vod/downloads/vod_download.dart' show freeDownloadFile, vodDownloadFileName;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'huya_downloads.g.dart';
 
 /// The preference the download queue is kept under.
 const String kHuyaDownloadsKey = 'huya.downloads';
@@ -23,9 +25,10 @@ bool _isHls(HuyaVideoQuality quality) {
 
 typedef HuyaVideoDetailResolver = Future<HuyaVideoDetail> Function(String videoId);
 
-final huyaVideoDetailResolverProvider = Provider<HuyaVideoDetailResolver>((ref) {
+@Riverpod(keepAlive: true)
+HuyaVideoDetailResolver huyaVideoDetailResolver(Ref ref) {
   return ref.watch(huyaVideoApiProvider).detail;
-});
+}
 
 /// What a task is doing.
 enum HuyaDownloadPhase {
@@ -189,7 +192,8 @@ final class HuyaDownloadItem {
 /// byte moves. What was written stays in a `.part` file and the next run
 /// carries on from there with a range request. One lane at a time: the
 /// videos are whole files, and interleaving them buys nothing.
-final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
+@Riverpod(keepAlive: true, name: 'huyaDownloadsProvider')
+final class HuyaDownloadsController extends _$HuyaDownloadsController {
   final List<HuyaDownloadItem> _items = [];
   final Map<String, HttpClient> _clients = {};
   final Map<String, Completer<void>> _cancellations = {};
@@ -246,7 +250,7 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       }
       _clients.clear();
     });
-    Timer.run(_pump);
+    scheduleMicrotask(_pump);
     return List.unmodifiable(_items);
   }
 
@@ -825,11 +829,6 @@ final class _HuyaStopped implements Exception {
 
 /// What a stop in flight means: the task comes back paused, or goes away.
 enum _HuyaStop { pause, drop }
-
-/// The station's video download queue.
-final huyaDownloadsProvider = NotifierProvider<HuyaDownloadsController, List<HuyaDownloadItem>>(
-  HuyaDownloadsController.new,
-);
 
 /// The task for one video, when the queue has it.
 HuyaDownloadItem? huyaDownloadOf(List<HuyaDownloadItem> items, String videoId) {

@@ -1,22 +1,25 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
 import 'package:live_vod/live_vod.dart' show HuyaMaterialApi, HuyaMaterialChannel, HuyaVideo;
 // appLog rides the app barrel's own export; `networkFactoryProvider` below
 // lives there too, so the import stays unscoped.
 import 'package:pure_live/app/app.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'huya_material.g.dart';
 
 /// The material library's client over the shared transport.
 ///
 /// The library's pages are server-rendered like the video site's, so they ask
 /// as the same desktop browser over the same `api` profile, and the proxy
 /// story stays the app shell's business. Nothing there asks for a login.
-final huyaMaterialApiProvider = Provider<HuyaMaterialApi>((ref) {
+@riverpod
+HuyaMaterialApi huyaMaterialApi(Ref ref) {
   // The transport is the process's own: [DioFactory.create] hands the same
   // instance to every `api` caller, so closing it here would kill the next
   // request of the whole app.
   final http = ref.watch(networkFactoryProvider).create(profile: ClientProfile.api);
   return HuyaMaterialApi(http);
-});
+}
 
 /// What the material page holds: the stands, the shelf on stage and its rows.
 ///
@@ -66,7 +69,8 @@ final class HuyaMaterialState {
 
 /// The material library: its landing page, one stand at a time, and its own
 /// search. Every shelf is one server-rendered page read whole.
-final class HuyaMaterialController extends Notifier<HuyaMaterialState> {
+@Riverpod(name: 'huyaMaterialProvider')
+final class HuyaMaterialController extends _$HuyaMaterialController {
   @override
   HuyaMaterialState build() => const HuyaMaterialState();
 
@@ -163,6 +167,3 @@ final class HuyaMaterialController extends Notifier<HuyaMaterialState> {
     }
   }
 }
-
-/// The material library's page.
-final huyaMaterialProvider = NotifierProvider<HuyaMaterialController, HuyaMaterialState>(HuyaMaterialController.new);

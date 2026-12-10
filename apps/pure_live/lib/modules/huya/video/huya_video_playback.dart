@@ -1,22 +1,11 @@
-import 'dart:async' show Future, StreamSubscription, TimeoutException, Timer, unawaited;
+import 'dart:async';
 
 import 'package:live_vod/live_vod.dart';
-import 'package:media_core/media_core.dart'
-    show
-        PlayerHandle,
-        PlayerHandlePlayback,
-        PlayerSource,
-        PlayerTransportState,
-        SourceFormat,
-        SourceHeaders,
-        SourceId,
-        SourceProtocol,
-        SourceType;
+import 'package:media_core/media_core.dart';
 
-import 'package:pure_live/modules/live/archive/archive_playback.dart';
-import 'package:pure_live/modules/live/archive/archive_progress.dart';
-import 'package:pure_live/shared/network/failure_text.dart'
-    show kVodFailureNoRendition, kVodFailureRenditionGone, kVodFailureVideoReplaced, kVodSeekRecoveryStuck;
+import 'package:pure_live/modules/live/archive/playback/archive_playback.dart';
+import 'package:pure_live/modules/live/archive/playback/archive_progress.dart';
+import 'package:pure_live/shared/network/failure_text.dart';
 
 /// The progress key one video's playback saves and resumes under — the
 /// arbiter owner, the float window's close-save and the tray session share

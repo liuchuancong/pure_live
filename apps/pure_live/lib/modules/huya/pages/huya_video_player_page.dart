@@ -1,44 +1,30 @@
-import 'dart:async' show StreamSubscription, Timer, unawaited;
+import 'dart:async';
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
-import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
-import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
-import 'package:live_device/live_device.dart'
-    show PlatformScreenAwakeService, PlatformScreenOrientationService, ScreenAwakeService, ScreenOrientationService;
+import 'package:go_router/go_router.dart';
+import 'package:live_cache/live_cache.dart';
+import 'package:live_device/live_device.dart';
 import 'package:live_vod/live_vod.dart';
-import 'package:material_ui/material_ui.dart' show Scaffold;
-import 'package:media_core/media_core.dart'
-    show
-        GeometryState,
-        MediaPlayerView,
-        PlayerConfig,
-        PlayerHandle,
-        PlayerHandleLifecycle,
-        PlayerHandlePlayback,
-        PlayerId,
-        PlayerKernel,
-        PlayerTransportState,
-        PresentationMode;
+import 'package:material_ui/material_ui.dart';
+import 'package:media_core/media_core.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/app/windows/tray/tray_playback_binding.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/huya/controller/huya_downloads.dart';
-import 'package:pure_live/modules/huya/controller/huya_video.dart';
-import 'package:pure_live/modules/huya/controller/huya_video_playback.dart';
-import 'package:pure_live/modules/huya/pages/huya_downloads_pane.dart' show huyaDownloadError;
-import 'package:pure_live/modules/live/archive/archive_progress.dart';
-import 'package:pure_live/modules/live/room/page/chat_splitter.dart' show ChatSplitter;
-import 'package:pure_live/modules/live/room/player/sleep_timer.dart' show SleepTimerController, sleepTimerProvider;
-import 'package:pure_live/modules/vod/widgets/vod_picture_gestures.dart' show VodPictureGestures, VodTapSide;
-import 'package:pure_live/modules/vod/widgets/vod_player_chrome.dart' show VodGestureKind, VodGestureTip, VodSeekBar;
-import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodFoldedText, VodVideoRow, vodDateText, vodDurationText;
+import 'package:pure_live/layouts/page_layout_scope.dart';
+import 'package:pure_live/modules/huya/downloads/huya_downloads.dart';
+import 'package:pure_live/modules/huya/pages/huya_downloads_pane.dart';
+import 'package:pure_live/modules/huya/video/huya_video.dart';
+import 'package:pure_live/modules/huya/video/huya_video_playback.dart';
+import 'package:pure_live/modules/live/archive/playback/archive_progress.dart';
+import 'package:pure_live/modules/live/room/page/layout/chat_splitter.dart';
+import 'package:pure_live/modules/live/room/player/sleep_timer/sleep_timer.dart';
+import 'package:pure_live/modules/vod/widgets/vod_picture_gestures.dart';
+import 'package:pure_live/modules/vod/widgets/vod_player_chrome.dart';
+import 'package:pure_live/modules/vod/widgets/vod_widgets.dart';
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -220,7 +206,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     _moduleSettings = ref.read(modulePlaybackSettingsProvider(PlayerModule.huya).notifier);
     // A timer armed with no player alive (the settings' ASMR dialog) dies
     // here: this page owns the fire now and inherits no leftover.
-    Timer.run(() => _sleepTimerNotifier.start(null));
+    scheduleMicrotask(() => _sleepTimerNotifier.start(null));
     _sleepTimerNotifier.setOnFire(_onSleepFire);
     _kernel = ref.read(playerKernelProvider);
     _globalMute = ref.read(playbackSettingsProvider).globalMute;
@@ -554,7 +540,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     if (_sleepTimerNotifier.isOnFire(_onSleepFire)) {
       _sleepTimerNotifier.setOnFire(null);
     }
-    Timer.run(() => _sleepTimerNotifier.start(null));
+    scheduleMicrotask(() => _sleepTimerNotifier.start(null));
     // A page leaving while a mode owns the window takes the mode with it;
     // the release's silence keeps the video from speaking over the page the
     // viewer returned to.
@@ -1539,7 +1525,9 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     // close, the transport, the sound and the pin — the picture keeping its
     // gestures, its figures and its errors.
     final smallWindow =
-        immersive && ref.watch(roomPresentationProvider) == PresentationMode.pip && _presentationNotifier.pipOwnsWindow();
+        immersive &&
+        ref.watch(roomPresentationProvider) == PresentationMode.pip &&
+        _presentationNotifier.pipOwnsWindow();
     // The page's own chrome — the strip, the edge column, the bar and the
     // panels that hang off it — rides the clock wherever the small window's
     // shared chrome does not stand in for it.

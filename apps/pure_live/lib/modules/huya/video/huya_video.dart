@@ -1,30 +1,33 @@
 import 'dart:convert' show jsonDecode, jsonEncode;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 import 'package:live_net/live_net.dart' show ClientProfile;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'huya_video.g.dart';
 
 /// The Huya video site's client over the shared transport.
 ///
 /// The `api` profile fits the site's fixed endpoints, and the transport stays
 /// behind the shared transport, so proxies remain the app shell's business. Nothing on
 /// this site asks for a login, so no account cookie rides along.
-final huyaVideoApiProvider = Provider<HuyaVideoApi>((ref) {
+@Riverpod(keepAlive: true)
+HuyaVideoApi huyaVideoApi(Ref ref) {
   // The transport is the process's own: [DioFactory.create] hands the same
   // instance to every `api` caller, so closing it here would kill the next
   // request of the whole app.
   final http = ref.watch(networkFactoryProvider).create(profile: ClientProfile.api);
   return HuyaVideoApi(http);
-});
+}
 
 /// The home's shelves, its loading flag and the last failure.
 typedef HuyaHomeState = ({HuyaVideoHome? home, bool loading, Object? error});
 
 /// The station's home: one page of shelves, read once and kept across tabs.
-final class HuyaVideoHomeController extends Notifier<HuyaHomeState> {
+@Riverpod(name: 'huyaVideoHomeProvider')
+final class HuyaVideoHomeController extends _$HuyaVideoHomeController {
   @override
   HuyaHomeState build() => (home: null, loading: false, error: null);
 
@@ -58,9 +61,6 @@ final class HuyaVideoHomeController extends Notifier<HuyaHomeState> {
     }
   }
 }
-
-/// The station's home shelves.
-final huyaVideoHomeProvider = NotifierProvider<HuyaVideoHomeController, HuyaHomeState>(HuyaVideoHomeController.new);
 
 /// The channel id the station's browse answers read as "the group itself" —
 /// the wire's own word, shared by the page's selection tests.
@@ -181,7 +181,8 @@ final class HuyaBrowseState {
 }
 
 /// The station's browse page: its groups and the paged listing inside them.
-final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
+@Riverpod(name: 'huyaBrowseProvider')
+final class HuyaBrowseController extends _$HuyaBrowseController {
   /// Pages in a row that brought nothing new, per listing key.
   final Map<String, int> _stagnant = {};
 
@@ -373,9 +374,6 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
   }
 }
 
-/// The station's browse page.
-final huyaBrowseProvider = NotifierProvider<HuyaBrowseController, HuyaBrowseState>(HuyaBrowseController.new);
-
 /// The boards, the stand on screen and its rows.
 final class HuyaRankState {
   /// A rank surface.
@@ -456,7 +454,8 @@ final class HuyaRankState {
 }
 
 /// The station's ranking surface.
-final class HuyaRankController extends Notifier<HuyaRankState> {
+@Riverpod(name: 'huyaRankProvider')
+final class HuyaRankController extends _$HuyaRankController {
   /// Unchanged answers per board, the browse walk's own counter: two in a
   /// row end the walk even when the station still claims more.
   final Map<String, int> _stagnant = {};
@@ -577,9 +576,6 @@ final class HuyaRankController extends Notifier<HuyaRankState> {
   }
 }
 
-/// The station's ranking surface.
-final huyaRankProvider = NotifierProvider<HuyaRankController, HuyaRankState>(HuyaRankController.new);
-
 /// One search answer: the word, its rows, the index's own count and the
 /// loading flag. The index walks no pages, so the rows are the whole answer.
 final class HuyaSearchState {
@@ -603,7 +599,8 @@ final class HuyaSearchState {
 }
 
 /// The station's search: one answer per word, no paging.
-final class HuyaSearchController extends Notifier<HuyaSearchState> {
+@Riverpod(name: 'huyaSearchProvider')
+final class HuyaSearchController extends _$HuyaSearchController {
   @override
   HuyaSearchState build() => const HuyaSearchState();
 
@@ -642,9 +639,6 @@ final class HuyaSearchController extends Notifier<HuyaSearchState> {
   }
 }
 
-/// The station's search answer.
-final huyaSearchProvider = NotifierProvider<HuyaSearchController, HuyaSearchState>(HuyaSearchController.new);
-
 /// The preference key the viewer's recent huya searches live under.
 const String kHuyaSearchHistoryKey = 'huya.search.history';
 
@@ -653,7 +647,8 @@ const int kHuyaSearchHistoryLimit = 20;
 
 /// The queries the viewer searched, newest first — the 搜索历史 the other
 /// stations keep about themselves, the same list the live search keeps.
-final class HuyaSearchHistoryController extends Notifier<List<String>> {
+@Riverpod(name: 'huyaSearchHistoryProvider')
+final class HuyaSearchHistoryController extends _$HuyaSearchHistoryController {
   @override
   List<String> build() {
     try {
@@ -722,17 +717,13 @@ final class HuyaSearchHistoryController extends Notifier<List<String>> {
   }
 }
 
-/// The viewer's recent huya searches.
-final huyaSearchHistoryProvider = NotifierProvider<HuyaSearchHistoryController, List<String>>(
-  HuyaSearchHistoryController.new,
-);
-
 /// The storage key of the viewer's followed uploaders.
 const String kHuyaFollowedUploadersKey = 'huya.followedUploaders';
 
 /// The uploaders the viewer follows on this station. The station is a third
 /// party with no follow of its own to call, so the list is this device's.
-final class HuyaFollowedUploadersController extends Notifier<Set<String>> {
+@Riverpod(name: 'huyaFollowedUploadersProvider')
+final class HuyaFollowedUploadersController extends _$HuyaFollowedUploadersController {
   @override
   Set<String> build() {
     try {
@@ -769,31 +760,26 @@ final class HuyaFollowedUploadersController extends Notifier<Set<String>> {
   }
 }
 
-/// The viewer's followed huya uploaders, by id.
-final huyaFollowedUploadersProvider = NotifierProvider<HuyaFollowedUploadersController, Set<String>>(
-  HuyaFollowedUploadersController.new,
-);
-
 /// One uploader's card — the follower count, the video count, the plays and
 /// the signature the video page's row reads — read by id, apart from the
 /// uploader page's own controller. A station that refuses answers null.
-final FutureProviderFamily<HuyaUploader?, String> huyaUploaderCardProvider =
-    FutureProvider.family<HuyaUploader?, String>((ref, uid) async {
-      try {
-        return (await ref.watch(huyaVideoApiProvider).uploader(uid)).uploader;
-      } on Object {
-        return null;
-      }
-    });
+@riverpod
+Future<HuyaUploader?> huyaUploaderCard(Ref ref, String uid) async {
+  try {
+    return (await ref.watch(huyaVideoApiProvider).uploader(uid)).uploader;
+  } on Object {
+    return null;
+  }
+}
 
 /// One video's own page, read once per id and kept while the player is open.
-final FutureProviderFamily<HuyaVideoDetail, String> huyaVideoDetailProvider =
-    FutureProvider.family<HuyaVideoDetail, String>((ref, id) => ref.watch(huyaVideoApiProvider).detail(id));
+@riverpod
+Future<HuyaVideoDetail> huyaVideoDetail(Ref ref, String id) => ref.watch(huyaVideoApiProvider).detail(id);
 
 /// The videos the station puts beside one; a refused read is an empty rail,
 /// never a failed picture.
-final FutureProviderFamily<List<HuyaVideo>, String> huyaRelatedProvider =
-    FutureProvider.family<List<HuyaVideo>, String>((ref, id) => ref.watch(huyaVideoApiProvider).related(id));
+@riverpod
+Future<List<HuyaVideo>> huyaRelated(Ref ref, String id) => ref.watch(huyaVideoApiProvider).related(id);
 
 /// One uploader's page: the owner, their rows and the page walk.
 final class HuyaUploaderState {
@@ -835,7 +821,8 @@ final class HuyaUploaderState {
 }
 
 /// One uploader's videos, paged.
-final class HuyaUploaderController extends Notifier<HuyaUploaderState> {
+@Riverpod(name: 'huyaUploaderProvider')
+final class HuyaUploaderController extends _$HuyaUploaderController {
   /// Pages in a row that brought nothing new, per uploader.
   final Map<String, int> _stagnant = {};
   @override
@@ -909,16 +896,14 @@ final class HuyaUploaderController extends Notifier<HuyaUploaderState> {
   }
 }
 
-/// One uploader's page.
-final huyaUploaderProvider = NotifierProvider<HuyaUploaderController, HuyaUploaderState>(HuyaUploaderController.new);
-
 /// The station's live-record archive, over the same shared transport: the
 /// uploader page's 直播回放 tab reads it, and a replay opens through the
 /// video player the same way an uploaded video does.
-final huyaArchiveApiProvider = Provider<HuyaArchiveApi>((ref) {
+@riverpod
+HuyaArchiveApi huyaArchiveApi(Ref ref) {
   final http = ref.watch(networkFactoryProvider).create(profile: ClientProfile.api);
   return HuyaArchiveApi(http);
-});
+}
 
 /// One uploader's live replays, paged apart from their uploaded videos.
 final class HuyaReplayState {
@@ -970,7 +955,8 @@ final class HuyaReplayState {
 }
 
 /// One uploader's live replays.
-final class HuyaReplayController extends Notifier<HuyaReplayState> {
+@Riverpod(name: 'huyaReplayProvider')
+final class HuyaReplayController extends _$HuyaReplayController {
   /// Pages in a row that brought nothing new, per uid.
   final Map<String, int> _stagnant = {};
   @override
@@ -1059,12 +1045,9 @@ final class HuyaReplayController extends Notifier<HuyaReplayState> {
   }
 }
 
-/// One uploader's live replays.
-final huyaReplayProvider = NotifierProvider<HuyaReplayController, HuyaReplayState>(HuyaReplayController.new);
-
 /// The words the station completes a search to, read once per partial word.
-final FutureProviderFamily<List<String>, String> huyaSearchSuggestProvider =
-    FutureProvider.family<List<String>, String>((ref, word) => ref.watch(huyaVideoApiProvider).suggest(word));
+@riverpod
+Future<List<String>> huyaSearchSuggest(Ref ref, String word) => ref.watch(huyaVideoApiProvider).suggest(word);
 
 /// One fresh batch of a game's hot videos, for the home's 换一批. The station's
 /// own 换一批 rides its WebSocket recommendation service, which an anonymous
@@ -1102,7 +1085,8 @@ final class HuyaBatchState {
 }
 
 /// Exchanges one game's home feed for a fresh batch of its hot videos.
-final class HuyaBatchController extends Notifier<HuyaBatchState> {
+@Riverpod(name: 'huyaBatchProvider')
+final class HuyaBatchController extends _$HuyaBatchController {
   @override
   HuyaBatchState build() => const HuyaBatchState();
 
@@ -1146,9 +1130,6 @@ final class HuyaBatchController extends Notifier<HuyaBatchState> {
   }
 }
 
-/// The home's current exchanged batch.
-final huyaBatchProvider = NotifierProvider<HuyaBatchController, HuyaBatchState>(HuyaBatchController.new);
-
 /// How narrow and how wide the player page's information column may be
 /// dragged, and where it starts — the room's chat column measures, applied
 /// to the video page's own column.
@@ -1166,7 +1147,8 @@ const String _kVideoColumnWidthKey = 'huya.videoColumnWidth';
 /// The player page's information column width: the seam's drags land here,
 /// live through [preview], stored through [set], so the next video opens at
 /// the width the viewer left.
-base class HuyaVideoColumnWidthController extends Notifier<double> {
+@Riverpod(name: 'huyaVideoColumnWidthProvider')
+base class HuyaVideoColumnWidthController extends _$HuyaVideoColumnWidthController {
   @override
   double build() {
     try {
@@ -1195,8 +1177,3 @@ base class HuyaVideoColumnWidthController extends Notifier<double> {
     }
   }
 }
-
-/// The video page's information column width.
-final huyaVideoColumnWidthProvider = NotifierProvider<HuyaVideoColumnWidthController, double>(
-  HuyaVideoColumnWidthController.new,
-);
