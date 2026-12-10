@@ -5,7 +5,20 @@ include: package:very_good_analysis/analysis_options.yaml
 # — ref read in dispose, ref after an async gap's dispose, notifier property
 # misuse, async-value null patterns.
 plugins:
-  riverpod_lint: ^3.2.0
+  riverpod_lint:
+    version: ^3.2.0
+    diagnostics:
+      # The app intentionally splits state by container instead of using
+      # Riverpod's scoping graph: every desktop window gets a child
+      # ProviderScope that overrides its per-window providers, while shared
+      # state (settings, follows, playback prefs) stays at the root so all
+      # windows read one instance. In Riverpod 3.5 a provider's declared
+      # `dependencies` decide where it mounts ($allTransitiveDependencies ->
+      # deepest overriding container), so writing this graph out would fork
+      # those shared providers per window. The two rules assume the opposite
+      # architecture, so they are off; every other rule stays on.
+      provider_dependencies: false
+      scoped_providers_should_specify_dependencies: false
 
 analyzer:
   exclude:
