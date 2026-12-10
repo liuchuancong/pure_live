@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core/media_core.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart'
+import 'package:pure_live/modules/hongguo/client/hongguo_client.dart'
     show hongguoClientProvider, hongguoStreamProxyProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart' show HongguoSeries;
+import 'package:pure_live/modules/hongguo/models/hongguo_models.dart' show HongguoSeries;
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show HongguoRendition;
 import 'package:pure_live/shared/shared.dart' show CoverPreviewPlayer, CoverPreviewSource;
 

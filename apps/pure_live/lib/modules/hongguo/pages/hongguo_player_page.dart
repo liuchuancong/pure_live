@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, Timer, unawaited;
+import 'dart:async' show StreamSubscription, Timer, scheduleMicrotask, unawaited;
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
@@ -7,7 +7,7 @@ import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData, KeyDownEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:live_device/live_device.dart'
     show PlatformScreenAwakeService, PlatformScreenOrientationService, ScreenAwakeService, ScreenOrientationService;
 import 'package:material_ui/material_ui.dart' show Scaffold;
@@ -17,21 +17,20 @@ import 'package:pure_live/app/windows/tray/tray_playback_binding.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/hongguo/controller/hongguo_account_state.dart'
+import 'package:pure_live/modules/hongguo/account/hongguo_account_state.dart'
     show hongguoAccountClientProvider, hongguoAccountProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart'
+import 'package:pure_live/modules/hongguo/client/hongguo_client.dart'
     show
         hongguoClientProvider,
         hongguoFailureText,
         hongguoLowerRendition,
         hongguoPickRendition,
         hongguoStreamProxyProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_comfort.dart'
-    show HongguoRecoveryBudget, HongguoSleepTimer;
-import 'package:pure_live/modules/hongguo/controller/hongguo_danmaku.dart'
+import 'package:pure_live/modules/hongguo/comfort/hongguo_comfort.dart' show HongguoRecoveryBudget, HongguoSleepTimer;
+import 'package:pure_live/modules/hongguo/danmaku/hongguo_danmaku.dart'
     show HongguoDanmakuDensity, hongguoDanmakuSettingsProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_decoder.dart' show hongguoDecoderLessonsProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_downloads.dart'
+import 'package:pure_live/modules/hongguo/decoder/hongguo_decoder.dart' show hongguoDecoderLessonsProvider;
+import 'package:pure_live/modules/hongguo/downloads/hongguo_downloads.dart'
     show
         HongguoDownloadEnqueue,
         HongguoDownloadItem,
@@ -39,16 +38,16 @@ import 'package:pure_live/modules/hongguo/controller/hongguo_downloads.dart'
         hongguoDownloadOf,
         hongguoDownloadQualityProvider,
         hongguoDownloadsProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_library.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_settings.dart'
-    show HongguoQualityChoice, hongguoSettingsProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_social.dart'
-    show HongguoDanmakuController, hongguoDanmakuProvider;
+import 'package:pure_live/modules/hongguo/library/hongguo_library.dart';
+import 'package:pure_live/modules/hongguo/models/hongguo_models.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_account.dart' show HongguoAccountClient, HongguoCredentials;
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart'
     show HongguoRendition, kHongguoSite, kHongguoVidPattern;
 import 'package:pure_live/modules/hongguo/official/hongguo_proxy.dart' show HongguoStreamProxy;
+import 'package:pure_live/modules/hongguo/settings/hongguo_settings.dart'
+    show HongguoQualityChoice, hongguoSettingsProvider;
+import 'package:pure_live/modules/hongguo/social/hongguo_social.dart'
+    show HongguoDanmakuController, hongguoDanmakuProvider;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_comment_panel.dart' show HongguoCommentPanel;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_danmaku_layer.dart' show HongguoDanmakuLayer;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_episode_shelf.dart'
@@ -60,10 +59,10 @@ import 'package:pure_live/modules/hongguo/widgets/hongguo_episode_shelf.dart'
         hongguoEpisodeRangeLabel,
         kHongguoEpisodeGroup;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart' show hongguoDurationText;
-import 'package:pure_live/modules/live/room/page/chat_splitter.dart' show ChatSplitter;
+import 'package:pure_live/modules/live/room/page/layout/chat_splitter.dart' show ChatSplitter;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show VodFoldedText, VodRailDoor;
 import 'package:pure_live/shared/network/failure_text.dart' show downloadFailureText;
-import 'package:pure_live/shared/player/player_danmaku_list_panel.dart';
+import 'package:pure_live/shared/player/danmaku/player_danmaku_list_panel.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// The catalogues the picture bar hangs over. The picture's fit is not among
@@ -629,7 +628,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     _geometrySub = null;
     // The stop resets provider state, refused during teardown; it lands
     // after the frame instead.
-    Timer.run(_danmakuNotifier.stop);
+    scheduleMicrotask(_danmakuNotifier.stop);
     _playFocus.dispose();
     _panelFocus.dispose();
     super.dispose();
@@ -2779,7 +2778,9 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     // rail and no bar of catalogues — the way back, the close, the transport,
     // the danmaku and the sound, the pin — the picture keeping its gestures.
     final smallWindow =
-        immersive && ref.watch(roomPresentationProvider) == PresentationMode.pip && _presentationNotifier.pipOwnsWindow();
+        immersive &&
+        ref.watch(roomPresentationProvider) == PresentationMode.pip &&
+        _presentationNotifier.pipOwnsWindow();
     final ladder = _lastLadder;
     final attempted = _attempted;
     final lower = ladder != null && attempted != null

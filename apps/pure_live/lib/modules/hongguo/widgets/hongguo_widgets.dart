@@ -5,13 +5,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:pure_live/app/app.dart' show browseSettingsProvider;
-import 'package:pure_live/features/settings/room/room_card_settings.dart'
+import 'package:pure_live/features/settings/room/cards/room_card_settings.dart'
     show kRoomCardInfoExtent, kRoomCardListDesignHeight;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_card_settings.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_covers.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_library.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart';
+import 'package:pure_live/modules/hongguo/cards/hongguo_card_settings.dart';
+import 'package:pure_live/modules/hongguo/covers/hongguo_covers.dart';
+import 'package:pure_live/modules/hongguo/library/hongguo_library.dart';
+import 'package:pure_live/modules/hongguo/models/hongguo_models.dart';
 import 'package:pure_live/modules/hongguo/widgets/hongguo_series_preview.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -389,101 +389,101 @@ final class _HongguoSeriesCardState extends ConsumerState<HongguoSeriesCard> wit
                       children: [
                         ListenableBuilder(
                           listenable: _states,
-                        builder: (context, child) => AnimatedScale(
-                          scale: _states.value.contains(WidgetState.hovered) ? 1.03 : 1.0,
-                          duration: const Duration(milliseconds: 260),
-                          curve: Curves.easeOutCubic,
-                          child: child,
+                          builder: (context, child) => AnimatedScale(
+                            scale: _states.value.contains(WidgetState.hovered) ? 1.03 : 1.0,
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutCubic,
+                            child: child,
+                          ),
+                          child: widget.poster == null && series.cover.isEmpty
+                              ? fallback
+                              : DsImage(
+                                  image: widget.poster ?? hongguoCoverImage(series.cover),
+                                  aspectRatio: 3 / 4,
+                                  semanticLabel: series.title,
+                                  fallback: fallback,
+                                ),
                         ),
-                        child: widget.poster == null && series.cover.isEmpty
-                            ? fallback
-                            : DsImage(
-                                image: widget.poster ?? hongguoCoverImage(series.cover),
-                                aspectRatio: 3 / 4,
-                                semanticLabel: series.title,
-                                fallback: fallback,
-                              ),
-                      ),
-                      const Positioned.fill(
-                        child: IgnorePointer(
-                          child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
-                        ),
-                      ),
-                      Positioned.fill(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
-                          child: coverPreviewing ? buildCoverPreview() : const SizedBox.shrink(),
-                        ),
-                      ),
-                      if (showsRank || showsTag)
-                        PositionedDirectional(
-                          top: DsSpace.s8,
-                          start: DsSpace.s8,
-                          // One mark, not a column of them: the board place
-                          // where it is drawn and ranked, the source's own tag
-                          // wherever the corner is left free.
-                          child: _CoverMark(rank: showsRank ? rank : null, label: showsTag ? firstTag : null),
-                        ),
-                      if ((stateText != null && onCoverState) || favored)
-                        PositionedDirectional(
-                          top: DsSpace.s8,
-                          end: DsSpace.s8,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: DsSpace.s6,
-                            children: [
-                              if (stateText != null && onCoverState)
-                                // Half the tile, not six-tenths: the mark holds
-                                // the corner this row faces, and at a phone's
-                                // width the two readings would otherwise meet
-                                // in the middle of the cover.
-                                RoomCoverChip(compact: true, text: stateText, maxWidth: width * 0.5),
-                              // The heart is the kept state, not an offer: an
-                              // unkept title leaves the corner to the state, the
-                              // way an unfollowed room leaves it to nothing.
-                              if (favored) _FavoriteHeartButton(onPressed: onUnfavorite),
-                            ],
+                        const Positioned.fill(
+                          child: IgnorePointer(
+                            child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
                           ),
                         ),
-                      if (onCoverCategory || showsHot)
-                        PositionedDirectional(
-                          start: DsSpace.s8,
-                          end: DsSpace.s8,
-                          bottom: DsSpace.s8,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              // The category holds the corner it starts in and
-                              // the figure the opposite one, as the room card
-                              // does — the spacer takes what is left over.
-                              Expanded(
-                                child: Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: onCoverCategory
-                                      ? RoomCoverChip(text: series.category, maxWidth: width * 0.55)
-                                      : const SizedBox.shrink(),
-                                ),
-                              ),
-                              if (onCoverCategory && showsHot) const SizedBox(width: DsSpace.s8),
-                              if (showsHot)
-                                RoomCoverChip(
-                                  text: series.hot,
-                                  icon: DsIcons.flame,
-                                  // The station's heat line is a phrase
-                                  // ("1.2万人在看"), not the bare figure the
-                                  // room card's corner carries, so it takes
-                                  // the wider of the foot's two shares.
-                                  maxWidth: width * 0.55,
-                                  style: theme.typography.numeric(
-                                    theme.typography.caption.copyWith(
-                                      color: OnVideoColors.foreground,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                        Positioned.fill(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            child: coverPreviewing ? buildCoverPreview() : const SizedBox.shrink(),
+                          ),
+                        ),
+                        if (showsRank || showsTag)
+                          PositionedDirectional(
+                            top: DsSpace.s8,
+                            start: DsSpace.s8,
+                            // One mark, not a column of them: the board place
+                            // where it is drawn and ranked, the source's own tag
+                            // wherever the corner is left free.
+                            child: _CoverMark(rank: showsRank ? rank : null, label: showsTag ? firstTag : null),
+                          ),
+                        if ((stateText != null && onCoverState) || favored)
+                          PositionedDirectional(
+                            top: DsSpace.s8,
+                            end: DsSpace.s8,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: DsSpace.s6,
+                              children: [
+                                if (stateText != null && onCoverState)
+                                  // Half the tile, not six-tenths: the mark holds
+                                  // the corner this row faces, and at a phone's
+                                  // width the two readings would otherwise meet
+                                  // in the middle of the cover.
+                                  RoomCoverChip(compact: true, text: stateText, maxWidth: width * 0.5),
+                                // The heart is the kept state, not an offer: an
+                                // unkept title leaves the corner to the state, the
+                                // way an unfollowed room leaves it to nothing.
+                                if (favored) _FavoriteHeartButton(onPressed: onUnfavorite),
+                              ],
+                            ),
+                          ),
+                        if (onCoverCategory || showsHot)
+                          PositionedDirectional(
+                            start: DsSpace.s8,
+                            end: DsSpace.s8,
+                            bottom: DsSpace.s8,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                // The category holds the corner it starts in and
+                                // the figure the opposite one, as the room card
+                                // does — the spacer takes what is left over.
+                                Expanded(
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: onCoverCategory
+                                        ? RoomCoverChip(text: series.category, maxWidth: width * 0.55)
+                                        : const SizedBox.shrink(),
                                   ),
                                 ),
-                            ],
+                                if (onCoverCategory && showsHot) const SizedBox(width: DsSpace.s8),
+                                if (showsHot)
+                                  RoomCoverChip(
+                                    text: series.hot,
+                                    icon: DsIcons.flame,
+                                    // The station's heat line is a phrase
+                                    // ("1.2万人在看"), not the bare figure the
+                                    // room card's corner carries, so it takes
+                                    // the wider of the foot's two shares.
+                                    maxWidth: width * 0.55,
+                                    style: theme.typography.numeric(
+                                      theme.typography.caption.copyWith(
+                                        color: OnVideoColors.foreground,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),

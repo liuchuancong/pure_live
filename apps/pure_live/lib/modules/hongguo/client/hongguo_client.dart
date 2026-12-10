@@ -2,29 +2,33 @@
 // decrypting proxy the player drinks from, and the rendition choice between
 // them. Signing, the device identity and the CDN decryption all happen
 // in-process — no companion service, no external signer.
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
 
 import 'package:pure_live/app/app.dart' show networkFactoryProvider;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_decoder.dart' show hongguoDecoderKey;
+import 'package:pure_live/modules/hongguo/decoder/hongguo_decoder.dart' show hongguoDecoderKey;
 import 'package:pure_live/modules/hongguo/official/hongguo_device.dart' show HongguoDeviceException;
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart'
     show HongguoOfficialClient, HongguoOfficialFailure, HongguoRendition;
 import 'package:pure_live/modules/hongguo/official/hongguo_proxy.dart' show HongguoProxyFailure, HongguoStreamProxy;
 import 'package:pure_live/shared/network/failure_text.dart' show networkFailureText;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'hongguo_client.g.dart';
 
 /// The official client the station's feeds ask.
-final hongguoClientProvider = Provider<HongguoOfficialClient>((ref) {
+@Riverpod(keepAlive: true)
+HongguoOfficialClient hongguoClient(Ref ref) {
   return HongguoOfficialClient(http: ref.watch(networkFactoryProvider).create(profile: ClientProfile.api));
-});
+}
 
 /// The local decrypting proxy the player's episodes stream through.
-final hongguoStreamProxyProvider = Provider<HongguoStreamProxy>((ref) {
+@Riverpod(keepAlive: true)
+HongguoStreamProxy hongguoStreamProxy(Ref ref) {
   final proxy = HongguoStreamProxy(http: ref.watch(networkFactoryProvider).create(profile: ClientProfile.api));
   ref.onDispose(proxy.close);
   return proxy;
-});
+}
 
 /// One of the station's failures, whatever layer raised it.
 String hongguoFailureText(Object error) => switch (error) {

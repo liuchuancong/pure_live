@@ -3,24 +3,23 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:pure_live/app/app.dart' show RouteNames;
 import 'package:pure_live/app/routing/navigation/route_observer.dart' show routeObserverProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/hongguo/controller/hongguo_account_state.dart'
+import 'package:pure_live/modules/hongguo/account/hongguo_account_state.dart'
     show hongguoAccountFavoritesProvider, hongguoAccountProvider, hongguoReservationsProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart'
-    show hongguoClientProvider, hongguoFailureText;
-import 'package:pure_live/modules/hongguo/controller/hongguo_covers.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_library.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_social.dart'
-    show hongguoRelatedClientProvider, hongguoRelatedProvider;
+import 'package:pure_live/modules/hongguo/client/hongguo_client.dart' show hongguoClientProvider, hongguoFailureText;
+import 'package:pure_live/modules/hongguo/covers/hongguo_covers.dart';
+import 'package:pure_live/modules/hongguo/library/hongguo_library.dart';
+import 'package:pure_live/modules/hongguo/models/hongguo_models.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_account.dart' show HongguoCredentials;
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show kHongguoSite;
 import 'package:pure_live/modules/hongguo/official/hongguo_related.dart' show HongguoRelatedWork;
+import 'package:pure_live/modules/hongguo/social/hongguo_social.dart'
+    show hongguoRelatedClientProvider, hongguoRelatedProvider;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_card_menu.dart' show HongguoCardMenu;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_comment_panel.dart' show HongguoCommentPanel;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_episode_shelf.dart' show HongguoEpisodeShelf;

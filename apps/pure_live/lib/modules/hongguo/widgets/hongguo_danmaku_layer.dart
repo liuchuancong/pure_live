@@ -1,8 +1,8 @@
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/widgets.dart';
 
-import 'package:pure_live/modules/hongguo/controller/hongguo_danmaku.dart';
-import 'package:pure_live/shared/player/on_video_colors.dart';
+import 'package:pure_live/modules/hongguo/danmaku/hongguo_danmaku.dart';
+import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 
 /// Draws the episode's comments over the picture: each one starts when
 /// playback reaches its moment and flies right-to-left on its own row.

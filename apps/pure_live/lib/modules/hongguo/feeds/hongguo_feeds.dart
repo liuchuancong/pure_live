@@ -1,14 +1,15 @@
 import 'dart:async';
 import 'dart:convert' show jsonDecode, jsonEncode;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
-import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart'
-    show hongguoClientProvider, hongguoFailureText;
-import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart';
+import 'package:pure_live/modules/hongguo/client/hongguo_client.dart' show hongguoClientProvider, hongguoFailureText;
+import 'package:pure_live/modules/hongguo/models/hongguo_models.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart'
     show HongguoDiscoveryCursor, HongguoSearchCursor, HongguoWebsiteBoard;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'hongguo_feeds.g.dart';
 
 /// One shelf's browse feed: what it holds, the cursor the next page asks,
 /// the selection it holds it under, and the ask's state.
@@ -42,7 +43,8 @@ const HongguoBrowseFeed _idleFeed = (
 /// The browse feeds, one per shelf, straight from the official landpage:
 /// the first page carries the selector panel, later pages ride the cursor.
 /// A changed selection resets the feed; a shelf's newer ask always wins.
-final class HongguoBrowseController extends Notifier<Map<String, HongguoBrowseFeed>> {
+@Riverpod(name: 'hongguoBrowseProvider')
+final class HongguoBrowseController extends _$HongguoBrowseController {
   /// The ask each shelf has let out, per genre: a shelf's own newer ask
   /// wins over its older one, and a different shelf's ask never aborts
   /// this one — with one shared counter, a genre switched away from sat
@@ -162,11 +164,6 @@ final class HongguoBrowseController extends Notifier<Map<String, HongguoBrowseFe
   }
 }
 
-/// The browse feeds, one entry per shelf.
-final hongguoBrowseProvider = NotifierProvider<HongguoBrowseController, Map<String, HongguoBrowseFeed>>(
-  HongguoBrowseController.new,
-);
-
 /// The newest arrivals: the landpage sorted by shelf time with its
 /// seven-day window chosen — the freshest list the platform offers a shelf.
 typedef HongguoLatestFeed = ({
@@ -182,7 +179,8 @@ typedef HongguoLatestFeed = ({
 
 /// The newest-arrivals feed per shelf, the browse feed with the time sort
 /// pinned.
-final class HongguoLatestController extends Notifier<Map<String, HongguoLatestFeed>> {
+@Riverpod(name: 'hongguoLatestProvider')
+final class HongguoLatestController extends _$HongguoLatestController {
   /// The ask each shelf has let out, per genre: the shelf's own newer ask
   /// wins, so two asks racing for one genre settle on the newer answer
   /// instead of whichever came home last.
@@ -255,11 +253,6 @@ final class HongguoLatestController extends Notifier<Map<String, HongguoLatestFe
   }
 }
 
-/// The newest-arrivals feeds.
-final hongguoLatestProvider = NotifierProvider<HongguoLatestController, Map<String, HongguoLatestFeed>>(
-  HongguoLatestController.new,
-);
-
 /// One board's snapshot: its whole list, when it was read, and the ask's
 /// shape — a renewal keeps the rows on screen while the new read runs.
 typedef HongguoRankFeed = ({List<HongguoSeries> items, int readAt, bool loading, bool renewing, String? error});
@@ -272,7 +265,8 @@ typedef HongguoRankTopic = ({String topic, int count});
 /// The website's four boards, each held as a whole-list session snapshot.
 /// A board read is one call at a time; a stale board shows its rows and
 /// renews behind them, and only an explicit refresh forces a new read.
-final class HongguoRankController extends Notifier<Map<String, HongguoRankFeed>> {
+@Riverpod(name: 'hongguoRankProvider')
+final class HongguoRankController extends _$HongguoRankController {
   /// How long a board's snapshot answers without another read.
   static const Duration ttl = Duration(minutes: 10);
 
@@ -381,11 +375,6 @@ final class HongguoRankController extends Notifier<Map<String, HongguoRankFeed>>
   }
 }
 
-/// The website's boards, one snapshot each.
-final hongguoRankProvider = NotifierProvider<HongguoRankController, Map<String, HongguoRankFeed>>(
-  HongguoRankController.new,
-);
-
 /// What the search view holds: the committed query, the shelf it was asked
 /// of, its hits, the cursor the next page asks, the words the platform
 /// suggests for the half-typed query, and the machine's own search history.
@@ -441,7 +430,8 @@ HongguoSearchState _searchState({
 /// the tab's cursor; the website's page answers that query's pages whenever
 /// the app endpoint cannot. Suggestions ride the platform's word list once the
 /// typing pauses, and a newer query always wins.
-final class HongguoSearchController extends Notifier<HongguoSearchState> {
+@Riverpod(name: 'hongguoSearchProvider')
+final class HongguoSearchController extends _$HongguoSearchController {
   int _generation = 0;
   int _suggestGeneration = 0;
   Timer? _suggestTimer;
@@ -687,8 +677,3 @@ final class HongguoSearchController extends Notifier<HongguoSearchState> {
     }
   }
 }
-
-/// The station's search.
-final hongguoSearchProvider = NotifierProvider<HongguoSearchController, HongguoSearchState>(
-  HongguoSearchController.new,
-);

@@ -7,8 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/features/settings/surface/settings_preview.dart';
 import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_card_settings.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart' show HongguoSeries;
+import 'package:pure_live/modules/hongguo/cards/hongguo_card_settings.dart';
+import 'package:pure_live/modules/hongguo/models/hongguo_models.dart' show HongguoSeries;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 

@@ -1,10 +1,12 @@
 import 'dart:async' show unawaited;
 
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
 import 'package:pure_live/l10n/translations.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'hongguo_settings.g.dart';
 
 /// The rendition tier an episode opens with. The platform answers the
 /// nearest track at or below the request when the exact one is missing.
@@ -63,7 +65,9 @@ final class HongguoSettings {
 const String kHongguoQualityPrefsKey = 'hongguo.quality';
 
 /// Owns the station's opening rendition.
-final class HongguoSettingsController extends Notifier<HongguoSettings> {
+@Riverpod(keepAlive: true, name: 'hongguoSettingsProvider')
+
+final class HongguoSettingsController extends _$HongguoSettingsController {
   @override
   HongguoSettings build() => HongguoSettings(quality: _readQuality());
 
@@ -93,8 +97,3 @@ final class HongguoSettingsController extends Notifier<HongguoSettings> {
     }
   }
 }
-
-/// The station's opening rendition.
-final hongguoSettingsProvider = NotifierProvider<HongguoSettingsController, HongguoSettings>(
-  HongguoSettingsController.new,
-);

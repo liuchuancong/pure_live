@@ -1,7 +1,6 @@
 import 'dart:async' show unawaited;
 
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
@@ -9,8 +8,8 @@ import 'package:pure_live/app/app.dart'
     show appProxyEndpoint, networkFactoryProvider, proxySettingsProvider, systemProxyProvider;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart' show hongguoFailureText;
-import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart';
+import 'package:pure_live/modules/hongguo/client/hongguo_client.dart' show hongguoFailureText;
+import 'package:pure_live/modules/hongguo/models/hongguo_models.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_account.dart'
     show
         HongguoAccountClient,
@@ -23,6 +22,9 @@ import 'package:pure_live/modules/hongguo/official/hongguo_account.dart'
 import 'package:pure_live/modules/hongguo/official/hongguo_home_feed.dart' show HongguoHomeFeed, HongguoHomeFeedFailure;
 import 'package:pure_live/modules/hongguo/official/hongguo_web_login.dart'
     show HongguoLoginFailure, HongguoQrCode, HongguoWebLogin;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'hongguo_account_state.g.dart';
 
 const String _kCredentialsKey = 'hongguo.account.credentials';
 
@@ -54,7 +56,8 @@ final class HongguoAccountState {
 ///
 /// Base, not final: a test substitutes a memory state, since neither the
 /// store nor the transport runs under the widget test's clock.
-base class HongguoAccountController extends Notifier<HongguoAccountState> {
+@Riverpod(keepAlive: true, name: 'hongguoAccountProvider')
+base class HongguoAccountController extends _$HongguoAccountController {
   /// Monotonic session token: every sign-in and sign-out bumps it, so a
   /// session write that was in flight when the session moved stays dead.
   int _sessionEpoch = 0;
@@ -165,15 +168,11 @@ base class HongguoAccountController extends Notifier<HongguoAccountState> {
   }
 }
 
-/// The account session.
-final hongguoAccountProvider = NotifierProvider<HongguoAccountController, HongguoAccountState>(
-  HongguoAccountController.new,
-);
-
 /// The account client, over the shared transport.
-final hongguoAccountClientProvider = Provider<HongguoAccountClient>((ref) {
+@Riverpod(keepAlive: true)
+HongguoAccountClient hongguoAccountClient(Ref ref) {
   return HongguoAccountClient(http: ref.watch(networkFactoryProvider).create(profile: ClientProfile.api));
-});
+}
 
 /// One QR login session in flight: the code to show, its expiry, and the
 /// poll loop's state. The controller lives as long as the container — a
@@ -182,7 +181,8 @@ final hongguoAccountClientProvider = Provider<HongguoAccountClient>((ref) {
 ///
 /// Base, not final: a test scripts the passport's answers, since neither
 /// the store nor the transport runs under the widget test's clock.
-base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, bool polling, String? error})> {
+@Riverpod(keepAlive: true, name: 'hongguoLoginSessionProvider')
+base class HongguoLoginSessionController extends _$HongguoLoginSessionController {
   HongguoWebLogin? _login;
 
   @override
@@ -337,12 +337,6 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
   }
 }
 
-/// The QR login session in flight.
-final hongguoLoginSessionProvider =
-    NotifierProvider<HongguoLoginSessionController, ({HongguoQrCode? qr, bool polling, String? error})>(
-      HongguoLoginSessionController.new,
-    );
-
 /// One account shelf's state: its rows and the ask's shape. `read` says the
 /// shelf's read answered at least once — an empty list after it is the
 /// cloud's answer, not a shelf nobody has asked yet.
@@ -365,7 +359,9 @@ const HongguoAccountListState<HongguoCloudProgress> _idleHistory = (
 );
 
 /// The account favorites shelf.
-final class HongguoAccountFavoritesController extends Notifier<HongguoAccountListState<HongguoCloudFavorite>> {
+@Riverpod(keepAlive: true, name: 'hongguoAccountFavoritesProvider')
+
+final class HongguoAccountFavoritesController extends _$HongguoAccountFavoritesController {
   // A late answer must not write: a refresh overlapped with another (a
   // setFavorite's read-back under a pull-to-refresh) lets the slower ask
   // repaint a shelf the faster ask already answered.
@@ -415,14 +411,9 @@ final class HongguoAccountFavoritesController extends Notifier<HongguoAccountLis
   }
 }
 
-/// The account favorites shelf.
-final hongguoAccountFavoritesProvider =
-    NotifierProvider<HongguoAccountFavoritesController, HongguoAccountListState<HongguoCloudFavorite>>(
-      HongguoAccountFavoritesController.new,
-    );
-
 /// The cloud watch history.
-final class HongguoAccountHistoryController extends Notifier<HongguoAccountListState<HongguoCloudProgress>> {
+@Riverpod(name: 'hongguoAccountHistoryProvider')
+final class HongguoAccountHistoryController extends _$HongguoAccountHistoryController {
   // A late answer must not write (favorites shelf precedent).
   int _generation = 0;
 
@@ -450,12 +441,6 @@ final class HongguoAccountHistoryController extends Notifier<HongguoAccountListS
   }
 }
 
-/// The cloud watch history.
-final hongguoAccountHistoryProvider =
-    NotifierProvider<HongguoAccountHistoryController, HongguoAccountListState<HongguoCloudProgress>>(
-      HongguoAccountHistoryController.new,
-    );
-
 /// Both reservation shelves at once.
 typedef HongguoReservationsState = ({
   List<HongguoCloudReservation> online,
@@ -466,7 +451,9 @@ typedef HongguoReservationsState = ({
 });
 
 /// The account's reservations, premiered and waiting.
-final class HongguoReservationsController extends Notifier<HongguoReservationsState> {
+@Riverpod(keepAlive: true, name: 'hongguoReservationsProvider')
+
+final class HongguoReservationsController extends _$HongguoReservationsController {
   // A late answer must not write (favorites shelf precedent).
   int _generation = 0;
 
@@ -502,18 +489,14 @@ final class HongguoReservationsController extends Notifier<HongguoReservationsSt
   }
 }
 
-/// The account's reservations.
-final hongguoReservationsProvider = NotifierProvider<HongguoReservationsController, HongguoReservationsState>(
-  HongguoReservationsController.new,
-);
-
 /// The home feed: the genre held, its rows and the ask's shape. Switching
 /// the genre starts a fresh feed session, as the reference does.
 typedef HongguoHomeState = ({HongguoGenre? genre, List<HongguoSeries> items, bool loading, String? error});
 
 /// The 首页 feed: cross-genre by default, one shelf's own feed when a genre
 /// is chosen; 换一批 walks the session cursor.
-final class HongguoHomeController extends Notifier<HongguoHomeState> {
+@Riverpod(name: 'hongguoHomeProvider')
+final class HongguoHomeController extends _$HongguoHomeController {
   HongguoHomeFeed? _feed;
   HongguoGenre? _genre;
   int _generation = 0;
@@ -570,6 +553,3 @@ final class HongguoHomeController extends Notifier<HongguoHomeState> {
     }
   }
 }
-
-/// The home feed.
-final hongguoHomeProvider = NotifierProvider<HongguoHomeController, HongguoHomeState>(HongguoHomeController.new);

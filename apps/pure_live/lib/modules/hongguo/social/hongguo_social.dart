@@ -1,32 +1,37 @@
 import 'dart:async' show Timer, unawaited;
 
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
 
 import 'package:pure_live/app/app.dart' show networkFactoryProvider;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
-import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart' show hongguoFailureText;
-import 'package:pure_live/modules/hongguo/controller/hongguo_comfort.dart' show HongguoRecoveryBudget;
+import 'package:pure_live/modules/hongguo/client/hongguo_client.dart' show hongguoFailureText;
+import 'package:pure_live/modules/hongguo/comfort/hongguo_comfort.dart' show HongguoRecoveryBudget;
 import 'package:pure_live/modules/hongguo/official/hongguo_comments.dart' show HongguoComment, HongguoCommentClient;
 import 'package:pure_live/modules/hongguo/official/hongguo_public_reviews.dart'
     show HongguoPublicReviews, HongguoPublicReviewsClient;
 import 'package:pure_live/modules/hongguo/official/hongguo_related.dart' show HongguoRelatedClient, HongguoRelatedWork;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'hongguo_social.g.dart';
 
 /// The comment client over the shared transport.
-final hongguoCommentClientProvider = Provider<HongguoCommentClient>((ref) {
+@Riverpod(keepAlive: true)
+HongguoCommentClient hongguoCommentClient(Ref ref) {
   return HongguoCommentClient(http: ref.watch(networkFactoryProvider).create(profile: ClientProfile.api));
-});
+}
 
 /// The public review reader over the shared transport.
-final hongguoPublicReviewsClientProvider = Provider<HongguoPublicReviewsClient>((ref) {
+@Riverpod(keepAlive: true)
+HongguoPublicReviewsClient hongguoPublicReviewsClient(Ref ref) {
   return HongguoPublicReviewsClient(http: ref.watch(networkFactoryProvider).create(profile: ClientProfile.api));
-});
+}
 
 /// The related/reservation client over the shared transport.
-final hongguoRelatedClientProvider = Provider<HongguoRelatedClient>((ref) {
+@Riverpod(keepAlive: true)
+HongguoRelatedClient hongguoRelatedClient(Ref ref) {
   return HongguoRelatedClient(http: ref.watch(networkFactoryProvider).create(profile: ClientProfile.api));
-});
+}
 
 /// One episode's comment list: its pages, the cursor, the ask's state.
 typedef HongguoCommentsState = ({
@@ -48,7 +53,8 @@ const HongguoCommentsState _idleComments = (
 );
 
 /// Owns one episode's comment list; keyed swaps reset it.
-final class HongguoCommentsController extends Notifier<HongguoCommentsState> {
+@Riverpod(name: 'hongguoCommentsProvider')
+final class HongguoCommentsController extends _$HongguoCommentsController {
   String _key = '';
 
   /// The ask in flight: a keyed swap while one runs would let the stale
@@ -126,11 +132,6 @@ final class HongguoCommentsController extends Notifier<HongguoCommentsState> {
   }
 }
 
-/// One episode's comment list.
-final hongguoCommentsProvider = NotifierProvider<HongguoCommentsController, HongguoCommentsState>(
-  HongguoCommentsController.new,
-);
-
 /// The danmaku windows the player has already fetched, and the window it is
 /// fetching: keyed by series/episode, windows chained by `nextMs`.
 @immutable
@@ -152,7 +153,8 @@ final class HongguoDanmakuState {
 }
 
 /// Owns one episode's danmaku chain; a playback position poll feeds it.
-final class HongguoDanmakuController extends Notifier<HongguoDanmakuState> {
+@Riverpod(name: 'hongguoDanmakuProvider')
+final class HongguoDanmakuController extends _$HongguoDanmakuController {
   String _key = '';
   Timer? _poll;
 
@@ -244,16 +246,12 @@ final class HongguoDanmakuController extends Notifier<HongguoDanmakuState> {
   }
 }
 
-/// One episode's danmaku chain.
-final hongguoDanmakuProvider = NotifierProvider<HongguoDanmakuController, HongguoDanmakuState>(
-  HongguoDanmakuController.new,
-);
-
 /// One series/episode pair's public reviews and rating.
 typedef HongguoPublicReviewsState = ({HongguoPublicReviews? data, bool loading, String? error});
 
 /// Owns the public pages' reviews; a pair change resets it.
-final class HongguoPublicReviewsController extends Notifier<HongguoPublicReviewsState> {
+@Riverpod(name: 'hongguoPublicReviewsProvider')
+final class HongguoPublicReviewsController extends _$HongguoPublicReviewsController {
   String _key = '';
 
   /// The ask in flight: a keyed swap while one runs would let the stale
@@ -295,16 +293,12 @@ final class HongguoPublicReviewsController extends Notifier<HongguoPublicReviews
   }
 }
 
-/// One series/episode pair's public reviews.
-final hongguoPublicReviewsProvider = NotifierProvider<HongguoPublicReviewsController, HongguoPublicReviewsState>(
-  HongguoPublicReviewsController.new,
-);
-
 /// One series' related works and the ask's state.
 typedef HongguoRelatedState = ({List<HongguoRelatedWork> items, bool loading, String? error});
 
 /// Owns one series' related list; keyed swaps reset it.
-final class HongguoRelatedController extends Notifier<HongguoRelatedState> {
+@Riverpod(name: 'hongguoRelatedProvider')
+final class HongguoRelatedController extends _$HongguoRelatedController {
   String _seriesId = '';
 
   /// The ask in flight: a keyed swap while one runs would let the stale
@@ -341,8 +335,3 @@ final class HongguoRelatedController extends Notifier<HongguoRelatedState> {
     }
   }
 }
-
-/// One series' related works.
-final hongguoRelatedProvider = NotifierProvider<HongguoRelatedController, HongguoRelatedState>(
-  HongguoRelatedController.new,
-);

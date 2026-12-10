@@ -5,11 +5,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/app/routing/navigation/route_observer.dart' show routeObserverProvider;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_social.dart'
-    show hongguoCommentsProvider, hongguoPublicReviewsProvider;
 import 'package:pure_live/modules/hongguo/official/hongguo_comments.dart' show HongguoComment;
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show kHongguoVidPattern;
 import 'package:pure_live/modules/hongguo/official/hongguo_public_reviews.dart' show HongguoPublicReview;
+import 'package:pure_live/modules/hongguo/social/hongguo_social.dart'
+    show hongguoCommentsProvider, hongguoPublicReviewsProvider;
 import 'package:pure_live/shared/shared.dart' show SectionHeader;
 import 'package:pure_live/shared/utils/utils.dart' show avatarInitials;
 import 'package:pure_live/shared/widgets/skeletons.dart' show SkeletonRows;

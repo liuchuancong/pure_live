@@ -3,22 +3,22 @@
 /// series page, its own player page, and the module's settings pane.
 library;
 
-export 'controller/hongguo_account_state.dart';
-export 'controller/hongguo_client.dart';
-export 'controller/hongguo_comfort.dart';
-export 'controller/hongguo_danmaku.dart';
-export 'controller/hongguo_decoder.dart';
-export 'controller/hongguo_downloads.dart';
-export 'controller/hongguo_feeds.dart';
-export 'controller/hongguo_library.dart';
-export 'controller/hongguo_models.dart';
-export 'controller/hongguo_settings.dart';
-export 'controller/hongguo_social.dart';
+export 'account/hongguo_account_state.dart';
+export 'client/hongguo_client.dart';
+export 'comfort/hongguo_comfort.dart';
+export 'danmaku/hongguo_danmaku.dart';
+export 'decoder/hongguo_decoder.dart';
+export 'downloads/hongguo_downloads.dart';
+export 'feeds/hongguo_feeds.dart';
+export 'library/hongguo_library.dart';
+export 'models/hongguo_models.dart';
 export 'pages/hongguo_downloads_page.dart';
 export 'pages/hongguo_page.dart';
 export 'pages/hongguo_player_page.dart';
 export 'pages/hongguo_series_page.dart';
 export 'pages/hongguo_settings_pane.dart';
+export 'settings/hongguo_settings.dart';
+export 'social/hongguo_social.dart';
 export 'widgets/hongguo_card_menu.dart';
 export 'widgets/hongguo_card_preview.dart';
 export 'widgets/hongguo_comment_panel.dart';

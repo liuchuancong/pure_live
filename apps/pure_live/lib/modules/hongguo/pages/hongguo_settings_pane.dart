@@ -8,14 +8,14 @@ import 'package:pure_live/features/settings/surface/settings_child_entry.dart' s
 import 'package:pure_live/features/settings/surface/settings_sections.dart';
 import 'package:pure_live/features/settings/surface/settings_widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart' show hongguoClientProvider;
+import 'package:pure_live/modules/hongguo/client/hongguo_client.dart' show hongguoClientProvider;
 
-import 'package:pure_live/modules/hongguo/controller/hongguo_danmaku.dart'
+import 'package:pure_live/modules/hongguo/danmaku/hongguo_danmaku.dart'
     show HongguoDanmakuDensity, hongguoDanmakuSettingsProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_decoder.dart' show hongguoDecoderLessonsProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_settings.dart';
+import 'package:pure_live/modules/hongguo/decoder/hongguo_decoder.dart' show hongguoDecoderLessonsProvider;
+import 'package:pure_live/modules/hongguo/settings/hongguo_settings.dart';
 import 'package:pure_live/modules/hongguo/widgets/hongguo_card_preview.dart' show showHongguoCardPreview;
-import 'package:pure_live/shared/player/player_rate_label.dart' show playerRateLabel;
+import 'package:pure_live/shared/player/control_bar/player_rate_label.dart' show playerRateLabel;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The station's own settings, split the way every module's are: the

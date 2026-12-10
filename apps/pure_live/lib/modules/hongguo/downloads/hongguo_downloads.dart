@@ -1,19 +1,20 @@
-import 'dart:async' show StreamIterator, Timer, unawaited;
+import 'dart:async' show StreamIterator, Timer, scheduleMicrotask, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:io' show Directory, File, FileMode, FileSystemException, HttpClient, HttpException, IOSink;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:path/path.dart' as p;
 import 'package:pure_live/app/app.dart' show networkFactoryProvider;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
-import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart'
-    show hongguoClientProvider, hongguoPickRendition;
-import 'package:pure_live/modules/hongguo/controller/hongguo_decoder.dart' show hongguoDecoderLessonsProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_settings.dart' show HongguoQualityChoice;
+import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/modules/hongguo/client/hongguo_client.dart' show hongguoClientProvider, hongguoPickRendition;
+import 'package:pure_live/modules/hongguo/decoder/hongguo_decoder.dart' show hongguoDecoderLessonsProvider;
 import 'package:pure_live/modules/hongguo/official/hongguo_proxy.dart' show HongguoStreamProxy;
+import 'package:pure_live/modules/hongguo/settings/hongguo_settings.dart' show HongguoQualityChoice;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'hongguo_downloads.g.dart';
 
 /// The preference the download queue is kept under.
 const String kHongguoDownloadsKey = 'hongguo.downloads';
@@ -253,7 +254,8 @@ final class HongguoDownloadItem {
 }
 
 /// How many lanes the queue runs at once.
-final class HongguoDownloadSettingsController extends Notifier<int> {
+@Riverpod(keepAlive: true, name: 'hongguoDownloadSettingsProvider')
+final class HongguoDownloadSettingsController extends _$HongguoDownloadSettingsController {
   @override
   int build() {
     try {
@@ -278,11 +280,6 @@ final class HongguoDownloadSettingsController extends Notifier<int> {
   }
 }
 
-/// The lane count for the station's download queue.
-final hongguoDownloadSettingsProvider = NotifierProvider<HongguoDownloadSettingsController, int>(
-  HongguoDownloadSettingsController.new,
-);
-
 /// The most automatic retries a failed run gives itself; zero is off.
 const String _kRetryAttempts = 'hongguo.download.retryAttempts';
 
@@ -290,7 +287,8 @@ const String _kRetryAttempts = 'hongguo.download.retryAttempts';
 const String _kRetryDelay = 'hongguo.download.retryDelaySeconds';
 
 /// How many times a failed download retries itself.
-final class HongguoDownloadRetryController extends Notifier<int> {
+@Riverpod(keepAlive: true, name: 'hongguoDownloadRetryProvider')
+final class HongguoDownloadRetryController extends _$HongguoDownloadRetryController {
   /// The choices the settings row offers.
   static const List<int> choices = [0, 1, 2, 3];
 
@@ -318,13 +316,9 @@ final class HongguoDownloadRetryController extends Notifier<int> {
   }
 }
 
-/// The retry count for the station's download queue.
-final hongguoDownloadRetryProvider = NotifierProvider<HongguoDownloadRetryController, int>(
-  HongguoDownloadRetryController.new,
-);
-
 /// The wait between two automatic retries, in seconds.
-final class HongguoDownloadRetryDelayController extends Notifier<int> {
+@Riverpod(keepAlive: true, name: 'hongguoDownloadRetryDelayProvider')
+final class HongguoDownloadRetryDelayController extends _$HongguoDownloadRetryDelayController {
   /// The choices the settings row offers.
   static const List<int> choices = [5, 10, 30, 60];
 
@@ -351,14 +345,10 @@ final class HongguoDownloadRetryDelayController extends Notifier<int> {
   }
 }
 
-/// The retry delay for the station's download queue.
-final hongguoDownloadRetryDelayProvider = NotifierProvider<HongguoDownloadRetryDelayController, int>(
-  HongguoDownloadRetryDelayController.new,
-);
-
 /// The rendition tier a download picks, its own choice so the viewer can
 /// save a series in a different tier than they watch it in.
-final class HongguoDownloadQualityController extends Notifier<HongguoQualityChoice> {
+@Riverpod(keepAlive: true, name: 'hongguoDownloadQualityProvider')
+final class HongguoDownloadQualityController extends _$HongguoDownloadQualityController {
   @override
   HongguoQualityChoice build() {
     try {
@@ -384,18 +374,14 @@ final class HongguoDownloadQualityController extends Notifier<HongguoQualityChoi
   }
 }
 
-/// The tier a download fetches by default.
-final hongguoDownloadQualityProvider = NotifierProvider<HongguoDownloadQualityController, HongguoQualityChoice>(
-  HongguoDownloadQualityController.new,
-);
-
 /// The download queue's own decrypting proxy — the player's is separate, so
 /// a closed player page never pulls a download's stream out from under it.
-final hongguoDownloadProxyProvider = Provider<HongguoStreamProxy>((ref) {
+@Riverpod(keepAlive: true)
+HongguoStreamProxy hongguoDownloadProxy(Ref ref) {
   final proxy = HongguoStreamProxy(http: ref.watch(networkFactoryProvider).create(profile: ClientProfile.api));
   ref.onDispose(proxy.close);
   return proxy;
-});
+}
 
 /// Why a running task was told to stop.
 enum _HongguoStop { pause, drop }
@@ -418,7 +404,8 @@ final class _MergeCancelled implements Exception {
 /// eight mebibytes a response, so the run keeps asking with a range for what
 /// is left until the file is whole. What was written stays in a `.part` file
 /// and the next run carries on from there.
-final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem>> {
+@Riverpod(keepAlive: true, name: 'hongguoDownloadsProvider')
+final class HongguoDownloadsController extends _$HongguoDownloadsController {
   final List<HongguoDownloadItem> _items = [];
   final Map<String, HttpClient> _clients = {};
   final Map<String, _HongguoStop> _stops = {};
@@ -466,7 +453,7 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
       }
       _clients.clear();
     });
-    Timer.run(_pump);
+    scheduleMicrotask(_pump);
     return List.unmodifiable(_items);
   }
 
@@ -1253,11 +1240,6 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
     return tasks;
   }
 }
-
-/// The station's download queue.
-final hongguoDownloadsProvider = NotifierProvider<HongguoDownloadsController, List<HongguoDownloadItem>>(
-  HongguoDownloadsController.new,
-);
 
 /// The task for one episode, when the queue has it — the pages read this
 /// instead of reaching into the list.

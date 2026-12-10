@@ -1,8 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'hongguo_card_settings.g.dart';
 
 /// One piece a series card can draw. The card's design is fixed; a choice
 /// only decides whether the piece appears.
@@ -116,7 +118,9 @@ const String kHongguoCardPrefsKey = 'interface.hongguoCard';
 ///
 /// Base, not final: a test substitutes the store write for an in-memory one,
 /// since a write never lands under the widget test's clock.
-base class HongguoCardSettingsController extends Notifier<HongguoCardVisibility> {
+@Riverpod(keepAlive: true, name: 'hongguoCardSettingsProvider')
+
+base class HongguoCardSettingsController extends _$HongguoCardSettingsController {
   @override
   HongguoCardVisibility build() {
     final String? raw;
@@ -150,8 +154,3 @@ base class HongguoCardSettingsController extends Notifier<HongguoCardVisibility>
   /// Puts the card back to the designed default.
   Future<void> reset() => set(HongguoCardVisibility.standard);
 }
-
-/// The card visibility every surface draws.
-final hongguoCardSettingsProvider = NotifierProvider<HongguoCardSettingsController, HongguoCardVisibility>(
-  HongguoCardSettingsController.new,
-);

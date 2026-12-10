@@ -4,16 +4,15 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:pure_live/app/app.dart' show RouteNames;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart'
-    show hongguoClientProvider, hongguoFailureText;
-import 'package:pure_live/modules/hongguo/controller/hongguo_downloads.dart'
+import 'package:pure_live/modules/hongguo/client/hongguo_client.dart' show hongguoClientProvider, hongguoFailureText;
+import 'package:pure_live/modules/hongguo/downloads/hongguo_downloads.dart'
     show HongguoDownloadEnqueue, hongguoDownloadQualityProvider, hongguoDownloadsProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_library.dart'
+import 'package:pure_live/modules/hongguo/library/hongguo_library.dart'
     show HongguoWatchProgress, hongguoLibraryProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart' show HongguoSeries, HongguoSeriesDetail;
+import 'package:pure_live/modules/hongguo/models/hongguo_models.dart' show HongguoSeries, HongguoSeriesDetail;
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show kHongguoSite;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart'
     show hongguoResumeSeconds, hongguoSeriesListingLine;

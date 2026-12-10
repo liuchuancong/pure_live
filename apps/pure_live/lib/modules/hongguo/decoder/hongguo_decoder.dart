@@ -1,9 +1,11 @@
 import 'dart:async' show unawaited;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show HongguoRendition;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'hongguo_decoder.g.dart';
 
 /// The key the learned decoder failures are kept under.
 const String kHongguoDecoderLessonsKey = 'hongguo.decoderFailures';
@@ -16,7 +18,8 @@ String hongguoDecoderKey(String codec, int? width, int? height) =>
 
 /// The codec-and-size pairs this machine failed to decode, persisted across
 /// restarts — the reference's `native-decoder-lessons-v1` store.
-final class HongguoDecoderLessonsController extends Notifier<Set<String>> {
+@Riverpod(keepAlive: true, name: 'hongguoDecoderLessonsProvider')
+final class HongguoDecoderLessonsController extends _$HongguoDecoderLessonsController {
   @override
   Set<String> build() {
     try {
@@ -55,8 +58,3 @@ final class HongguoDecoderLessonsController extends Notifier<Set<String>> {
     }
   }
 }
-
-/// The learned decoder failures.
-final hongguoDecoderLessonsProvider = NotifierProvider<HongguoDecoderLessonsController, Set<String>>(
-  HongguoDecoderLessonsController.new,
-);

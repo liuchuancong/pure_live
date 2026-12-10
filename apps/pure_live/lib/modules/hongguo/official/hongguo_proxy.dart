@@ -2,7 +2,7 @@
 // the proxy range-fetches the CDN's CENC-encrypted file (with the vendor
 // headers the CDN insists on), decrypts the samples on the fly and serves
 // the plain mp4 — the Dart answer to the reference's player DataSource.
-import 'dart:async' show Completer, FutureExtensions, unawaited;
+import 'dart:async' show Completer, unawaited;
 import 'dart:io' show ContentType, HttpRequest, HttpServer, InternetAddress;
 import 'dart:math' as math;
 import 'dart:typed_data' show Uint8List;

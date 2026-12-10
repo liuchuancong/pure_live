@@ -2,10 +2,12 @@ import 'dart:async' show Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
 import 'package:pure_live/l10n/translations.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'hongguo_danmaku.g.dart';
 
 /// How much of the picture the comments may cover — the reference's 密度.
 enum HongguoDanmakuDensity {
@@ -121,7 +123,9 @@ final class HongguoDanmakuSettings {
 const String kHongguoDanmakuPrefsKey = 'hongguo.danmaku';
 
 /// Owns the comment settings.
-final class HongguoDanmakuSettingsController extends Notifier<HongguoDanmakuSettings> {
+@Riverpod(keepAlive: true, name: 'hongguoDanmakuSettingsProvider')
+
+final class HongguoDanmakuSettingsController extends _$HongguoDanmakuSettingsController {
   /// The write trails the last change: the size/opacity/speed sliders land
   /// here on every drag tick, and one sweep is one preference write, not one
   /// per frame (the music module's own EQ rule).
@@ -202,11 +206,6 @@ final class HongguoDanmakuSettingsController extends Notifier<HongguoDanmakuSett
     }
   }
 }
-
-/// The comment settings.
-final hongguoDanmakuSettingsProvider = NotifierProvider<HongguoDanmakuSettingsController, HongguoDanmakuSettings>(
-  HongguoDanmakuSettingsController.new,
-);
 
 /// Picks the row a comment flies in, so two comments never overlap on one
 /// row. A row is free when its last comment started at least [minGapMs] ago;

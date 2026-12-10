@@ -5,12 +5,12 @@ import 'package:flutter/services.dart' show TextInputAction;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:pure_live/app/providers/boot/environment_providers.dart' show adaptiveDeviceProvider;
+import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
-import 'package:pure_live/modules/hongguo/controller/hongguo_account_state.dart'
+import 'package:pure_live/modules/hongguo/account/hongguo_account_state.dart'
     show hongguoAccountProvider, hongguoLoginSessionProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart' show hongguoFailureText;
+import 'package:pure_live/modules/hongguo/client/hongguo_client.dart' show hongguoFailureText;
 
 /// The account's second way in: a phone number and the code the website
 /// passport sends it. The session behind it is the same one the QR code

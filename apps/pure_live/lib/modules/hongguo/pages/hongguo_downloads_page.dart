@@ -6,11 +6,12 @@ import 'package:file_picker/file_picker.dart' show FilePicker;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
-
 import 'package:pure_live/app/app.dart' show selectedNavItemProvider;
-import 'package:pure_live/app/providers/boot/storage_providers.dart'
-    show appPathsProvider, storageFolderOverridesProvider;
-import 'package:pure_live/app/providers/settings/storage_folder_provider.dart' show StorageFolder;
+import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/app/providers/navigation/navigation/navigation_providers.dart';
+import 'package:pure_live/app/providers/settings/storage/storage_folder_provider.dart'
+    show storageFolderOverridesProvider;
+import 'package:pure_live/app/providers/settings/storage/storage_folder_provider.dart' show StorageFolder;
 import 'package:pure_live/features/media_preview/media_preview_item.dart' show MediaPreviewItem;
 import 'package:pure_live/features/media_preview/media_preview_page.dart' show openMediaPreview;
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart'
@@ -20,9 +21,9 @@ import 'package:pure_live/features/settings/surface/settings_sections.dart' show
 import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/hongguo/controller/hongguo_covers.dart' show hongguoCoverImage;
-import 'package:pure_live/modules/hongguo/controller/hongguo_downloads.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_settings.dart' show HongguoQualityChoice;
+import 'package:pure_live/modules/hongguo/covers/hongguo_covers.dart' show hongguoCoverImage;
+import 'package:pure_live/modules/hongguo/downloads/hongguo_downloads.dart';
+import 'package:pure_live/modules/hongguo/settings/hongguo_settings.dart' show HongguoQualityChoice;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/network/failure_text.dart' show downloadFailureText;
 import 'package:pure_live/shared/shared.dart'

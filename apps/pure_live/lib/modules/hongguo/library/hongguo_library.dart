@@ -2,13 +2,14 @@ import 'dart:async' show unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
-import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart'
-    show hongguoClientProvider, hongguoFailureText;
-import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart';
+import 'package:pure_live/modules/hongguo/client/hongguo_client.dart' show hongguoClientProvider, hongguoFailureText;
+import 'package:pure_live/modules/hongguo/models/hongguo_models.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'hongguo_library.g.dart';
 
 /// One watch-history row: the series snapshot it needs to render on its
 /// own, plus where playback stood.
@@ -206,7 +207,8 @@ const String _kHistoryKey = 'hongguo.library.history';
 const String _kUpdatesKey = 'hongguo.library.favoriteUpdates';
 
 /// Owns the local shelves, writing through to storage on every change.
-final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
+@Riverpod(name: 'hongguoLibraryProvider')
+final class HongguoLibraryController extends _$HongguoLibraryController {
   /// How often one favorite may be re-read, and how many failures in a row
   /// stop the walk — the reference's numbers.
   static const Duration _checkTtl = Duration(hours: 1);
@@ -537,8 +539,3 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
     };
   }
 }
-
-/// The viewer's local shelves.
-final hongguoLibraryProvider = NotifierProvider<HongguoLibraryController, HongguoLibraryState>(
-  HongguoLibraryController.new,
-);

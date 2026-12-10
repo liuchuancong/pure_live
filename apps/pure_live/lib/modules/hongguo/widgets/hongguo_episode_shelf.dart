@@ -7,10 +7,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
-import 'package:pure_live/modules/hongguo/controller/hongguo_covers.dart' show hongguoCoverImage;
-import 'package:pure_live/modules/hongguo/controller/hongguo_library.dart'
+import 'package:pure_live/modules/hongguo/covers/hongguo_covers.dart' show hongguoCoverImage;
+import 'package:pure_live/modules/hongguo/library/hongguo_library.dart'
     show HongguoWatchProgress, hongguoLibraryProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart' show HongguoEpisode, HongguoSeriesDetail;
+import 'package:pure_live/modules/hongguo/models/hongguo_models.dart' show HongguoEpisode, HongguoSeriesDetail;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart' show hongguoDurationText;
 import 'package:pure_live/shared/shared.dart';
 

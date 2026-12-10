@@ -8,7 +8,7 @@ import 'dart:typed_data' show Uint8List;
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest;
 
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart';
+import 'package:pure_live/modules/hongguo/models/hongguo_models.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_account.dart' show HongguoCredentials;
 import 'package:pure_live/modules/hongguo/official/hongguo_signer.dart' show HongguoSigner;
 
