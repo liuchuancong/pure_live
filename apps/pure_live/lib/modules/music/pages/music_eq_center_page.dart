@@ -8,17 +8,16 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
-
 import 'package:pure_live/app/background/glass/live_glass.dart' show kLiveGlassCoverFrostSigma;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/layouts/tv/tv_input_field.dart';
-import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart';
-import 'package:pure_live/modules/music/controller/playback/eq/music_eq_custom_presets.dart';
-import 'package:pure_live/modules/music/controller/playback/music_playback.dart'
-    show MusicPlayerController, musicPlayerProvider;
 import 'package:pure_live/modules/music/pages/music_eq_editor.dart';
 import 'package:pure_live/modules/music/pages/music_settings_pane.dart' show MusicEqPane, MusicFxRow;
+import 'package:pure_live/modules/music/playback/eq/config/music_eq_config.dart';
+import 'package:pure_live/modules/music/playback/eq/presets/music_eq_custom_presets.dart';
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart'
+    show MusicPlayerController, musicPlayerProvider;
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicBrowseHeader;
 import 'package:pure_live/shared/shared.dart' show cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';

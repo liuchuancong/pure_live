@@ -5,13 +5,12 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
-
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/music/controller/library/music_library.dart'
+import 'package:pure_live/modules/music/library/library/music_library.dart'
     show musicFavouritesProvider, musicRecentProvider, musicTrackKey;
-import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';

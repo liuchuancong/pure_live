@@ -5,9 +5,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/music/controller/lyric/music_desktop_lyric_settings.dart';
-import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart';
-import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/lyric/desktop/music_desktop_lyric_settings.dart';
+import 'package:pure_live/modules/music/lyric/settings/music_lyric_settings.dart';
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/shared.dart' show LiveWindow;
 

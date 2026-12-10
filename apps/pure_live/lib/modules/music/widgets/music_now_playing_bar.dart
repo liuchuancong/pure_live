@@ -1,28 +1,28 @@
-import 'dart:async' show unawaited;
-import 'dart:ui' show ImageFilter;
+import 'dart:async';
+import 'dart:ui';
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/services.dart' show KeyDownEvent, KeyRepeatEvent, LogicalKeyboardKey;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:go_router/go_router.dart' show GoRouter, GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:pure_live/app/app.dart';
-import 'package:pure_live/app/windows/tray/tray_playback_binding.dart' show TrayPlaybackBinding;
+import 'package:pure_live/app/windows/tray/tray_playback_binding.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/music/controller/library/music_library.dart';
-import 'package:pure_live/modules/music/controller/playback/music_playback.dart';
-import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart'
-    show musicPlaybackSettingsProvider;
-import 'package:pure_live/modules/music/widgets/music_actions.dart' show listenPlaybackErrors;
+import 'package:pure_live/modules/music/library/library/music_library.dart';
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart';
+import 'package:pure_live/modules/music/playback/settings/music_playback_settings.dart';
+import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_eq_quick_sheet.dart';
 import 'package:pure_live/modules/music/widgets/music_lyric_quick_settings.dart';
 import 'package:pure_live/modules/music/widgets/music_quality_pill.dart';
-import 'package:pure_live/modules/music/widgets/music_stage_panels.dart' show MusicPanelTab, MusicStagePanels;
+import 'package:pure_live/modules/music/widgets/music_stage_panels.dart';
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
-import 'package:pure_live/shared/enums/app_module.dart' show AppModule;
-import 'package:pure_live/shared/shared.dart' show playerRateLabel;
-import 'package:pure_live/shared/widgets/app_panel.dart';
+import 'package:pure_live/shared/shared.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'music_now_playing_bar.g.dart';
 
 /// The speeds the bar's pill offers, the module's own list.
 const List<double> kMusicRates = [0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -32,7 +32,10 @@ const List<int> kMusicSleepMinutes = [15, 30, 45, 60, 90];
 
 /// A window-scoped, one-shot request to open the existing queue sheet.
 /// The bar clears the request after consuming it.
-final class MusicQueueOpenRequestController extends Notifier<int?> {
+@Riverpod(keepAlive: true, name: 'musicQueueOpenRequestProvider')
+
+
+final class MusicQueueOpenRequestController extends _$MusicQueueOpenRequestController {
   @override
   int? build() => null;
 
@@ -42,10 +45,6 @@ final class MusicQueueOpenRequestController extends Notifier<int?> {
     if (state == request) state = null;
   }
 }
-
-final musicQueueOpenRequestProvider = NotifierProvider<MusicQueueOpenRequestController, int?>(
-  MusicQueueOpenRequestController.new,
-);
 
 /// The bar's own width thresholds. The sidebar takes its share of the window
 /// first, so the window width says nothing about how much room the bar has.

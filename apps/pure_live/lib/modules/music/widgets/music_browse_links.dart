@@ -1,11 +1,11 @@
 import 'dart:async' show unawaited;
 
 import 'package:flutter/widgets.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/app/routing/navigation/route_names.dart' show RouteNames;
-import 'package:pure_live/modules/music/controller/sources/music_browse_source.dart' show musicMainArtist;
+import 'package:pure_live/modules/music/sources/browse/music_browse_source.dart' show musicMainArtist;
 
 /// The ways into the music module's album and artist pages.
 ///

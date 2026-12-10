@@ -7,8 +7,8 @@ import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_mpv_audio/media_core_mpv_audio.dart' show FftFrame, PcmFrame;
-import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
-import 'package:pure_live/modules/music/controller/settings/music_ui_settings.dart'
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/settings/music_ui_settings.dart'
     show MusicSpectrumStyle, MusicUiElement, musicUiSettingsProvider;
 
 /// The stage's live visualiser: the engine's own taps, drawn as bars, a

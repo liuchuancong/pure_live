@@ -7,23 +7,22 @@ import 'package:file_picker/file_picker.dart' show FilePicker, FileType;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
-import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart';
-import 'package:pure_live/modules/music/controller/library/music_downloads.dart' show musicDownloadsProvider;
-import 'package:pure_live/modules/music/controller/library/music_library.dart'
-    show musicFavouritesProvider, musicTrackKey;
-import 'package:pure_live/modules/music/controller/library/music_playlists.dart';
-import 'package:pure_live/modules/music/controller/music_source.dart' show musicSourceListProvider;
-import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
-import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart'
-    show musicPlaybackSettingsProvider, musicSourceDisplayName;
-import 'package:pure_live/modules/music/controller/sources/music_browse_source.dart' show musicCapabilityOf;
-import 'package:pure_live/modules/music/controller/sources/online_playlist_models.dart'
-    show MusicPlaylistInfo, OnlinePlaylists;
+import 'package:pure_live/modules/music/library/downloads/music_downloads.dart' show musicDownloadsProvider;
+import 'package:pure_live/modules/music/library/library/music_library.dart' show musicFavouritesProvider, musicTrackKey;
+import 'package:pure_live/modules/music/library/playlists/music_playlists.dart';
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/playback/settings/music_playback_settings.dart'
+    show musicPlaybackSettingsProvider, musicSourceDisplayName;
+import 'package:pure_live/modules/music/sources/browse/music_browse_source.dart' show musicCapabilityOf;
+import 'package:pure_live/modules/music/sources/models/online_playlist_models.dart'
+    show MusicPlaylistInfo, OnlinePlaylists;
+import 'package:pure_live/modules/music/sources/registry/music_source.dart' show musicSourceListProvider;
 import 'package:pure_live/modules/music/views/music_online_playlists_view.dart';
 import 'package:pure_live/modules/music/views/music_playlist_card.dart'
     show MusicCardMenuButton, MusicPlaylistCard, MusicPlaylistGrid;

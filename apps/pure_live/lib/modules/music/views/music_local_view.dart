@@ -7,15 +7,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:path/path.dart' as p;
-
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
-import 'package:pure_live/modules/music/controller/library/music_library.dart'
-    show musicFavouritesProvider, musicTrackKey;
-import 'package:pure_live/modules/music/controller/library/music_local.dart' show musicLocalProvider;
-import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/library/library/music_library.dart' show musicFavouritesProvider, musicTrackKey;
+import 'package:pure_live/modules/music/library/local/music_local.dart' show musicLocalProvider;
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicToolAction;
 import 'package:pure_live/modules/music/widgets/music_tag_edit.dart';

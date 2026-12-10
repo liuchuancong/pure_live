@@ -3,16 +3,15 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
-
+import 'package:go_router/go_router.dart';
 import 'package:pure_live/app/app.dart' show RouteNames;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart';
-import 'package:pure_live/modules/music/controller/playback/eq/music_eq_custom_presets.dart';
-import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
-import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart'
-    show musicPlaybackSettingsProvider;
 import 'package:pure_live/modules/music/pages/music_settings_pane.dart' show MusicEqPane;
+import 'package:pure_live/modules/music/playback/eq/config/music_eq_config.dart';
+import 'package:pure_live/modules/music/playback/eq/presets/music_eq_custom_presets.dart';
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/playback/settings/music_playback_settings.dart'
+    show musicPlaybackSettingsProvider;
 import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart' show kMusicRates;
 import 'package:pure_live/shared/shared.dart' show playerRateLabel;
 

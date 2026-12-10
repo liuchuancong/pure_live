@@ -5,21 +5,20 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
-
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/music/controller/browse/music_search.dart'
+import 'package:pure_live/modules/music/browse/search/music_search.dart'
     show musicCatalogItemsProvider, musicCatalogsProvider, musicHotSearchesProvider;
-import 'package:pure_live/modules/music/controller/library/music_downloads.dart' show musicDownloadsProvider;
-import 'package:pure_live/modules/music/controller/library/music_library.dart'
+import 'package:pure_live/modules/music/library/downloads/music_downloads.dart' show musicDownloadsProvider;
+import 'package:pure_live/modules/music/library/library/music_library.dart'
     show musicFavouritesProvider, musicRecentProvider;
-import 'package:pure_live/modules/music/controller/library/music_local.dart' show musicLocalProvider;
-import 'package:pure_live/modules/music/controller/library/music_online_playlists.dart'
+import 'package:pure_live/modules/music/library/local/music_local.dart' show musicLocalProvider;
+import 'package:pure_live/modules/music/library/online_playlists/music_online_playlists.dart'
     show musicOnlinePlaylistsProvider;
-import 'package:pure_live/modules/music/controller/library/music_playlists.dart' show musicPlaylistsProvider;
-import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
-import 'package:pure_live/modules/music/controller/sources/online_playlist_models.dart' show MusicPlaylistInfo;
+import 'package:pure_live/modules/music/library/playlists/music_playlists.dart' show musicPlaylistsProvider;
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/sources/models/online_playlist_models.dart' show MusicPlaylistInfo;
 import 'package:pure_live/modules/music/views/music_playlist_card.dart' show MusicPlaylistCard, musicPlaylistInfoHeight;
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicBrowseLoading, MusicToolAction;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart' show MusicArtwork;

@@ -7,11 +7,10 @@ import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/music/controller/library/music_comments.dart'
-    show MusicComment, musicCommentsProvider;
-import 'package:pure_live/modules/music/controller/library/music_library.dart'
+import 'package:pure_live/modules/music/library/comments/music_comments.dart' show MusicComment, musicCommentsProvider;
+import 'package:pure_live/modules/music/library/library/music_library.dart'
     show musicFavouritesProvider, musicRecentProvider, musicTrackKey;
-import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/widgets/music_actions.dart'
     show downloadTrackWithToast, showAddToPlaylistDialog;
 import 'package:pure_live/modules/music/widgets/music_queue_panel.dart' show MusicQueuePanel;

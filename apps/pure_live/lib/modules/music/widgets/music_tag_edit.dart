@@ -8,14 +8,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile, LiveRequest;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
-
-import 'package:pure_live/app/providers/network/network_providers.dart' show networkFactoryProvider;
+import 'package:pure_live/app/providers/network/network/network_providers.dart' show networkFactoryProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart';
-import 'package:pure_live/modules/music/controller/library/music_local.dart' show musicLocalProvider;
-import 'package:pure_live/modules/music/controller/library/music_tag_writer.dart';
-import 'package:pure_live/modules/music/controller/music_source.dart' show musicSourceListProvider;
-import 'package:pure_live/modules/music/controller/sources/music_source_match.dart' show findSameSong;
+import 'package:pure_live/modules/music/library/local/music_local.dart' show musicLocalProvider;
+import 'package:pure_live/modules/music/library/tags/music_tag_writer.dart';
+import 'package:pure_live/modules/music/sources/models/music_source_match.dart' show findSameSong;
+import 'package:pure_live/modules/music/sources/registry/music_source.dart' show musicSourceListProvider;
 import 'package:pure_live/shared/utils/utils.dart' show avatarInitials;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 

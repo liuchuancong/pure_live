@@ -8,8 +8,8 @@ import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:pure_live/app/app.dart' show browseSettingsProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
-import 'package:pure_live/modules/music/controller/library/music_playlists.dart';
-import 'package:pure_live/modules/music/controller/sources/online_playlist_models.dart';
+import 'package:pure_live/modules/music/library/playlists/music_playlists.dart';
+import 'package:pure_live/modules/music/sources/models/online_playlist_models.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// The widest a playlist card gets before the grid takes another column, and

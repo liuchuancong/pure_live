@@ -1,13 +1,13 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:pure_live/app/app.dart' show selectedNavItemProvider;
-import 'package:pure_live/modules/music/controller/browse/music_search.dart' show musicSearchHandoffProvider;
-import 'package:pure_live/modules/music/controller/playback/music_hotkeys.dart' show musicHotkeyBindings;
-import 'package:pure_live/modules/music/controller/playback/music_open_api.dart' show musicOpenApiProvider;
-import 'package:pure_live/modules/music/controller/sources/online_playlist_models.dart' show MusicPlaylistInfo;
-import 'package:pure_live/modules/music/controller/sync/music_sync_server.dart' show musicSyncServerProvider;
+import 'package:pure_live/app/providers/navigation/navigation/navigation_providers.dart';
+import 'package:pure_live/modules/music/browse/search/music_search.dart' show musicSearchHandoffProvider;
+import 'package:pure_live/modules/music/playback/hotkeys/music_hotkeys.dart' show musicHotkeyBindings;
+import 'package:pure_live/modules/music/playback/open_api/music_open_api.dart' show musicOpenApiProvider;
+import 'package:pure_live/modules/music/sources/models/online_playlist_models.dart' show MusicPlaylistInfo;
+import 'package:pure_live/modules/music/sync/server/music_sync_server.dart' show musicSyncServerProvider;
 import 'package:pure_live/modules/music/views/music_charts_view.dart';
 import 'package:pure_live/modules/music/views/music_discover_view.dart';
 import 'package:pure_live/modules/music/views/music_downloads_view.dart';

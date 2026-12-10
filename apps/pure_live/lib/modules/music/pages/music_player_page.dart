@@ -7,28 +7,27 @@ import 'package:file_picker/file_picker.dart' show FilePicker, FileType;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:media_core/media_core.dart' show PresentationMode;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:path/path.dart' as p;
 import 'package:pure_live/app/background/glass/live_glass.dart' show kLiveGlassHeroFrostSigma;
-import 'package:pure_live/app/providers/boot/environment_providers.dart' show adaptiveDeviceProvider;
-import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
-import 'package:pure_live/app/providers/window/presentation_providers.dart'
+import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show adaptiveDeviceProvider;
+import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/app/providers/window/presentation/presentation_providers.dart'
     show RoomPresentationController, fullscreenDriverProvider, roomPresentationProvider;
 import 'package:pure_live/app/routing/navigation/route_names.dart' show RouteNames;
 import 'package:pure_live/app/windows/chrome/window_chrome.dart'
     show WindowCaptionControls, WindowChromeState, WindowDragArea;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart';
-import 'package:pure_live/modules/music/controller/library/music_library.dart';
-import 'package:pure_live/modules/music/controller/lyric/music_lyric_overrides.dart' show musicLyricOverridesProvider;
-import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart' show musicLyricsSettingsProvider;
-import 'package:pure_live/modules/music/controller/playback/music_hotkeys.dart' show musicHotkeyBindings;
-import 'package:pure_live/modules/music/controller/playback/music_playback.dart'
-    show musicAudioDevicesProvider, musicPlayerProvider;
-import 'package:pure_live/modules/music/controller/settings/music_ui_settings.dart'
+import 'package:pure_live/modules/music/library/library/music_library.dart';
+import 'package:pure_live/modules/music/lyric/overrides/music_lyric_overrides.dart' show musicLyricOverridesProvider;
+import 'package:pure_live/modules/music/lyric/settings/music_lyric_settings.dart' show musicLyricsSettingsProvider;
+import 'package:pure_live/modules/music/playback/hotkeys/music_hotkeys.dart' show musicHotkeyBindings;
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicAudioDevicesProvider, musicPlayerProvider;
+import 'package:pure_live/modules/music/settings/music_ui_settings.dart'
     show MusicPlayerMode, MusicUiElement, musicPlayerModeProvider, musicStageOverrideProvider, musicUiSettingsProvider;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_browse_links.dart'
@@ -39,7 +38,7 @@ import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart';
 import 'package:pure_live/modules/music/widgets/music_spectrum.dart';
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/layout/layout.dart' show AdaptiveLayoutScope;
-import 'package:pure_live/shared/player/playback_layout.dart' show PlaybackLayout;
+import 'package:pure_live/shared/player/layout/playback_layout.dart' show PlaybackLayout;
 import 'package:pure_live/shared/shared.dart' show LiveWindow, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/music_stage_artwork.dart';

@@ -5,11 +5,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_lyric/flutter_lyric.dart' as fl;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
-import 'package:pure_live/app/providers/boot/environment_providers.dart' show adaptiveDeviceProvider;
+import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart'
+import 'package:pure_live/modules/music/lyric/settings/music_lyric_settings.dart'
     show MusicLyricAlignment, MusicLyricsSettings, musicLyricsSettingsProvider;
-import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/shared/lyric/pure_lyric_adapter.dart';
 
 /// The panel's internal lyric identity: platforms may reuse a track id.

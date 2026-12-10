@@ -13,34 +13,33 @@ import 'package:flutter/services.dart'
         TextInputFormatter;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:go_router/go_router.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
-import 'package:pure_live/app/providers/boot/storage_providers.dart'
-    show appPathsProvider, storageFolderOverridesProvider;
-import 'package:pure_live/app/providers/network/github_mirror_provider.dart' show githubMirrorProvider;
-import 'package:pure_live/app/providers/settings/storage_folder_provider.dart' show StorageFolder;
+import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/app/providers/network/mirror/github_mirror_provider.dart' show githubMirrorProvider;
+import 'package:pure_live/app/providers/settings/storage/storage_folder_provider.dart'
+    show storageFolderOverridesProvider;
+import 'package:pure_live/app/providers/settings/storage/storage_folder_provider.dart' show StorageFolder;
 import 'package:pure_live/app/routing/navigation/route_names.dart' show RouteNames;
 import 'package:pure_live/features/settings/dialogs/danmaku_color_dialog.dart' show showDanmakuColorDialog;
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection, settingsChildrenOf;
 import 'package:pure_live/features/settings/surface/settings_widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart';
-import 'package:pure_live/modules/music/controller/browse/music_source_catalog.dart'
+import 'package:pure_live/modules/music/browse/catalog/music_source_catalog.dart'
     show MusicCatalogEntry, fetchCatalogScript, kMusicSourceCatalog;
-import 'package:pure_live/modules/music/controller/browse/music_source_swaps.dart' show musicSourceSwapsProvider;
-import 'package:pure_live/modules/music/controller/library/music_dislikes.dart' show musicDislikesProvider;
-import 'package:pure_live/modules/music/controller/library/music_download_settings.dart'
+import 'package:pure_live/modules/music/browse/swaps/music_source_swaps.dart' show musicSourceSwapsProvider;
+import 'package:pure_live/modules/music/library/dislikes/music_dislikes.dart' show musicDislikesProvider;
+import 'package:pure_live/modules/music/library/download_settings/music_download_settings.dart'
     show MusicDownloadType, musicDownloadSettingsProvider;
-import 'package:pure_live/modules/music/controller/lyric/desktop_lyric_skins.dart'
+import 'package:pure_live/modules/music/lyric/desktop/desktop_lyric_skins.dart'
     show DesktopLyricSkinPreviewPainter, DesktopLyricSkins;
-import 'package:pure_live/modules/music/controller/lyric/music_desktop_lyric_settings.dart'
+import 'package:pure_live/modules/music/lyric/desktop/music_desktop_lyric_settings.dart'
     show musicDesktopLyricsSettingsProvider;
-import 'package:pure_live/modules/music/controller/lyric/music_lyric_overrides.dart' show musicLyricOverridesProvider;
-import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart'
+import 'package:pure_live/modules/music/lyric/overrides/music_lyric_overrides.dart' show musicLyricOverridesProvider;
+import 'package:pure_live/modules/music/lyric/settings/music_lyric_settings.dart'
     show MusicLyricAlignment, MusicLyricStyle, musicLyricsSettingsProvider;
-import 'package:pure_live/modules/music/controller/music_source.dart' show kLxMusicSourceId, musicSourceListProvider;
-import 'package:pure_live/modules/music/controller/music_sources.dart';
-import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart'
+import 'package:pure_live/modules/music/playback/eq/config/music_eq_config.dart'
     show
         MusicEqConfig,
         MusicEqController,
@@ -50,31 +49,25 @@ import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.d
         kMusicEqPresets,
         musicEqApplyFailedProvider,
         musicEqProvider;
-import 'package:pure_live/modules/music/controller/playback/eq/music_eq_custom_presets.dart'
+import 'package:pure_live/modules/music/playback/eq/dsp/music_eq_dsp.dart' show kMusicFxCosts;
+import 'package:pure_live/modules/music/playback/eq/presets/music_eq_custom_presets.dart'
     show kMusicCustomPresetPrefix, musicCustomPresetsProvider;
-import 'package:pure_live/modules/music/controller/playback/eq/music_eq_dsp.dart' show kMusicFxCosts;
-import 'package:pure_live/modules/music/controller/playback/music_hotkeys.dart'
+import 'package:pure_live/modules/music/playback/hotkeys/music_hotkeys.dart'
     show MusicHotkeyAction, MusicHotkeyCombo, musicHotkeysProvider;
-import 'package:pure_live/modules/music/controller/playback/music_open_api.dart'
-    show
-        musicOpenApiGateProvider,
-        musicOpenApiLanProvider,
-        musicOpenApiPortProvider,
-        musicOpenApiProvider,
-        musicOpenApiStartFailedProvider;
-import 'package:pure_live/modules/music/controller/playback/music_playback.dart'
-    show musicAudioDevicesProvider, musicPlayerProvider;
-import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart'
+import 'package:pure_live/modules/music/playback/open_api/music_open_api.dart' show musicOpenApiGateProvider, musicOpenApiLanProvider, musicOpenApiPortProvider, musicOpenApiProvider, musicOpenApiStartFailedProvider;
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicAudioDevicesProvider, musicPlayerProvider;
+import 'package:pure_live/modules/music/playback/settings/music_playback_settings.dart'
     show MusicQuality, MusicSourceNameType, musicPlaybackSettingsProvider, musicSourceDisplayName;
-import 'package:pure_live/modules/music/controller/settings/music_ui_settings.dart'
+import 'package:pure_live/modules/music/settings/music_ui_settings.dart'
     show MusicPlayerMode, MusicSpectrumStyle, MusicUiElement, musicPlayerModeProvider, musicUiSettingsProvider;
-import 'package:pure_live/modules/music/controller/sources/lx_script_runtime.dart' show lxScriptRuntimeProvider;
-import 'package:pure_live/modules/music/controller/sources/music_audio_cache.dart' show musicAudioCacheBoxProvider;
-import 'package:pure_live/modules/music/controller/sources/music_source_cache.dart'
+import 'package:pure_live/modules/music/sources/audio_cache/music_audio_cache.dart' show musicAudioCacheBoxProvider;
+import 'package:pure_live/modules/music/sources/custom/music_sources.dart';
+import 'package:pure_live/modules/music/sources/lx/lx_script_runtime.dart' show lxScriptRuntimeProvider;
+import 'package:pure_live/modules/music/sources/registry/music_source.dart'
+    show kLxMusicSourceId, musicSourceListProvider;
+import 'package:pure_live/modules/music/sources/source_cache/music_source_cache.dart'
     show CachedLyricSource, musicLyricCacheCountProvider;
-import 'package:pure_live/modules/music/controller/sync/music_sync.dart'
-    show MusicSyncNote, MusicSyncStatus, kMusicSyncModes, musicSyncProvider;
-import 'package:pure_live/modules/music/controller/sync/music_sync_server.dart'
+import 'package:pure_live/modules/music/sync/server/music_sync_server.dart'
     show
         musicSyncServerAuthCodeProvider,
         musicSyncServerGateProvider,
@@ -82,10 +75,12 @@ import 'package:pure_live/modules/music/controller/sync/music_sync_server.dart'
         musicSyncServerPortProvider,
         musicSyncServerProvider,
         musicSyncServerStatusProvider;
+import 'package:pure_live/modules/music/sync/sync/music_sync.dart'
+    show MusicSyncNote, MusicSyncStatus, kMusicSyncModes, musicSyncProvider;
 import 'package:pure_live/modules/music/widgets/music_lyric_preview.dart';
 import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart' show kMusicRates;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart' show musicLyricOffsetLabel;
-import 'package:pure_live/shared/player/player_rate_label.dart' show playerRateLabel;
+import 'package:pure_live/shared/player/control_bar/player_rate_label.dart' show playerRateLabel;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The music module's own settings, on the reference's rail: 播放 keeps the

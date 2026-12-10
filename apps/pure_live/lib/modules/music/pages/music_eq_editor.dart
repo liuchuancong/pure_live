@@ -8,8 +8,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart';
-import 'package:pure_live/modules/music/controller/playback/eq/music_eq_dsp.dart';
+import 'package:pure_live/modules/music/playback/eq/config/music_eq_config.dart';
+import 'package:pure_live/modules/music/playback/eq/dsp/music_eq_dsp.dart';
 
 /// The ten-band graphic equalizer: the predicted response curve drawn over
 /// the bands, each band a vertical drag handle.

@@ -4,22 +4,21 @@ import 'dart:math' as math;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/music/controller/browse/music_search.dart';
-import 'package:pure_live/modules/music/controller/library/music_library.dart'
-    show musicFavouritesProvider, musicTrackKey;
-import 'package:pure_live/modules/music/controller/library/music_online_playlists.dart'
+import 'package:pure_live/modules/music/browse/search/music_search.dart';
+import 'package:pure_live/modules/music/library/library/music_library.dart' show musicFavouritesProvider, musicTrackKey;
+import 'package:pure_live/modules/music/library/online_playlists/music_online_playlists.dart'
     show musicSonglistSearchProvider;
-import 'package:pure_live/modules/music/controller/music_source.dart' show musicSourceListProvider, musicSourceProvider;
-import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
-import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart'
-    show MusicSourceNameType, musicPlaybackSettingsProvider, musicSourceDisplayName;
-import 'package:pure_live/modules/music/controller/sources/music_browse_source.dart' show musicCapabilityOf;
-import 'package:pure_live/modules/music/controller/sources/online_playlist_models.dart'
-    show MusicPlaylistInfo, MusicPlaylistPage, SonglistSearch;
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/playback/settings/music_playback_settings.dart'
+    show MusicSourceNameType, musicPlaybackSettingsProvider, musicSourceDisplayName;
+import 'package:pure_live/modules/music/sources/browse/music_browse_source.dart' show musicCapabilityOf;
+import 'package:pure_live/modules/music/sources/models/online_playlist_models.dart'
+    show MusicPlaylistInfo, MusicPlaylistPage, SonglistSearch;
+import 'package:pure_live/modules/music/sources/registry/music_source.dart'
+    show musicSourceListProvider, musicSourceProvider;
 import 'package:pure_live/modules/music/views/music_playlist_card.dart' show MusicPlaylistCard, MusicPlaylistGrid;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';

@@ -8,12 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/music/controller/lyric/desktop_lyric_skins.dart' show DesktopLyricSkinPreviewPainter;
-import 'package:pure_live/modules/music/controller/lyric/music_desktop_lyric_settings.dart'
+import 'package:pure_live/modules/music/lyric/desktop/desktop_lyric_skins.dart' show DesktopLyricSkinPreviewPainter;
+import 'package:pure_live/modules/music/lyric/desktop/music_desktop_lyric_settings.dart'
     show musicDesktopLyricsSettingsProvider;
-import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart'
+import 'package:pure_live/modules/music/lyric/settings/music_lyric_settings.dart'
     show MusicLyricsSettings, musicLyricsSettingsProvider;
-import 'package:pure_live/modules/music/controller/sources/chinese_s2t.dart' show traditionalize;
+import 'package:pure_live/modules/music/sources/text/chinese_s2t.dart' show traditionalize;
 import 'package:pure_live/shared/lyric/pure_lyric_adapter.dart';
 
 /// Live interactive sample for the lyric settings pane, rendered with the same
