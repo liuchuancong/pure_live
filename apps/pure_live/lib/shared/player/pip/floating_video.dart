@@ -38,6 +38,7 @@ final class FloatingVideoHandoff {
     required this.title,
     required this.open,
     this.resume = Duration.zero,
+    this.duration = Duration.zero,
     this.rate,
     this.muted,
     this.volume,
@@ -63,6 +64,12 @@ final class FloatingVideoHandoff {
   /// open.
   final Duration resume;
 
+  /// The length the handing page resolved for what it plays — metadata
+  /// standing in where the window's own handle may carry a swallowed zero
+  /// (a composite DASH open can miss the engine's one-shot duration event).
+  /// Zero leaves the window to its handle's own reading alone.
+  final Duration duration;
+
   /// The page's playback rate, kept so a 2× take stays 2× in the window.
   final double? rate;
 
@@ -83,8 +90,9 @@ final class FloatingVideoHandoff {
   /// closes — the ✕, the expand button, or a newer video superseding it.
   /// `reopen` says the viewer asked for the page back; the page pushes its
   /// own route there, resuming from `position` where it supports one.
-  /// `duration` and `completed` come from the window's own handle, not the
-  /// page's stale handoff snapshot.
+  /// `duration` and `completed` come from the window's own handle — the
+  /// handoff's [duration] stands in when that reading is zero — not the
+  /// page's stale transport mirror.
   final void Function(Duration position, {required bool reopen, Duration duration, bool completed})? onClose;
 }
 
@@ -250,6 +258,15 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   bool _muted = false;
+
+  /// The length the line and the completion read: the handle's own answer
+  /// while it has one, else the handing page's metadata — a composite DASH
+  /// open can swallow the engine's one-shot duration event, and a zero
+  /// reading must not strand the window on a bare track with no way to scrub.
+  Duration get _effectiveDuration {
+    if (_duration > Duration.zero) return _duration;
+    return FloatingVideoWindow._handoff?.duration ?? Duration.zero;
+  }
 
   /// Where a drag on the seek line stands, in seconds; null at rest.
   double? _scrub;
@@ -449,13 +466,19 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
 
   void _close({required bool reopen}) {
     final handle = _handle;
+    final handoff = FloatingVideoWindow._handoff;
     // A window whose picture never opened has no position of its own: the
     // page's handoff position is the truth there. Falling back to zero would
     // let a close that beat the first frame checkpoint a fresh start over
     // the progress the page had.
-    final position = handle?.position ?? FloatingVideoWindow._handoff?.resume ?? Duration.zero;
-    final duration = handle?.duration ?? Duration.zero;
-    final onClose = FloatingVideoWindow._handoff?.onClose;
+    final position = handle?.position ?? handoff?.resume ?? Duration.zero;
+    // The handle's own length answers first; the handing page's metadata
+    // stands in where the engine swallowed its one-shot duration event, so
+    // the completion verdict and the page's save keep their footing.
+    final duration = handle != null && handle.duration > Duration.zero
+        ? handle.duration
+        : handoff?.duration ?? Duration.zero;
+    final onClose = handoff?.onClose;
     FloatingVideoWindow._removeEntry();
     // The callback runs after the overlay is gone: a page that pushes its
     // route back does so with the window already out of the way, and one
@@ -466,8 +489,7 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
         position,
         reopen: reopen,
         duration: duration,
-        completed:
-            !(FloatingVideoWindow._handoff?.live ?? false) && isFloatingVideoPlaybackComplete(position, duration),
+        completed: !(handoff?.live ?? false) && isFloatingVideoPlaybackComplete(position, duration),
       );
     }
   }
@@ -696,13 +718,13 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
                                 // The take's line along the bottom edge: how far
                                 // it has run, the drag seeking. A picture with no
                                 // length to read — still opening — draws none.
-                                progress: handle == null || handoff.live || _duration <= Duration.zero
+                                progress: handle == null || handoff.live || _effectiveDuration <= Duration.zero
                                     ? null
                                     : PlayerSeekLayer.replay(
                                         position: scrub == null
                                             ? _position
                                             : Duration(milliseconds: (scrub * 1000).round()),
-                                        duration: _duration,
+                                        duration: _effectiveDuration,
                                         buffered: handle.buffer.ranges,
                                         // A drag is attention too: the line and
                                         // the clock stay under the thumb, and the

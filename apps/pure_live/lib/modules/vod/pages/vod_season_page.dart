@@ -45,7 +45,7 @@ import 'package:pure_live/modules/vod/widgets/vod_picture_gestures.dart' show Vo
 import 'package:pure_live/modules/vod/widgets/vod_player_chrome.dart'
     show VodGestureKind, VodGestureTip, VodPictureNotice, VodSeekBar;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodFoldedText, VodRailDoor, VodStatePane, vodDurationText;
+    show VodFoldedText, VodPreviewAlert, VodRailDoor, VodStatePane, vodDurationText;
 import 'package:pure_live/shared/enums/app_module.dart' show AppModule;
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/player/control_bar/player_bar_choice.dart' show PlayerBarChoice;
@@ -88,6 +88,7 @@ import 'package:pure_live/shared/shared.dart'
         showPlayerChoicePanel,
         showPlayerMoreContainer,
         silencePlayer;
+import 'package:url_launcher/url_launcher.dart' show LaunchMode, launchUrl;
 
 /// The season page's own slice of the app log tree.
 final LiveLog vodSeasonLog = appLog.forCategory('vod.season');
@@ -338,6 +339,15 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   /// leaving page's last position lands after `ref` has stopped answering.
   late final VodSeasonProgressController _progressNotifier;
 
+  /// The client the station's heartbeat reports through, captured for the
+  /// same dispose-side reason: the leaving page's last report lands after
+  /// `ref` has stopped answering.
+  late final BilibiliVodClient _vodClient;
+
+  /// The last heartbeat the station's history was told of: one report at
+  /// most every fifteen seconds, the cadence the reference client keeps.
+  DateTime _lastHeartbeat = DateTime(0);
+
   /// The season detail as plain data, followed through a manual listener:
   /// `_savePosition` names its episode ladder by it, also on the way out.
   VodSeasonDetail? _seasonDetail;
@@ -411,6 +421,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     _sleepTimerNotifier.setOnFire(_onSleepFire);
     _kernel = ref.read(playerKernelProvider);
     _progressNotifier = ref.read(vodSeasonProgressProvider.notifier);
+    _vodClient = ref.read(vodClientProvider);
     ref.listenManual(roomPresentationProvider, (_, next) => _presentationMode = next, fireImmediately: true);
     ref.listenManual(
       vodSeasonDetailProvider(widget.seasonId),
@@ -947,7 +958,11 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     final episode = _episodeOf(_openedIdentity);
     final transport = _transport;
     if (episode == null || transport == null || _openedGeneration != _openGeneration) return;
-    final total = transport.duration.inMilliseconds;
+    // The transport mirror can carry a zero duration for a composite DASH
+    // source (the engine's one-shot duration event lands during the audio
+    // attach and is swallowed — the video page's checkpoint carries the
+    // same note); the episode's own length stands in.
+    final total = _durationOf(transport).inMilliseconds;
     // The floating mini window hands its last second over on the way out;
     // this page's own transport stopped at the handoff, so the override
     // is the only record of what the window played since.
@@ -972,6 +987,26 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         completed: markDone || _seasonCompleted,
       ),
     );
+    // The station's own history learns of this episode only through the
+    // heartbeat — the season shape (type 4) that names the episode and its
+    // series — at most one every fifteen seconds, one more on the forced
+    // exits. A guest or a refused report stays quiet.
+    if (force || now.difference(_lastHeartbeat) >= const Duration(seconds: 15)) {
+      final cid = episode.cid;
+      if (cid != null && cid > 0) {
+        _lastHeartbeat = now;
+        unawaited(
+          _vodClient.reportHeartbeat(
+            cid: cid,
+            playedTime: position ~/ 1000,
+            aid: episode.aid,
+            isSeason: true,
+            epid: episode.id,
+            seasonId: widget.seasonId,
+          ),
+        );
+      }
+    }
   }
 
   /// The share of the range one arrow key or wheel step takes, the figure the
@@ -1290,7 +1325,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     final transport = _transport;
     final handle = _playableHandle;
     if (transport == null || handle == null) return;
-    final total = transport.duration.inMilliseconds / 1000;
+    final total = _durationOf(transport).inMilliseconds / 1000;
     var target = transport.position.inMilliseconds / 1000 + seconds;
     if (target < 0) target = 0;
     if (total > 0 && target > total) target = total;
@@ -1328,7 +1363,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     if (_playableHandle == null) return;
     final transport = _transport;
     if (transport == null || width <= 0) return;
-    final total = transport.duration.inMilliseconds / 1000;
+    final total = _durationOf(transport).inMilliseconds / 1000;
     if (total <= 0) return;
     _scrubFrom ??= transport.position;
     _scrubWalked += delta / width * total;
@@ -1418,7 +1453,9 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     if (_finished || _playableHandle == null) return;
     _finished = true;
     final next = _episodeStepped(1);
-    _seasonCompleted = next == null;
+    // A preview's end is the members' wall, not the episode's end: the
+    // season never reads as watched through a cut the station lent out.
+    _seasonCompleted = next == null && !_inPreview;
     _savePosition(force: true, markDone: _seasonCompleted);
     if (next != null) {
       // The continue card points past the episode that just ended — the
@@ -1663,8 +1700,9 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         // A viewer who re-engages after the finish — rewinding to rewatch the
         // ending, or hitting play — has answered the countdown's question:
         // the step forward stands down and the episode is watchable to its
-        // end again.
-        final duration = state.duration;
+        // end again. The metadata length stands in for a swallowed mirror
+        // duration, so a DASH episode can still unlock.
+        final duration = _durationOf(state);
         final reengaged =
             state.isPlaying && duration > Duration.zero && state.position + const Duration(seconds: 15) < duration;
         if (reengaged && (_countdown > 0 || _finished)) {
@@ -2032,6 +2070,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       FloatingVideoHandoff(
         title: detail?.title ?? '',
         resume: handle.position,
+        duration: _durationOf(_transport),
         rate: handle.rate,
         muted: handle.muted,
         volume: handle.volume,
@@ -2086,6 +2125,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       FloatingVideoHandoff(
         title: title,
         resume: handle.position,
+        duration: _durationOf(_transport),
         rate: handle.rate,
         muted: handle.muted,
         volume: handle.volume,
@@ -2506,6 +2546,10 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         children: [
           if (episodes.isNotEmpty) _player(immersive: false, compactPictureActions: compact),
           if (openFailure case final error?) _OpenFailureAlert(message: error, onRetry: _playNow),
+          // The members-only cut says its own name where the answer landed:
+          // the picture will stop at the preview's end, and the page says
+          // why before it does.
+          if (_inPreview) VodPreviewAlert(length: _previewLength),
           _SeasonHead(
             season: detail,
             episode: episode,
@@ -2753,6 +2797,14 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         : 'https://www.bilibili.com/bangumi/play/ep${episode.id}';
     if (!mounted) return;
     await shareVideoLink(context, title, link);
+  }
+
+  /// Opens the station's membership page in the system browser: the way out
+  /// the preview notice offers, since the full episode is the members' cut
+  /// and the app itself has no purchase to run.
+  Future<void> _openMembership() async {
+    final uri = Uri.parse('https://account.bilibili.com/big');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   /// The picture and its controls; [immersive] drops the page's chrome and
@@ -3019,7 +3071,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                   end: 0,
                   child: PlayerIdleProgress(
                     position: transport?.position,
-                    duration: transport?.duration,
+                    duration: _durationOf(transport),
                     onWake: _wake,
                   ),
                 ),
@@ -3044,6 +3096,18 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                         // so a viewer who is not done with this one can stop it.
                         if (_countdown > 0)
                           Align(alignment: AlignmentDirectional.centerEnd, child: _countdownNotice(t)),
+                        // The preview's own last word: the stop is the
+                        // members' wall, not the episode's end.
+                        if (_previewEnded)
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: VodPictureNotice(
+                              icon: DsIcons.crown,
+                              text: t.vod.previewEnded,
+                              actionLabel: t.vod.previewOpenMember,
+                              onAction: _openMembership,
+                            ),
+                          ),
                         // The episode's download under way, then the line the
                         // episode is read by: the rows the page's bar and the
                         // small window's shade both carry, so neither goes
@@ -3405,9 +3469,56 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     );
   }
 
+  /// The length every timeline here reads: the engine's own answer while it
+  /// has one, else the episode ladder's figure — the composite DASH open can
+  /// swallow the engine's one-shot duration event (the video page's mirror
+  /// carries the same note), and a zero reading is the engine saying
+  /// nothing, not the episode being endless.
+  Duration _durationOf(PlayerTransportState? transport) {
+    for (final candidate in <Duration?>[transport?.duration, _episodeOf(_openedIdentity)?.duration]) {
+      if (candidate != null && candidate.inMilliseconds > 0) return candidate;
+    }
+    return Duration.zero;
+  }
+
   /// How long the episode on the picture runs: the engine's own reading of
   /// it, else the figure the ladder named for the episode.
-  Duration get _episodeDuration => _transport?.duration ?? _episodeOf(_openedIdentity)?.duration ?? Duration.zero;
+  Duration get _episodeDuration => _durationOf(_transport);
+
+  /// Whether the opened answer is the episode's preview cut: the source said
+  /// so itself, or the media it served runs meaningfully shorter than the
+  /// length the ladder names — the station's members-only answer, which
+  /// stops at the preview's end with no word unless the page gives it one.
+  bool get _inPreview {
+    final play = _play;
+    if (play == null) return false;
+    if (play.isPreview == true) return true;
+    final served = play.length;
+    if (served == null) return false;
+    final whole = _episodeOf(_openedIdentity)?.duration;
+    if (whole == null) return false;
+    return whole - served > const Duration(minutes: 2);
+  }
+
+  /// How long the served preview actually runs: the opened file's own
+  /// reading — the preview cut the source handed out — else the answer's
+  /// declared length. The answer's `timelength` claims the whole episode
+  /// even for a preview, so the engine's figure leads whenever it has one.
+  Duration? get _previewLength {
+    if (!_inPreview) return null;
+    final transport = _transport?.duration;
+    if (transport != null && transport.inMilliseconds > 0) return transport;
+    return _play?.length;
+  }
+
+  /// Whether the picture has walked to the preview's end — the moment the
+  /// early stop needs its explanation over the bar.
+  bool get _previewEnded {
+    final length = _previewLength;
+    if (length == null) return false;
+    final position = _transport?.position ?? Duration.zero;
+    return position >= length - const Duration(seconds: 12);
+  }
 
   /// Where the episode stands: the second a drag is holding the line on,
   /// else the engine's.

@@ -57,6 +57,7 @@ import 'package:pure_live/modules/vod/widgets/vod_player_chrome.dart'
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show
         VodFoldedText,
+        VodPreviewAlert,
         VodRailDoor,
         VodStatPill,
         VodStatePane,
@@ -67,6 +68,7 @@ import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/player/danmaku/player_danmaku_list_panel.dart';
 import 'package:pure_live/shared/shared.dart';
+import 'package:url_launcher/url_launcher.dart' show LaunchMode, launchUrl;
 
 /// One Bilibili archive's page: the player over media_core, the archive's
 /// metadata, its parts, and related archives — Bilibili's own video page,
@@ -157,6 +159,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   StreamSubscription<GeometryState>? _geometrySub;
   PlayerTransportState? _transport;
   DateTime _lastSave = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// The last heartbeat the station's history was told of: one report at
+  /// most every fifteen seconds, the cadence the reference client keeps.
+  DateTime _lastHeartbeat = DateTime.fromMillisecondsSinceEpoch(0);
   bool _gaveInitialFocus = false;
   bool _loading = true;
   bool _opening = false;
@@ -417,6 +423,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// after `ref` has stopped answering.
   late final VodHistoryController _historyNotifier;
 
+  /// The client the station's heartbeat reports through, captured for the
+  /// same dispose-side reason: the leaving page's last report lands after
+  /// `ref` has stopped answering.
+  late final BilibiliVodClient _vodClient;
+
   /// The module's own playback settings, captured in [initState]: dispose
   /// writes the resting volume through it after `ref` has stopped answering.
   late final ModulePlaybackSettingsController _moduleSettings;
@@ -480,6 +491,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     _sleepTimerNotifier.setOnFire(_onSleepFire);
     _kernel = ref.read(playerKernelProvider);
     _historyNotifier = ref.read(vodHistoryProvider.notifier);
+    _vodClient = ref.read(vodClientProvider);
     _moduleSettings = ref.read(modulePlaybackSettingsProvider(PlayerModule.vod).notifier);
     ref.listenManual(roomPresentationProvider, (_, next) => _presentationMode = next, fireImmediately: true);
     WidgetsBinding.instance.addObserver(this);
@@ -1327,19 +1339,23 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           // A finished part the viewer drags back into plays again: the end
           // state must unlock, or the rewatch saves nothing (the pending
           // next-part checkpoint refuses every write, dispose included) and
-          // its own tail moment never comes.
-          if (_finished && state.duration.inMilliseconds > 0) {
-            final total = state.duration.inMilliseconds / 1000;
-            final tail = _tailSeconds ?? total;
-            final rewindLine = tail > 30 ? tail - 30 : total / 2;
-            if (state.position.inMilliseconds / 1000 < rewindLine) {
-              _finished = false;
-              _archiveCompleted = false;
-              _nextPartCheckpointPending = false;
-              // The finished state had armed the auto-advance countdown; the
-              // rewatch cancels it, or it fires mid-rewatch and yanks the
-              // player to the next part against the drag.
-              _cancelCountdown();
+          // its own tail moment never comes. The metadata length stands in
+          // for the mirror's swallowed duration — a zero reading must not
+          // leave the finish latched forever.
+          if (_finished) {
+            final total = _durationOf(state).inMilliseconds / 1000;
+            if (total > 0) {
+              final tail = _tailSeconds ?? total;
+              final rewindLine = tail > 30 ? tail - 30 : total / 2;
+              if (state.position.inMilliseconds / 1000 < rewindLine) {
+                _finished = false;
+                _archiveCompleted = false;
+                _nextPartCheckpointPending = false;
+                // The finished state had armed the auto-advance countdown; the
+                // rewatch cancels it, or it fires mid-rewatch and yanks the
+                // player to the next part against the drag.
+                _cancelCountdown();
+              }
             }
           }
         });
@@ -1447,14 +1463,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     final parts = _detail?.parts ?? const <VodPart>[];
     final index = parts.indexWhere((part) => _identityOf(part) == _openedIdentity);
     final next = index >= 0 && index + 1 < parts.length ? parts[index + 1] : null;
-    _archiveCompleted = next == null;
+    // A preview's end is the members' wall, not the archive's end: the
+    // archive never reads as watched through a cut the station lent out.
+    _archiveCompleted = next == null && !_inPreview;
     _saveProgress(force: true, markDone: _archiveCompleted);
     if (next != null) {
       final detail = _detail;
       // The checkpoint is next part's: its own duration answers first — the
       // transport still holds the part that just finished, and multi-part
       // archives rarely share one length across parts.
-      final duration = next.duration ?? _transport?.duration ?? Duration.zero;
+      final duration = next.duration ?? _durationOf(_transport);
       // A zero-second stamp must not wash away a place the viewer already
       // holds in the next part: rewatching an earlier part would otherwise
       // hand the archive back to the very start of the part they stopped in.
@@ -1758,7 +1776,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   Future<void> _stepSeek(double seconds) async {
     final transport = _transport;
     if (transport == null || _playableHandle == null) return;
-    final total = transport.duration.inMilliseconds / 1000;
+    final total = _durationOf(transport).inMilliseconds / 1000;
     var target = transport.position.inMilliseconds / 1000 + seconds;
     if (target < 0) target = 0;
     if (total > 0 && target > total) target = total;
@@ -1804,7 +1822,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     if (_playableHandle == null) return;
     final transport = _transport;
     if (transport == null || width <= 0) return;
-    final total = transport.duration.inMilliseconds / 1000;
+    final total = _durationOf(transport).inMilliseconds / 1000;
     if (total <= 0) return;
     _scrubFrom ??= transport.position;
     _scrubWalked += delta / width * total;
@@ -1952,7 +1970,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
 
   Future<void> _setTailHere() async {
     final transport = _transport;
-    if (transport == null || transport.duration.inMilliseconds <= 0) return;
+    if (transport == null || _durationOf(transport).inMilliseconds <= 0) return;
     setState(() => _tailSeconds = transport.position.inMilliseconds / 1000);
     await _writeSkipPoints();
   }
@@ -1990,7 +2008,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       // has the frame under it; this early trigger does not). A finish
       // action that moves the page loses nothing — its save already ran.
       final handle = _playableHandle;
-      final duration = transport.duration;
+      final duration = _durationOf(transport);
       if (handle != null && duration > Duration.zero) unawaited(handle.seek(duration));
       unawaited(_handleFinished());
     }
@@ -2253,6 +2271,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       FloatingVideoHandoff(
         title: detail?.title ?? part?.title ?? '',
         resume: handle.position,
+        duration: _durationOf(_transport),
         rate: handle.rate,
         muted: handle.muted,
         volume: handle.volume,
@@ -2305,6 +2324,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       FloatingVideoHandoff(
         title: detail?.title ?? part?.title ?? t.vod.opening,
         resume: handle.position,
+        duration: _durationOf(_transport),
         rate: handle.rate,
         muted: handle.muted,
         volume: handle.volume,
@@ -2508,6 +2528,63 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
 
   ({int cid, double seconds})? _readProgress() => _historyNotifier.resumePoint(widget.bvid);
 
+  /// The length every timeline here reads: the engine's own answer while it
+  /// has one, else the archive's metadata. The composite DASH open can
+  /// swallow the engine's one-shot duration event (it lands during the audio
+  /// attach, before the open flag flips), and a zero reading is the engine
+  /// saying nothing — not the archive being endless — so the detail's own
+  /// figures stand in wherever the mirror falls short.
+  Duration _durationOf(PlayerTransportState? transport) {
+    for (final candidate in <Duration?>[transport?.duration, _detail?.duration, _partOf(_openedIdentity)?.duration]) {
+      if (candidate != null && candidate.inMilliseconds > 0) return candidate;
+    }
+    return Duration.zero;
+  }
+
+  /// Whether the opened answer is a preview cut: the source said so itself,
+  /// or the media it served runs meaningfully shorter than the length the
+  /// archive's record names — the station's members-only (or paid) answer,
+  /// which stops at the preview's end with no word unless the page gives
+  /// it one.
+  bool get _inPreview {
+    final play = _play;
+    if (play == null) return false;
+    if (play.isPreview == true) return true;
+    final served = play.length;
+    if (served == null) return false;
+    final whole = _partOf(_openedIdentity)?.duration ?? _detail?.duration;
+    if (whole == null) return false;
+    return whole - served > const Duration(minutes: 2);
+  }
+
+  /// How long the served preview actually runs: the opened file's own
+  /// reading — the preview cut the source handed out — else the answer's
+  /// declared length. The answer's `timelength` claims the whole archive
+  /// even for a preview, so the engine's figure leads whenever it has one.
+  Duration? get _previewLength {
+    if (!_inPreview) return null;
+    final transport = _transport?.duration;
+    if (transport != null && transport.inMilliseconds > 0) return transport;
+    return _play?.length;
+  }
+
+  /// Whether the picture has walked to the preview's end — the moment the
+  /// early stop needs its explanation over the bar.
+  bool get _previewEnded {
+    final length = _previewLength;
+    if (length == null) return false;
+    final position = _transport?.position ?? Duration.zero;
+    return position >= length - const Duration(seconds: 12);
+  }
+
+  /// Opens the station's membership page in the system browser: the way out
+  /// the preview notice offers, since the full piece is the members' cut
+  /// and the app itself has no purchase to run.
+  Future<void> _openMembership() async {
+    final uri = Uri.parse('https://account.bilibili.com/big');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
   /// Saves the part and position at most once every few seconds. The entry is
   /// also the history record the station's 个人 page reads, so it carries the
   /// archive's metadata; the end of an archive marks it finished instead of
@@ -2518,13 +2595,13 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     final part = _partOf(_openedIdentity);
     final transport = _transport;
     if (part == null || transport == null || _openedGeneration != _openGeneration) return;
-    final total = transport.duration.inMilliseconds;
+    final detail = _detail;
+    final total = _durationOf(transport).inMilliseconds;
     final position = transport.position.inMilliseconds;
     if (total <= 0 || position <= 0) return;
     final now = DateTime.now();
     if (!force && now.difference(_lastSave) < const Duration(seconds: 5)) return;
     _lastSave = now;
-    final detail = _detail;
     unawaited(
       _historyNotifier.save(
         bvid: widget.bvid,
@@ -2537,6 +2614,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         completed: markDone || _archiveCompleted,
       ),
     );
+    // The station's own history learns of this playback only through the
+    // heartbeat, at most one every fifteen seconds (the reference client's
+    // cadence), one more on the forced exits. A guest or a refused report
+    // stays quiet: the checkpoint above remains the resume source of truth.
+    if (force || now.difference(_lastHeartbeat) >= const Duration(seconds: 15)) {
+      _lastHeartbeat = now;
+      unawaited(
+        _vodClient.reportHeartbeat(cid: part.cid, playedTime: position ~/ 1000, aid: detail?.aid, bvid: widget.bvid),
+      );
+    }
   }
 
   @override
@@ -2847,9 +2934,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           )
         : null;
     final railRelated = related(compact: true);
-    final rail = parts == null && window.isEmpty
+    // The maker heads the rail — the station's own page puts the uploader
+    // card at the column's top, the collection and the wanderings under it.
+    final uploaderBlock = _uploaderBlock(context, detail, t);
+    final rail = parts == null && window.isEmpty && uploaderBlock == null
         ? null
-        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: DsSpace.s16, children: [?parts, railRelated]);
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s16,
+            children: [?uploaderBlock, ?parts, railRelated],
+          );
     final railTitle = parts == null ? t.vod.related : t.vod.parts;
     final pageSize = MediaQuery.sizeOf(context);
     final localLayout = PlaybackLayout.fromFacts(
@@ -2859,7 +2953,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       mediaAspectRatio: _aspectRatio,
     );
     final wide = localLayout.containerClass == PlaybackWindowClass.wide;
-    final info = _info(context, detail, t, showParts: parts == null || !wide);
+    final info = _info(context, detail, t, showParts: parts == null || !wide, wide: wide);
     if (!wide) {
       if (compact) {
         // The gutter is the shell's own inset, the season page's measure —
@@ -2912,7 +3006,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: DsSpace.s16,
-                  children: [player, info],
+                  // The headline leads the column — the station's own page's
+                  // way: the name and its figures over the picture, the
+                  // details flowing under it.
+                  children: [_headlineBlock(context, detail, t), player, info],
                 ),
               ),
               if (rail != null && !_railOpen)
@@ -3257,7 +3354,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                     end: 0,
                     child: PlayerIdleProgress(
                       position: transport?.position,
-                      duration: transport?.duration,
+                      duration: _durationOf(transport),
                       onWake: _wake,
                     ),
                   ),
@@ -3559,10 +3656,19 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   List<Widget> _vodNotices(Translations t) {
     final transport = _transport;
     final position = transport == null ? 0.0 : transport.position.inMilliseconds / 1000;
-    final total = transport == null ? 0.0 : transport.duration.inMilliseconds / 1000;
+    final total = _durationOf(transport).inMilliseconds / 1000;
     final head = _headSeconds;
     final tail = _tailSeconds;
     return [
+      // The preview's own last word: the stop is the members' wall, not
+      // the archive's end.
+      if (_previewEnded)
+        VodPictureNotice(
+          icon: DsIcons.crown,
+          text: t.vod.previewEnded,
+          actionLabel: t.vod.previewOpenMember,
+          onAction: _openMembership,
+        ),
       if (_resumedAt case final seconds?)
         VodPictureNotice(
           icon: DsIcons.history,
@@ -4408,7 +4514,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   Widget _vodSeekLayer() {
     final t = context.t;
     final transport = _transport;
-    final duration = transport?.duration ?? _detail?.duration ?? _partOf(_openedIdentity)?.duration ?? Duration.zero;
+    final duration = _durationOf(transport);
     final position = _dragSeconds != null
         ? Duration(milliseconds: (_dragSeconds! * 1000).round())
         : transport?.position ?? Duration.zero;
@@ -4848,62 +4954,23 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     return VodFoldedText(text: text);
   }
 
-  /// The archive's details under the picture. [showParts] leaves the parts
-  /// shelf out where the rail beside the picture draws it instead (the wide
-  /// layout), so the page never names the same list twice.
-  Widget _info(BuildContext context, VodDetail detail, Translations t, {required bool showParts}) {
+  /// The archive's headline: the name the page answers to, the figures the
+  /// station's own page carries under it, and the rendition's spec badges.
+  /// A wide window stands it over the picture, the station's own page's
+  /// way; a narrow one opens the info card with it.
+  Widget _headlineBlock(BuildContext context, VodDetail detail, Translations t) {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
-    final silent = _play?.silent ?? _silent;
-    // The station's own switch: the archive's details under the picture are
-    // what a viewer hides to keep the page on the parts and the rail.
-    final showDetails = ref.watch(vodPlaybackSettingsProvider).showDetails;
-    final saved = savedOf(detail.bvid);
-    // The write verbs the cookie can speak: the like's verdict, the
-    // uploader's. A guest reads null and keeps the read-only shapes.
-    final writable = ref.watch(vodWriteReadyProvider);
-    final likeState = writable && detail.aid > 0 ? ref.watch(vodLikeProvider(detail.aid)) : null;
-    final liked = likeState?.liked;
-    final likeLoading = likeState?.loading ?? false;
-    if (liked == null || _likeBaseline?.aid != detail.aid) {
-      _likeBaseline = liked == null ? null : (aid: detail.aid, liked: liked);
-    }
-    final followState = writable && (detail.uploaderMid ?? 0) > 0
-        ? ref.watch(vodFollowUpProvider(detail.uploaderMid!))
-        : null;
-    final followed = followState?.followed;
     final uploaded = detail.publishedAt;
     final plays = detail.playCount;
     final danmaku = detail.danmakuCount;
-    // What happened to the archive, each figure under its own mark and in
-    // the row's own ink — apart from what the viewer does further down.
-    Widget stat(Widget icon, String value) => Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: DsSpace.s4,
-      children: [
-        icon,
-        Flexible(
-          child: Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.typography.numeric(
-              theme.typography.caption.copyWith(color: colors.text, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ),
-      ],
-    );
-    final stats = <Widget>[
-      if (plays != null)
-        stat(DsIcon(DsIcons.eye, size: 14, color: colors.textSubtle), '${AudienceFormat.format(plays)} ${t.vod.views}'),
-      if (danmaku != null)
-        stat(
-          DsIcon(DsIcons.messageCircle, size: 14, color: colors.textSubtle),
-          '${AudienceFormat.format(danmaku)} ${t.vod.danmaku}',
-        ),
-      if (uploaded != null) stat(DsIcon(DsIcons.history, size: 14, color: colors.textSubtle), vodDateText(uploaded)),
-    ];
+    // What happened to the archive, one quiet line — the figures the
+    // station's own page carries under its title.
+    final statLine = [
+      if (plays != null) '${AudienceFormat.format(plays)} ${t.vod.views}',
+      if (danmaku != null) '${AudienceFormat.format(danmaku)} ${t.vod.danmaku}',
+      if (uploaded != null) vodDateText(uploaded),
+    ].join(' · ');
     // What the source serves this part at its best — its tallest frame and,
     // from fifty up, its pace — and the lossless tracks where the station
     // has them. A page with no rendition yet names none of it.
@@ -4918,12 +4985,53 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       if (_play?.dolby != null) t.vod.specDolby,
       if (_play?.flac != null) t.vod.specHiRes,
     ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s8,
+      children: [
+        Text(detail.title, style: theme.typography.title.copyWith(color: colors.text)),
+        if (statLine.isNotEmpty)
+          Text(
+            statLine,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.typography.caption.copyWith(color: colors.textMuted),
+          ),
+        if (specs.isNotEmpty)
+          Wrap(
+            spacing: DsSpace.s6,
+            runSpacing: DsSpace.s4,
+            children: [for (final spec in specs) DsBadge(label: Text(spec), dot: false)],
+          ),
+      ],
+    );
+  }
+
+  /// The archive's maker: their identity — the row is the door to the space
+  /// page — with the follow button at its end. A wide window stands the
+  /// block at the rail's head, the station's own page's way; a narrow one
+  /// under the headline. Null where the viewer folded the details away or
+  /// the source names no one.
+  Widget? _uploaderBlock(BuildContext context, VodDetail detail, Translations t) {
+    final colors = DsTheme.colorsOf(context);
+    final theme = DsTheme.of(context);
+    // The station's own switch: the archive's details under the picture are
+    // what a viewer hides to keep the page on the parts and the rail.
+    final showDetails = ref.watch(vodPlaybackSettingsProvider).showDetails;
     final uploader = detail.uploader ?? '';
+    if (!showDetails || uploader.isEmpty) return null;
+    // The write verb the cookie can speak here: the uploader's. A guest
+    // reads null and keeps the read-only shape.
+    final writable = ref.watch(vodWriteReadyProvider);
+    final followState = writable && (detail.uploaderMid ?? 0) > 0
+        ? ref.watch(vodFollowUpProvider(detail.uploaderMid!))
+        : null;
+    final followed = followState?.followed;
     final avatar = detail.uploaderAvatar;
     // The uploader's card — the followers, the archive count, the signature —
     // read once per uploader. Null until it answers, and for a source that
     // answers nothing.
-    final uploaderCard = showDetails && (detail.uploaderMid ?? 0) > 0
+    final uploaderCard = (detail.uploaderMid ?? 0) > 0
         ? ref.watch(vodUploaderCardProvider(detail.uploaderMid!)).value
         : null;
     final uploaderFigures = [
@@ -5004,6 +5112,60 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                   : t.vod.followUp,
             ),
           );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final roomy =
+            constraints.maxWidth >= LiveWindow.pair && AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
+        if (!roomy) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s8,
+            children: [
+              Row(spacing: DsSpace.s8, children: [uploaderIdentity]),
+              if (followButton != null) Align(alignment: AlignmentDirectional.centerEnd, child: followButton),
+            ],
+          );
+        }
+        return Row(
+          spacing: DsSpace.s8,
+          children: [
+            uploaderIdentity,
+            if (followButton != null)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.45),
+                child: followButton,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// The archive's details under the picture. [showParts] leaves the parts
+  /// shelf out where the rail beside the picture draws it instead (the wide
+  /// layout), so the page never names the same list twice; [wide] also
+  /// leaves the headline and the maker out — the headline stands over the
+  /// picture and the maker heads the rail there, the station's own page's
+  /// arrangement.
+  Widget _info(BuildContext context, VodDetail detail, Translations t, {required bool showParts, required bool wide}) {
+    final silent = _play?.silent ?? _silent;
+    // The station's own switch: the archive's details under the picture are
+    // what a viewer hides to keep the page on the parts and the rail.
+    final showDetails = ref.watch(vodPlaybackSettingsProvider).showDetails;
+    final saved = savedOf(detail.bvid);
+    // The write verb the cookie can speak here: the like's verdict. A guest
+    // reads null and keeps the read-only shapes.
+    final writable = ref.watch(vodWriteReadyProvider);
+    final likeState = writable && detail.aid > 0 ? ref.watch(vodLikeProvider(detail.aid)) : null;
+    final liked = likeState?.liked;
+    final likeLoading = likeState?.loading ?? false;
+    if (liked == null || _likeBaseline?.aid != detail.aid) {
+      _likeBaseline = liked == null ? null : (aid: detail.aid, liked: liked);
+    }
+    // On a wide window the headline lives over the picture and the maker
+    // heads the rail; the narrow flow keeps them here, the station's own
+    // mobile page's order.
+    final maker = wide ? null : _uploaderBlock(context, detail, t);
     // The archive's own cover frosted behind its details: the page's
     // words sit on the picture they belong to, the season head's way.
     final cover = detail.coverUrl;
@@ -5015,6 +5177,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s20,
           children: [
+            if (!wide) _headlineBlock(context, detail, t),
             if (_error != null)
               _RetryAlert(
                 title: t.vod.openFailed,
@@ -5025,60 +5188,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 onRetry: _part == null ? null : _retryOpen,
               ),
             if (silent) DsAlert(status: DsStatus.warning, title: Text(t.vod.silentNotice)),
-            if (showDetails && uploader.isNotEmpty)
-              // The uploader's row leads the block: who made the archive
-              // comes before what it is called. The row is their own door —
-              // the space page keeps their archive list, and the detail's mid
-              // is its address; a source that names no mid leaves the row a
-              // name only. The follow button sits at the row's end where
-              // there is room and moves under the identity where there is not.
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final roomy =
-                      constraints.maxWidth >= LiveWindow.pair &&
-                      AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
-                  if (!roomy) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: DsSpace.s8,
-                      children: [
-                        Row(spacing: DsSpace.s8, children: [uploaderIdentity]),
-                        if (followButton != null) Align(alignment: AlignmentDirectional.centerEnd, child: followButton),
-                      ],
-                    );
-                  }
-                  return Row(
-                    spacing: DsSpace.s8,
-                    children: [
-                      uploaderIdentity,
-                      if (followButton != null)
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.45),
-                          child: followButton,
-                        ),
-                    ],
-                  );
-                },
-              ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s8,
-              children: [
-                Text(detail.title, style: theme.typography.title.copyWith(color: colors.text)),
-                Wrap(
-                  spacing: DsSpace.s16,
-                  runSpacing: DsSpace.s4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: stats,
-                ),
-                if (specs.isNotEmpty)
-                  Wrap(
-                    spacing: DsSpace.s6,
-                    runSpacing: DsSpace.s4,
-                    children: [for (final spec in specs) DsBadge(label: Text(spec), dot: false)],
-                  ),
-              ],
-            ),
+            // The members' (or paid) cut says its own name where the answer
+            // landed: the picture will stop at the preview's end, and the
+            // page says why before it does.
+            if (_inPreview) VodPreviewAlert(length: _previewLength),
+            ?maker,
             // Actions on one line, the crowd's numbers on the next: the buttons
             // are things the viewer does, the stats are things that happened,
             // and one Wrap mixed them into a single unordered strip.
@@ -5358,9 +5472,12 @@ final class _PartsSectionState extends State<_PartsSection> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: roomy ? 0 : DsSpace.s8,
               children: [
+                // The head reads the station's own collection way: playing,
+                // 「分P 3/48」; nothing picked yet, the bare count.
                 SectionHeader(
                   title: t.vod.partsPlaylist,
-                  count: parts.length,
+                  count: current >= 0 ? null : parts.length,
+                  hint: current >= 0 ? '${current + 1}/${parts.length}' : null,
                   trailing: roomy ? [jump] : const <Widget>[],
                 ),
                 if (!roomy) Align(alignment: AlignmentDirectional.centerEnd, child: jump),
