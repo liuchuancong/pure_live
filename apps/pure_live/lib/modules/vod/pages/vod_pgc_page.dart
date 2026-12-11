@@ -14,7 +14,12 @@ import 'package:pure_live/modules/vod/library/vod_library.dart' show VodSeasonPr
 import 'package:pure_live/modules/vod/pgc/vod_pgc.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodSeasonCard, kVodSeasonCardInfoExtent, kVodSeasonTileAspect, vodPosterExtentForWidth;
+    show
+        VodSeasonCard,
+        kVodSeasonCardInfoExtent,
+        kVodSeasonListDesignHeight,
+        kVodSeasonTileAspect,
+        vodPosterExtentForWidth;
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -79,8 +84,12 @@ final class _VodPgcPageState extends ConsumerState<VodPgcPage> {
   void _select(int type) {
     if (type == _type) return;
     // A word typed for one catalogue does not quietly filter the next —
-    // the feed tabs' own habit when the selection changes.
-    ref.read(inlineFilterProvider(NavigationItem.vodPgc).notifier).clear();
+    // the feed tabs' own habit when the selection changes. didUpdateWidget
+    // reaches here too, and a provider must not move while the tree builds,
+    // so the drop waits for the frame (the shell's own rule).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(inlineFilterProvider(NavigationItem.vodPgc).notifier).clear();
+    });
     setState(() => _type = type);
     _ensure(type);
   }
@@ -116,8 +125,9 @@ final class _VodPgcPageState extends ConsumerState<VodPgcPage> {
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
-          // The cinema grid is posters alone — one form, so no layout switch
-          // beside its tabs, only the reload the other feeds offer.
+          // The cinema's poster wall carries the layout switch like the
+          // other feeds: the grid keeps its poster shelf, the list reads
+          // rows (the room card's row, poster-thumb-led).
           child: VodFeedToolbar(
             owner: NavigationItem.vodPgc,
             tabs: DsTabs<int>(
@@ -127,7 +137,9 @@ final class _VodPgcPageState extends ConsumerState<VodPgcPage> {
               style: kVodFeedTabsStyle,
               tabs: [for (final type in kVodPgcTypes) DsTab(value: type, label: Text(vodPgcLabel(t, type)))],
             ),
-            showLayout: false,
+            // The cinema's poster wall carries the layout switch like the
+            // other feeds: the grid keeps its poster shelf, the list reads
+            // rows (the room card's row, poster-thumb-led).
             onRefresh: _refreshToTop,
           ),
         ),
@@ -177,9 +189,16 @@ final class _PgcFeedView extends ConsumerWidget {
       key: PageStorageKey('vod-pgc-$type-${filter ?? ''}'),
       scrollController: scrollController,
       items: feed.seasons,
+      layout: ref.watch(browseLayoutProvider),
       cardExtent: vodPosterExtentForWidth(content, spacing: browse.crossSpacing, pinned: browse.gridColumns),
       aspectRatio: kVodSeasonTileAspect,
       infoExtent: kVodSeasonCardInfoExtent,
+      // The list row is the room card's, poster-thumb-led: its own design
+      // height, at the settings' card width — the row must not take the
+      // poster shelf's narrow tile, so the rows carry their own measure.
+      listMainAxisExtent: kVodSeasonListDesignHeight,
+      listExtent: browseSettingsExtentForWidth(content, browse, crossSpacing: browse.crossSpacing),
+      listItemBuilder: (context, season) => VodSeasonCard(season: season, onOpen: () => onOpen(season), listRow: true),
       crossSpacing: browse.crossSpacing,
       mainSpacing: browse.mainSpacing,
       isLoading: feed.loading,
@@ -253,6 +272,9 @@ final class _SeasonResumeCard extends ConsumerWidget {
                     ? fallback
                     : DsImage(
                         image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
+                        // The thumb's own box reservation at the poster's
+                        // 44x58 shape the SizedBox above pins.
+                        aspectRatio: 44 / 58,
                         semanticLabel: entry.title,
                         fallback: fallback,
                       ),

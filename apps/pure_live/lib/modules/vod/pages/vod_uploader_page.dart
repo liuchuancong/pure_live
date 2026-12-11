@@ -16,7 +16,7 @@ import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/vod/browse/vod_controller.dart';
 import 'package:pure_live/modules/vod/social/vod_social.dart' show vodFollowUpProvider, vodWriteReadyProvider;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodStatePane, VodVideoCard, VodVideoRow, kVodCardInfoExtent, vodVideoRowExtent;
+    show VodStatePane, VodVideoCard, kVodCardInfoExtent, kVodCardListDesignHeight;
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -195,8 +195,15 @@ final class _VodUploaderPageState extends ConsumerState<VodUploaderPage> with Ro
                   key: PageStorageKey('vod-uploader-uploads-${widget.mid}'),
                   items: state.videos,
                   layout: layout,
-                  listMainAxisExtent: vodVideoRowExtent(context),
-                  listItemBuilder: (context, video) => VodVideoRow(video: video, onOpen: () => _openVideo(video)),
+                  // The rows take the walls' card width: switching layouts
+                  // never resizes the tiles (the live channel lists' own
+                  // rule).
+                  listMatchesGridWidth: true,
+                  // The list row is the room card's: avatar-led, coverless,
+                  // its own design height.
+                  listMainAxisExtent: kVodCardListDesignHeight,
+                  listItemBuilder: (context, video) =>
+                      VodVideoCard(video: video, onOpen: () => _openVideo(video), listRow: true),
                   infoExtent: kVodCardInfoExtent,
                   crossSpacing: settings.crossSpacing,
                   mainSpacing: settings.mainSpacing,
@@ -419,7 +426,8 @@ final class _SpaceSkeleton extends StatelessWidget {
             items: const <VodVideo>[],
             itemBuilder: (context, video) => const SizedBox.shrink(),
             layout: layout,
-            listMainAxisExtent: vodVideoRowExtent(context),
+            listMatchesGridWidth: true,
+            listMainAxisExtent: kVodCardListDesignHeight,
             infoExtent: kVodCardInfoExtent,
             crossSpacing: crossSpacing,
             mainSpacing: mainSpacing,

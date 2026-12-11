@@ -11,7 +11,7 @@ import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/vod/browse/vod_controller.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodVideoCard, VodVideoRow, kVodCardInfoExtent, vodVideoRowExtent;
+    show VodVideoCard, kVodCardInfoExtent, kVodCardListDesignHeight;
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -116,8 +116,12 @@ final class _VodRegionsPageState extends ConsumerState<VodRegionsPage> {
   void _select(VodRegionChannel channel) {
     if (channel == _channel) return;
     // A word typed for one channel does not quietly filter the next —
-    // the feed tabs' own habit when the selection changes.
-    ref.read(inlineFilterProvider(NavigationItem.vodRegions).notifier).clear();
+    // the feed tabs' own habit when the selection changes. didUpdateWidget
+    // reaches here too, and a provider must not move while the tree builds,
+    // so the drop waits for the frame (the shell's own rule).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(inlineFilterProvider(NavigationItem.vodRegions).notifier).clear();
+    });
     setState(() => _channel = channel);
     _ensureFeed(_key);
   }
@@ -214,8 +218,13 @@ final class _RegionFeedView extends ConsumerWidget {
       scrollController: scrollController,
       items: state.videos,
       layout: ref.watch(browseLayoutProvider),
-      listMainAxisExtent: vodVideoRowExtent(context),
-      listItemBuilder: (context, video) => VodVideoRow(video: video, onOpen: () => onOpen(video)),
+      // The rows take the walls' card width: switching layouts never
+      // resizes the tiles (the live channel lists' own rule).
+      listMatchesGridWidth: true,
+      // The list row is the room card's: avatar-led, coverless, its own
+      // design height.
+      listMainAxisExtent: kVodCardListDesignHeight,
+      listItemBuilder: (context, video) => VodVideoCard(video: video, onOpen: () => onOpen(video), listRow: true),
       infoExtent: kVodCardInfoExtent,
       crossSpacing: browse.crossSpacing,
       mainSpacing: browse.mainSpacing,
