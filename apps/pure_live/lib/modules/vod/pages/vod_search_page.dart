@@ -18,12 +18,11 @@ import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
         VodStatePane,
         VodUserRow,
         VodVideoCard,
-        VodVideoRow,
         kVodCardInfoExtent,
         kVodSeasonCardInfoExtent,
         kVodSeasonTileAspect,
-        vodUserRowExtent,
-        vodVideoRowExtent;
+        vodPosterExtentForWidth,
+        vodUserRowExtent;
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -66,11 +65,10 @@ const double _kSearchHeadMaxWidth = 960;
 
 /// The station's search page: two head rows over the results — the
 /// reference's search screen. The first row is the field, its search verb
-/// and the archive tab's condition entry (the panel behind it carries the
-/// sort and the length); the second is the four result kinds with the
-/// conditions' caption at its end. The results share the browse feeds' grid,
-/// so the viewer's spacing, the card/list layout, the wide pager and the
-/// narrow append all work here as they do on the feeds.
+/// and the archive tab's condition entries (the dropdowns behind them carry
+/// the sort and the length); the second is the four result kinds. The
+/// results share the browse feeds' card grid, so the viewer's spacing, the
+/// wide pager and the narrow append all work here as they do on the feeds.
 final class VodSearchPage extends ConsumerStatefulWidget {
   /// The search page; [initialWord] names the query a deep link arrived
   /// with, searched as though typed here.
@@ -210,6 +208,71 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
   /// then wears the accent, the way the reference marks a filtered search.
   bool get _filtered => _order != kVodSearchSorts.first || _duration != 0;
 
+  /// The sort as its own dropdown: the current choice's words on the
+  /// trigger, the station's five sorts inside, and a pick asking the
+  /// station again at once — the panel's waits-for-confirm flow is the
+  /// narrow window's, where these entries do not stand.
+  Widget _sortMenu() {
+    final t = context.t;
+    return DsMenuAnchor(
+      semanticLabel: t.vod.searchFilterTitle,
+      items: [
+        for (final sort in kVodSearchSorts)
+          DsMenuItem(
+            label: Text(vodSearchSortLabel(t, sort)),
+            trailing: _order == sort ? const DsIcon(DsIcons.check, size: 16) : null,
+            onPressed: () {
+              if (sort == _order) return;
+              setState(() => _order = sort);
+              unawaited(_rerun());
+            },
+          ),
+      ],
+      builder: (context, controller, _) => _conditionTrigger(vodSearchSortLabel(t, _order), controller.toggle),
+    );
+  }
+
+  /// The length band as its own dropdown, the sort's same shape.
+  Widget _durationMenu() {
+    final t = context.t;
+    return DsMenuAnchor(
+      semanticLabel: t.vod.searchFilterTitle,
+      items: [
+        for (final duration in kVodSearchDurations)
+          DsMenuItem(
+            label: Text(vodSearchDurationLabel(t, duration)),
+            trailing: _duration == duration ? const DsIcon(DsIcons.check, size: 16) : null,
+            onPressed: () {
+              if (duration == _duration) return;
+              setState(() => _duration = duration);
+              unawaited(_rerun());
+            },
+          ),
+      ],
+      builder: (context, controller, _) => _conditionTrigger(vodSearchDurationLabel(t, _duration), controller.toggle),
+    );
+  }
+
+  /// One condition's trigger: the current choice's words in the toolbar's
+  /// own quiet voice, a chevron naming the dropdown, the accent wearing on
+  /// both once the conditions stand away from their defaults.
+  Widget _conditionTrigger(String label, VoidCallback onTap) {
+    final colors = DsTheme.colorsOf(context);
+    final ink = _filtered ? colors.accentText : colors.textMuted;
+    return DsButton(
+      variant: DsButtonVariant.ghost,
+      size: DsSize.sm,
+      onPressed: onTap,
+      trailing: DsIcon(DsIcons.chevronDown, size: 14, color: ink),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: ink),
+      ),
+    );
+  }
+
   /// The two conditions in the panel the field row's entry opens: the picks
   /// wait in the panel until the panel confirms them, so walking the five
   /// sorts is one search rather than five.
@@ -247,17 +310,11 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
     final inset = PageLayoutScope.insetOf(context);
     final vod = ref.watch(vodProvider);
     final settings = ref.watch(browseSettingsProvider);
-    final layout = ref.watch(browseLayoutProvider);
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
     // Only the archive tab takes the station's two conditions; the other
     // kinds answer with what they are.
     final filterable = _kind.filterable;
     final searched = vod.query.isNotEmpty;
     final narrow = PageLayoutScope.isNarrow(context);
-    // The conditions the results stand under, the reference's caption at the
-    // kinds row's end; the archive tab alone has them.
-    final conditions = '${vodSearchSortLabel(t, _order)} · ${vodSearchDurationLabel(t, _duration)}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -341,63 +398,64 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
             ),
           ),
         ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-          // The head's second row, the same 44 as the three browse pages:
-          // the result kinds at its start, and on a wide window the
-          // conditions the results stand under at its end — a narrow page
-          // keeps the kinds alone. The toolbar's reload rides at its end
-          // while a query is on the screen. The page draws its narrow verbs
-          // below this bar rather than publishing them to the shell's head
-          // line: it also opens as a standalone route, where no shell head
-          // exists to host them, and one rendering keeps the two hosts
-          // looking the same.
-          child: VodFeedToolbar(
-            owner: NavigationItem.vodSearch,
-            tabs: Row(
-              children: [
-                Expanded(
-                  child: DsTabs<VodSearchKind>(
-                    semanticLabel: t.vod.search,
-                    value: _kind,
-                    onChanged: _selectKind,
-                    style: kVodFeedTabsStyle,
-                    tabs: [
-                      for (final kind in VodSearchKind.values)
-                        DsTab(value: kind, label: Text(vodSearchKindLabel(t, kind))),
-                    ],
-                  ),
-                ),
-                // The caption rides the entry, not the query: conditions
-                // set before the first word would otherwise apply with no
-                // word anywhere saying so (the entry's confirm would read
-                // as a button that does nothing).
-                if (filterable && !narrow) ...[
-                  const SizedBox(width: DsSpace.s8),
-                  Flexible(
-                    child: Text(
-                      conditions,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typography.caption.copyWith(color: colors.textMuted),
+        // The kinds row belongs to the results, not the page: with no query
+        // on the screen yet the tabs and the conditions caption are dead
+        // controls over an empty canvas, so the idle face keeps only the
+        // search field and its history (the head's own breadth).
+        if (searched)
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
+            // The head's second row, the same 44 as the three browse pages:
+            // the result kinds at its start, and on a wide window the
+            // conditions the results stand under at its end — a narrow page
+            // keeps the kinds alone. The toolbar's reload rides at its end
+            // while a query is on the screen. The page draws its narrow verbs
+            // below this bar rather than publishing them to the shell's head
+            // line: it also opens as a standalone route, where no shell head
+            // exists to host them, and one rendering keeps the two hosts
+            // looking the same.
+            child: VodFeedToolbar(
+              owner: NavigationItem.vodSearch,
+              tabs: Row(
+                children: [
+                  Expanded(
+                    child: DsTabs<VodSearchKind>(
+                      semanticLabel: t.vod.search,
+                      value: _kind,
+                      onChanged: _selectKind,
+                      style: kVodFeedTabsStyle,
+                      tabs: [
+                        for (final kind in VodSearchKind.values)
+                          DsTab(value: kind, label: Text(vodSearchKindLabel(t, kind))),
+                      ],
                     ),
                   ),
+                  // The conditions as their own dropdowns: the pick asks the
+                  // station again at once, the way the reference's two
+                  // selectors answer. The entries ride the kinds row, not
+                  // the query: conditions set before the first word still
+                  // say themselves here.
+                  if (filterable && !narrow) ...[
+                    const SizedBox(width: DsSpace.s8),
+                    Flexible(child: _sortMenu()),
+                    const SizedBox(width: DsSpace.s8),
+                    Flexible(child: _durationMenu()),
+                  ],
                 ],
+              ),
+              showLayout: false,
+              localActions: true,
+              actions: [
+                if (narrow && filterable)
+                  VodFeedAction(
+                    icon: DsIcons.listFilter,
+                    label: t.vod.searchFilterTitle,
+                    onPressed: () => unawaited(_openFilters()),
+                  ),
               ],
+              onRefresh: searched ? _rerun : null,
             ),
-            showLayout: false,
-            localActions: true,
-            actions: [
-              if (narrow && filterable)
-                VodFeedAction(
-                  icon: DsIcons.listFilter,
-                  label: t.vod.searchFilterTitle,
-                  onPressed: () => unawaited(_openFilters()),
-                ),
-            ],
-            onRefresh: searched ? _rerun : null,
           ),
-        ),
         Expanded(
           // No query on the screen yet: the history wall is the page's first
           // face, and the station's empty state stands in while it is bare.
@@ -409,7 +467,6 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
                   duration: _duration,
                   controller: ref.read(vodProvider.notifier),
                   settings: settings,
-                  layout: layout,
                   scrollController: _results,
                   onRefresh: _rerun,
                   onVideo: _openVideo,
@@ -515,9 +572,9 @@ final class _SearchFilterPanelState extends State<_SearchFilterPanel> {
   }
 }
 
-/// Every kind's results over the one shared feed: the browse grid's cards, or
-/// its row cards under the viewer's list layout, with the paging, the pull
-/// and the empty and failure states the grid owns.
+/// Every kind's results over the one shared feed: the browse wall's cards
+/// (the videos' covers, the seasons' posters, the users' rows), with the
+/// paging, the pull and the empty and failure states the grid owns.
 final class _SearchResults extends StatelessWidget {
   const _SearchResults({
     required this.state,
@@ -525,7 +582,6 @@ final class _SearchResults extends StatelessWidget {
     required this.settings,
     required this.sort,
     required this.duration,
-    required this.layout,
     required this.scrollController,
     required this.onRefresh,
     required this.onVideo,
@@ -547,10 +603,6 @@ final class _SearchResults extends StatelessWidget {
   /// restoring the old answer's scroll and page.
   final String sort;
   final int duration;
-
-  /// The viewer's card/row layout; the video hits take it, the kinds without
-  /// a second form keep their own.
-  final CardLayout layout;
 
   /// Loads the first page again (the pull gesture).
   final Future<void> Function() onRefresh;
@@ -582,17 +634,19 @@ final class _SearchResults extends StatelessWidget {
     // transport failure reads as the network's sentence, not the diagnostic
     // its toString wears (the uploader page's own mapping).
     final errorLine = state.error == null ? null : vodFailureText(state.error);
+    // The page's usable width after the shared insets: the poster wall's
+    // tiles and its rows both measure from it (the pgc feed's own rule).
+    final content = PageLayoutScope.contentWidthOf(context);
     switch (state.kind) {
       case VodSearchKind.video:
+        // The hits read the way the browse wall does — the 16:9 cover card,
+        // the viewer's own spacing, the covers the answer always carried.
+        // No list form: a row card at the wall's tile width drops the cover,
+        // and the cover is the thing a search result is.
         return PagedCardGrid<VodVideo>(
           key: PageStorageKey(storage),
           scrollController: scrollController,
           items: state.videos,
-          layout: layout,
-          // The row card is a cover beside two text lines, the same fixed
-          // height the browse feeds' list layout holds it at.
-          listMainAxisExtent: vodVideoRowExtent(context),
-          listItemBuilder: (context, video) => VodVideoRow(video: video, onOpen: () => onVideo(video)),
           infoExtent: kVodCardInfoExtent,
           crossSpacing: settings.crossSpacing,
           mainSpacing: settings.mainSpacing,
@@ -610,12 +664,14 @@ final class _SearchResults extends StatelessWidget {
         );
       case VodSearchKind.bangumi:
       case VodSearchKind.cinema:
-        // The poster wall has no row form, so the layout choice does not
-        // reach this kind; the viewer's spacing and the paging still do.
+        // The poster shelf at the width the page's inset leaves (a bare
+        // 16:9-width measure would stretch the 0.56 tiles half a screen
+        // tall) — the 追番 wall's own shape, one form.
         return PagedCardGrid<VodSeason>(
           key: PageStorageKey(storage),
           scrollController: scrollController,
           items: state.seasons,
+          cardExtent: vodPosterExtentForWidth(content, spacing: settings.crossSpacing, pinned: settings.gridColumns),
           aspectRatio: kVodSeasonTileAspect,
           infoExtent: kVodSeasonCardInfoExtent,
           crossSpacing: settings.crossSpacing,
@@ -660,7 +716,7 @@ final class _SearchResults extends StatelessWidget {
 }
 
 /// The search page's first face: the words this device searched, each
-/// one a chip that asks again, with the wall's own way out beside it —
+/// one a chip that asks again and carries its own way out inside —
 /// the reference's 搜索历史, one wall, one verb.
 final class _SearchIdleHistory extends ConsumerWidget {
   const _SearchIdleHistory({required this.onPick});
@@ -757,32 +813,10 @@ final class _SearchIdleHistory extends ConsumerWidget {
                   runSpacing: DsSpace.s8,
                   children: [
                     for (final word in history)
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 320),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: DsSpace.s4,
-                          children: [
-                            Flexible(
-                              child: DsChip(
-                                label: Text(word, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                selected: false,
-                                onChanged: (_) => onPick(word),
-                              ),
-                            ),
-                            DsTooltip(
-                              message: t.vod.searchHistoryRemove(word: word),
-                              excludeFromSemantics: true,
-                              child: DsButton.icon(
-                                variant: DsButtonVariant.ghost,
-                                size: DsSize.sm,
-                                semanticLabel: t.vod.searchHistoryRemove(word: word),
-                                onPressed: () => ref.read(vodSearchHistoryProvider.notifier).remove(word),
-                                icon: const DsIcon(DsIcons.x, size: 14),
-                              ),
-                            ),
-                          ],
-                        ),
+                      _SearchHistoryChip(
+                        word: word,
+                        onPick: () => onPick(word),
+                        onRemove: () => ref.read(vodSearchHistoryProvider.notifier).remove(word),
                       ),
                   ],
                 ),
@@ -791,6 +825,77 @@ final class _SearchIdleHistory extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// One searched word as its own mark: the chip presses into asking again,
+/// and its remove glyph rides inside it, revealed while the pointer or the
+/// focus rests — two verbs in one mark instead of a delete button drifting
+/// beside every chip (the live cover corners' reveal idiom).
+final class _SearchHistoryChip extends StatelessWidget {
+  const _SearchHistoryChip({required this.word, required this.onPick, required this.onRemove});
+
+  final String word;
+  final VoidCallback onPick;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    final colors = theme.colors;
+    final t = context.t;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 320),
+      child: DsPressable(
+        semanticLabel: word,
+        onPressed: onPick,
+        builder: (context, states, _) {
+          final rested = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+          return Container(
+            height: theme.sizes.sm,
+            padding: const EdgeInsetsDirectional.only(start: DsSpace.s12, end: DsSpace.s4),
+            decoration: BoxDecoration(
+              color: rested ? colors.hover : const Color(0x00000000),
+              borderRadius: BorderRadius.circular(theme.sizes.sm / 2),
+              border: Border.all(color: colors.borderChip),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: DsSpace.s4,
+              children: [
+                Flexible(
+                  child: Text(
+                    word,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.labelStrong.copyWith(color: rested ? colors.text : colors.textMuted),
+                  ),
+                ),
+                AnimatedOpacity(
+                  opacity: rested ? 1 : 0,
+                  duration: theme.motion.toneDuration,
+                  curve: theme.motion.toneCurve,
+                  child: IgnorePointer(
+                    ignoring: !rested,
+                    child: DsTooltip(
+                      message: t.vod.searchHistoryRemove(word: word),
+                      excludeFromSemantics: true,
+                      child: DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.xs,
+                        semanticLabel: t.vod.searchHistoryRemove(word: word),
+                        onPressed: onRemove,
+                        icon: const DsIcon(DsIcons.x, size: 14),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

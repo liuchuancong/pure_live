@@ -27,6 +27,7 @@ import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart'
     show
+        CoverFallback,
         DownloadDetails,
         DownloadGroupHead,
         DownloadQueueAction,
@@ -133,6 +134,38 @@ DownloadRowPhase _vodRowPhase(VodDownloadPhase phase, {required bool missing}) =
   VodDownloadPhase.done => missing ? DownloadRowPhase.missing : DownloadRowPhase.done,
 };
 
+/// The task's cover as the row leads with: the 16:9 thumb the request
+/// named. The cover address is a signed CDN one like every other cover's,
+/// so a dead answer is the quiet title tile, not an error painted per row.
+final class _VodTaskThumb extends StatelessWidget {
+  const _VodTaskThumb({required this.cover, required this.title});
+
+  /// The cover address the queue kept.
+  final String cover;
+
+  /// The name the fallback tile reads.
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(theme.radii.control(8)),
+      child: SizedBox(
+        width: 96,
+        height: 54,
+        child: DsImage(
+          image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
+          width: 96,
+          height: 54,
+          semanticLabel: title,
+          fallback: CoverFallback(title: title, padding: const EdgeInsets.all(DsSpace.s4)),
+        ),
+      ),
+    );
+  }
+}
+
 /// One part's row, as the shared download row draws it — the state as a badge
 /// beside the rendition it plays at, the facts under it, the one verb its
 /// phase allows and the menu with the rest. Every manager's queue wears this
@@ -197,6 +230,11 @@ Widget _vodTaskCard(
     key: ValueKey(task.id),
     title: inBlock ? part : preview,
     phase: phase,
+    // The part's own cover leads the standalone row, so a finished file
+    // reads like the queue row it came from (the music rows' rule). Inside
+    // a block the archive's cover belongs to the header above it, and the
+    // row stays words-only.
+    leading: inBlock || task.cover.isEmpty ? null : _VodTaskThumb(cover: task.cover, title: preview),
     caption: captionText,
     fraction: fraction,
     // The bar says motion: a paused row over a chunked body (no total, so
@@ -937,16 +975,20 @@ final class _VodArchiveHead extends ConsumerWidget {
       title: group.title,
       countLine: '${t.vod.parts} · ${group.parts}',
       menuSemanticLabel: '${group.title} · ${t.common.more}',
+      // The archive's own cover, wide enough to actually read — a 28 px
+      // square names no film. A dead CDN answer is the quiet control tile,
+      // not an error painted per head (the song row's fallback).
       cover: group.cover.isEmpty
           ? null
           : ClipRRect(
-              borderRadius: BorderRadius.circular(theme.radii.control(28)),
+              borderRadius: BorderRadius.circular(theme.radii.control(8)),
               child: SizedBox(
-                width: 28,
-                height: 28,
+                width: 72,
+                height: 40,
                 child: DsImage(
                   image: cachedImage(group.cover, policy: ImageCachePolicies.videoCover),
-                  aspectRatio: 1,
+                  width: 72,
+                  height: 40,
                   semanticLabel: group.title,
                   fallback: ColoredBox(color: colors.control),
                 ),
