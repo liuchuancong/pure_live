@@ -42,7 +42,7 @@ final class TrayPlaybackRegistryProvider
 }
 
 String _$trayPlaybackRegistryHash() =>
-    r'b46479ddc286ce98df8704b31f07daafd8dc62a8';
+    r'bc73c0ae7fbd8e78d6ed029060287c7203875d65';
 
 abstract class _$TrayPlaybackRegistry
     extends $Notifier<List<TrayPlaybackSession>> {

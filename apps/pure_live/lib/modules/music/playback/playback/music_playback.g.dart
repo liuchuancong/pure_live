@@ -310,7 +310,7 @@ final class MusicPlayerControllerProvider
 }
 
 String _$musicPlayerControllerHash() =>
-    r'aa931cc4f35af1ba7811ef816f1f33b7265fb307';
+    r'9beab0677111c7d1766d25de57f2f3480cb58c75';
 
 /// The module's player: a song queue, the audio engine and the module's own
 /// preferences.
