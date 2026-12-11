@@ -6,8 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
-import 'package:pure_live/shared/shared.dart'
-    show CardLayout, ChromeIconButton, LayoutToggle, NavigationItem, layoutHeadVerb;
+import 'package:pure_live/shared/shared.dart' show CardLayout, LayoutToggle, NavigationItem, layoutHeadVerb;
 
 /// The content tabs a feed page wears in [VodFeedToolbar]: the toolbar's row
 /// is at least 44 tall, the bar starts at the page's own inset, and the
@@ -129,12 +128,20 @@ final class VodFeedToolbar extends ConsumerWidget {
             if (layouts.isNotEmpty) ...[const SizedBox(width: DsSpace.s8), const LayoutToggle()],
             for (final action in head) ...[
               const SizedBox(width: DsSpace.s8),
-              ChromeIconButton(
-                icon: action.icon,
-                semanticLabel: action.label,
-                tooltip: action.label,
-                onPressed: action.onPressed,
-                size: 36,
+              // The head's verbs take the everyday bordered control — the
+              // same edge the layout switch beside them wears — not the
+              // borderless chrome glyph (the caption bar's own tile), which
+              // read here as a dead spot in the row.
+              DsTooltip(
+                message: action.label,
+                excludeFromSemantics: true,
+                child: DsButton.icon(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.md,
+                  semanticLabel: action.label,
+                  onPressed: action.onPressed,
+                  icon: DsIcon(action.icon, size: 16),
+                ),
               ),
             ],
           ],

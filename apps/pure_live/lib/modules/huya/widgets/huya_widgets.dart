@@ -7,7 +7,7 @@ import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodVideoCard, VodVideoRow, kVodCardInfoExtent, vodVideoRowExtent;
+    show VodVideoCard, kVodCardInfoExtent, kVodCardListDesignHeight;
 import 'package:pure_live/shared/shared.dart';
 
 /// One card in a Huya grid, with the stand it holds on a board.
@@ -177,11 +177,14 @@ final class HuyaVideoGrid extends ConsumerWidget {
           items: cards,
           layout: ref.watch(browseLayoutProvider),
           cardExtent: huyaVideoCardExtent(content, browse),
-          // The archive row's own extent formula: a pinned height drifts
-          // from the row's real budget the day typography moves (the vod
-          // module derives it at all three of its call sites).
-          listMainAxisExtent: vodVideoRowExtent(context),
-          listItemBuilder: (context, card) => VodVideoRow(video: card.video, onOpen: () => onOpen(card.video.id)),
+          // The rows take the walls' card width: switching layouts never
+          // resizes the tiles (the live channel lists' own rule).
+          listMatchesGridWidth: true,
+          // The list row is the room card's: avatar-led, coverless, its own
+          // design height.
+          listMainAxisExtent: kVodCardListDesignHeight,
+          listItemBuilder: (context, card) =>
+              VodVideoCard(video: card.video, onOpen: () => onOpen(card.video.id), listRow: true),
           infoExtent: kVodCardInfoExtent,
           crossSpacing: browse.crossSpacing,
           mainSpacing: browse.mainSpacing,

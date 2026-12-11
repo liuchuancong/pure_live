@@ -35,6 +35,29 @@ String vodDateText(DateTime time, {DateTime? now}) {
   return time.year == today.year ? date : '${time.year}-$date';
 }
 
+/// Why a vod picture stops early: the source served the members' preview cut
+/// instead of the whole episode, and the page says so where the answer
+/// landed — the length the source named when it named one, the plain fact
+/// when it did not.
+final class VodPreviewAlert extends StatelessWidget {
+  /// The alert for [length] — the served preview's own reading, or null
+  /// when only the verdict is known.
+  const VodPreviewAlert({required this.length, super.key});
+
+  /// The preview cut's length, from the play answer's own `timelength`.
+  final Duration? length;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return DsAlert(
+      status: DsStatus.warning,
+      title: Text(t.vod.previewTitle),
+      description: Text(length == null ? t.vod.previewPlain : t.vod.previewNotice(time: vodDurationText(length!))),
+    );
+  }
+}
+
 /// The information area under a vod card's cover: the uploader's picture at
 /// its start with the name and the uploader beside it, the same block the
 /// live module's room card keeps — one measure for both stations' tiles.
@@ -89,18 +112,10 @@ double vodPosterExtentForWidth(double content, {double spacing = DsSpace.s16, in
     ? kVodPosterCardWidth
     : columnExtentForWidth(content, vodPosterColumns(content, spacing: spacing, pinned: pinned), spacing);
 
-/// The list form's baseline row extent; text-heavy rows may grow from it.
-const double kVodRowExtent = 104;
-
-/// Keeps two title lines and the stacked stamp/meta line inside the grid row.
-/// CardGrid applies the system text scale once to this typography budget.
-double vodVideoRowExtent(BuildContext context) {
-  final typography = DsTheme.of(context).typography;
-  double line(TextStyle style) => (style.fontSize ?? 12) * (style.height ?? 1.2);
-  final title = line(typography.body);
-  final caption = line(typography.caption);
-  return math.max(kVodRowExtent, DsSpace.s16 + DsSpace.s4 + title * 2 + caption * 2 + DsSpace.s4 * 2);
-}
+/// The user row's baseline extent: the name, the two signature lines and
+/// the wrapped figures keep it at least this tall; CardGrid scales it with
+/// the viewer's text.
+const double kVodUserRowExtent = 104;
 
 /// Keeps the name, two signature lines and a wrapped pair of figures inside the grid row.
 /// CardGrid applies the system text scale once to this typography budget.
@@ -109,7 +124,7 @@ double vodUserRowExtent(BuildContext context) {
   double line(TextStyle style) => (style.fontSize ?? 12) * (style.height ?? 1.2);
   final name = line(typography.body);
   final caption = line(typography.caption);
-  return math.max(kVodRowExtent, DsSpace.s12 * 2 + name + caption * 4 + DsSpace.s4 * 3);
+  return math.max(kVodUserRowExtent, DsSpace.s12 * 2 + name + caption * 4 + DsSpace.s4 * 3);
 }
 
 /// A centered page state that remains reachable in short windows and at large text sizes.
@@ -307,6 +322,21 @@ final class _VodFoldedTextState extends State<VodFoldedText> {
   }
 }
 
+/// The list form's tile height: the design the row draws within — avatar,
+/// two title lines and the figures line, centred in the tile the way the
+/// room card's list row rides its own. CardGrid scales it with the
+/// viewer's text.
+const double kVodCardListDesignHeight = 88;
+
+/// The season list row's own tile height: a step over the video row's, so
+/// the poster thumb keeps its portrait shape at a readable width and the
+/// synopsis line fits under the figures — the design's full stack (a
+/// two-line name at ~21 a line, the figures line and the synopsis line at
+/// ~17 each, two s4 gaps) needs ~84, so the tile leaves an s4 headroom.
+/// Season walls are tabs of their own, so the two rows' heights never
+/// share a viewport.
+const double kVodSeasonListDesignHeight = 104;
+
 /// One Bilibili archive as a card in a browse or search grid, drawn in the
 /// live module's card language so the two stations read as one design: the
 /// counts sit on the cover's foot as dark capsules, the length closes the
@@ -314,11 +344,24 @@ final class _VodFoldedTextState extends State<VodFoldedText> {
 /// a one-line title with the uploader under it. The whole card is one press
 /// target. Which of those pieces appears is the card visibility setting's to
 /// say; the title is not one of them.
+/// [listRow] draws the list layout's row instead of the grid's cover card —
+/// the room card's two fixed designs, one card.
 final class VodVideoCard extends ConsumerStatefulWidget {
   /// The card for [video]; [onOpen] opens its page. [preview] true plays the
   /// archive on its cover while a pointer rests on the card. [rank] is the
   /// board's 1-based position, shown over the cover where a wall ranks.
-  const VodVideoCard({required this.video, this.onOpen, this.rank, this.preview = false, super.key});
+  /// [listRow] draws the list layout's row instead of the grid's cover card
+  /// — the room card's two fixed designs, one card — and [trailing] is the
+  /// row's own end control (the collection's tick), a list-form slot.
+  const VodVideoCard({
+    required this.video,
+    this.onOpen,
+    this.rank,
+    this.preview = false,
+    this.listRow = false,
+    this.trailing,
+    super.key,
+  });
 
   /// The archive shown.
   final VodVideo video;
@@ -332,6 +375,13 @@ final class VodVideoCard extends ConsumerStatefulWidget {
   /// Whether resting a pointer on the card plays the archive on its cover.
   final bool preview;
 
+  /// Whether this is the feed's list layout, not its grid.
+  final bool listRow;
+
+  /// The row's end control; a list-form-only slot (a grid tile has no row to
+  /// end).
+  final Widget? trailing;
+
   @override
   ConsumerState<VodVideoCard> createState() => _VodVideoCardState();
 }
@@ -342,7 +392,7 @@ final class _VodVideoCardState extends ConsumerState<VodVideoCard> with CoverPre
   final WidgetStatesController _states = WidgetStatesController();
 
   @override
-  bool get coverPreviewEnabled => widget.preview;
+  bool get coverPreviewEnabled => widget.preview && !widget.listRow;
 
   @override
   Widget buildCoverPreview() => VodVideoPreview(video: widget.video);
@@ -383,16 +433,31 @@ final class _VodVideoCardState extends ConsumerState<VodVideoCard> with CoverPre
       _ => '',
     };
     final showsDuration = visibility.shows(VodCardElement.duration) && video.duration != null;
+    final semanticLabel = [
+      video.title,
+      if (uploader.isNotEmpty) uploader,
+      if (plays.isNotEmpty) '${t.vod.views} $plays',
+      if (danmaku.isNotEmpty) '${t.vod.danmaku} $danmaku',
+      if (showsDuration) '${t.vod.duration} ${vodDurationText(video.duration!)}',
+      if (rank != null) '#$rank',
+    ].join(', ');
+    if (widget.listRow) {
+      return _VodListRow(
+        title: video.title,
+        uploader: uploader,
+        avatarUrl: avatarUrl,
+        plays: plays,
+        danmaku: danmaku,
+        showsAvatar: visibility.shows(VodCardElement.avatar),
+        showsUploader: visibility.shows(VodCardElement.uploader),
+        trailing: widget.trailing,
+        onOpen: onOpen,
+        semanticLabel: semanticLabel,
+      );
+    }
     return DsCard(
       onPressed: onOpen,
-      semanticLabel: [
-        video.title,
-        if (uploader.isNotEmpty) uploader,
-        if (plays.isNotEmpty) '${t.vod.views} $plays',
-        if (danmaku.isNotEmpty) '${t.vod.danmaku} $danmaku',
-        if (showsDuration) '${t.vod.duration} ${vodDurationText(video.duration!)}',
-        if (rank != null) '#$rank',
-      ].join(', '),
+      semanticLabel: semanticLabel,
       statesController: _states,
       style: DsCardStyle(
         padding: EdgeInsets.zero,
@@ -569,6 +634,224 @@ String vodSubtitleTrackLabel(VodSubtitleTrack? track, String generic) => track =
     ? track.language
     : generic;
 
+/// The archive card's list form, the room card's list row redrawn for the
+/// station: the uploader's avatar leads, the words and the figures follow,
+/// and no cover takes the tile — at the card wall's own width a cover-left
+/// row cannot both fill its height and keep its words readable, and the
+/// live module's walls already answered the same question with this shape.
+/// The tile's height comes from the feed ([kVodCardListDesignHeight]); the
+/// row centres in it.
+final class _VodListRow extends StatelessWidget {
+  const _VodListRow({
+    required this.title,
+    required this.uploader,
+    required this.avatarUrl,
+    required this.plays,
+    required this.danmaku,
+    required this.showsAvatar,
+    required this.showsUploader,
+    required this.semanticLabel,
+    this.trailing,
+    this.onOpen,
+  });
+
+  final String title;
+  final String uploader;
+  final String avatarUrl;
+  final String plays;
+  final String danmaku;
+  final bool showsAvatar;
+  final bool showsUploader;
+  final String semanticLabel;
+  final Widget? trailing;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    final colors = theme.colors;
+    final canShowUploader = showsUploader && uploader.isNotEmpty;
+    final hasMeta = canShowUploader || plays.isNotEmpty || danmaku.isNotEmpty;
+    // The avatar's label names what its initials stand for, but only when
+    // the same words are not already a line beside it (the room row's rule).
+    final avatarLabel = showsUploader ? null : (title.isEmpty ? uploader : title);
+    return DsCard(
+      onPressed: onOpen,
+      semanticLabel: semanticLabel,
+      style: const DsCardStyle(padding: EdgeInsets.zero),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s16, vertical: DsSpace.s8),
+          child: Row(
+            spacing: DsSpace.s12,
+            children: [
+              if (showsAvatar)
+                DsAvatar(
+                  // The placeholder says the role, not a broken picture: an
+                  // uploader whose face the source did not carry is still
+                  // the uploader (the dynamics row's 「UP」 mark).
+                  initials: uploader.isEmpty ? 'UP' : avatarInitials(uploader),
+                  image: avatarUrl.isEmpty ? null : cachedImage(avatarUrl, policy: ImageCachePolicies.avatar),
+                  size: DsSize.lg,
+                  toneIndex: uploader.isEmpty ? null : DsAvatar.toneFor(uploader),
+                  semanticLabel: avatarLabel,
+                ),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: DsSpace.s4,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.bodyStrong.copyWith(color: colors.text),
+                    ),
+                    if (hasMeta) _VodRowMeta(note: canShowUploader ? uploader : '', plays: plays, danmaku: danmaku),
+                  ],
+                ),
+              ),
+              ?trailing,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The season card's list form: the poster rides as the row's thumb — a 3:4
+/// portrait crop at the tile's height, wide enough to read — and beside it
+/// the name, the figures line (score, state, plays) and one line of the
+/// synopsis the answer carries. The tile's height comes from the feed
+/// ([kVodSeasonListDesignHeight]); the row centres in it.
+final class _VodSeasonListRow extends StatelessWidget {
+  const _VodSeasonListRow({
+    required this.title,
+    required this.score,
+    required this.state,
+    required this.plays,
+    required this.evaluate,
+    required this.coverUrl,
+    required this.semanticLabel,
+    this.onOpen,
+  });
+
+  final String title;
+  final String score;
+  final String state;
+
+  /// The formatted play count; empty leaves it out.
+  final String plays;
+
+  /// The synopsis' first line; empty leaves it out.
+  final String evaluate;
+  final String? coverUrl;
+  final String semanticLabel;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    final colors = theme.colors;
+    final fallback = CoverFallback(title: title, padding: const EdgeInsets.all(DsSpace.s8));
+    final cover = coverUrl;
+    // The thumb stands in the row the avatar stands in the room row: the
+    // tile's height less its own padding, cropped to a 3:4 portrait so the
+    // poster reads wider than its native sliver.
+    const thumbHeight = kVodSeasonListDesignHeight - DsSpace.s8 * 2;
+    final showsScore = score.isNotEmpty;
+    final showsState = state.isNotEmpty;
+    final showsPlays = plays.isNotEmpty;
+    final showsFigures = showsScore || showsState || showsPlays;
+    final caption = theme.typography.caption.copyWith(color: colors.textMuted);
+    return DsCard(
+      onPressed: onOpen,
+      semanticLabel: semanticLabel,
+      style: const DsCardStyle(padding: EdgeInsets.zero),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s16, vertical: DsSpace.s8),
+          child: Row(
+            spacing: DsSpace.s12,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(theme.radii.nested(theme.radii.card, DsSpace.s8)),
+                child: SizedBox(
+                  height: thumbHeight,
+                  width: thumbHeight * 3 / 4,
+                  child: DsImage(
+                    image: cover == null || cover.isEmpty
+                        ? null
+                        : cachedImage(cover, policy: ImageCachePolicies.videoCover),
+                    // The thumb's own box reservation: the portrait shape the
+                    // SizedBox above pins, declared at the component.
+                    aspectRatio: 3 / 4,
+                    fallback: fallback,
+                    semanticLabel: title,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: DsSpace.s4,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.bodyStrong.copyWith(color: colors.text),
+                    ),
+                    if (showsFigures)
+                      Row(
+                        spacing: DsSpace.s6,
+                        children: [
+                          // The score reads in the accent's ink, the same
+                          // voice the poster corner gives it.
+                          if (showsScore)
+                            Text(
+                              score,
+                              style: theme.typography.numeric(
+                                theme.typography.caption.copyWith(color: colors.accent, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          if (showsScore && showsState)
+                            Text('·', style: theme.typography.caption.copyWith(color: colors.textSubtle)),
+                          if (showsState)
+                            Flexible(
+                              child: Text(state, maxLines: 1, overflow: TextOverflow.ellipsis, style: caption),
+                            ),
+                          if ((showsScore || showsState) && showsPlays)
+                            Text('·', style: theme.typography.caption.copyWith(color: colors.textSubtle)),
+                          if (showsPlays)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: DsSpace.s3,
+                              children: [
+                                DsIcon(DsIcons.play, size: theme.sizes.iconXs, color: colors.textSubtle),
+                                Text(plays, style: theme.typography.numeric(caption)),
+                              ],
+                            ),
+                        ],
+                      ),
+                    if (evaluate.isNotEmpty)
+                      Text(evaluate, maxLines: 1, overflow: TextOverflow.ellipsis, style: caption),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// One figure printed on a cover: a small glyph and its count in a dark
 /// capsule, the shape the live module's cards use for the same corner.
 final class _CoverChip extends StatelessWidget {
@@ -678,7 +961,9 @@ final class _VodRowMeta extends StatelessWidget {
 final class VodSeasonCard extends ConsumerStatefulWidget {
   /// The card for [season]; [onOpen] opens its page. [preview] true plays the
   /// season's episode on its poster while a pointer rests on the card.
-  const VodSeasonCard({required this.season, this.onOpen, this.preview = false, super.key});
+  /// [listRow] draws the list layout's row instead of the grid's poster card
+  /// — the room card's two fixed designs, one card.
+  const VodSeasonCard({required this.season, this.onOpen, this.preview = false, this.listRow = false, super.key});
 
   /// The season shown.
   final VodSeason season;
@@ -688,6 +973,9 @@ final class VodSeasonCard extends ConsumerStatefulWidget {
 
   /// Whether resting a pointer on the card plays the season on its poster.
   final bool preview;
+
+  /// Whether this is the feed's list layout, not its grid.
+  final bool listRow;
 
   @override
   ConsumerState<VodSeasonCard> createState() => _VodSeasonCardState();
@@ -699,7 +987,7 @@ final class _VodSeasonCardState extends ConsumerState<VodSeasonCard> with CoverP
   final WidgetStatesController _states = WidgetStatesController();
 
   @override
-  bool get coverPreviewEnabled => widget.preview;
+  bool get coverPreviewEnabled => widget.preview && !widget.listRow;
 
   @override
   Widget buildCoverPreview() => VodSeasonPreview(season: widget.season);
@@ -728,6 +1016,9 @@ final class _VodSeasonCardState extends ConsumerState<VodSeasonCard> with CoverP
     final visibility = ref.watch(vodCardSettingsProvider);
     final rating = visibility.shows(VodCardElement.seasonScore) ? (season.rating ?? '').trim() : '';
     final stateMark = visibility.shows(VodCardElement.seasonState) ? season.subtitle.trim() : '';
+    final plays = visibility.shows(VodCardElement.plays)
+        ? (season.playCount != null && season.playCount! > 0 ? AudienceFormat.format(season.playCount) : '')
+        : '';
     // The score takes the corner whenever it exists; the state then reads off
     // the poster, from the line under the name. Without a score the state
     // keeps the corner it came from, and the line stays empty rather than
@@ -737,13 +1028,27 @@ final class _VodSeasonCardState extends ConsumerState<VodSeasonCard> with CoverP
     final stateOnLine = showsScore && showsState;
     final fallback = CoverFallback(title: season.title, padding: const EdgeInsets.all(DsSpace.s8));
     final cover = season.coverUrl;
+    final semanticLabel = [
+      season.title,
+      if (rating.isNotEmpty) '${t.vod.score} $rating',
+      if (stateMark.isNotEmpty) stateMark,
+      if (plays.isNotEmpty) '${t.vod.views} $plays',
+    ].join(', ');
+    if (widget.listRow) {
+      return _VodSeasonListRow(
+        title: season.title,
+        score: rating,
+        state: stateMark,
+        plays: plays,
+        evaluate: season.evaluate.trim(),
+        coverUrl: cover,
+        onOpen: widget.onOpen,
+        semanticLabel: semanticLabel,
+      );
+    }
     return DsCard(
       onPressed: widget.onOpen,
-      semanticLabel: [
-        season.title,
-        if (rating.isNotEmpty) '${t.vod.score} $rating',
-        if (stateMark.isNotEmpty) stateMark,
-      ].join(', '),
+      semanticLabel: semanticLabel,
       statesController: _states,
       style: DsCardStyle(
         padding: EdgeInsets.zero,
@@ -855,6 +1160,16 @@ final class _VodSeasonCardState extends ConsumerState<VodSeasonCard> with CoverP
       ),
     );
   }
+}
+
+/// The video an archive post shares: the dynamics wall draws it through the
+/// same vertical card the feed walls use, so the post rides in as the video
+/// its card opens — the author is the uploader line, the words drop away
+/// (the row card keeps them for the posts without an archive).
+extension VodDynamicVideoX on VodDynamic {
+  /// The post's archive in the feeds' video shape.
+  VodVideo get asVideo =>
+      VodVideo(id: bvid ?? id, title: title, coverUrl: coverUrl, uploader: author, uploaderAvatar: avatar, bvid: bvid);
 }
 
 /// One dynamic post as a full-width row: who posted it, when, the words, and
@@ -1202,7 +1517,12 @@ final class VodVideoRow extends ConsumerWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final coverWidth = constraints.maxWidth < 360
-              ? 88.0
+              // The card-width wall's own anchor: a cover that fills its
+              // row's height, not the side-rail's sliver (the compact rail
+              // keeps its narrow cut).
+              ? compact
+                    ? 88.0
+                    : 120.0
               : constraints.maxWidth < 520
               ? 112.0
               : compact
@@ -1210,7 +1530,10 @@ final class VodVideoRow extends ConsumerWidget {
               : 148.0;
           final stackStamp = !compact && constraints.maxWidth < 520;
           return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            // The tile's height is the row's budget, not its content's: a
+            // short title must not leave the words pinned at the top with
+            // the card's tail empty — the row rides the middle (the flex
+            // default this way; the old rows pinned themselves to start).
             spacing: compact ? DsSpace.s8 : DsSpace.s12,
             children: [
               SizedBox(
@@ -1261,55 +1584,52 @@ final class VodVideoRow extends ConsumerWidget {
                 ),
               ),
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(top: DsSpace.s3),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: DsSpace.s4,
-                    children: [
-                      // The rail cut keeps the words to one line — a 300px column
-                      // cannot afford two-line titles fighting the stamp's digits.
-                      if (compact)
-                        Text(
-                          video.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
-                        )
-                      else if (stackStamp)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: DsSpace.s4,
-                          children: [
-                            Text(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: DsSpace.s4,
+                  children: [
+                    // The rail cut keeps the words to one line — a 300px column
+                    // cannot afford two-line titles fighting the stamp's digits.
+                    if (compact)
+                      Text(
+                        video.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
+                      )
+                    else if (stackStamp)
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: DsSpace.s4,
+                        children: [
+                          Text(
+                            video.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
+                          ),
+                          ?stampLabel,
+                        ],
+                      )
+                    else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: DsSpace.s8,
+                        children: [
+                          Expanded(
+                            child: Text(
                               video.title,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
                             ),
-                            ?stampLabel,
-                          ],
-                        )
-                      else
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: DsSpace.s8,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                video.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
-                              ),
-                            ),
-                            if (stampLabel case final label?) Flexible(child: label),
-                          ],
-                        ),
-                      if (note.isNotEmpty || plays.isNotEmpty || danmaku.isNotEmpty)
-                        _VodRowMeta(note: note, plays: plays, danmaku: danmaku),
-                    ],
-                  ),
+                          ),
+                          if (stampLabel case final label?) Flexible(child: label),
+                        ],
+                      ),
+                    if (note.isNotEmpty || plays.isNotEmpty || danmaku.isNotEmpty)
+                      _VodRowMeta(note: note, plays: plays, danmaku: danmaku),
+                  ],
                 ),
               ),
               ?rowTrailing,

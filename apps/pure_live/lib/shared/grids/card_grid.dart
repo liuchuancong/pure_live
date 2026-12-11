@@ -219,6 +219,7 @@ final class CardGrid<T> extends ConsumerStatefulWidget {
     this.layout = CardLayout.grid,
     this.listMatchesGridWidth = false,
     this.listFullWidth = false,
+    this.listExtent,
     this.oneColumnWhenCompact = false,
     this.compactMainAxisExtent,
     this.listItemBuilder,
@@ -250,6 +251,13 @@ final class CardGrid<T> extends ConsumerStatefulWidget {
   /// whole width and never slice into columns, so a compact row's lines
   /// stay one line each.
   final bool listFullWidth;
+
+  /// The row width the list layout gives itself, when the wall's rows must
+  /// not take [cardExtent]'s measure: the poster walls' grid keeps the
+  /// season tile's narrow shelf, while their rows follow the settings' card
+  /// width instead (see [browseSettingsExtentForWidth]). Null keeps the
+  /// [listMatchesGridWidth] and [kListCardMinWidth] rules.
+  final double? listExtent;
 
   /// Whether a grid card keeps one full-width column on a compact page. Row
   /// designs (an area's icon and two text lines) need the width; splitting
@@ -414,7 +422,8 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
     return math.max(1, (extent / (_extentFor(width, browse) + widget.crossSpacing)).ceil());
   }
 
-  /// The list layout's delegate. A row that takes the card's width
+  /// The list layout's delegate. A row with its own explicit measure
+  /// ([CardGrid.listExtent]) takes that; a row that takes the card's width
   /// ([CardGrid.listMatchesGridWidth]) uses the grid's measure except on a
   /// compact page, where the row keeps one full-width column instead of
   /// splitting into phone-sized slivers; a row with its own wider design
@@ -425,6 +434,8 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
     final content = math.max(0, width - padding.horizontal).toDouble();
     final extent = widget.listFullWidth
         ? content
+        : widget.listExtent != null
+        ? widget.listExtent!
         : widget.listMatchesGridWidth
         ? content > 0 && content < LiveWindow.compact
               ? columnExtentForWidth(content, 1, widget.crossSpacing)
@@ -660,6 +671,7 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
           mainAxisExtent: listRow ? widget.listMainAxisExtent : null,
           listMatchesGridWidth: widget.listMatchesGridWidth,
           listFullWidth: widget.listFullWidth,
+          listExtent: widget.listExtent,
           oneColumnWhenCompact: widget.oneColumnWhenCompact,
           compactMainAxisExtent: widget.compactMainAxisExtent,
           browse: browse,
@@ -1024,6 +1036,7 @@ final class _SkeletonGrid extends StatelessWidget {
     this.mainAxisExtent,
     this.listMatchesGridWidth = false,
     this.listFullWidth = false,
+    this.listExtent,
     this.oneColumnWhenCompact = false,
     this.compactMainAxisExtent,
   });
@@ -1058,6 +1071,11 @@ final class _SkeletonGrid extends StatelessWidget {
   /// delegate does for [CardGrid.listFullWidth].
   final bool listFullWidth;
 
+  /// The rows' own explicit width; see [CardGrid.listExtent]. It wins over
+  /// the card measure below only in the list layout, the delegate's own
+  /// precedence.
+  final double? listExtent;
+
   /// Whether a grid card keeps one full-width column on a compact page; see
   /// [CardGrid.oneColumnWhenCompact].
   final bool oneColumnWhenCompact;
@@ -1086,33 +1104,34 @@ final class _SkeletonGrid extends StatelessWidget {
         // real delegate lays them out with or without a [mainAxisExtent], so
         // the placeholder branches the same way (the _listDelegate's rule).
         final wideRows = isList && !listFullWidth && !listMatchesGridWidth;
-        final extent =
-            cardExtent ??
-            (compactRow
-                ? columnExtentForWidth(content, 1, crossSpacing)
-                : !isList
-                // The grid's measure for every other width: the viewer's
-                // settings, the browse feed's own answer (the _extentFor).
-                ? browseSettingsExtentForWidth(content, browse, crossSpacing: crossSpacing)
-                : listFullWidth
-                ? content
-                : wideRows
-                ? content <= 0
-                      ? listCardExtentForWidth(content, spacing: crossSpacing)
-                      : columnExtentForWidth(
-                          content,
-                          pinnedColumnsForWidth(
-                            content,
-                            spacing: crossSpacing,
-                            pinned: browse.gridColumns,
-                            base: listCardColumnsForWidth(content, spacing: crossSpacing),
-                            minWidth: kListCardMinWidth,
-                          ),
-                          crossSpacing,
-                        )
-                : listMatchesGridWidth && content > 0 && content < LiveWindow.compact
-                ? columnExtentForWidth(content, 1, crossSpacing)
-                : browseSettingsExtentForWidth(content, browse, crossSpacing: crossSpacing));
+        final extent = isList && listExtent != null
+            ? listExtent!
+            : cardExtent ??
+                  (compactRow
+                      ? columnExtentForWidth(content, 1, crossSpacing)
+                      : !isList
+                      // The grid's measure for every other width: the viewer's
+                      // settings, the browse feed's own answer (the _extentFor).
+                      ? browseSettingsExtentForWidth(content, browse, crossSpacing: crossSpacing)
+                      : listFullWidth
+                      ? content
+                      : wideRows
+                      ? content <= 0
+                            ? listCardExtentForWidth(content, spacing: crossSpacing)
+                            : columnExtentForWidth(
+                                content,
+                                pinnedColumnsForWidth(
+                                  content,
+                                  spacing: crossSpacing,
+                                  pinned: browse.gridColumns,
+                                  base: listCardColumnsForWidth(content, spacing: crossSpacing),
+                                  minWidth: kListCardMinWidth,
+                                ),
+                                crossSpacing,
+                              )
+                      : listMatchesGridWidth && content > 0 && content < LiveWindow.compact
+                      ? columnExtentForWidth(content, 1, crossSpacing)
+                      : browseSettingsExtentForWidth(content, browse, crossSpacing: crossSpacing));
         final columnCount = math.max(1, (content / (extent + crossSpacing)).ceil());
         final tileWidth = (content - crossSpacing * (columnCount - 1)) / columnCount;
         final scaledInfoExtent = _responsiveTileExtent(context, infoExtent ?? kRoomCardInfoExtent);

@@ -41,6 +41,7 @@ final class PagedCardGrid<T> extends StatefulWidget {
     this.listMainAxisExtent,
     this.listFullWidth = false,
     this.listMatchesGridWidth = false,
+    this.listExtent,
     this.oneColumnWhenCompact = false,
     this.compactMainAxisExtent,
     this.aspectRatio,
@@ -112,6 +113,9 @@ final class PagedCardGrid<T> extends StatefulWidget {
   /// Whether a list row takes a grid card's width; see
   /// [CardGrid.listMatchesGridWidth].
   final bool listMatchesGridWidth;
+
+  /// The rows' own explicit width; see [CardGrid.listExtent].
+  final double? listExtent;
 
   /// Whether a grid card keeps one full-width column on a compact page; see
   /// [CardGrid.oneColumnWhenCompact].
@@ -299,6 +303,7 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
       listMainAxisExtent: widget.listMainAxisExtent,
       listFullWidth: widget.listFullWidth,
       listMatchesGridWidth: widget.listMatchesGridWidth,
+      listExtent: widget.listExtent,
       oneColumnWhenCompact: widget.oneColumnWhenCompact,
       compactMainAxisExtent: widget.compactMainAxisExtent,
       aspectRatio: widget.aspectRatio,
