@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui';
 import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:pure_live/core/index.dart';
@@ -16,7 +17,6 @@ import 'package:pure_live/core/platform/share_command_handler.dart';
 import 'package:pure_live/core/widgets/share_command_import_dialog.dart';
 import 'package:pure_live/domains/live/domain/global_player_service.dart';
 import 'package:pure_live/core/player/presentation/windows_pip_driver.dart';
-
 
 class DesktopTrayMenuCoordinator {
   Future<void>? _activeTransaction;
@@ -271,6 +271,44 @@ class DesktopManager {
     } catch (e) {
       debugPrint('显示窗口失败: $e');
     }
+  }
+}
+
+/// Height of the band macOS keeps for the native close/minimise/zoom buttons.
+///
+/// The window runs with a hidden title bar, so page content is laid out from
+/// the very top edge and nothing else reserves that space: a header or a back
+/// button placed at `top: 0` ends up underneath the traffic lights.
+const double kMacosTrafficLightInset = 28;
+
+/// Raises the top padding every page sees on macOS so headers clear the native
+/// traffic lights. Fullscreen hides the traffic lights, so the inset collapses
+/// there instead of leaving a dead band above the picture.
+class MacosTrafficLightInset extends StatelessWidget {
+  const MacosTrafficLightInset({super.key, required this.child, this.fullscreen});
+
+  final Widget child;
+
+  /// Overrides the fullscreen state the inset keys off. Production reads the
+  /// live player, tests pin the state instead of standing up the whole player.
+  final bool? fullscreen;
+
+  @override
+  Widget build(BuildContext context) {
+    final override = fullscreen;
+    if (override != null) {
+      return _withInset(context, override);
+    }
+    return Obx(() => _withInset(context, GlobalPlayerService.instance.player.isSystemFullscreen.value));
+  }
+
+  Widget _withInset(BuildContext context, bool fullscreen) {
+    final inset = fullscreen ? 0.0 : kMacosTrafficLightInset;
+    final padding = MediaQuery.paddingOf(context);
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(padding: padding.copyWith(top: padding.top < inset ? inset : padding.top)),
+      child: child,
+    );
   }
 }
 
