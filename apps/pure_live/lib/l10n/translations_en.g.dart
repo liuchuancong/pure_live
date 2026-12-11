@@ -5020,6 +5020,11 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get seekPreview => 'Seek preview';
 	@override String get seekPreviewDesc => 'A paused pointer on the line shows that frame and its time.';
 	@override String get silentNotice => 'This rendition has picture only; pick another quality for sound.';
+	@override String get previewTitle => 'Download preview';
+	@override String previewNotice({required Object time}) => 'This is the preview (first ${time}); membership unlocks the full episode.';
+	@override String get previewPlain => 'This is the preview; membership unlocks the full episode.';
+	@override String get previewEnded => 'Preview ended — membership unlocks the full episode';
+	@override String get previewOpenMember => 'Get membership';
 	@override String get opening => 'Opening the video…';
 	@override String get openFailed => 'The video could not be opened';
 	@override String get archiveNoParts => 'This archive carries no part';
@@ -5082,6 +5087,8 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get clearHistoryDesc => 'Only this device\'s records are deleted; progress on Bilibili stays.';
 	@override String get favouritesEmptyTitle => 'No favourites yet';
 	@override String get favouritesEmptyDescription => 'Tap the heart on a video and it appears here.';
+	@override String get favouritesNoFoldersTitle => 'No favourites folders yet';
+	@override String get favouritesNoFoldersDescription => 'This account has no favourites folders yet; create one on Bilibili first.';
 	@override String get favouriteRemove => 'Remove from favourites';
 	@override String get favouriteRemoveConfirmDesc => 'Removed for good — take this video out of your saved list?';
 	@override String get saveVideo => 'Favourite';
@@ -5090,7 +5097,6 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get saveRemoved => 'Removed from favourites';
 	@override String get saveFailed => 'Favourite changes were not saved; please retry';
 	@override String get deleteFailed => 'Couldn\'t delete; please retry';
-	@override String get previewTitle => 'Download preview';
 	@override String get previewUnavailable => 'This part has no finished file yet';
 	@override String get downloadFilterEmptyDesc => 'Pick another filter, or add a download from a video page first.';
 	@override String get downloadEmpty => 'No downloads yet';
@@ -10329,6 +10335,11 @@ extension on TranslationsEn {
 			'vod.seekPreview' => 'Seek preview',
 			'vod.seekPreviewDesc' => 'A paused pointer on the line shows that frame and its time.',
 			'vod.silentNotice' => 'This rendition has picture only; pick another quality for sound.',
+			'vod.previewTitle' => 'Download preview',
+			'vod.previewNotice' => ({required Object time}) => 'This is the preview (first ${time}); membership unlocks the full episode.',
+			'vod.previewPlain' => 'This is the preview; membership unlocks the full episode.',
+			'vod.previewEnded' => 'Preview ended — membership unlocks the full episode',
+			'vod.previewOpenMember' => 'Get membership',
 			'vod.opening' => 'Opening the video…',
 			'vod.openFailed' => 'The video could not be opened',
 			'vod.archiveNoParts' => 'This archive carries no part',
@@ -10391,6 +10402,8 @@ extension on TranslationsEn {
 			'vod.clearHistoryDesc' => 'Only this device\'s records are deleted; progress on Bilibili stays.',
 			'vod.favouritesEmptyTitle' => 'No favourites yet',
 			'vod.favouritesEmptyDescription' => 'Tap the heart on a video and it appears here.',
+			'vod.favouritesNoFoldersTitle' => 'No favourites folders yet',
+			'vod.favouritesNoFoldersDescription' => 'This account has no favourites folders yet; create one on Bilibili first.',
 			'vod.favouriteRemove' => 'Remove from favourites',
 			'vod.favouriteRemoveConfirmDesc' => 'Removed for good — take this video out of your saved list?',
 			'vod.saveVideo' => 'Favourite',
@@ -10399,7 +10412,6 @@ extension on TranslationsEn {
 			'vod.saveRemoved' => 'Removed from favourites',
 			'vod.saveFailed' => 'Favourite changes were not saved; please retry',
 			'vod.deleteFailed' => 'Couldn\'t delete; please retry',
-			'vod.previewTitle' => 'Download preview',
 			'vod.previewUnavailable' => 'This part has no finished file yet',
 			'vod.downloadFilterEmptyDesc' => 'Pick another filter, or add a download from a video page first.',
 			'vod.downloadEmpty' => 'No downloads yet',

@@ -14498,6 +14498,21 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '这个清晰度只有画面，没有声音；换一个清晰度试试。'
 	String get silentNotice => '这个清晰度只有画面，没有声音；换一个清晰度试试。';
 
+	/// zh-CN: '下载预览'
+	String get previewTitle => '下载预览';
+
+	/// zh-CN: '当前为试看片段（前 {time}），完整正片需要开通大会员。'
+	String previewNotice({required Object time}) => '当前为试看片段（前 ${time}），完整正片需要开通大会员。';
+
+	/// zh-CN: '当前为试看片段，完整正片需要开通大会员。'
+	String get previewPlain => '当前为试看片段，完整正片需要开通大会员。';
+
+	/// zh-CN: '试看结束：完整正片需要开通大会员'
+	String get previewEnded => '试看结束：完整正片需要开通大会员';
+
+	/// zh-CN: '开通大会员'
+	String get previewOpenMember => '开通大会员';
+
 	/// zh-CN: '正在打开视频…'
 	String get opening => '正在打开视频…';
 
@@ -14684,6 +14699,12 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '在视频页点收藏，视频会出现在这里。'
 	String get favouritesEmptyDescription => '在视频页点收藏，视频会出现在这里。';
 
+	/// zh-CN: '还没有收藏夹'
+	String get favouritesNoFoldersTitle => '还没有收藏夹';
+
+	/// zh-CN: '这个账号还没有创建任何收藏夹，先去 B 站建一个再回来。'
+	String get favouritesNoFoldersDescription => '这个账号还没有创建任何收藏夹，先去 B 站建一个再回来。';
+
 	/// zh-CN: '取消收藏'
 	String get favouriteRemove => '取消收藏';
 
@@ -14707,9 +14728,6 @@ class Translations$vod$zh_CN {
 
 	/// zh-CN: '删除失败，请重试'
 	String get deleteFailed => '删除失败，请重试';
-
-	/// zh-CN: '下载预览'
-	String get previewTitle => '下载预览';
 
 	/// zh-CN: '这个分P还没有下载完成的文件'
 	String get previewUnavailable => '这个分P还没有下载完成的文件';
@@ -20528,6 +20546,11 @@ extension on Translations {
 			'vod.seekPreview' => '进度条预览',
 			'vod.seekPreviewDesc' => '指针停在进度条上时，显示那一帧的画面和它的时间。',
 			'vod.silentNotice' => '这个清晰度只有画面，没有声音；换一个清晰度试试。',
+			'vod.previewTitle' => '下载预览',
+			'vod.previewNotice' => ({required Object time}) => '当前为试看片段（前 ${time}），完整正片需要开通大会员。',
+			'vod.previewPlain' => '当前为试看片段，完整正片需要开通大会员。',
+			'vod.previewEnded' => '试看结束：完整正片需要开通大会员',
+			'vod.previewOpenMember' => '开通大会员',
 			'vod.opening' => '正在打开视频…',
 			'vod.openFailed' => '视频打开失败',
 			'vod.archiveNoParts' => '这个稿件没有任何分P',
@@ -20590,6 +20613,8 @@ extension on Translations {
 			'vod.clearHistoryDesc' => '只删除本机的观看记录，不影响 Bilibili 上的进度。',
 			'vod.favouritesEmptyTitle' => '还没有收藏的视频',
 			'vod.favouritesEmptyDescription' => '在视频页点收藏，视频会出现在这里。',
+			'vod.favouritesNoFoldersTitle' => '还没有收藏夹',
+			'vod.favouritesNoFoldersDescription' => '这个账号还没有创建任何收藏夹，先去 B 站建一个再回来。',
 			'vod.favouriteRemove' => '取消收藏',
 			'vod.favouriteRemoveConfirmDesc' => '移除后不可恢复，确定不再收藏这个视频吗？',
 			'vod.saveVideo' => '收藏',
@@ -20598,7 +20623,6 @@ extension on Translations {
 			'vod.saveRemoved' => '已取消收藏',
 			'vod.saveFailed' => '收藏更改未保存，请重试',
 			'vod.deleteFailed' => '删除失败，请重试',
-			'vod.previewTitle' => '下载预览',
 			'vod.previewUnavailable' => '这个分P还没有下载完成的文件',
 			'vod.downloadFilterEmptyDesc' => '换一个筛选，或先去视频页添加下载。',
 			'vod.downloadEmpty' => '还没有下载任务',
