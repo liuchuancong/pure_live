@@ -19,13 +19,7 @@ final vodAccountProvider = VodAccountProvider._();
 /// than a failure: the pages that need a sign-in read `isLogin` and show the
 /// invitation, because being signed out at Bilibili is not an error here.
 
-final class VodAccountProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<VodAccount>,
-          VodAccount,
-          FutureOr<VodAccount>
-        >
+final class VodAccountProvider extends $FunctionalProvider<AsyncValue<VodAccount>, VodAccount, FutureOr<VodAccount>>
     with $FutureModifier<VodAccount>, $FutureProvider<VodAccount> {
   /// The viewer Bilibili's nav endpoint sees. A guest is a normal answer rather
   /// than a failure: the pages that need a sign-in read `isLogin` and show the
@@ -46,8 +40,7 @@ final class VodAccountProvider
 
   @$internal
   @override
-  $FutureProviderElement<VodAccount> $createElement($ProviderPointer pointer) =>
-      $FutureProviderElement(pointer);
+  $FutureProviderElement<VodAccount> $createElement($ProviderPointer pointer) => $FutureProviderElement(pointer);
 
   @override
   FutureOr<VodAccount> create(Ref ref) {
@@ -65,12 +58,7 @@ final vodWatchLaterProvider = VodWatchLaterProvider._();
 /// The signed-in viewer's 稍后再看 list.
 
 final class VodWatchLaterProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<List<VodVideo>>,
-          List<VodVideo>,
-          FutureOr<List<VodVideo>>
-        >
+    extends $FunctionalProvider<AsyncValue<List<VodVideo>>, List<VodVideo>, FutureOr<List<VodVideo>>>
     with $FutureModifier<List<VodVideo>>, $FutureProvider<List<VodVideo>> {
   /// The signed-in viewer's 稍后再看 list.
   VodWatchLaterProvider._()
@@ -89,9 +77,7 @@ final class VodWatchLaterProvider
 
   @$internal
   @override
-  $FutureProviderElement<List<VodVideo>> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
+  $FutureProviderElement<List<VodVideo>> $createElement($ProviderPointer pointer) => $FutureProviderElement(pointer);
 
   @override
   FutureOr<List<VodVideo>> create(Ref ref) {
@@ -101,6 +87,234 @@ final class VodWatchLaterProvider
 
 String _$vodWatchLaterHash() => r'21e3db083f9941d6f75ef82ad6933060cb447de3';
 
+/// The signed-in viewer's own favourite folders — the chips the 收藏 tab
+/// reads before a folder is opened.
+
+@ProviderFor(vodFavFolders)
+final vodFavFoldersProvider = VodFavFoldersProvider._();
+
+/// The signed-in viewer's own favourite folders — the chips the 收藏 tab
+/// reads before a folder is opened.
+
+final class VodFavFoldersProvider
+    extends $FunctionalProvider<AsyncValue<List<VodFavFolder>>, List<VodFavFolder>, FutureOr<List<VodFavFolder>>>
+    with $FutureModifier<List<VodFavFolder>>, $FutureProvider<List<VodFavFolder>> {
+  /// The signed-in viewer's own favourite folders — the chips the 收藏 tab
+  /// reads before a folder is opened.
+  VodFavFoldersProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'vodFavFoldersProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$vodFavFoldersHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<VodFavFolder>> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<VodFavFolder>> create(Ref ref) {
+    return vodFavFolders(ref);
+  }
+}
+
+String _$vodFavFoldersHash() => r'd3ee713d0597d0d50069baf5f5be1ba630e18beb';
+
+/// The signed-in viewer's watch history, cursored like the dynamics feed:
+/// each page asks with the `view_at` cursor the last one answered, and the
+/// feed ends when the answer stops naming one. The account change starts a
+/// new shelf, so a late page from the previous viewer never lands in the
+/// current one.
+
+@ProviderFor(VodWatchHistoryController)
+final vodWatchHistoryProvider = VodWatchHistoryControllerProvider._();
+
+/// The signed-in viewer's watch history, cursored like the dynamics feed:
+/// each page asks with the `view_at` cursor the last one answered, and the
+/// feed ends when the answer stops naming one. The account change starts a
+/// new shelf, so a late page from the previous viewer never lands in the
+/// current one.
+final class VodWatchHistoryControllerProvider
+    extends $NotifierProvider<VodWatchHistoryController, VodWatchHistoryState> {
+  /// The signed-in viewer's watch history, cursored like the dynamics feed:
+  /// each page asks with the `view_at` cursor the last one answered, and the
+  /// feed ends when the answer stops naming one. The account change starts a
+  /// new shelf, so a late page from the previous viewer never lands in the
+  /// current one.
+  VodWatchHistoryControllerProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'vodWatchHistoryProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$vodWatchHistoryControllerHash();
+
+  @$internal
+  @override
+  VodWatchHistoryController create() => VodWatchHistoryController();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(VodWatchHistoryState value) {
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<VodWatchHistoryState>(value));
+  }
+}
+
+String _$vodWatchHistoryControllerHash() => r'14a41676101da1d66959f95a9a20970e4b6b708b';
+
+/// The signed-in viewer's watch history, cursored like the dynamics feed:
+/// each page asks with the `view_at` cursor the last one answered, and the
+/// feed ends when the answer stops naming one. The account change starts a
+/// new shelf, so a late page from the previous viewer never lands in the
+/// current one.
+
+abstract class _$VodWatchHistoryController extends $Notifier<VodWatchHistoryState> {
+  VodWatchHistoryState build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<VodWatchHistoryState, VodWatchHistoryState>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<VodWatchHistoryState, VodWatchHistoryState>,
+              VodWatchHistoryState,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+/// One favourite folder's videos, newest-added first, paged by the shelf's
+/// scroll. The folder switch starts a new shelf, so a late page from the
+/// previous folder never lands in the current one.
+
+@ProviderFor(VodFavResourcesController)
+final vodFavResourcesProvider = VodFavResourcesControllerFamily._();
+
+/// One favourite folder's videos, newest-added first, paged by the shelf's
+/// scroll. The folder switch starts a new shelf, so a late page from the
+/// previous folder never lands in the current one.
+final class VodFavResourcesControllerProvider
+    extends $NotifierProvider<VodFavResourcesController, VodFavResourcesState> {
+  /// One favourite folder's videos, newest-added first, paged by the shelf's
+  /// scroll. The folder switch starts a new shelf, so a late page from the
+  /// previous folder never lands in the current one.
+  VodFavResourcesControllerProvider._({
+    required VodFavResourcesControllerFamily super.from,
+    required int super.argument,
+  }) : super(
+         retry: null,
+         name: r'vodFavResourcesProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$vodFavResourcesControllerHash();
+
+  @override
+  String toString() {
+    return r'vodFavResourcesProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  VodFavResourcesController create() => VodFavResourcesController();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(VodFavResourcesState value) {
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<VodFavResourcesState>(value));
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is VodFavResourcesControllerProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$vodFavResourcesControllerHash() => r'e6c612da3debb589b00f7db370b3b6035d412c9e';
+
+/// One favourite folder's videos, newest-added first, paged by the shelf's
+/// scroll. The folder switch starts a new shelf, so a late page from the
+/// previous folder never lands in the current one.
+
+final class VodFavResourcesControllerFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          VodFavResourcesController,
+          VodFavResourcesState,
+          VodFavResourcesState,
+          VodFavResourcesState,
+          int
+        > {
+  VodFavResourcesControllerFamily._()
+    : super(
+        retry: null,
+        name: r'vodFavResourcesProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// One favourite folder's videos, newest-added first, paged by the shelf's
+  /// scroll. The folder switch starts a new shelf, so a late page from the
+  /// previous folder never lands in the current one.
+
+  VodFavResourcesControllerProvider call(int folderId) =>
+      VodFavResourcesControllerProvider._(argument: folderId, from: this);
+
+  @override
+  String toString() => r'vodFavResourcesProvider';
+}
+
+/// One favourite folder's videos, newest-added first, paged by the shelf's
+/// scroll. The folder switch starts a new shelf, so a late page from the
+/// previous folder never lands in the current one.
+
+abstract class _$VodFavResourcesController extends $Notifier<VodFavResourcesState> {
+  late final _$args = ref.$arg as int;
+  int get folderId => _$args;
+
+  VodFavResourcesState build(int folderId);
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<VodFavResourcesState, VodFavResourcesState>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<VodFavResourcesState, VodFavResourcesState>,
+              VodFavResourcesState,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, () => build(_$args));
+  }
+}
+
 /// One 追番 shelf. The account change starts a new shelf, so a late page from
 /// the previous viewer never lands in the current one.
 
@@ -109,20 +323,17 @@ final vodFollowingProvider = VodFollowingControllerFamily._();
 
 /// One 追番 shelf. The account change starts a new shelf, so a late page from
 /// the previous viewer never lands in the current one.
-final class VodFollowingControllerProvider
-    extends $NotifierProvider<VodFollowingController, VodFollowingState> {
+final class VodFollowingControllerProvider extends $NotifierProvider<VodFollowingController, VodFollowingState> {
   /// One 追番 shelf. The account change starts a new shelf, so a late page from
   /// the previous viewer never lands in the current one.
-  VodFollowingControllerProvider._({
-    required VodFollowingControllerFamily super.from,
-    required int super.argument,
-  }) : super(
-         retry: null,
-         name: r'vodFollowingProvider',
-         isAutoDispose: true,
-         dependencies: null,
-         $allTransitiveDependencies: null,
-       );
+  VodFollowingControllerProvider._({required VodFollowingControllerFamily super.from, required int super.argument})
+    : super(
+        retry: null,
+        name: r'vodFollowingProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
   String debugGetCreateSourceHash() => _$vodFollowingControllerHash();
@@ -140,16 +351,12 @@ final class VodFollowingControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(VodFollowingState value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<VodFollowingState>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<VodFollowingState>(value));
   }
 
   @override
   bool operator ==(Object other) {
-    return other is VodFollowingControllerProvider &&
-        other.argument == argument;
+    return other is VodFollowingControllerProvider && other.argument == argument;
   }
 
   @override
@@ -158,21 +365,13 @@ final class VodFollowingControllerProvider
   }
 }
 
-String _$vodFollowingControllerHash() =>
-    r'7995dff8d7acb18ac138c33d51829056490ad44b';
+String _$vodFollowingControllerHash() => r'7995dff8d7acb18ac138c33d51829056490ad44b';
 
 /// One 追番 shelf. The account change starts a new shelf, so a late page from
 /// the previous viewer never lands in the current one.
 
 final class VodFollowingControllerFamily extends $Family
-    with
-        $ClassFamilyOverride<
-          VodFollowingController,
-          VodFollowingState,
-          VodFollowingState,
-          VodFollowingState,
-          int
-        > {
+    with $ClassFamilyOverride<VodFollowingController, VodFollowingState, VodFollowingState, VodFollowingState, int> {
   VodFollowingControllerFamily._()
     : super(
         retry: null,
@@ -185,8 +384,7 @@ final class VodFollowingControllerFamily extends $Family
   /// One 追番 shelf. The account change starts a new shelf, so a late page from
   /// the previous viewer never lands in the current one.
 
-  VodFollowingControllerProvider call(int type) =>
-      VodFollowingControllerProvider._(argument: type, from: this);
+  VodFollowingControllerProvider call(int type) => VodFollowingControllerProvider._(argument: type, from: this);
 
   @override
   String toString() => r'vodFollowingProvider';
@@ -224,8 +422,7 @@ final vodDynamicsProvider = VodDynamicsControllerProvider._();
 
 /// The signed-in viewer's dynamic feed, cursored: each page asks with the
 /// cursor the last one answered, and the feed ends when the answer says so.
-final class VodDynamicsControllerProvider
-    extends $NotifierProvider<VodDynamicsController, VodDynamicsState> {
+final class VodDynamicsControllerProvider extends $NotifierProvider<VodDynamicsController, VodDynamicsState> {
   /// The signed-in viewer's dynamic feed, cursored: each page asks with the
   /// cursor the last one answered, and the feed ends when the answer says so.
   VodDynamicsControllerProvider._()
@@ -248,15 +445,11 @@ final class VodDynamicsControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(VodDynamicsState value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<VodDynamicsState>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<VodDynamicsState>(value));
   }
 }
 
-String _$vodDynamicsControllerHash() =>
-    r'03206eb2d057eb5130e78f3dda26edd10d218089';
+String _$vodDynamicsControllerHash() => r'03206eb2d057eb5130e78f3dda26edd10d218089';
 
 /// The signed-in viewer's dynamic feed, cursored: each page asks with the
 /// cursor the last one answered, and the feed ends when the answer says so.
@@ -285,9 +478,7 @@ abstract class _$VodDynamicsController extends $Notifier<VodDynamicsState> {
 final vodCommentsProvider = VodCommentsControllerProvider._();
 
 /// The comments under an archive, cached per aid and paged by demand.
-final class VodCommentsControllerProvider
-    extends
-        $NotifierProvider<VodCommentsController, Map<int, VodCommentsState>> {
+final class VodCommentsControllerProvider extends $NotifierProvider<VodCommentsController, Map<int, VodCommentsState>> {
   /// The comments under an archive, cached per aid and paged by demand.
   VodCommentsControllerProvider._()
     : super(
@@ -309,34 +500,24 @@ final class VodCommentsControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(Map<int, VodCommentsState> value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<Map<int, VodCommentsState>>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<Map<int, VodCommentsState>>(value));
   }
 }
 
-String _$vodCommentsControllerHash() =>
-    r'21c836ba4ff796d5cd638f2ba6591ccaf773b60f';
+String _$vodCommentsControllerHash() => r'21c836ba4ff796d5cd638f2ba6591ccaf773b60f';
 
 /// The comments under an archive, cached per aid and paged by demand.
 
-abstract class _$VodCommentsController
-    extends $Notifier<Map<int, VodCommentsState>> {
+abstract class _$VodCommentsController extends $Notifier<Map<int, VodCommentsState>> {
   Map<int, VodCommentsState> build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref =
-        this.ref
-            as $Ref<Map<int, VodCommentsState>, Map<int, VodCommentsState>>;
+    final ref = this.ref as $Ref<Map<int, VodCommentsState>, Map<int, VodCommentsState>>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<
-                Map<int, VodCommentsState>,
-                Map<int, VodCommentsState>
-              >,
+              AnyNotifier<Map<int, VodCommentsState>, Map<int, VodCommentsState>>,
               Map<int, VodCommentsState>,
               Object?,
               Object?
@@ -358,8 +539,7 @@ final vodWriteReadyProvider = VodWriteReadyProvider._();
 /// the app scan sign-in — is a different credential model these web
 /// endpoints do not take, and the pages keep their read-only shape for it.
 
-final class VodWriteReadyProvider extends $FunctionalProvider<bool, bool, bool>
-    with $Provider<bool> {
+final class VodWriteReadyProvider extends $FunctionalProvider<bool, bool, bool> with $Provider<bool> {
   /// Whether the bilibili cookie can speak the write endpoints: the pasted
   /// credential carries the csrf token (`bili_jct`). The access-key session —
   /// the app scan sign-in — is a different credential model these web
@@ -380,8 +560,7 @@ final class VodWriteReadyProvider extends $FunctionalProvider<bool, bool, bool>
 
   @$internal
   @override
-  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
-      $ProviderElement(pointer);
+  $ProviderElement<bool> $createElement($ProviderPointer pointer) => $ProviderElement(pointer);
 
   @override
   bool create(Ref ref) {
@@ -390,10 +569,7 @@ final class VodWriteReadyProvider extends $FunctionalProvider<bool, bool, bool>
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(bool value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<bool>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<bool>(value));
   }
 }
 
@@ -409,21 +585,18 @@ final vodLikeProvider = VodLikeControllerFamily._();
 /// One archive's like verdict: whether the signed-in viewer's like stands.
 /// A guest reads null — the action row keeps its read-only shape — and the
 /// verdict is read as one viewer, the credential changing starting it over.
-final class VodLikeControllerProvider
-    extends $NotifierProvider<VodLikeController, VodLikeState> {
+final class VodLikeControllerProvider extends $NotifierProvider<VodLikeController, VodLikeState> {
   /// One archive's like verdict: whether the signed-in viewer's like stands.
   /// A guest reads null — the action row keeps its read-only shape — and the
   /// verdict is read as one viewer, the credential changing starting it over.
-  VodLikeControllerProvider._({
-    required VodLikeControllerFamily super.from,
-    required int super.argument,
-  }) : super(
-         retry: null,
-         name: r'vodLikeProvider',
-         isAutoDispose: true,
-         dependencies: null,
-         $allTransitiveDependencies: null,
-       );
+  VodLikeControllerProvider._({required VodLikeControllerFamily super.from, required int super.argument})
+    : super(
+        retry: null,
+        name: r'vodLikeProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
   String debugGetCreateSourceHash() => _$vodLikeControllerHash();
@@ -441,10 +614,7 @@ final class VodLikeControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(VodLikeState value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<VodLikeState>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<VodLikeState>(value));
   }
 
   @override
@@ -465,14 +635,7 @@ String _$vodLikeControllerHash() => r'fbf444332b7110c70d025b658c5231ad87d4734f';
 /// verdict is read as one viewer, the credential changing starting it over.
 
 final class VodLikeControllerFamily extends $Family
-    with
-        $ClassFamilyOverride<
-          VodLikeController,
-          VodLikeState,
-          VodLikeState,
-          VodLikeState,
-          int
-        > {
+    with $ClassFamilyOverride<VodLikeController, VodLikeState, VodLikeState, VodLikeState, int> {
   VodLikeControllerFamily._()
     : super(
         retry: null,
@@ -486,8 +649,7 @@ final class VodLikeControllerFamily extends $Family
   /// A guest reads null — the action row keeps its read-only shape — and the
   /// verdict is read as one viewer, the credential changing starting it over.
 
-  VodLikeControllerProvider call(int aid) =>
-      VodLikeControllerProvider._(argument: aid, from: this);
+  VodLikeControllerProvider call(int aid) => VodLikeControllerProvider._(argument: aid, from: this);
 
   @override
   String toString() => r'vodLikeProvider';
@@ -507,13 +669,7 @@ abstract class _$VodLikeController extends $Notifier<VodLikeState> {
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<VodLikeState, VodLikeState>;
     final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<VodLikeState, VodLikeState>,
-              VodLikeState,
-              Object?,
-              Object?
-            >;
+        ref.element as $ClassProviderElement<AnyNotifier<VodLikeState, VodLikeState>, VodLikeState, Object?, Object?>;
     return element.handleCreate(ref, () => build(_$args));
   }
 }
@@ -526,20 +682,17 @@ final vodFollowUpProvider = VodFollowUpControllerFamily._();
 
 /// One uploader's follow verdict: whether the signed-in viewer follows them.
 /// A guest reads null — the uploader row keeps its door without the chip.
-final class VodFollowUpControllerProvider
-    extends $NotifierProvider<VodFollowUpController, VodFollowUpState> {
+final class VodFollowUpControllerProvider extends $NotifierProvider<VodFollowUpController, VodFollowUpState> {
   /// One uploader's follow verdict: whether the signed-in viewer follows them.
   /// A guest reads null — the uploader row keeps its door without the chip.
-  VodFollowUpControllerProvider._({
-    required VodFollowUpControllerFamily super.from,
-    required int super.argument,
-  }) : super(
-         retry: null,
-         name: r'vodFollowUpProvider',
-         isAutoDispose: true,
-         dependencies: null,
-         $allTransitiveDependencies: null,
-       );
+  VodFollowUpControllerProvider._({required VodFollowUpControllerFamily super.from, required int super.argument})
+    : super(
+        retry: null,
+        name: r'vodFollowUpProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
   String debugGetCreateSourceHash() => _$vodFollowUpControllerHash();
@@ -557,10 +710,7 @@ final class VodFollowUpControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(VodFollowUpState value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<VodFollowUpState>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<VodFollowUpState>(value));
   }
 
   @override
@@ -574,21 +724,13 @@ final class VodFollowUpControllerProvider
   }
 }
 
-String _$vodFollowUpControllerHash() =>
-    r'1c5fef54ae1d9716a20f988b503ca89fa9606bc3';
+String _$vodFollowUpControllerHash() => r'1c5fef54ae1d9716a20f988b503ca89fa9606bc3';
 
 /// One uploader's follow verdict: whether the signed-in viewer follows them.
 /// A guest reads null — the uploader row keeps its door without the chip.
 
 final class VodFollowUpControllerFamily extends $Family
-    with
-        $ClassFamilyOverride<
-          VodFollowUpController,
-          VodFollowUpState,
-          VodFollowUpState,
-          VodFollowUpState,
-          int
-        > {
+    with $ClassFamilyOverride<VodFollowUpController, VodFollowUpState, VodFollowUpState, VodFollowUpState, int> {
   VodFollowUpControllerFamily._()
     : super(
         retry: null,
@@ -601,8 +743,7 @@ final class VodFollowUpControllerFamily extends $Family
   /// One uploader's follow verdict: whether the signed-in viewer follows them.
   /// A guest reads null — the uploader row keeps its door without the chip.
 
-  VodFollowUpControllerProvider call(int mid) =>
-      VodFollowUpControllerProvider._(argument: mid, from: this);
+  VodFollowUpControllerProvider call(int mid) => VodFollowUpControllerProvider._(argument: mid, from: this);
 
   @override
   String toString() => r'vodFollowUpProvider';

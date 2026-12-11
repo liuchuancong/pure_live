@@ -172,10 +172,18 @@ final class BilibiliAppClient {
     final asked = await Future.wait([for (final codec in _pgcCodecs) _askPgc(epid: epid, codec: codec, cid: cid)]);
     final answers = [for (final answer in asked) ?answer];
     if (answers.isEmpty) throw const VodFailure('the app cinema answered no codec');
-    return _pgcInfoOf(answers.first.$1, videos: _mergedRows([for (final answer in answers) answer.$2]));
+    return _pgcInfoOf(
+      answers.first.$1,
+      videos: _mergedRows([for (final answer in answers) answer.$2]),
+      preview: answers.first.$3,
+    );
   }
 
-  Future<(pgc.VideoInfo, List<_VideoRow>)?> _askPgc({required int epid, required pgc.CodeType codec, int? cid}) async {
+  Future<(pgc.VideoInfo, List<_VideoRow>, bool?)?> _askPgc({
+    required int epid,
+    required pgc.CodeType codec,
+    int? cid,
+  }) async {
     try {
       final reply = await pgc.PlayURLClient(_channel, options: _options).playView(
         pgc.PlayViewReq(
@@ -189,7 +197,10 @@ final class BilibiliAppClient {
         ),
       );
       final info = reply.videoInfo;
-      return (info, _pgcRowsOf(info));
+      // The business block's own verdict — the one figure that says this
+      // answer is the members' preview cut rather than the episode itself.
+      final preview = reply.business.hasIsPreview() && reply.business.isPreview ? true : null;
+      return (info, _pgcRowsOf(info), preview);
     } on Object {
       return null;
     }
@@ -303,6 +314,11 @@ final class BilibiliAppClient {
   VodPlayInfo _infoOf(shared.VodInfo info, {required List<_VideoRow> videos}) => _assemble(
     quality: info.quality,
     videos: videos,
+    // The answer's own reading of the media's length — a preview answer
+    // keeps it short while the archive's record names the whole film.
+    length: info.hasTimelength() && info.timelength.toInt() > 0
+        ? Duration(milliseconds: info.timelength.toInt())
+        : null,
     audios: [
       for (final audio in info.dashAudio)
         (id: audio.id, url: audio.baseUrl, bandwidth: audio.bandwidth, backup: audio.backupUrl.toList()),
@@ -325,9 +341,13 @@ final class BilibiliAppClient {
         : null,
   );
 
-  VodPlayInfo _pgcInfoOf(pgc.VideoInfo info, {required List<_VideoRow> videos}) => _assemble(
+  VodPlayInfo _pgcInfoOf(pgc.VideoInfo info, {required List<_VideoRow> videos, bool? preview}) => _assemble(
     quality: info.quality,
     videos: videos,
+    length: info.hasTimelength() && info.timelength.toInt() > 0
+        ? Duration(milliseconds: info.timelength.toInt())
+        : null,
+    isPreview: preview,
     audios: [
       for (final audio in info.dashAudio)
         (id: audio.id, url: audio.baseUrl, bandwidth: audio.bandwidth, backup: audio.backupUrl.toList()),
@@ -350,6 +370,8 @@ final class BilibiliAppClient {
     required List<_AudioRow> audios,
     required _AudioRow? flac,
     required _AudioRow? dolby,
+    Duration? length,
+    bool? isPreview,
   }) {
     final tracks =
         <VodDashVideo>[
@@ -397,6 +419,8 @@ final class BilibiliAppClient {
       flac: flacTrack,
       dolby: dolbyTrack,
       silent: audioTracks.isEmpty && flacTrack == null && dolbyTrack == null,
+      length: length,
+      isPreview: isPreview,
     );
   }
 }

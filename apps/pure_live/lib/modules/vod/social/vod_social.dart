@@ -24,6 +24,261 @@ Future<List<VodVideo>> vodWatchLater(Ref ref) async {
   return await ref.watch(vodClientProvider).watchLater();
 }
 
+/// The signed-in viewer's own favourite folders — the chips the 收藏 tab
+/// reads before a folder is opened.
+@riverpod
+Future<List<VodFavFolder>> vodFavFolders(Ref ref) async {
+  final account = await ref.watch(vodAccountProvider.future);
+  final mid = account.mid;
+  if (!account.isLogin || mid == null) return const [];
+  return await ref.watch(vodClientProvider).createdFavFolders(mid);
+}
+
+/// The watch-history shelf's state: the rows read so far, the cursor the
+/// next page asks with, and the in-flight flag.
+typedef VodWatchHistoryState = ({
+  List<VodHistoryItem> items,
+  int? cursor,
+  bool hasMore,
+  bool loading,
+  bool loaded,
+
+  /// The failure as it was raised; the reader asks the failure text layer
+  /// for the viewer's line.
+  Object? error,
+});
+
+VodWatchHistoryState _historyInitial() =>
+    (items: const [], cursor: null, hasMore: true, loading: false, loaded: false, error: null);
+
+/// The signed-in viewer's watch history, cursored like the dynamics feed:
+/// each page asks with the `view_at` cursor the last one answered, and the
+/// feed ends when the answer stops naming one. The account change starts a
+/// new shelf, so a late page from the previous viewer never lands in the
+/// current one.
+@Riverpod(name: 'vodWatchHistoryProvider')
+final class VodWatchHistoryController extends _$VodWatchHistoryController {
+  int _generation = 0;
+  int? _failedCursor;
+  Future<void>? _flight;
+
+  @override
+  VodWatchHistoryState build() {
+    ref.watch(accountsProvider.select((accounts) => accounts.credentials[SiteIds.bilibili]?.userId));
+    _generation++;
+    _failedCursor = null;
+    return _historyInitial();
+  }
+
+  /// Loads the first page when the shelf has not been read.
+  Future<void> open() async {
+    if (state.loaded || state.loading) return;
+    await _load(null);
+  }
+
+  /// Loads the next page when the last one named a cursor to continue with.
+  Future<void> loadMore() async {
+    if (state.loading || !state.hasMore || !state.loaded) return;
+    await _load(state.cursor);
+  }
+
+  /// Reads the shelf again from its newest row. The pull always lands: an
+  /// in-flight page is waited out rather than dropped (the uploader's
+  /// rule). Answers whether the first page landed, the reload-to-top
+  /// contract the following shelf keeps.
+  Future<bool> refresh() async {
+    await _flight;
+    if (state.loading) return false;
+    await _load(null);
+    return !state.loading && state.error == null;
+  }
+
+  /// Retries the failed page without discarding rows already in hand.
+  Future<void> retry() => _load(_failedCursor);
+
+  Future<void> _load(int? cursor) async {
+    final generation = ++_generation;
+    final flight = _runLoad(cursor, generation);
+    _flight = flight;
+    try {
+      await flight;
+    } finally {
+      if (identical(_flight, flight)) _flight = null;
+    }
+  }
+
+  Future<void> _runLoad(int? cursor, int generation) async {
+    state = (
+      items: state.items,
+      cursor: state.cursor,
+      hasMore: state.hasMore,
+      loading: true,
+      loaded: state.loaded,
+      error: null,
+    );
+    try {
+      final account = await ref.read(vodAccountProvider.future);
+      if (!account.isLogin) {
+        if (!ref.mounted || generation != _generation) return;
+        state = (items: const [], cursor: null, hasMore: false, loading: false, loaded: true, error: null);
+        return;
+      }
+      // The account read above can outlive the controller (the build watch
+      // rebuilds it on a sign-in flip); the guest branch checks, so must the
+      // login branch before its own ref.read.
+      if (!ref.mounted || generation != _generation) return;
+      final answer = await ref.read(vodClientProvider).historyCursor(viewAt: cursor ?? 0);
+      if (!ref.mounted || generation != _generation) return;
+      _failedCursor = null;
+      final next = answer.cursor;
+      // A re-watched item is a genuine second row on the station, so the
+      // rows land as they came — only a cursor that stops moving ends the
+      // feed.
+      state = (
+        items: [...state.items, ...answer.items],
+        cursor: next,
+        hasMore: next != null && next != (cursor ?? 0) && answer.items.isNotEmpty,
+        loading: false,
+        loaded: true,
+        error: null,
+      );
+    } on Object catch (failure) {
+      if (!ref.mounted || generation != _generation) return;
+      _failedCursor = cursor;
+      state = (
+        items: state.items,
+        cursor: state.cursor,
+        hasMore: state.loaded && state.hasMore,
+        loading: false,
+        loaded: true,
+        // The failure keeps the type it was raised with (the search
+        // state's rule — wrapping trades the transport's typed sentence
+        // for a diagnostic string).
+        error: failure,
+      );
+    }
+  }
+}
+
+/// One favourite folder's contents' state: the videos read so far, the page
+/// the next ask continues from, and the in-flight flag.
+typedef VodFavResourcesState = ({
+  List<VodVideo> videos,
+  int nextPage,
+  bool hasMore,
+  bool loading,
+  bool loaded,
+
+  /// The failure as it was raised; the reader asks the failure text layer
+  /// for the viewer's line.
+  Object? error,
+});
+
+VodFavResourcesState _favResourcesInitial() =>
+    (videos: const [], nextPage: 1, hasMore: true, loading: false, loaded: false, error: null);
+
+/// One favourite folder's videos, newest-added first, paged by the shelf's
+/// scroll. The folder switch starts a new shelf, so a late page from the
+/// previous folder never lands in the current one.
+@Riverpod(name: 'vodFavResourcesProvider')
+final class VodFavResourcesController extends _$VodFavResourcesController {
+  int _generation = 0;
+  int? _failedPage;
+  Future<void>? _flight;
+
+  @override
+  VodFavResourcesState build(int folderId) {
+    ref.watch(accountsProvider.select((accounts) => accounts.credentials[SiteIds.bilibili]?.userId));
+    _generation++;
+    _failedPage = null;
+    return _favResourcesInitial();
+  }
+
+  /// Loads the first page when the shelf has not been read.
+  Future<void> open() async {
+    if (state.loaded || state.loading) return;
+    await _load(1);
+  }
+
+  /// Loads the next page when the folder says one follows.
+  Future<void> loadMore() async {
+    if (state.loading || !state.hasMore || !state.loaded) return;
+    await _load(state.nextPage);
+  }
+
+  /// Reads the folder again from its first page, the following shelf's
+  /// reload contract.
+  Future<bool> refresh() async {
+    await _flight;
+    if (state.loading) return false;
+    await _load(1);
+    return !state.loading && state.error == null;
+  }
+
+  /// Retries the failed page without discarding videos already in hand.
+  Future<void> retry() => _load(_failedPage ?? state.nextPage);
+
+  Future<void> _load(int page) async {
+    final generation = ++_generation;
+    final flight = _runLoad(page, generation);
+    _flight = flight;
+    try {
+      await flight;
+    } finally {
+      if (identical(_flight, flight)) _flight = null;
+    }
+  }
+
+  Future<void> _runLoad(int page, int generation) async {
+    state = (
+      videos: state.videos,
+      nextPage: state.nextPage,
+      hasMore: state.hasMore,
+      loading: true,
+      loaded: state.loaded,
+      error: null,
+    );
+    try {
+      final account = await ref.read(vodAccountProvider.future);
+      if (!account.isLogin) {
+        if (!ref.mounted || generation != _generation) return;
+        state = (videos: const [], nextPage: 1, hasMore: false, loading: false, loaded: true, error: null);
+        return;
+      }
+      if (!ref.mounted || generation != _generation) return;
+      final answer = await ref.read(vodClientProvider).favFolderResources(folderId, page: page);
+      if (!ref.mounted || generation != _generation) return;
+      _failedPage = null;
+      final videos = page == 1 ? <VodVideo>[] : [...state.videos];
+      if (page > 1) {
+        final seen = {for (final video in videos) video.bvid ?? video.id};
+        videos.addAll(answer.items.where((video) => seen.add(video.bvid ?? video.id)));
+      } else {
+        videos.addAll(answer.items);
+      }
+      state = (
+        videos: videos,
+        nextPage: page + 1,
+        hasMore: answer.hasMore && answer.items.isNotEmpty,
+        loading: false,
+        loaded: true,
+        error: null,
+      );
+    } on Object catch (failure) {
+      if (!ref.mounted || generation != _generation) return;
+      _failedPage = page;
+      state = (
+        videos: state.videos,
+        nextPage: state.nextPage,
+        hasMore: state.loaded && state.hasMore,
+        loading: false,
+        loaded: true,
+        error: failure,
+      );
+    }
+  }
+}
+
 /// The seasons the signed-in viewer follows, paged by the shelf's scroll.
 typedef VodFollowingState = ({
   List<VodSeason> seasons,

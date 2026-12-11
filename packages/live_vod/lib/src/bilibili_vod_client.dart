@@ -1051,19 +1051,89 @@ final class BilibiliVodClient {
     ];
   }
 
+  /// The signed-in viewer's watch history, cursor-paged. [viewAt] is the
+  /// previous page's cursor (the answer's own `cursor.view_at`, an epoch
+  /// second); 0 opens at the newest. Only archive and season rows survive —
+  /// lives and articles have no door this module opens, the reference
+  /// client's own filter.
+  Future<({List<VodHistoryItem> items, int? cursor})> historyCursor({int viewAt = 0, int ps = 20}) async {
+    final response = await http.send(
+      LiveRequest.custom(
+        method: 'GET',
+        url: Uri.https('api.bilibili.com', '/x/web-interface/history/cursor', {
+          'max': '0',
+          'business': '',
+          'view_at': '$viewAt',
+          'ps': '${ps.clamp(1, 50)}',
+        }),
+        headers: {..._headers, 'referer': 'https://www.bilibili.com/'},
+      ),
+    );
+    final data = _body(response)['data'];
+    if (data is! Map) return const (items: <VodHistoryItem>[], cursor: null);
+    // The answer's rows live under `list` (the reference client's model);
+    // `items` is read too, for an endpoint that ever renames it back.
+    final rows = (data['list'] ?? data['items']) as List<Object?>? ?? const <Object?>[];
+    final items = [
+      for (final row in rows)
+        if (row is Map) ?_historyOf(row),
+    ];
+    final cursor = data['cursor'];
+    final next = cursor is Map ? _intOf(cursor['view_at']) : null;
+    return (items: items, cursor: next);
+  }
+
+  /// One row of the history-cursor answer.
+  VodHistoryItem? _historyOf(Map<Object?, Object?> row) {
+    final nested = row['history'];
+    final history = nested is Map ? nested : const <Object?, Object?>{};
+    final business = '${history['business'] ?? ''}'.trim();
+    if (business != 'archive' && business != 'pgc') return null;
+    final title = _plain('${row['title'] ?? ''}').trim();
+    if (title.isEmpty) return null;
+    final viewAt = _intOf(row['view_at']);
+    return VodHistoryItem(
+      title: title,
+      longTitle: _plain('${row['long_title'] ?? ''}').trim(),
+      cover: _coverOf(row['cover']) ?? '',
+      uploaderName: '${row['author_name'] ?? ''}'.trim(),
+      uploaderFace: _coverOf(row['author_face']) ?? '',
+      uploaderMid: _intOf(row['author_mid']) ?? 0,
+      viewedAt: viewAt == null || viewAt <= 0 ? null : DateTime.fromMillisecondsSinceEpoch(viewAt * 1000),
+      progress: _intOf(row['progress']) ?? -1,
+      duration: _intOf(row['duration']) ?? 0,
+      badge: '${row['badge'] ?? ''}'.trim(),
+      showTitle: _plain('${row['show_title'] ?? ''}').trim(),
+      bvid: '${history['bvid'] ?? ''}'.trim(),
+      aid: _intOf(history['oid']) ?? 0,
+      epid: _intOf(history['epid']) ?? 0,
+      cid: _intOf(history['cid']) ?? 0,
+      page: _intOf(history['page']) ?? 0,
+      part: _plain('${history['part'] ?? ''}').trim(),
+      business: business,
+      isFavourite: (_intOf(row['is_fav']) ?? 0) == 1,
+      tagName: '${row['tag_name'] ?? ''}'.trim(),
+      liveStatus: _intOf(row['live_status']) ?? 0,
+      newDesc: _plain('${row['new_desc'] ?? ''}').trim(),
+      isFinished: (_intOf(row['is_finish']) ?? 0) == 1,
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // Favourite folders (收藏夹)
   // ---------------------------------------------------------------------------
 
   /// The folders [mid] created (默认收藏夹 included), names and counts —
   /// the shelf the music module's 收藏夹 section lists before a folder is
-  /// opened. A signed-in answer only: the endpoint answers `-101` to a
-  /// guest, which surfaces as [VodFailure] for the page to read.
+  /// opened. The parameter spells `up_mid` with the underscore: `upmid`
+  /// reads as a missing parameter and the endpoint answers `-400` (the
+  /// 收藏 tab's folder shelf never loading). A guest gets an empty answer
+  /// rather than a refusal, which the caller's own sign-in check handles.
   Future<List<VodFavFolder>> createdFavFolders(int mid) async {
     final response = await http.send(
       LiveRequest.custom(
         method: 'GET',
-        url: Uri.https('api.bilibili.com', '/x/v3/fav/folder/created/list-all', {'upmid': '$mid'}),
+        url: Uri.https('api.bilibili.com', '/x/v3/fav/folder/created/list-all', {'up_mid': '$mid'}),
         headers: {..._headers, 'referer': 'https://space.bilibili.com/$mid/'},
       ),
     );
@@ -1082,7 +1152,7 @@ final class BilibiliVodClient {
       LiveRequest.custom(
         method: 'GET',
         url: Uri.https('api.bilibili.com', '/x/v3/fav/folder/collected/list', {
-          'upmid': '$mid',
+          'up_mid': '$mid',
           'pn': '$page',
           'ps': '20',
         }),
@@ -1126,13 +1196,26 @@ final class BilibiliVodClient {
     );
     final data = _body(response)['data'];
     if (data is! Map) return const (items: <VodVideo>[], hasMore: false);
-    final medies = (data['medies'] as List<Object?>?) ?? const <Object?>[];
+    // The rows now arrive under `medias` (the station's rename of the
+    // documented `medies` — the 收藏 grid read the old key and showed an
+    // empty shelf forever); both spellings are read.
+    final medies = (data['medias'] ?? data['medies']) as List<Object?>? ?? const <Object?>[];
     final videos = [
       for (final item in medies)
         if (item is Map) ?_favVideoOf(item),
     ];
-    final total = _intOf(data['total']) ?? 0;
-    return (items: videos, hasMore: page * window < total);
+    // The answer pages by `has_more` and carries no `total`; the older
+    // total arithmetic stays as the fallback for a shape that still has it.
+    final more = data['has_more'];
+    final total = _intOf(data['total']);
+    return (
+      items: videos,
+      hasMore: more is bool
+          ? more
+          : more is num
+          ? more != 0
+          : total != null && page * window < total,
+    );
   }
 
   /// One folder row of the created/collected answers. Which list a folder
@@ -1158,6 +1241,7 @@ final class BilibiliVodClient {
     final title = _plain('${row['title'] ?? ''}');
     if (!RegExp(r'^BV[0-9A-Za-z]{10}$').hasMatch(bvid) || title.isEmpty) return null;
     final upper = row['upper'];
+    final favAt = _intOf(row['fav_time']);
     return VodVideo(
       id: bvid,
       bvid: bvid,
@@ -1165,6 +1249,8 @@ final class BilibiliVodClient {
       uploader: upper is Map ? '${upper['name'] ?? ''}' : null,
       coverUrl: _coverOf(row['cover']),
       duration: _secondsOf(row['duration']),
+      playProgress: _intOf(row['progress']),
+      favTime: favAt == null || favAt <= 0 ? null : DateTime.fromMillisecondsSinceEpoch(favAt * 1000),
     );
   }
 
@@ -1226,18 +1312,24 @@ final class BilibiliVodClient {
   }
 
   /// The seasons [mid] follows (追番追剧). [type] 1 is anime, 2 cinema.
+  ///
+  /// The endpoint is wbi-signed like its space siblings: an unsigned ask
+  /// reads as an anonymous one and the station answers code 53013 (the
+  /// space's own shelf treated as private) even for the viewer's own mid —
+  /// the empty 追番 wall's root cause.
   Future<VodSeasonPage> followingSeasons({required int mid, int type = 1, int page = 1, int pageSize = 20}) async {
+    final query = await _signed({
+      'type': '$type',
+      'follow_status': '0',
+      'vmid': '$mid',
+      'ps': '$pageSize',
+      'pn': '$page',
+    });
     final response = await http.send(
       LiveRequest.custom(
         method: 'GET',
-        url: Uri.https('api.bilibili.com', '/x/space/bangumi/follow/list', {
-          'type': '$type',
-          'follow_status': '0',
-          'vmid': '$mid',
-          'ps': '$pageSize',
-          'pn': '$page',
-        }),
-        headers: _headers,
+        url: Uri.https('api.bilibili.com', '/x/space/bangumi/follow/list', query),
+        headers: {..._headers, 'referer': 'https://space.bilibili.com/$mid/'},
       ),
     );
     final data = _body(response)['data'];
@@ -1304,6 +1396,25 @@ final class BilibiliVodClient {
         headers: {..._headers, 'referer': 'https://www.bilibili.com'},
       ),
     );
+    return _seasonDetailFrom(response, fallback: seasonId);
+  }
+
+  /// The season an episode belongs to, by the episode id — a history row's
+  /// way back into its season page, which the row itself does not name.
+  Future<VodSeasonDetail> seasonByEpisode({required int epid}) async {
+    final response = await http.send(
+      LiveRequest.custom(
+        method: 'GET',
+        url: Uri.https('api.bilibili.com', '/pgc/view/web/season', {'ep_id': '$epid'}),
+        headers: {..._headers, 'referer': 'https://www.bilibili.com'},
+      ),
+    );
+    return _seasonDetailFrom(response, fallback: epid);
+  }
+
+  /// The shared reader of the two `/pgc/view/web/season` spellings; the
+  /// fallback stands in when the answer omits its own season id.
+  VodSeasonDetail _seasonDetailFrom(LiveResponse response, {int fallback = 0}) {
     final body = _body(response);
     final data = body['result'] ?? body['data'];
     if (data is! Map) throw const VodFailure('the season answer carried no data');
@@ -1313,7 +1424,7 @@ final class BilibiliVodClient {
     final started = publish is Map ? DateTime.tryParse('${publish['pub_time'] ?? ''}') : null;
     final cover = '${data['cover'] ?? data['square_cover'] ?? ''}'.trim();
     final title = '${data['title'] ?? data['season_title'] ?? ''}'.trim();
-    final id = _intOf(data['season_id']) ?? seasonId;
+    final id = _intOf(data['season_id']) ?? fallback;
     final stat = data['stat'];
     final score = data['rating'];
     final areas = data['areas'];
@@ -1414,7 +1525,16 @@ final class BilibiliVodClient {
         final data = body['result'] ?? body['data'];
         if (data is! Map) throw const VodFailure('the episode returned no play data');
         final info = data['video_info'];
-        return _playInfoOf(info is Map ? info : data, qn: ladderQuality);
+        final answer = _playInfoOf(info is Map ? info : data, qn: ladderQuality);
+        if (answer.isPreview == true) {
+          _log
+              ?.forCategory('api')
+              .info(
+                'the episode answered a preview',
+                fields: {'ep_id': '$episodeId', 'timelength': '${answer.length?.inMilliseconds ?? 0}'},
+              );
+        }
+        return answer;
       } on VodFailure {
         // The v2 route refused the episode; the v1 route below still answers.
       }
@@ -1609,11 +1729,26 @@ final class BilibiliVodClient {
 
   /// The address of a play answer's data (`x/player/playurl` or the PGC
   /// player): the muxed `durl` when there is one, else the DASH ladder the
-  /// player joins itself.
+  /// player joins itself. A preview answer names itself in `is_preview` —
+  /// and its `timelength` still claims the whole episode even though the
+  /// file it hands out is only the preview cut, so the flag is the signal
+  /// and the length comparison only stands in for answers that name
+  /// nothing.
   VodPlayInfo _playInfoOf(Map<Object?, Object?> data, {required int qn}) {
     final qualities = _qualitiesOf(data);
     final served = _intOf(data['quality']) ?? qn;
     final label = _qualityLabel(qualities, served);
+    // The answer's own preview verdict (the PGC answer carries it directly;
+    // the archive answer names it here too when the source restricts it).
+    // The station serves the verdict as a number on both PGC routes — `1`
+    // — and as a boolean elsewhere, so the read takes both shapes.
+    final previewMark = data['is_preview'];
+    final preview = previewMark == true || _intOf(previewMark) == 1;
+    // The answer's own reading of the media's length — the play URL's
+    // `timelength`. A preview answer's figure still claims the whole
+    // episode, so this stands beside the verdict rather than in for it.
+    final millis = _intOf(data['timelength']) ?? 0;
+    final length = millis > 0 ? Duration(milliseconds: millis) : null;
     final dash = data['dash'];
     final videos = _dashVideosOf(dash);
     final audios = _dashAudiosOf(dash);
@@ -1630,6 +1765,8 @@ final class BilibiliVodClient {
         quality: label,
         qualities: qualities,
         servedQuality: served,
+        length: length,
+        isPreview: preview ? true : null,
         videos: videos,
         audios: audios,
         flac: flac,
@@ -1645,6 +1782,8 @@ final class BilibiliVodClient {
         qualities: qualities,
         servedQuality: served,
         silent: audios.isEmpty && flac == null && dolby == null,
+        length: length,
+        isPreview: preview ? true : null,
         videos: videos,
         audios: audios,
         flac: flac,
@@ -1787,27 +1926,68 @@ final class BilibiliVodClient {
     await _postForm('/x/relation/modify', {'fid': '$mid', 'act': follow ? '1' : '2', 're_src': '11'});
   }
 
-  /// Whether the signed-in viewer follows a viewer (`x/relation`; the
-  /// attribute 1 follow, 2 follower, 3 mutual set the reference client
-  /// reads as following). Any failure answers false — the chip then offers a
-  /// plain follow, which the API will correctly refuse.
+  /// Whether the signed-in viewer follows a viewer
+  /// (`x/space/wbi/acc/relation`, wbi-signed — the plain `x/relation` ask
+  /// answers code -400; the reference client reads this endpoint's
+  /// `data.relation.attribute`, 1 follow, 2 follower, 3 mutual, as
+  /// following). Any failure answers false — the chip then offers a plain
+  /// follow, which the API will correctly refuse.
   Future<bool> isFollowing({required int mid}) async {
     if (cookie.isEmpty) return false;
+    final query = await _signed({'mid': '$mid'});
     final response = await http.send(
       LiveRequest.custom(
         method: 'GET',
-        url: Uri.https('api.bilibili.com', '/x/relation', {'mid': '$mid'}),
-        headers: _headers,
+        url: Uri.https('api.bilibili.com', '/x/space/wbi/acc/relation', query),
+        headers: {..._headers, 'referer': 'https://space.bilibili.com/$mid/'},
       ),
     );
     final data = _body(response)['data'];
-    final attribute = data is Map ? _intOf(data['attribute']) ?? 0 : 0;
-    return attribute == 1 || attribute == 2 || attribute == 3;
+    final attribute = switch (data) {
+      {'relation': final Map<Object?, Object?> relation} => _intOf(relation['attribute']),
+      Map<Object?, Object?> d => _intOf(d['attribute']),
+      _ => null,
+    };
+    return (attribute ?? 0) == 1 || attribute == 2 || attribute == 3;
   }
 
   /// Follows (or unfollows) a cinema season (`pgc/web/follow/add`).
   Future<void> setSeasonFollow({required int seasonId, required bool follow}) async {
     await _postForm(follow ? '/pgc/web/follow/add' : '/pgc/web/follow/del', {'season_id': '$seasonId'});
+  }
+
+  /// Reports the player's heartbeat (`x/click-interface/web/heartbeat`) —
+  /// the record the station's own history is built from, [playedTime] the
+  /// seconds the viewer stopped at. A season episode rides [epid] and
+  /// [seasonId] with [subType] the season's type, an archive [aid]/[bvid].
+  ///
+  /// Best-effort: a guest has nothing to report and a refused report must
+  /// not shake the playback, so both read as a quiet skip.
+  Future<void> reportHeartbeat({
+    required int cid,
+    required int playedTime,
+    int? aid,
+    String? bvid,
+    bool isSeason = false,
+    int? subType,
+    int? epid,
+    int? seasonId,
+  }) async {
+    if (_csrf.isEmpty) return;
+    try {
+      await _postForm('/x/click-interface/web/heartbeat', {
+        if (aid != null && aid > 0) 'aid': '$aid',
+        if (bvid case final bvid? when bvid.isNotEmpty) 'bvid': bvid,
+        'cid': '$cid',
+        'played_time': '${playedTime.clamp(0, 1 << 30)}',
+        'type': isSeason ? '4' : '3',
+        if (subType != null && subType > 0) 'sub_type': '$subType',
+        if (epid != null && epid > 0) 'epid': '$epid',
+        if (seasonId != null && seasonId > 0) 'sid': '$seasonId',
+      });
+    } on Object catch (error) {
+      _log?.forCategory('api').warning('the watch-history report was refused', fields: {'error': '$error'});
+    }
   }
 
   List<String> _urlListOf(Object? value) => [

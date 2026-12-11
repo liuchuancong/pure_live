@@ -16,6 +16,8 @@ final class VodVideo {
     this.danmakuCount,
     this.bvid,
     this.aid,
+    this.playProgress,
+    this.favTime,
   });
 
   /// The source's own id (the bvid on Bilibili).
@@ -48,6 +50,15 @@ final class VodVideo {
 
   /// The numeric aid, for a source that separates ids.
   final int? aid;
+
+  /// The seconds the viewer last stopped at, as the platform's own shelf
+  /// reports it (a favourite folder's `progress`, a history row's own);
+  /// null when the source gave none, -1 meaning watched to the end.
+  final int? playProgress;
+
+  /// When the viewer put it into their shelf (a folder's `fav_time`),
+  /// as the station's server time; null when the source gave none.
+  final DateTime? favTime;
 }
 
 /// One quality a play answer offers.
@@ -163,6 +174,8 @@ final class VodPlayInfo {
     this.audios = const [],
     this.flac,
     this.dolby,
+    this.length,
+    this.isPreview,
   });
 
   /// The DASH ladder's video essences, when the answer carried one.
@@ -176,6 +189,17 @@ final class VodPlayInfo {
 
   /// The Dolby audio track, when the answer offered one.
   final VodDashAudio? dolby;
+
+  /// The media length the answer itself declared — the play URL's
+  /// `timelength`. When it runs meaningfully shorter than the length the
+  /// catalogue names for the same episode, the source is serving a preview
+  /// cut: the page says so instead of letting the picture stop with no word.
+  final Duration? length;
+
+  /// Whether the source itself named the answer a preview (the PGC
+  /// answer's business block's own verdict). Null where the answer says
+  /// nothing — the length comparison is the page's fallback signal.
+  final bool? isPreview;
 
   /// Whether the answer carries a DASH pair the player must join itself.
   bool get hasDash => videos.isNotEmpty && (audios.isNotEmpty || flac != null || dolby != null);
@@ -933,6 +957,117 @@ final class VodFavFolder {
 
   /// The folder's cover picture; '' when the answer carried none.
   final String cover;
+}
+
+/// One row of the station's watch history — the platform's own record of
+/// what was watched, where it stopped and when. Covers playback this app
+/// reported and the viewer's sessions elsewhere alike; the newest row is
+/// the newest watched moment, whatever played it.
+final class VodHistoryItem {
+  /// A history row.
+  const new({
+    required this.title,
+    this.longTitle = '',
+    this.cover = '',
+    this.uploaderName = '',
+    this.uploaderFace = '',
+    this.uploaderMid = 0,
+    this.viewedAt,
+    this.progress = -1,
+    this.duration = 0,
+    this.badge = '',
+    this.showTitle = '',
+    this.bvid = '',
+    this.aid = 0,
+    this.epid = 0,
+    this.cid = 0,
+    this.page = 0,
+    this.part = '',
+    this.business = '',
+    this.isFavourite = false,
+    this.tagName = '',
+    this.liveStatus = 0,
+    this.newDesc = '',
+    this.isFinished = false,
+  });
+
+  /// The row's title (an archive's own, a season's for episodes).
+  final String title;
+
+  /// The longer title line the archive carries; '' when plain.
+  final String longTitle;
+
+  /// The row's cover picture; '' when the answer carried none.
+  final String cover;
+
+  /// The uploader's name ('' for seasons and lives).
+  final String uploaderName;
+
+  /// The uploader's picture; '' when the answer gave none.
+  final String uploaderFace;
+
+  /// The uploader's mid; 0 when the answer gave none.
+  final int uploaderMid;
+
+  /// When the row was last watched (the cursor's epoch second); null when
+  /// the answer gave none.
+  final DateTime? viewedAt;
+
+  /// The seconds the viewer stopped at; -1 means watched to the end.
+  final int progress;
+
+  /// The item's length in seconds; 0 when the answer gave none.
+  final int duration;
+
+  /// The station's own badge line ('' when none).
+  final String badge;
+
+  /// The part line the station prints beside the title ("P1 …", "第1话 …").
+  final String showTitle;
+
+  /// The archive's bvid, for an archive row.
+  final String bvid;
+
+  /// The archive's aid; 0 when the row is not an archive.
+  final int aid;
+
+  /// The episode id, for a season row.
+  final int epid;
+
+  /// The part's cid (or the episode's), which a player asks with.
+  final int cid;
+
+  /// The 1-based part position; 0 when the answer gave none.
+  final int page;
+
+  /// The part's own title; '' when the answer gave none.
+  final String part;
+
+  /// The row's business kind — `archive`, `pgc`, `live`, `article-list`.
+  final String business;
+
+  /// Whether the row's item sits in one of the viewer's favourite folders.
+  final bool isFavourite;
+
+  /// The row's tag line (the station's own classification; '' when none).
+  final String tagName;
+
+  /// The live room's status, for a live row; 0 elsewhere.
+  final int liveStatus;
+
+  /// The season's newest line ("更新至第X话"); '' when the answer gave none.
+  final String newDesc;
+
+  /// Whether the season row names a finished series.
+  final bool isFinished;
+
+  /// Whether the row opens on an archive's bvid (the ordinary history row);
+  /// seasons and lives ride their own doors.
+  bool get isArchive => business == 'archive';
+
+  /// Whether the row was watched to its end: the station's -1, or a stop
+  /// that reached the length.
+  bool get completed => progress < 0 || (duration > 0 && progress >= duration);
 }
 
 /// What the player's own answer adds to an archive's record: the marked
