@@ -6,13 +6,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:pure_live/app/app.dart' show RouteNames;
+import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/app/routing/navigation/route_observer.dart' show routeObserverProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/hongguo/account/hongguo_account_state.dart'
     show hongguoAccountFavoritesProvider, hongguoAccountProvider, hongguoReservationsProvider;
-import 'package:pure_live/modules/hongguo/client/hongguo_client.dart' show hongguoClientProvider, hongguoFailureText;
 import 'package:pure_live/modules/hongguo/covers/hongguo_covers.dart';
+import 'package:pure_live/modules/hongguo/feeds/hongguo_series_detail.dart'
+    show
+        hongguoSeriesDetailProvider,
+        hongguoSeriesRailWidthProvider,
+        kHongguoSeriesRailDefault,
+        kHongguoSeriesRailMax,
+        kHongguoSeriesRailMin,
+        kHongguoSeriesRailStageFloor;
 import 'package:pure_live/modules/hongguo/library/hongguo_library.dart';
 import 'package:pure_live/modules/hongguo/models/hongguo_models.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_account.dart' show HongguoCredentials;
@@ -22,9 +30,12 @@ import 'package:pure_live/modules/hongguo/social/hongguo_social.dart'
     show hongguoRelatedClientProvider, hongguoRelatedProvider;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_card_menu.dart' show HongguoCardMenu;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_comment_panel.dart' show HongguoCommentPanel;
-import 'package:pure_live/modules/hongguo/widgets/hongguo_episode_shelf.dart' show HongguoEpisodeShelf;
+import 'package:pure_live/modules/hongguo/widgets/hongguo_episode_shelf.dart'
+    show HongguoEpisodeList, HongguoEpisodeShelf;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart'
     show HongguoProgressStripe, HongguoSeriesCard, HongguoShelf, hongguoDurationText;
+import 'package:pure_live/modules/live/room/page/layout/chat_splitter.dart' show ChatSplitter;
+import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show VodRailDoor;
 import 'package:pure_live/shared/shared.dart';
 
 /// One series' page: the series' own head, the episode shelf, its reviews and
@@ -45,49 +56,16 @@ final class HongguoSeriesPage extends ConsumerStatefulWidget {
 }
 
 final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
-  HongguoSeriesDetail? _detail;
-  bool _loading = true;
-  String? _error;
-
-  /// One detail read at a time: a double-tapped retry would run two reads
-  /// whose state writes interleave (the player page's own `_loadInFlight`
-  /// keeps the same guard).
-  bool _loadInFlight = false;
+  /// Whether the episodes rail stands open on a wide window; a folded rail
+  /// leaves the upright door at the reading column's end edge.
+  bool _railOpen = true;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_load());
+      if (mounted) unawaited(ref.read(hongguoSeriesDetailProvider(widget.seriesId).notifier).open());
     });
-  }
-
-  Future<void> _load() async {
-    if (_loadInFlight) return;
-    _loadInFlight = true;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final detail = await ref.read(hongguoClientProvider).detail(widget.seriesId);
-      if (!mounted) return;
-      // Opening the series is the shelf's acknowledgement: the `新增 N 集`
-      // line on the card stops at what was read.
-      ref.read(hongguoLibraryProvider.notifier).acknowledgeUpdates(widget.seriesId);
-      setState(() {
-        _detail = detail;
-        _loading = false;
-      });
-    } on Object catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = hongguoFailureText(error);
-      });
-    } finally {
-      _loadInFlight = false;
-    }
   }
 
   /// The checkpoint the shelf holds for this series, when one is worth
@@ -127,7 +105,8 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
   Widget build(BuildContext context) {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
-    final detail = _detail;
+    final state = ref.watch(hongguoSeriesDetailProvider(widget.seriesId));
+    final detail = state.detail;
     return Scaffold(
       backgroundColor: colors.canvas,
       body: Column(
@@ -135,28 +114,26 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
         children: [
           PageHeader(title: detail?.meta.title ?? t.hongguo.opening),
           Expanded(
-            child: _loading && detail == null
+            child: state.loading && detail == null
                 // The shelf's silhouette while the detail reads, not a bare
                 // spinner that reads as a stall. The gutter is the page's own
                 // (`insetOf`): the loaded body answers the shell's published
                 // inset, and a skeleton on a deeper local guess would shift
                 // the left edge the moment the rows land.
-                ? Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      PageLayoutScope.insetOf(context),
-                      DsSpace.s16,
-                      PageLayoutScope.insetOf(context),
-                      DsSpace.s16,
-                    ),
-                    child: const SkeletonRows(rows: 6),
-                  )
-                : _error != null && detail == null
+                ? const _SeriesSkeleton()
+                : state.error != null && detail == null
                 ? Center(
                     child: DsEmptyState(
                       icon: const DsIcon(DsIcons.cloudOff),
                       title: Text(t.hongguo.loadFailed),
-                      description: Text(_error!),
-                      actions: [DsButton(onPressed: () => unawaited(_load()), child: Text(t.common.retry))],
+                      description: Text(state.error!),
+                      actions: [
+                        DsButton(
+                          onPressed: () =>
+                              unawaited(ref.read(hongguoSeriesDetailProvider(widget.seriesId).notifier).retry()),
+                          child: Text(t.common.retry),
+                        ),
+                      ],
                     ),
                   )
                 : _body(context, detail, t),
@@ -170,56 +147,224 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
     if (detail == null) return const SizedBox.shrink();
     final row = _checkpoint();
     final resume = _resumeEpisode(detail, row);
-    final shelf = HongguoEpisodeShelf(
-      detail: detail,
-      current: resume,
-      onOpen: (episode) => _play(detail, episode, row: row),
-    );
     final episodeVid = resume?.vid ?? '';
     final comments = HongguoCommentPanel(seriesId: widget.seriesId, episodeVid: episodeVid);
     final related = _RelatedSection(seriesId: widget.seriesId);
+    final device = ref.watch(adaptiveDeviceProvider);
     return LayoutBuilder(
       builder: (context, constraints) {
+        final layout = PlaybackLayout.fromFacts(
+          facts: AdaptiveLayoutScope.of(context),
+          device: device,
+          containerSize: constraints.biggest,
+        );
         final head = HongguoSeriesHead(
           detail: detail,
           seriesId: widget.seriesId,
           posterWidth: LiveWindow.isCompact(constraints.maxWidth) ? 116 : 200,
           onPlay: ({resume = false, episode}) => _play(detail, episode, row: resume ? row : null),
         );
-        // The episode shelf used to sit in a 320px column of its own on a wide
-        // window; the reference lays the detail page out as one reading column
-        // — head, then the selection, then the rest — so the shelf keeps its
-        // place in the flow at every width. The column itself ends where the
-        // season page's ends, the family's reading width, so a wide window
-        // does not stretch the words past what a head can hold.
-        // The detail page reads the app's own page inset — the shell's
-        // published gutter, not a local guess: the 1000-wide s24 tier lived
-        // nowhere else in the app, and a page that answers one gutter while
-        // every other page at the same window answers another is exactly the
-        // two-left-edges problem the module norm exists to prevent.
-        final side = PageLayoutScope.insetOf(context);
-        return SingleChildScrollView(
-          // The bottom padding pays the gesture bar's own inset: a pushed
-          // route gets no shell bottom safety, so the last comment row would
-          // otherwise sit under it.
-          padding: EdgeInsets.fromLTRB(side, DsSpace.s12, side, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1100),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: DsSpace.s16,
+        // A wide window splits at the episodes: the head, the related works
+        // and the comments keep the reading column — the words a viewer
+        // reads top to bottom — and the whole series' episode ladder hangs
+        // in its own rail beside them, the season page's episodes-in-rail
+        // shape. A narrower window keeps the one reading column, the shelf
+        // in the flow.
+        if (layout.containerClass != PlaybackWindowClass.wide) {
+          final side = PageLayoutScope.insetOf(context);
+          return SingleChildScrollView(
+            // The bottom padding pays the gesture bar's own inset: a pushed
+            // route gets no shell bottom safety, so the last comment row would
+            // otherwise sit under it.
+            padding: EdgeInsets.fromLTRB(side, DsSpace.s12, side, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1100),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: DsSpace.s16,
+                  children: [
+                    head,
+                    // The one rule the season page draws: between the head and
+                    // everything that follows it.
+                    const DsDivider(),
+                    HongguoEpisodeShelf(
+                      detail: detail,
+                      current: resume,
+                      onOpen: (episode) => _play(detail, episode, row: row),
+                    ),
+                    related,
+                    comments,
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+        final railMax = (constraints.maxWidth - kHongguoSeriesRailStageFloor).clamp(
+          kHongguoSeriesRailMin,
+          kHongguoSeriesRailMax,
+        );
+        final railWidth = ref.watch(hongguoSeriesRailWidthProvider).clamp(kHongguoSeriesRailMin, railMax);
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
                 children: [
-                  head,
-                  // The one rule the season page draws: between the head and
-                  // everything that follows it.
-                  const DsDivider(),
-                  shelf,
-                  related,
-                  comments,
+                  SingleChildScrollView(
+                    key: const PageStorageKey('hongguo-series-body'),
+                    padding: EdgeInsets.fromLTRB(
+                      PageLayoutScope.insetOf(context),
+                      DsSpace.s12,
+                      DsSpace.s16,
+                      DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1100),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: DsSpace.s16,
+                        children: [head, const DsDivider(), related, comments],
+                      ),
+                    ),
+                  ),
+                  if (!_railOpen)
+                    VodRailDoor(label: t.hongguo.episodes, onOpen: () => setState(() => _railOpen = true)),
                 ],
               ),
             ),
+            if (_railOpen) ...[
+              ChatSplitter(
+                width: railWidth,
+                minWidth: kHongguoSeriesRailMin,
+                maxWidth: railMax,
+                onResize: ref.read(hongguoSeriesRailWidthProvider.notifier).preview,
+                onResizeEnd: (value) => unawaited(ref.read(hongguoSeriesRailWidthProvider.notifier).set(value)),
+                onReset: () =>
+                    unawaited(ref.read(hongguoSeriesRailWidthProvider.notifier).set(kHongguoSeriesRailDefault)),
+                label: t.hongguo.episodes,
+              ),
+              SizedBox(
+                width: railWidth,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s8, 0),
+                      child: Row(
+                        children: [
+                          const Spacer(),
+                          DsTooltip(
+                            message: t.common.previewCollapseList,
+                            excludeFromSemantics: true,
+                            child: DsButton.icon(
+                              variant: DsButtonVariant.ghost,
+                              size: DsSize.sm,
+                              semanticExpanded: true,
+                              onPressed: () => setState(() => _railOpen = false),
+                              icon: const DsIcon(DsIcons.panelRightClose),
+                              semanticLabel: t.common.previewCollapseList,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // The list scrolls itself and opens on the episode the
+                    // checkpoint holds; only a shelf with nothing in it rides
+                    // the plain scrollable (the player rail's own rule).
+                    Expanded(
+                      child: HongguoEpisodeList(
+                        detail: detail,
+                        current: resume,
+                        onOpen: (episode) => _play(detail, episode, row: row),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// The detail page's waiting face: the head's own silhouette — the poster
+/// block, the name and fact bars, the verb row — over the episode chip
+/// wall's, so the page keeps the shape it will answer with (the loaded
+/// body's own measure, the player page's `_HeadSkeleton` idea at page size).
+final class _SeriesSkeleton extends StatelessWidget {
+  const _SeriesSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final poster = LiveWindow.isCompact(constraints.maxWidth) ? 116.0 : 200.0;
+        return SingleChildScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            PageLayoutScope.insetOf(context),
+            DsSpace.s16,
+            PageLayoutScope.insetOf(context),
+            DsSpace.s16,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s16,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: DsSpace.s16,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(theme.radii.card),
+                    child: DsSkeleton.block(width: poster, height: poster * 4 / 3),
+                  ),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: DsSpace.s8,
+                      children: [
+                        DsSkeleton(width: 220, height: 22, strong: true),
+                        Wrap(
+                          spacing: DsSpace.s6,
+                          runSpacing: DsSpace.s6,
+                          children: [
+                            DsSkeleton(width: 64, height: 22),
+                            DsSkeleton(width: 88, height: 22),
+                            DsSkeleton(width: 56, height: 22),
+                          ],
+                        ),
+                        DsSkeleton(width: 320, height: 12),
+                        DsSkeleton(width: 240, height: 12),
+                        Wrap(
+                          spacing: DsSpace.s8,
+                          children: [
+                            DsSkeleton(width: 96, height: 32),
+                            DsSkeleton(width: 88, height: 32),
+                            DsSkeleton(width: 72, height: 32),
+                            DsSkeleton(width: 44, height: 32),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const DsDivider(),
+              // The episode chip wall: the shelf's own silhouette, a wide
+              // enough run of chips to read as the selection it will become.
+              const DsSkeleton(width: 96, height: 14),
+              Wrap(
+                spacing: DsSpace.s8,
+                runSpacing: DsSpace.s8,
+                children: [for (var i = 0; i < 28; i++) const DsSkeleton(width: 44, height: 28)],
+              ),
+            ],
           ),
         );
       },
