@@ -32,10 +32,6 @@ final class HuyaMaterialPage extends ConsumerStatefulWidget {
 }
 
 final class _HuyaMaterialPageState extends ConsumerState<HuyaMaterialPage> {
-  /// The field's cap, the search page's own: one search-field measure in
-  /// the module.
-  static const double _kMaterialSearchMaxWidth = 960;
-
   final TextEditingController _field = TextEditingController();
 
   @override
@@ -75,7 +71,7 @@ final class _HuyaMaterialPageState extends ConsumerState<HuyaMaterialPage> {
           // fields used to read as two different controls.
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _kMaterialSearchMaxWidth),
+              constraints: const BoxConstraints(maxWidth: LiveWindow.content),
               child: Padding(
                 padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
                 // The search page's own TV shape: on a TV build the field

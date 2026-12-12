@@ -1,5 +1,4 @@
 import 'dart:async' show unawaited;
-import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -7,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_vod/live_vod.dart' show HuyaUploader;
-import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:pure_live/app/app.dart' show browseSettingsProvider;
 import 'package:pure_live/app/routing/navigation/route_observer.dart' show routeObserverProvider;
 import 'package:pure_live/l10n/translations.dart';
@@ -119,87 +117,85 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> with 
         ? t.huya.tabVideos
         : '${t.huya.tabVideos}(${AudienceFormat.format(uploader.videoCount)})';
     return PageSurface(
-      child: Scaffold(
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PageHeader(title: uploader?.name ?? t.common.moduleHuya),
-            if (uploader != null)
-              Padding(
-                padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s8),
-                child: _Head(uploader: uploader),
-              ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PageHeader(title: uploader?.name ?? t.common.moduleHuya),
+          if (uploader != null)
             Padding(
-              padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-              child: DsTabs<_UploaderTab>(
-                value: _tab,
-                onChanged: _select,
-                tabs: [
-                  DsTab(value: _UploaderTab.home, label: Text(t.huya.profileHome)),
-                  DsTab(value: _UploaderTab.videos, label: Text(videosLabel)),
-                  DsTab(value: _UploaderTab.replays, label: Text(t.huya.tabReplays)),
-                ],
-              ),
+              padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s8),
+              child: _Head(uploader: uploader),
             ),
-            Expanded(
-              child: switch (_tab) {
-                // The home list rides the same storage-key rule as its two
-                // sibling grids: keepScrollOffset restores only through a
-                // PageStorageKey on the attach path, and one uid one feed.
-                _UploaderTab.home => KeyedSubtree(
-                  key: PageStorageKey('huya-uploader-home-${widget.uid}'),
-                  child: _HomeTab(
-                    scrollController: _home,
-                    state: state,
-                    onOpen: _openVideo,
-                    onMoreVideos: () => _select(_UploaderTab.videos),
-                    onRetry: () => unawaited(controller.refresh()),
-                  ),
-                ),
-                _UploaderTab.videos =>
-                  uploader == null && state.error != null
-                      ? HuyaLoadPanes(
-                          loading: false,
-                          error: vodFailureText(state.error),
-                          onRetry: () => unawaited(controller.refresh()),
-                          icon: DsIcons.circleUser,
-                        )
-                      : HuyaVideoGrid(
-                          scrollController: _videos,
-                          // One uid one feed: the shared provider changing
-                          // hands is a new grid (the areas page's own rule).
-                          storageKey: 'huya-uploader-videos-${widget.uid}',
-                          videos: state.videos,
-                          loading: state.loading,
-                          hasMore: state.hasMore,
-                          onLoadMore: controller.loadMore,
-                          onOpen: _openVideo,
-                          error: vodFailureText(state.error),
-                          onRetry: () => unawaited(controller.refresh()),
-                          onRefresh: controller.refresh,
-                          // The tab's own words, the replays tab's way: the
-                          // plain empty word alone reads as the page having
-                          // nothing to give.
-                          emptyTitle: t.huya.uploaderEmptyTitle,
-                          emptyDescription: t.huya.uploaderEmptyDesc,
-                        ),
-                _UploaderTab.replays => HuyaVideoGrid(
-                  scrollController: _replays,
-                  storageKey: 'huya-uploader-replays-${widget.uid}',
-                  videos: replay.videoRows,
-                  loading: replay.loading,
-                  hasMore: replay.hasMore,
-                  onLoadMore: replayController.loadMore,
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
+            child: DsTabs<_UploaderTab>(
+              value: _tab,
+              onChanged: _select,
+              tabs: [
+                DsTab(value: _UploaderTab.home, label: Text(t.huya.profileHome)),
+                DsTab(value: _UploaderTab.videos, label: Text(videosLabel)),
+                DsTab(value: _UploaderTab.replays, label: Text(t.huya.tabReplays)),
+              ],
+            ),
+          ),
+          Expanded(
+            child: switch (_tab) {
+              // The home list rides the same storage-key rule as its two
+              // sibling grids: keepScrollOffset restores only through a
+              // PageStorageKey on the attach path, and one uid one feed.
+              _UploaderTab.home => KeyedSubtree(
+                key: PageStorageKey('huya-uploader-home-${widget.uid}'),
+                child: _HomeTab(
+                  scrollController: _home,
+                  state: state,
                   onOpen: _openVideo,
-                  error: vodFailureText(replay.error),
-                  onRetry: () => unawaited(replayController.open(widget.uid)),
-                  onRefresh: replayController.refresh,
-                  emptyTitle: t.huya.replayEmpty,
+                  onMoreVideos: () => _select(_UploaderTab.videos),
+                  onRetry: () => unawaited(controller.refresh()),
                 ),
-              },
-            ),
-          ],
-        ),
+              ),
+              _UploaderTab.videos =>
+                uploader == null && state.error != null
+                    ? HuyaLoadPanes(
+                        loading: false,
+                        error: vodFailureText(state.error),
+                        onRetry: () => unawaited(controller.refresh()),
+                        icon: DsIcons.circleUser,
+                      )
+                    : HuyaVideoGrid(
+                        scrollController: _videos,
+                        // One uid one feed: the shared provider changing
+                        // hands is a new grid (the areas page's own rule).
+                        storageKey: 'huya-uploader-videos-${widget.uid}',
+                        videos: state.videos,
+                        loading: state.loading,
+                        hasMore: state.hasMore,
+                        onLoadMore: controller.loadMore,
+                        onOpen: _openVideo,
+                        error: vodFailureText(state.error),
+                        onRetry: () => unawaited(controller.refresh()),
+                        onRefresh: controller.refresh,
+                        // The tab's own words, the replays tab's way: the
+                        // plain empty word alone reads as the page having
+                        // nothing to give.
+                        emptyTitle: t.huya.uploaderEmptyTitle,
+                        emptyDescription: t.huya.uploaderEmptyDesc,
+                      ),
+              _UploaderTab.replays => HuyaVideoGrid(
+                scrollController: _replays,
+                storageKey: 'huya-uploader-replays-${widget.uid}',
+                videos: replay.videoRows,
+                loading: replay.loading,
+                hasMore: replay.hasMore,
+                onLoadMore: replayController.loadMore,
+                onOpen: _openVideo,
+                error: vodFailureText(replay.error),
+                onRetry: () => unawaited(replayController.open(widget.uid)),
+                onRefresh: replayController.refresh,
+                emptyTitle: t.huya.replayEmpty,
+              ),
+            },
+          ),
+        ],
       ),
     );
   }
@@ -268,7 +264,10 @@ final class _HomeTab extends ConsumerWidget {
             builder: (context, constraints) {
               final content = constraints.hasBoundedWidth ? constraints.maxWidth : 0.0;
               if (content <= 0) return const SizedBox.shrink();
-              final width = math.min(kBrowseCardMaxWidth, math.max(kBrowseCardMinWidth, content * 0.42));
+              // The rail's cards read at the walls' own measure, the shelf
+              // below's same width — one card size on the page, the browse
+              // settings' density driving both.
+              final width = browseSettingsExtentForWidth(content, browse, crossSpacing: browse.crossSpacing);
               final height = coverCardTileHeight(context, width, coverAspect: 16 / 9, infoExtent: kVodCardInfoExtent);
               return SizedBox(
                 height: height,

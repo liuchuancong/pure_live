@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -14,15 +14,11 @@ import 'package:pure_live/modules/huya/widgets/huya_widgets.dart';
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
-/// The search head's column: a wide window reads a field and its verbs in
-/// one line, the settings page's own measure — not a field stretched
-/// across the window.
-const double _kSearchHeadMaxWidth = 960;
-
-/// The station's search: its own field over the index, the result grid, and —
-/// for a word the index answered with nothing — the station's own completions
-/// to try instead. Reached from the module's 搜索 entry and from the shell's
-/// toolbar, which hands a word in as the opening query.
+/// The station's search: its own field over the index, the result grid, and
+/// the station's own completions — they follow the typing and stay on offer
+/// for a word the index answered with nothing. Reached from the module's 搜索
+/// entry and from the shell's toolbar, which hands a word in as the opening
+/// query.
 final class HuyaSearchPage extends ConsumerStatefulWidget {
   /// The search page; [initialWord] names the query a deep link arrived
   /// with, searched as though typed here.
@@ -38,6 +34,12 @@ final class HuyaSearchPage extends ConsumerStatefulWidget {
 final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
   final TextEditingController _field = TextEditingController();
   String _word = '';
+
+  /// The word the field holds ahead of its run: the completions follow it
+  /// (a debounced ask per word, the hongguo shelf's live wall), so a half
+  /// typed word already shows where the station's own words point.
+  String _typing = '';
+  Timer? _suggestTimer;
 
   @override
   void initState() {
@@ -75,8 +77,26 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
 
   @override
   void dispose() {
+    _suggestTimer?.cancel();
     _field.dispose();
     super.dispose();
+  }
+
+  /// The typing's own ask: debounced past the keystrokes, one ask per word
+  /// the field has settled on — every keystroke asking the completions
+  /// would spend the station's patience on words nobody finished.
+  void _onFieldChanged(String value) {
+    _suggestTimer?.cancel();
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      if (_typing.isEmpty) return;
+      setState(() => _typing = '');
+      return;
+    }
+    _suggestTimer = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted || trimmed == _typing) return;
+      setState(() => _typing = trimmed);
+    });
   }
 
   void _run(String word) {
@@ -85,10 +105,16 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
     // own rule; leaving kept no way back short of leaving the page.
     if (trimmed.isEmpty) {
       if (_word.isEmpty) return;
-      setState(() => _word = '');
+      setState(() {
+        _word = '';
+        _typing = '';
+      });
       return;
     }
-    setState(() => _word = trimmed);
+    setState(() {
+      _word = trimmed;
+      _typing = '';
+    });
     unawaited(ref.read(huyaSearchProvider.notifier).search(trimmed));
     unawaited(ref.read(huyaSearchHistoryProvider.notifier).record(trimmed));
   }
@@ -114,7 +140,7 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
             padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: _kSearchHeadMaxWidth),
+                constraints: const BoxConstraints(maxWidth: LiveWindow.content),
                 // A TV build reads the field as text until OK: a live search
                 // field would eat the remote's arrows for caret moves. The
                 // other form factors keep the search field's own shape.
@@ -124,6 +150,7 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
                         autofocus: _word.isEmpty,
                         placeholder: t.huya.searchHint,
                         semanticLabel: t.huya.searchHint,
+                        onChanged: _onFieldChanged,
                         onSubmitted: _run,
                       )
                     : DsSearchField(
@@ -131,6 +158,7 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
                         autofocus: _word.isEmpty,
                         placeholder: t.huya.searchHint,
                         semanticLabel: t.huya.searchHint,
+                        onChanged: _onFieldChanged,
                         onSubmitted: _run,
                       ),
               ),
@@ -157,52 +185,61 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
                   style: theme.typography.caption.copyWith(color: colors.textMuted),
                 ),
               ),
-            // A word with no result still has the station's own completions to
-            // offer; each replaces the query and searches again.
-            if (!state.loading && state.videos.isEmpty && state.error == null)
-              Builder(
-                builder: (context) {
-                  final words = ref.watch(huyaSearchSuggestProvider(_word)).value ?? const <String>[];
-                  if (words.isEmpty) return const SizedBox.shrink();
-                  return Padding(
-                    padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: DsSpace.s8,
-                      children: [
-                        Text(t.huya.suggestTitle, style: theme.typography.caption.copyWith(color: colors.textMuted)),
-                        // One suggestion, one chip, but a long word cannot
-                        // have the row: the history wall's leash, the chip's
-                        // label folding before it — the wrap's cells get no
-                        // bound of their own to answer with.
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final itemWidth = constraints.maxWidth.clamp(0.0, 320.0);
-                            return Wrap(
-                              spacing: DsSpace.s8,
-                              runSpacing: DsSpace.s8,
-                              children: [
-                                for (final suggestion in words.take(8))
-                                  ConstrainedBox(
-                                    constraints: BoxConstraints(maxWidth: itemWidth),
-                                    child: DsChip(
-                                      label: Text(suggestion, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                      selected: false,
-                                      onChanged: (on) {
-                                        _field.text = suggestion;
-                                        _run(suggestion);
-                                      },
-                                    ),
+            // The station's own completions: they follow the typing — a word
+            // ahead of its run gets its own wall while the ask waits — and a
+            // word the index answered with nothing keeps them on offer. Each
+            // replaces the query and searches again.
+            Builder(
+              builder: (context) {
+                final ahead = _typing.isNotEmpty && _typing != _word;
+                final target = ahead ? _typing : _word;
+                final words = target.isEmpty
+                    ? const <String>[]
+                    : ref.watch(huyaSearchSuggestProvider(target)).value ?? const <String>[];
+                // Ahead of the run the wall follows the typing; once the run
+                // is the word on screen it speaks only when the index came
+                // back with nothing to read.
+                final settledEmpty = !state.loading && state.error == null && state.videos.isEmpty;
+                if (words.isEmpty || !(ahead || settledEmpty)) return const SizedBox.shrink();
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: DsSpace.s8,
+                    children: [
+                      Text(t.huya.suggestTitle, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+                      // One suggestion, one chip, but a long word cannot
+                      // have the row: the history wall's leash, the chip's
+                      // label folding before it — the wrap's cells get no
+                      // bound of their own to answer with.
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final itemWidth = constraints.maxWidth.clamp(0.0, 320.0);
+                          return Wrap(
+                            spacing: DsSpace.s8,
+                            runSpacing: DsSpace.s8,
+                            children: [
+                              for (final suggestion in words.take(8))
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(maxWidth: itemWidth),
+                                  child: DsChip(
+                                    label: Text(suggestion, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    selected: false,
+                                    onChanged: (on) {
+                                      _field.text = suggestion;
+                                      _run(suggestion);
+                                    },
                                   ),
-                              ],
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
             Expanded(
               child: HuyaVideoGrid(
                 // A word is a new feed: the grid starts over.
@@ -279,7 +316,7 @@ final class _HuyaSearchIdle extends ConsumerWidget {
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _kSearchHeadMaxWidth),
+            constraints: const BoxConstraints(maxWidth: LiveWindow.content),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
