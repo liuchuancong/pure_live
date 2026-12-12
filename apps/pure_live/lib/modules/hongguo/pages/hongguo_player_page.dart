@@ -38,6 +38,13 @@ import 'package:pure_live/modules/hongguo/downloads/hongguo_downloads.dart'
         hongguoDownloadOf,
         hongguoDownloadQualityProvider,
         hongguoDownloadsProvider;
+import 'package:pure_live/modules/hongguo/feeds/hongguo_series_detail.dart'
+    show
+        hongguoSeriesRailWidthProvider,
+        kHongguoSeriesRailDefault,
+        kHongguoSeriesRailMax,
+        kHongguoSeriesRailMin,
+        kHongguoSeriesRailStageFloor;
 import 'package:pure_live/modules/hongguo/library/hongguo_library.dart';
 import 'package:pure_live/modules/hongguo/models/hongguo_models.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_account.dart' show HongguoAccountClient, HongguoCredentials;
@@ -2284,8 +2291,8 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         ],
       ),
     );
-    final railMax = (width - _railStageFloor).clamp(_railMin, _railMax);
-    final railWidth = _railWidth.clamp(_railMin, railMax);
+    final railMax = (width - kHongguoSeriesRailStageFloor).clamp(kHongguoSeriesRailMin, kHongguoSeriesRailMax);
+    final railWidth = ref.watch(hongguoSeriesRailWidthProvider).clamp(kHongguoSeriesRailMin, railMax);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2308,11 +2315,11 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         if (_railOpen) ...[
           ChatSplitter(
             width: railWidth,
-            minWidth: _railMin,
+            minWidth: kHongguoSeriesRailMin,
             maxWidth: railMax,
-            onResize: (value) => setState(() => _railWidth = value),
-            onResizeEnd: (value) => setState(() => _railWidth = value),
-            onReset: () => setState(() => _railWidth = _railDefaultWidth),
+            onResize: ref.read(hongguoSeriesRailWidthProvider.notifier).preview,
+            onResizeEnd: (value) => unawaited(ref.read(hongguoSeriesRailWidthProvider.notifier).set(value)),
+            onReset: () => unawaited(ref.read(hongguoSeriesRailWidthProvider.notifier).set(kHongguoSeriesRailDefault)),
             label: t.hongguo.episodes,
           ),
           SizedBox(
@@ -2372,18 +2379,15 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   }
 
   /// The wide window's episode rail: open or folded to its door, and the
-  /// width the seam's drag left it at — the season page's rail, pointed at
-  /// the shelf.
+  /// width the seam's drag left it at — the series page's rail width, one
+  /// stored measure both pages read (the huya video column's provider rule).
   bool _railOpen = true;
-  double _railWidth = _railDefaultWidth;
-  static const double _railMin = 280;
-  static const double _railMax = 520;
-  static const double _railDefaultWidth = 340;
 
   /// The width the stage aims to keep beside the rail. Below regular widths
   /// (600–700) the rail's own 280 floor wins first — the clamp order makes
-  /// 280 the real stage floor there, which a 9:16 still plays in.
-  static const double _railStageFloor = 420;
+  /// 280 the real stage floor there, which a 9:16 still plays in. The
+  /// measure itself lives with the series rail's provider
+  /// (`kHongguoSeriesRailStageFloor`), one floor for both pages.
 
   /// What is playing, under the stage on the stacked layout: the series'
   /// name, the episode and the figures it carries, and the verbs inline — the
@@ -3714,8 +3718,10 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
           // first, then the line gives way to the one above.
           final qualityLabel = (_attempted?.quality ?? 0) > 0 ? '${_attempted!.quality}P' : t.player.quality;
           final hasList = danmakuItems.isNotEmpty;
-          double picker(String label, {required bool words, double? maxWord}) =>
-              playerBarPickerExtent(context, label, compact: !words, maxWord: maxWord);
+          // The shared choice's own measure: what PlayerBarChoice draws is
+          // what the line counts (the huya bar's same extent call).
+          double picker(String label, {required bool words}) =>
+              PlayerBarChoice.extentOf(context, label, compact: !words);
           final line = playerBarLine(
             barWidth: barWidth,
             gap: gap,
@@ -3734,7 +3740,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
               control,
               picker(qualityLabel, words: true),
               picker(speedLabel, words: true),
-              picker(t.hongguo.episodes, words: true, maxWord: 168),
+              picker(t.hongguo.episodes, words: true),
             ],
             glyphs: [
               control,
@@ -3888,27 +3894,27 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                                 );
                               },
                       ),
-                      _pickerButton(
+                      _barChoice(
                         panel: _HongguoPanel.quality,
                         icon: DsIcons.gauge,
-                        label: qualityLabel,
-                        semanticLabel: t.player.quality,
+                        label: t.player.quality,
+                        value: qualityLabel,
                         compact: !line.words,
                       ),
-                      _pickerButton(
+                      _barChoice(
                         panel: _HongguoPanel.speed,
                         icon: DsIcons.timer,
-                        label: speedLabel,
-                        semanticLabel: t.player.speed,
+                        label: t.player.speed,
+                        value: speedLabel,
                         compact: !line.words,
                       ),
-                      _pickerButton(
+                      _barChoice(
                         panel: _HongguoPanel.episodes,
                         icon: DsIcons.listVideo,
                         // The count reads on the panel this opens; the bar's chip
                         // stays the one word, so the row keeps its line.
                         label: t.hongguo.episodes,
-                        semanticLabel: t.hongguo.episodes,
+                        value: t.hongguo.episodes,
                         compact: !line.words,
                       ),
                     ],
@@ -3953,71 +3959,35 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     );
   }
 
-  /// One picker on the bar: the glyph, the current choice's words when the
-  /// bar has room, and the chevron that says a panel hangs above it.
-  Widget _pickerButton({
+  /// One picker on the bar: the shared choice control — the glyph, the
+  /// choice in force, the chevron — with this page's hover wiring kept
+  /// around it, the page's own behaviour on the shared drawing (the huya
+  /// and vod bars' control, one picker language across the players).
+  Widget _barChoice({
     required _HongguoPanel panel,
     required DsIconData icon,
     required String label,
-    required String semanticLabel,
+    required String value,
     required bool compact,
   }) {
-    final theme = DsTheme.of(context);
-    final open = _openPanel == panel;
-    // The bar's own buttons carry their words as a tooltip; the compact
-    // picker hides its words behind the chevron, so the hover needs them
-    // all the more.
-    return KeyedSubtree(
-      key: _panelAnchors[panel],
-      child: DsTooltip(
-        message: semanticLabel,
-        excludeFromSemantics: true,
-        child: MouseRegion(
-          onEnter: (_) => _hoverPanel(panel),
-          onExit: (_) => _leavePanelSoon(),
-          child: DsPressable(
-            semanticLabel: semanticLabel,
-            onPressed: () {
-              _wake();
-              if (_openPanel == panel) {
-                _closePanel();
-              } else {
-                _showPanel(panel);
-              }
-            },
-            builder: (context, states, _) {
-              final lit = open || states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-              return Container(
-                height: theme.sizes.md,
-                padding: EdgeInsets.symmetric(horizontal: compact ? DsSpace.s6 : DsSpace.s8),
-                decoration: DsBoxDecoration(
-                  color: lit ? OnVideoColors.inkHover : null,
-                  borderRadius: theme.radii.controlCorners(null, theme.sizes.md),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: DsSpace.s4,
-                  children: [
-                    // With room for words the glyph steps aside, the way
-                    // every bar's pickers draw — the folded pass keeps it.
-                    if (compact) DsIcon(icon, size: theme.sizes.iconLg, color: OnVideoColors.inkMuted),
-                    if (!compact)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: panel == _HongguoPanel.episodes ? 168 : 110),
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.typography.caption.copyWith(color: OnVideoColors.foreground),
-                        ),
-                      ),
-                    DsIcon(open ? DsIcons.chevronDown : DsIcons.chevronUp, size: 12, color: OnVideoColors.inkMuted),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
+    return MouseRegion(
+      onEnter: (_) => _hoverPanel(panel),
+      onExit: (_) => _leavePanelSoon(),
+      child: PlayerBarChoice(
+        anchorKey: _panelAnchors[panel]!,
+        label: label,
+        value: value,
+        icon: icon,
+        selected: _openPanel == panel,
+        compact: compact,
+        onPressed: () {
+          _wake();
+          if (_openPanel == panel) {
+            _closePanel();
+          } else {
+            _showPanel(panel);
+          }
+        },
       ),
     );
   }

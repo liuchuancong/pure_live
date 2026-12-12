@@ -26,6 +26,7 @@ import 'package:pure_live/shared/shared.dart'
     show
         CardLayout,
         InlineFilterBar,
+        ModulePageHead,
         NavigationItem,
         PagedCardGrid,
         SkeletonRows,
@@ -39,6 +40,20 @@ import 'package:pure_live/shared/widgets/app_panel.dart';
 /// The page's own left and right margin, shared with the shell so a folded
 /// sidebar does not leave this module on a different gutter.
 double _hongguoPageInset(BuildContext context) => PageLayoutScope.insetOf(context);
+
+/// The head row a view wears on a wide window: the view's name over its own
+/// tool line, the huya module's way — the shell's breadcrumb names the
+/// module, the head names the view a wide window is sitting in. A narrow
+/// page answers nothing: its tool line is the one row it has, and the verbs
+/// it owns already ride the shell's head through their own scope.
+Widget _viewHead(BuildContext context, {required String title}) {
+  if (PageLayoutScope.isNarrow(context)) return const SizedBox.shrink();
+  final inset = _hongguoPageInset(context);
+  return Padding(
+    padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s4),
+    child: ModulePageHead(title: title),
+  );
+}
 
 /// The shelf bars' content tabs: one 44-tall row, aligned with the page's own
 /// inset, without the bar's hairline cutting across the controls beside them.
@@ -245,6 +260,7 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _viewHead(context, title: t.hongguo.navHome),
         Padding(
           padding: EdgeInsets.fromLTRB(_hongguoPageInset(context), DsSpace.s4, _hongguoPageInset(context), DsSpace.s8),
           child: DsTabs<String>(
@@ -421,6 +437,7 @@ final class _FindViewState extends ConsumerState<_FindView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _viewHead(context, title: t.hongguo.navFind),
         // A renewal that failed behind rows still showing says so here; a
         // shelf that never answered is the grid's own failure pane below
         // (the rank bar's same gate).
@@ -690,6 +707,7 @@ final class _RankViewState extends ConsumerState<_RankView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _viewHead(context, title: t.hongguo.navRank),
         // A renewal that failed behind rows still showing says so here; a
         // board that never answered is the grid's own failure pane below.
         if (held.error != null && held.items.isNotEmpty) const _ServiceHint(),
@@ -1089,6 +1107,7 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _viewHead(context, title: t.hongguo.navFavorites),
         Padding(
           padding: EdgeInsets.fromLTRB(_hongguoPageInset(context), DsSpace.s4, _hongguoPageInset(context), DsSpace.s8),
           child: Builder(
@@ -1490,6 +1509,7 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _viewHead(context, title: t.hongguo.navHistory),
         Padding(
           padding: EdgeInsets.fromLTRB(_hongguoPageInset(context), DsSpace.s4, _hongguoPageInset(context), DsSpace.s8),
           child: Builder(
@@ -1902,6 +1922,7 @@ final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _viewHead(context, title: t.hongguo.navReservations),
         Padding(
           padding: EdgeInsets.fromLTRB(_hongguoPageInset(context), DsSpace.s4, _hongguoPageInset(context), DsSpace.s8),
           child: ConstrainedBox(
@@ -2041,25 +2062,19 @@ final class _AccountView extends ConsumerStatefulWidget {
 }
 
 final class _AccountViewState extends ConsumerState<_AccountView> {
-  Timer? _poll;
+  /// Whether the sign-in sheet shows the phone form rather than the QR code.
+  bool _phone = false;
 
   @override
   void initState() {
     super.initState();
-    // The sign-in card and the profile are asked once per visit: a refused
-    // read keeps its words on screen until the viewer asks again.
+    // The profile is asked once per visit: a refused read keeps its words on
+    // screen until the viewer asks again. The QR's own ask and poll loop live
+    // on the shared card (this gate's code and the shelves' expanded card are
+    // one widget), and the phone form settles through its own asks — no
+    // view-level poll left to collide with the QR code's status loop.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (!ref.read(hongguoAccountProvider).signedIn) {
-        // The loop starts even while a poll left over from a torn-down view
-        // still holds `polling`: that flag clears when the ask settles, and
-        // skipping here would leave the code on screen with nobody polling
-        // it — a scan could never settle until a manual refresh. load()'s
-        // generation guard keeps a fresh code from being clobbered, and
-        // _poll ??= dedupes the loop itself.
-        unawaited(ref.read(hongguoLoginSessionProvider.notifier).load());
-        _startPolling();
-      }
       final held = ref.read(hongguoAccountProvider);
       if (held.credentials != null && held.profile == null && !held.loading && held.error == null) {
         unawaited(ref.read(hongguoAccountProvider.notifier).refreshProfile());
@@ -2067,32 +2082,22 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
     });
   }
 
-  void _startPolling() {
-    _poll ??= Timer.periodic(const Duration(seconds: 2), (timer) async {
-      final done = await ref.read(hongguoLoginSessionProvider.notifier).poll();
-      if (done && mounted) {
-        timer.cancel();
-        _poll = null;
-      }
-    });
-  }
-
-  /// Whether the sign-in sheet shows the phone form rather than the QR code.
-  bool _phone = false;
-
-  @override
-  void dispose() {
-    _poll?.cancel();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _viewHead(context, title: context.t.hongguo.navAccount),
+        Expanded(child: _body(context)),
+      ],
+    );
+  }
+
+  Widget _body(BuildContext context) {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
     final account = ref.watch(hongguoAccountProvider);
-    final session = ref.watch(hongguoLoginSessionProvider);
     if (account.signedIn) {
       final favorites = ref.watch(hongguoAccountFavoritesProvider);
       final cloud = ref.watch(hongguoAccountHistoryProvider);
@@ -2298,15 +2303,10 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
                     DsChip(
                       label: Text(t.hongguo.accountQrToggle),
                       selected: !_phone,
-                      onChanged: (_) {
-                        setState(() => _phone = false);
-                        // Coming back to the code: a session that never got one
-                        // (or lost it) asks again here, not on every rebuild.
-                        if (ref.read(hongguoLoginSessionProvider).qr == null) {
-                          unawaited(ref.read(hongguoLoginSessionProvider.notifier).load());
-                          _startPolling();
-                        }
-                      },
+                      // Coming back to the code: the card's own ask covers a
+                      // session that never got one (or lost one) — it loads
+                      // and polls on mount.
+                      onChanged: (_) => setState(() => _phone = false),
                     ),
                     DsChip(
                       label: Text(t.hongguo.accountPhoneToggle),
@@ -2315,57 +2315,7 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
                     ),
                   ],
                 ),
-                if (_phone)
-                  const HongguoPhoneSignIn()
-                else ...[
-                  if (session.qr != null)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(theme.radii.card),
-                      child: Image(
-                        image: MemoryImage(session.qr!.image),
-                        width: 240,
-                        height: 240,
-                        fit: BoxFit.contain,
-                        // A reader hears what the picture is for.
-                        semanticLabel: t.hongguo.accountQrLabel,
-                        // The bytes are untrusted payload —  only
-                        // vouched for the base64, not for a decodable PNG:
-                        // bad bytes cost their own line, not a blank 240px
-                        // hole and an image resource exception every build.
-                        errorBuilder: (context, _, _) => Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(DsSpace.s6),
-                            child: Text(t.hongguo.qrDataMalformed, textAlign: TextAlign.center),
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    // The QR's own footprint, waiting as a block — a bare
-                    // spinner inside a 240px slot reads as a stalled layout.
-                    const Center(child: DsSkeleton.block(width: 240, height: 240)),
-                  // A poll that failed while the code is still on screen —
-                  // an expired code is exactly that — names itself here,
-                  // not in an else-if the surviving code never lets reach:
-                  // scanning the dead code just does nothing (the shared
-                  // QR card below keeps its error line unconditional too).
-                  if (session.error != null)
-                    Padding(
-                      padding: const EdgeInsets.all(DsSpace.s12),
-                      child: Text(session.error!, style: theme.typography.caption.copyWith(color: colors.danger.text)),
-                    ),
-                  DsButton(
-                    variant: DsButtonVariant.secondary,
-                    onPressed: () {
-                      unawaited(ref.read(hongguoLoginSessionProvider.notifier).load());
-                      // A fresh code also needs its poll loop back: the last
-                      // one stopped when the old code settled, failed or was
-                      // left behind.
-                      _startPolling();
-                    },
-                    child: Text(t.hongguo.accountQrRefresh),
-                  ),
-                ],
+                if (_phone) const HongguoPhoneSignIn() else const _QrLoginCard(),
               ],
             ),
           ),
@@ -2467,6 +2417,7 @@ final class _SearchViewState extends ConsumerState<_SearchView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _viewHead(context, title: t.hongguo.navSearch),
         // A search that failed behind hits still showing says so here; one
         // that never answered is the grid's own failure pane below (the rank
         // bar's same gate).
