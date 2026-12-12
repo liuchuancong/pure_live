@@ -17,7 +17,7 @@ import 'package:pure_live/modules/vod/browse/vod_controller.dart';
 import 'package:pure_live/modules/vod/social/vod_social.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodDynamicRow, VodDynamicVideoX, VodStatePane, VodVideoCard, kVodCardInfoExtent, kVodCardListDesignHeight;
+    show VodDynamicRow, VodDynamicVideoX, VodStatePane, VodVideoCard, kVodCardInfoExtent;
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -182,9 +182,9 @@ final class _VodPageState extends ConsumerState<VodPage> {
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
-          // The 动态 tab is a post list with no card form, so it gets the
-          // reload alone; the two feeds that switch between cards and rows
-          // offer the switch where the viewer is looking at them.
+          // Every tab reads as the one wall — the station's videos, posts
+          // and the dynamics' text cards in their own shapes, no second
+          // reading to switch (the search and personal pages' answer).
           child: VodFeedToolbar(
             owner: NavigationItem.vod,
             tabs: DsTabs<VodTab>(
@@ -195,6 +195,7 @@ final class _VodPageState extends ConsumerState<VodPage> {
               tabs: [for (final tab in VodTab.values) DsTab(value: tab, label: Text(tab.label(t)))],
             ),
             onRefresh: _refreshCurrent,
+            showLayout: false,
           ),
         ),
         Expanded(
@@ -261,14 +262,9 @@ final class _VodFeedView extends ConsumerWidget {
       scrollController: scrollController,
       items: state.videos,
       itemFilter: (video) => inlineFilterKeeps(filter, [video.title, ?video.uploader]),
-      layout: ref.watch(browseLayoutProvider),
-      // The rows take the walls' card width: switching layouts never
-      // resizes the tiles (the live channel lists' own rule).
-      listMatchesGridWidth: true,
-      // The list row is the room card's: avatar-led, coverless, its own
-      // design height.
-      listMainAxisExtent: kVodCardListDesignHeight,
-      listItemBuilder: (context, video) => VodVideoCard(video: video, onOpen: () => onOpen(video), listRow: true),
+      // The station's videos are one wall, the search and personal pages'
+      // answer — a second reading would be a second design, not a choice
+      // the viewer asked for.
       infoExtent: kVodCardInfoExtent,
       crossSpacing: browse.crossSpacing,
       mainSpacing: browse.mainSpacing,
@@ -681,13 +677,12 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
           coverAspect: kRoomCardCoverRatio,
           infoExtent: kVodCardInfoExtent,
         );
-        final cards = ref.watch(browseLayoutProvider) == CardLayout.grid;
         return CustomScrollView(
           key: PageStorageKey('vod-dynamics-${filter ?? ''}'),
           controller: widget.scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            if (cards && videos.isNotEmpty)
+            if (videos.isNotEmpty)
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s8),
                 sliver: SliverGrid(
@@ -703,7 +698,7 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
                   }, childCount: videos.length),
                 ),
               ),
-            if (cards && textPosts.isNotEmpty)
+            if (textPosts.isNotEmpty)
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(0, DsSpace.s8, 0, 0),
                 sliver: SliverList.builder(
@@ -716,29 +711,6 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
                         post: post,
                         onOpen: post.bvid == null ? null : () => _openPost(context, post),
                       ),
-                    );
-                  },
-                ),
-              ),
-            // The list reading is one chronological stream: an archive opens
-            // as a row, a post keeps its row card (the grid's split only
-            // exists because a grid cannot mix cell shapes).
-            if (!cards)
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, 0),
-                sliver: SliverList.builder(
-                  itemCount: pagePosts.length,
-                  itemBuilder: (context, index) {
-                    final post = pagePosts[index];
-                    final archive = post.bvid != null && post.bvid!.isNotEmpty;
-                    return Padding(
-                      padding: EdgeInsets.only(top: index == 0 ? 0 : DsSpace.s4),
-                      child: archive
-                          ? VodVideoCard(video: post.asVideo, onOpen: () => widget.onOpen(post.asVideo), listRow: true)
-                          : VodDynamicRow(
-                              post: post,
-                              onOpen: post.bvid == null ? null : () => _openPost(context, post),
-                            ),
                     );
                   },
                 ),
