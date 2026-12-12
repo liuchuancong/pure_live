@@ -98,7 +98,10 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
             GoRouter.of(context).go(RouteNames.popular);
           }
         }
-        await controller.clearQueue();
+        // Closing stops the sound, it does not destroy the queue — the
+        // music module's own tray rule: the queue is user data (reordered,
+        // savable), and a pause keeps the restore point for the next run.
+        await controller.pause();
       case TrayPlaybackAction.screenshot:
       case TrayPlaybackAction.previousPart:
       case TrayPlaybackAction.nextPart:
