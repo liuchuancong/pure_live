@@ -11,9 +11,12 @@ import 'package:go_router/go_router.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_sites/live_sites.dart' show SiteIds;
 import 'package:live_vod/live_vod.dart' show VodVideo;
+import 'package:media_core/media_core.dart' show PresentationMode;
 import 'package:pure_live/app/app.dart' show RouteNames;
 import 'package:pure_live/app/background/glass/live_glass.dart' show kLiveGlassHeroFrostSigma;
 import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show adaptiveDeviceProvider;
+import 'package:pure_live/app/providers/window/presentation/presentation_providers.dart'
+    show RoomPresentationController, roomPresentationProvider;
 import 'package:pure_live/app/windows/chrome/window_chrome.dart'
     show WindowCaptionControls, WindowChromeState, WindowDragArea;
 import 'package:pure_live/features/account/account.dart' show accountsProvider;
@@ -54,6 +57,10 @@ final class BiliMusicPlayerPage extends ConsumerStatefulWidget {
 final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage> {
   final fl.LyricController _lyricController = fl.LyricController();
   late final BiliMusicLibraryController _library;
+
+  /// The window's presentation driver: the stage's fullscreen holds and
+  /// releases through it, the music player page's same field.
+  late final RoomPresentationController _presentation;
   List<BiliLyricLine>? _loadedLyrics;
   String? _lastSongKey;
   // The sleeve leads; the turntable is the artwork's second style, as on the
@@ -84,10 +91,18 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
   void initState() {
     super.initState();
     _library = ref.read(biliMusicLibraryProvider.notifier);
+    // The window's presentation, taken while the page is alive: a leaving
+    // page asks it to give the fullscreen back from `dispose`, the same
+    // hold the music player page keeps.
+    _presentation = ref.read(roomPresentationProvider.notifier);
   }
 
   @override
   void dispose() {
+    // The cached presentation driver can leave fullscreen after this page's
+    // provider scope has gone; reading ref here would touch a deactivated
+    // element (the music player page's own note).
+    unawaited(_presentation.exitBareFullscreen());
     _lyricController.dispose();
     super.dispose();
   }
@@ -197,10 +212,15 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
     return hours > 0 ? '$hours:${two(minutes)}:${two(seconds)}' : '${two(minutes)}:${two(seconds)}';
   }
 
-  /// `/bilimusic/player` is a top-level route: when a cold-start deep link
-  /// makes it the only entry, popping then throws, so the way out walks into
-  /// the app's home module instead (music player page precedent).
+  /// The way out: the stage's fullscreen first, the page itself next. A
+  /// cold deep link (or the tray's `show`) can make this page the router's
+  /// only entry — popping then throws, so the way out walks into the app's
+  /// home module instead (the music player page's own ladder).
   void _leave() {
+    if (ref.read(roomPresentationProvider) != PresentationMode.normal) {
+      unawaited(_presentation.exitBareFullscreen());
+      return;
+    }
     _checkpoint(ref.read(biliMusicPlaybackProvider));
     if (!mounted) return;
     if (context.canPop()) {
@@ -209,6 +229,11 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
       context.go(RouteNames.popular);
     }
   }
+
+  /// The stage's fullscreen: the window covers the screen and gives it back,
+  /// the music player page's own bare fullscreen (an audio stage has no
+  /// media handle to pin a presentation to).
+  Future<void> _toggleFullscreen() => _presentation.toggleBareFullscreen();
 
   @override
   Widget build(BuildContext context) {
@@ -251,6 +276,13 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
           const SingleActivator(LogicalKeyboardKey.arrowRight): () => unawaited(
             ref.read(biliMusicPlaybackProvider.notifier).seek(playback.position + const Duration(seconds: 5)),
           ),
+          // The stage's own verbs, the players' table: F and F11 both take
+          // the window fullscreen (an audio stage has one bare fullscreen to
+          // give), M speaks for the sound.
+          const SingleActivator(LogicalKeyboardKey.keyF): () => unawaited(_toggleFullscreen()),
+          const SingleActivator(LogicalKeyboardKey.f11): () => unawaited(_toggleFullscreen()),
+          const SingleActivator(LogicalKeyboardKey.keyM): () =>
+              unawaited(ref.read(biliMusicPlaybackProvider.notifier).setMuted(muted: !playback.muted)),
           const SingleActivator(LogicalKeyboardKey.escape): _leave,
         },
         child: Focus(
@@ -526,6 +558,11 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
     final isFavorite = song != null && library.isFavorite(song);
     final drawsCaption = WindowChromeState.drawsCaptionControls;
     final sleepActive = playback.sleepRemaining != null || playback.pauseAfterCurrent;
+    final fullscreen = ref.watch(
+      roomPresentationProvider.select(
+        (mode) => mode == PresentationMode.fullscreen || mode == PresentationMode.windowFullscreen,
+      ),
+    );
     final lyricSourceLabel = switch (playback.lyricSource) {
       BiliLyricSource.bilibili => t.bilimusic.lyricSourceBili,
       BiliLyricSource.lrclib => t.bilimusic.lyricSourceLrclib,
@@ -762,6 +799,17 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
                       ],
                     ),
                   ),
+              // The stage's own fullscreen stands outside the verbs' folding:
+              // every width reaches it, the music bar's reachability rule —
+              // the pair's icon says which way the window goes.
+              PlayerGlassPill(
+                child: PlayerBarButton(
+                  icon: fullscreen ? DsIcons.minimize : DsIcons.maximize,
+                  label: fullscreen ? t.player.fullscreenOff : t.player.fullscreen,
+                  selected: fullscreen,
+                  onPressed: () => unawaited(_toggleFullscreen()),
+                ),
+              ),
               if (drawsCaption) const WindowCaptionControls(height: 36, ink: OnVideoColors.foreground),
             ],
           );

@@ -1038,6 +1038,15 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
     }
   }
 
+  /// Stops the sound where it stands, nothing more — the tray close's verb.
+  /// Closing stops the playback, it does not tear the queue down: the queue
+  /// is user data (reordered, savable), and a pause keeps the restore point
+  /// for the next run (the music module's own tray rule).
+  Future<void> pause() async {
+    if (!state.playing) return;
+    await toggle();
+  }
+
   /// A transport verb on the live engine. A handle mid-teardown refuses or
   /// throws when the call lands after its release began; the UI calls these
   /// verbs unawaited, so a failure would die in the zone unheard — swallowed

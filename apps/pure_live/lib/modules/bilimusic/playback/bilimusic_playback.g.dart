@@ -11,8 +11,7 @@ part of 'bilimusic_playback.dart';
 /// One-shot handoff from the shell's inline search bar into BiliMusicPage.
 
 @ProviderFor(BiliMusicSearchHandoffController)
-final biliMusicSearchHandoffProvider =
-    BiliMusicSearchHandoffControllerProvider._();
+final biliMusicSearchHandoffProvider = BiliMusicSearchHandoffControllerProvider._();
 
 /// One-shot handoff from the shell's inline search bar into BiliMusicPage.
 final class BiliMusicSearchHandoffControllerProvider
@@ -34,20 +33,15 @@ final class BiliMusicSearchHandoffControllerProvider
 
   @$internal
   @override
-  BiliMusicSearchHandoffController create() =>
-      BiliMusicSearchHandoffController();
+  BiliMusicSearchHandoffController create() => BiliMusicSearchHandoffController();
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(String? value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<String?>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<String?>(value));
   }
 }
 
-String _$biliMusicSearchHandoffControllerHash() =>
-    r'5a6e46f38fbc0c1617a591d4ee2dd87062c5dfec';
+String _$biliMusicSearchHandoffControllerHash() => r'5a6e46f38fbc0c1617a591d4ee2dd87062c5dfec';
 
 /// One-shot handoff from the shell's inline search bar into BiliMusicPage.
 
@@ -57,14 +51,7 @@ abstract class _$BiliMusicSearchHandoffController extends $Notifier<String?> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<String?, String?>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<String?, String?>,
-              String?,
-              Object?,
-              Object?
-            >;
+    final element = ref.element as $ClassProviderElement<AnyNotifier<String?, String?>, String?, Object?, Object?>;
     return element.handleCreate(ref, build);
   }
 }
@@ -112,10 +99,8 @@ final class BiliMusicPlaybackControllerProvider
       );
 
   static final $allTransitiveDependencies0 = playerKernelProvider;
-  static final $allTransitiveDependencies1 =
-      PlayerKernelProvider.$allTransitiveDependencies0;
-  static final $allTransitiveDependencies2 =
-      PlayerKernelProvider.$allTransitiveDependencies1;
+  static final $allTransitiveDependencies1 = PlayerKernelProvider.$allTransitiveDependencies0;
+  static final $allTransitiveDependencies2 = PlayerKernelProvider.$allTransitiveDependencies1;
 
   @override
   String debugGetCreateSourceHash() => _$biliMusicPlaybackControllerHash();
@@ -126,15 +111,11 @@ final class BiliMusicPlaybackControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(BiliMusicPlayback value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<BiliMusicPlayback>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<BiliMusicPlayback>(value));
   }
 }
 
-String _$biliMusicPlaybackControllerHash() =>
-    r'816b6f9c96ee4da1ea4dd0e73749349ce4395dd1';
+String _$biliMusicPlaybackControllerHash() => r'eb3f2c07b68052dec64ef66ec334249af6af0acb';
 
 /// Drives the BiliMusic engine: one kernel handle over an audio stream, a
 /// queue that walks itself without repeating in shuffle, the sound-effect
@@ -144,8 +125,7 @@ String _$biliMusicPlaybackControllerHash() =>
 /// behind them — plus the offline rule: a downloaded file plays before the
 /// network is asked.
 
-abstract class _$BiliMusicPlaybackController
-    extends $Notifier<BiliMusicPlayback> {
+abstract class _$BiliMusicPlaybackController extends $Notifier<BiliMusicPlayback> {
   BiliMusicPlayback build();
   @$mustCallSuper
   @override
