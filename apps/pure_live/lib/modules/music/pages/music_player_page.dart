@@ -26,7 +26,8 @@ import 'package:pure_live/modules/music/library/library/music_library.dart';
 import 'package:pure_live/modules/music/lyric/overrides/music_lyric_overrides.dart' show musicLyricOverridesProvider;
 import 'package:pure_live/modules/music/lyric/settings/music_lyric_settings.dart' show musicLyricsSettingsProvider;
 import 'package:pure_live/modules/music/playback/hotkeys/music_hotkeys.dart' show musicHotkeyBindings;
-import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicAudioDevicesProvider, musicPlayerProvider;
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart'
+    show musicAudioDevicesProvider, musicPlayerProvider;
 import 'package:pure_live/modules/music/settings/music_ui_settings.dart'
     show MusicPlayerMode, MusicUiElement, musicPlayerModeProvider, musicStageOverrideProvider, musicUiSettingsProvider;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
@@ -39,6 +40,7 @@ import 'package:pure_live/modules/music/widgets/music_spectrum.dart';
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/layout/layout.dart' show AdaptiveLayoutScope;
 import 'package:pure_live/shared/player/layout/playback_layout.dart' show PlaybackLayout;
+import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 import 'package:pure_live/shared/shared.dart' show LiveWindow, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/music_stage_artwork.dart';
@@ -97,7 +99,6 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final colors = DsTheme.colorsOf(context);
     final controller = ref.read(musicPlayerProvider.notifier);
     // The track alone: the bar reads the tick, so the page rebuilds per song,
     // not per second.
@@ -111,6 +112,13 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
     // The bar's own ear hears the failures too; the shared key keeps the two
     // from double-speaking.
     listenPlaybackErrors(context, ref);
+    // The stage is a picture, not a page: whatever the window's theme says,
+    // the stage reads dark — the bilimusic stage's own rule, now the one
+    // stage both players share. The dark scope answers every token the
+    // stage's widgets ask for (the pills, the switch, the song head, the
+    // words' own preset reads its brightness), and the floor and the scrim
+    // speak the players' OnVideoColors directly.
+    final stageTheme = DsTheme.of(context).copyWith(brightness: Brightness.dark);
     final page = CallbackShortcuts(
       bindings: <SingleActivator, VoidCallback>{
         // The configured in-app combos ride along: the player is its own
@@ -134,83 +142,89 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
       },
       child: Focus(
         autofocus: true,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ColoredBox(color: colors.canvas),
-            if (ui.shows(MusicUiElement.blurredBackdrop))
-              Positioned.fill(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 520),
-                  switchInCurve: Curves.easeOut,
-                  switchOutCurve: Curves.easeIn,
-                  child: track?.coverUri == null
-                      ? const SizedBox.expand(key: ValueKey('backdrop-none'))
-                      : ClipRect(
-                          key: ValueKey(track!.coverUri.toString()),
-                          child: RepaintBoundary(
-                            child: ImageFiltered(
-                              imageFilter: ImageFilter.blur(
-                                sigmaX: kLiveGlassHeroFrostSigma * 1.25,
-                                sigmaY: kLiveGlassHeroFrostSigma * 1.25,
-                              ),
-                              child: Transform.scale(
-                                scale: 1.5,
-                                // The backdrop's failure is a clean exit: the
-                                // canvas under it already holds the stage.
-                                child: Image(
-                                  image: cachedImage(track.coverUri.toString(), policy: ImageCachePolicies.albumCover),
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => const SizedBox.expand(),
+        child: DsTheme(
+          data: stageTheme,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const ColoredBox(color: OnVideoColors.ground),
+              if (ui.shows(MusicUiElement.blurredBackdrop))
+                Positioned.fill(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 520),
+                    switchInCurve: Curves.easeOut,
+                    switchOutCurve: Curves.easeIn,
+                    child: track?.coverUri == null
+                        ? const SizedBox.expand(key: ValueKey('backdrop-none'))
+                        : ClipRect(
+                            key: ValueKey(track!.coverUri.toString()),
+                            child: RepaintBoundary(
+                              child: ImageFiltered(
+                                imageFilter: ImageFilter.blur(
+                                  sigmaX: kLiveGlassHeroFrostSigma * 1.25,
+                                  sigmaY: kLiveGlassHeroFrostSigma * 1.25,
+                                ),
+                                child: Transform.scale(
+                                  scale: 1.5,
+                                  // The backdrop's failure is a clean exit: the
+                                  // ground under it already holds the stage.
+                                  child: Image(
+                                    image: cachedImage(
+                                      track.coverUri.toString(),
+                                      policy: ImageCachePolicies.albumCover,
+                                    ),
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => const SizedBox.expand(),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
+                  ),
                 ),
-              ),
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: AlignmentDirectional.topCenter,
-                    end: AlignmentDirectional.bottomCenter,
-                    colors: [
-                      colors.canvas.withValues(alpha: 0.72),
-                      colors.canvas.withValues(alpha: 0.44),
-                      colors.canvas.withValues(alpha: 0.76),
-                    ],
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: AlignmentDirectional.topCenter,
+                      end: AlignmentDirectional.bottomCenter,
+                      colors: [
+                        OnVideoColors.ground.withValues(alpha: 0.68),
+                        OnVideoColors.ground.withValues(alpha: 0.54),
+                        OnVideoColors.ground.withValues(alpha: 0.88),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _topLine(context, fullscreen: fullscreen),
-                  Expanded(
-                    child: track == null
-                        ? Center(
-                            child: DsEmptyState(
-                              icon: const DsIcon(DsIcons.music),
-                              // The stage has no field to type into, so the
-                              // search page's “press enter” line would point
-                              // at an input that is not here.
-                              title: Text(t.music.playerIdleTitle),
-                              description: Text(t.music.playerIdleDescription),
+              SafeArea(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _topLine(context, fullscreen: fullscreen),
+                    Expanded(
+                      child: track == null
+                          ? Center(
+                              child: DsEmptyState(
+                                icon: const DsIcon(DsIcons.music),
+                                // The stage has no field to type into, so the
+                                // search page's “press enter” line would point
+                                // at an input that is not here.
+                                title: Text(t.music.playerIdleTitle),
+                                description: Text(t.music.playerIdleDescription),
+                              ),
+                            )
+                          : Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: DsSpace.s16),
+                              child: _Stage(showSpectrum: ui.shows(MusicUiElement.spectrum)),
                             ),
-                          )
-                        : Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s16),
-                            child: _Stage(showSpectrum: ui.shows(MusicUiElement.spectrum)),
-                          ),
-                  ),
-                  if (track != null) const MusicNowPlayingBar(publishTray: false, onStage: true),
-                ],
+                    ),
+                    if (track != null) const MusicNowPlayingBar(publishTray: false, onStage: true),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -730,7 +730,11 @@ final class MusicSongRow extends ConsumerWidget {
 /// that holds the length at rest and the verbs on hover, shared by
 /// [MusicSongRow] and [MusicSongTableHeader] so the header's words sit over
 /// their columns at rest as well as on hover.
-const double _kSongIndexWidth = 24;
+/// The table's leading index column: the rows and the discover shelves'
+/// ranked previews read the same numeral width, one column in the module.
+const double kMusicSongIndexWidth = 24;
+
+const double _kSongIndexWidth = kMusicSongIndexWidth;
 const double _kSongActionsWidth = 108;
 
 /// The hover actions' width when the row also carries the list's drag grip:

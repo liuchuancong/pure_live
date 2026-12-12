@@ -21,7 +21,7 @@ import 'package:pure_live/modules/music/playback/playback/music_playback.dart' s
 import 'package:pure_live/modules/music/sources/models/online_playlist_models.dart' show MusicPlaylistInfo;
 import 'package:pure_live/modules/music/views/music_playlist_card.dart' show MusicPlaylistCard, musicPlaylistInfoHeight;
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicBrowseLoading, MusicToolAction;
-import 'package:pure_live/modules/music/widgets/music_widgets.dart' show MusicArtwork;
+import 'package:pure_live/modules/music/widgets/music_widgets.dart' show MusicArtwork, kMusicSongIndexWidth;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart' show AdaptiveLayoutScope;
 import 'package:pure_live/shared/shared.dart' show MusicSectionHead;
 
@@ -654,7 +654,7 @@ final class _RankedPreviewRow extends StatelessWidget {
             spacing: DsSpace.s8,
             children: [
               SizedBox(
-                width: 26,
+                width: kMusicSongIndexWidth,
                 child: Text(
                   '$rank',
                   textAlign: TextAlign.center,
