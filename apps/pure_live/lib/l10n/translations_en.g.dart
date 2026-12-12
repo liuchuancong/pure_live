@@ -420,6 +420,9 @@ class _Translations$bilimusic$en extends Translations$bilimusic$zh_CN {
 	@override String get navDownloads => 'Downloads';
 	@override String get navLocal => 'Local music';
 	@override String get searchHint => 'Search Bilibili songs, artists, collections or BV IDs';
+	@override String get searchHistory => 'Search history';
+	@override String get searchHistoryClear => 'Clear';
+	@override String get searchFilterTitle => 'Search filters';
 	@override String get searchEmpty => 'Search to start listening';
 	@override String get searchEmptyDescription => 'Find Bilibili videos, music compilations and multi-part uploads with audio-priority playback.';
 	@override String get searchFailed => 'Search failed';
@@ -5897,6 +5900,9 @@ extension on TranslationsEn {
 			'bilimusic.navDownloads' => 'Downloads',
 			'bilimusic.navLocal' => 'Local music',
 			'bilimusic.searchHint' => 'Search Bilibili songs, artists, collections or BV IDs',
+			'bilimusic.searchHistory' => 'Search history',
+			'bilimusic.searchHistoryClear' => 'Clear',
+			'bilimusic.searchFilterTitle' => 'Search filters',
 			'bilimusic.searchEmpty' => 'Search to start listening',
 			'bilimusic.searchEmptyDescription' => 'Find Bilibili videos, music compilations and multi-part uploads with audio-priority playback.',
 			'bilimusic.searchFailed' => 'Search failed',
@@ -5942,11 +5948,11 @@ extension on TranslationsEn {
 			'bilimusic.nothingPlaying' => 'Nothing is playing right now',
 			'bilimusic.queue' => 'Play queue',
 			'bilimusic.lyricsEmpty' => 'This subtitle track has no lines',
+			_ => null,
+		} ?? switch (path) {
 			'bilimusic.lyricsNone' => 'No lyrics available (sign in to Bilibili in settings or enable LRCLIB fallback)',
 			'bilimusic.lyricsNoSubtitle' => 'This video has no subtitles; you can enable LRCLIB matching in settings',
 			'bilimusic.lyricsNoMatch' => 'This video has no subtitles, and LRCLIB found no lyrics for it either',
-			_ => null,
-		} ?? switch (path) {
 			'bilimusic.errorTitle' => 'Playback failed',
 			'bilimusic.opening' => 'Loading audio stream…',
 			'bilimusic.previous' => 'Previous',
@@ -6456,11 +6462,11 @@ extension on TranslationsEn {
 			'hongguo.accountReadCount' => ({required Object count}) => '${count} titles read',
 			'hongguo.historyFilterWatched' => 'Finished',
 			'hongguo.historyFilterUnwatched' => 'In progress',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.sleep' => 'Sleep timer',
 			'hongguo.sleepOff' => 'Turn off',
 			'hongguo.sleepAfter' => ({required Object minutes}) => 'In ${minutes} min',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.sleepMinutes' => ({required Object count}) => '${count} min left',
 			'hongguo.sleepThisEpisode' => 'After this episode',
 			'hongguo.sleepAfterEpisodes' => ({required Object count}) => 'After ${count} more',
@@ -6970,11 +6976,11 @@ extension on TranslationsEn {
 			'iptv.previewLinesCount' => ({required int count}) => '${count} lines',
 			'iptv.previewMore' => ({required int count}) => '${count} more channels',
 			'iptv.nameClashReplace' => ({required Object name}) => 'Replace the existing “${name}”',
+			_ => null,
+		} ?? switch (path) {
 			'iptv.nameClashRename' => ({required Object name}) => 'Save as “${name}”',
 			'iptv.guideNameOf' => ({required Object name}) => '${name} guide',
 			'iptv.sort' => 'Sort',
-			_ => null,
-		} ?? switch (path) {
 			'iptv.sortDefault' => 'Default order',
 			'iptv.sortByName' => 'By name',
 			'iptv.remindersTitle' => 'Programme reminders',
@@ -7484,11 +7490,11 @@ extension on TranslationsEn {
 			'music.lyricStyleCinema' => 'Cinema',
 			'music.lyricBlur' => 'Lyric depth blur',
 			'music.lyricBlurDesc' => 'While on, distant lines soften with distance; off fades them instead, keeping every line sharp.',
+			_ => null,
+		} ?? switch (path) {
 			'music.desktopLyrics' => 'Desktop lyrics',
 			'music.desktopLyricsOn' => 'Desktop lyrics shown',
 			'music.desktopLyricsOff' => 'Desktop lyrics hidden',
-			_ => null,
-		} ?? switch (path) {
 			'music.desktopLyricsUnavailable' => 'This platform has no desktop lyric window, or the permission was refused',
 			'music.desktopLyricPreviewHint' => 'A sample of how the overlay will look.',
 			'music.desktopLyricEnableDesc' => 'Float the current lyric over the desktop; turning it off keeps the style below.',
@@ -7998,11 +8004,11 @@ extension on TranslationsEn {
 			'recorder.folderInUseTitle' => 'A recording is in progress',
 			'recorder.folderInUseBody' => ({required int count}) => '${count} take(s) will keep writing to the old folder and their files stay there; only new recordings use the new folder, and existing files are not moved.',
 			'recorder.folderInUseConfirm' => 'Change anyway',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.folderChangedActive' => 'New folder saved; the running takes are still in the old folder',
 			'recorder.saveDirDefaultInUse' => 'The default folder is already in use.',
 			'recorder.resetAll' => 'Reset to defaults',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.resetAllConfirmTitle' => 'Reset recording settings?',
 			'recorder.resetAllConfirmDesc' => 'Quality, naming, segments, limits, live check and cache return to their defaults; the save folder and danmaku formats are left as they are.',
 			'recorder.resetAllDone' => 'Recording settings reset',
@@ -8512,11 +8518,11 @@ extension on TranslationsEn {
 			'search.linkDetected' => 'Live room link detected',
 			'search.linkOpen' => 'Open room',
 			'search.linkFailed' => 'The link did not resolve to a room',
+			_ => null,
+		} ?? switch (path) {
 			'search.scopeTitle' => 'Search scope',
 			'search.scopeHint' => '“All” searches every ticked platform; keep at least one.',
 			'search.scopeDomestic' => 'Domestic',
-			_ => null,
-		} ?? switch (path) {
 			'search.scopeOverseas' => 'Overseas',
 			'search.scopeDomesticOnly' => 'Domestic only',
 			'search.scopeSelectAll' => 'Select all',
@@ -9026,11 +9032,11 @@ extension on TranslationsEn {
 			'settings.fontCategoryDisplay' => 'Display',
 			'settings.fontCategoryMonospace' => 'Monospace',
 			'settings.fontCategoryOther' => 'Other',
+			_ => null,
+		} ?? switch (path) {
 			'settings.textScale' => 'Text scale',
 			'settings.textScaleDescription' => 'Scales all text in the app; 100% is the original size.',
 			'settings.backHome' => 'Back to app',
-			_ => null,
-		} ?? switch (path) {
 			'settings.navCache' => 'Cache',
 			'settings.cacheDescription' => 'Images cached by purpose, with capacity, freshness and cleanup.',
 			'settings.cacheSize' => 'Current cache size',
@@ -9540,11 +9546,11 @@ extension on TranslationsEn {
 			'settings.downloadClearFinished' => 'Clear finished',
 			'settings.downloadDuplicateRunning' => 'That file is already downloading',
 			'settings.downloadDuplicateDone' => 'That file has already been downloaded',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadManagerOpenFolder' => 'Open folder',
 			'settings.downloadFilterAll' => 'All',
 			'settings.downloadFilterEmpty' => 'Nothing under this status',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadFilterEmptyDesc' => 'Pick another filter, or add a download from a video page first.',
 			'settings.downloadKindFilter' => 'Filter by kind',
 			'settings.downloadFilterLabel' => 'Filter',
@@ -10054,11 +10060,11 @@ extension on TranslationsEn {
 			'settings.downloadDirectoryDefaultDesc' => 'Back to the app\'s default Videos folder.',
 			'settings.downloadDirectoryDefault' => 'Restore default folder',
 			'settings.downloadDirectoryUpdated' => 'Save location updated',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadDirectoryResetDone' => 'Back to the default folder',
 			'settings.downloadDirectoryFailed' => 'Couldn\'t update the save location',
 			'settings.downloadDirectory' => 'Save location',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadDeleteFileBody' => 'The video file is deleted with it; this cannot be undone.',
 			'settings.downloadDeleteFailed' => 'Couldn\'t delete the file',
 			'settings.downloadRecordRemoveFailed' => 'Couldn\'t remove the download record',

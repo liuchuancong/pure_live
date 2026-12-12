@@ -1058,6 +1058,15 @@ class Translations$bilimusic$zh_CN {
 	/// zh-CN: '搜索 B 站音乐、歌手、合集或 BV 号'
 	String get searchHint => '搜索 B 站音乐、歌手、合集或 BV 号';
 
+	/// zh-CN: '搜索历史'
+	String get searchHistory => '搜索历史';
+
+	/// zh-CN: '清空'
+	String get searchHistoryClear => '清空';
+
+	/// zh-CN: '搜索筛选'
+	String get searchFilterTitle => '搜索筛选';
+
 	/// zh-CN: '输入关键词开始搜歌'
 	String get searchEmpty => '输入关键词开始搜歌';
 
@@ -16108,6 +16117,9 @@ extension on Translations {
 			'bilimusic.navDownloads' => '下载',
 			'bilimusic.navLocal' => '本地音乐',
 			'bilimusic.searchHint' => '搜索 B 站音乐、歌手、合集或 BV 号',
+			'bilimusic.searchHistory' => '搜索历史',
+			'bilimusic.searchHistoryClear' => '清空',
+			'bilimusic.searchFilterTitle' => '搜索筛选',
 			'bilimusic.searchEmpty' => '输入关键词开始搜歌',
 			'bilimusic.searchEmptyDescription' => '支持搜索 Bilibili 视频、音频合集与多 P 分集，自动按音频流播放。',
 			'bilimusic.searchFailed' => '搜索失败',
@@ -16153,11 +16165,11 @@ extension on Translations {
 			'bilimusic.nothingPlaying' => '当前没有正在播放的歌曲',
 			'bilimusic.queue' => '播放队列',
 			'bilimusic.lyricsEmpty' => '该字幕轨道暂无内容',
+			_ => null,
+		} ?? switch (path) {
 			'bilimusic.lyricsNone' => '暂无可用歌词（可在设置中登录 B 站获取更多字幕或开启 LRCLIB 匹配）',
 			'bilimusic.lyricsNoSubtitle' => '该视频没有可用字幕；可在设置里开启 LRCLIB 匹配',
 			'bilimusic.lyricsNoMatch' => '该视频没有可用字幕，LRCLIB 也未匹配到这首歌的歌词',
-			_ => null,
-		} ?? switch (path) {
 			'bilimusic.errorTitle' => '播放失败',
 			'bilimusic.opening' => '正在加载音频流…',
 			'bilimusic.previous' => '上一首',
@@ -16667,11 +16679,11 @@ extension on Translations {
 			'hongguo.accountReadCount' => ({required Object count}) => '已读取 ${count} 部',
 			'hongguo.historyFilterWatched' => '已看完',
 			'hongguo.historyFilterUnwatched' => '未看完',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.sleep' => '定时停止',
 			'hongguo.sleepOff' => '关闭定时停止',
 			'hongguo.sleepAfter' => ({required Object minutes}) => '${minutes} 分钟后',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.sleepMinutes' => ({required Object count}) => '${count} 分钟后',
 			'hongguo.sleepThisEpisode' => '本集播完',
 			'hongguo.sleepAfterEpisodes' => ({required Object count}) => '再播完 ${count} 集',
@@ -17181,11 +17193,11 @@ extension on Translations {
 			'iptv.previewLinesCount' => ({required int count}) => '${count} 条线路',
 			'iptv.previewMore' => ({required int count}) => '另有 ${count} 个频道',
 			'iptv.nameClashReplace' => ({required Object name}) => '替换已有的“${name}”',
+			_ => null,
+		} ?? switch (path) {
 			'iptv.nameClashRename' => ({required Object name}) => '另存为“${name}”',
 			'iptv.guideNameOf' => ({required Object name}) => '${name} 节目单',
 			'iptv.sort' => '排序',
-			_ => null,
-		} ?? switch (path) {
 			'iptv.sortDefault' => '默认排序',
 			'iptv.sortByName' => '按名称',
 			'iptv.remindersTitle' => '节目提醒',
@@ -17695,11 +17707,11 @@ extension on Translations {
 			'music.lyricStyleCinema' => '影院字幕',
 			'music.lyricBlur' => '歌词景深模糊',
 			'music.lyricBlurDesc' => '开启时非当前行按距离柔和虚化；关闭时改为淡出渐隐，每行都保持锐利。',
+			_ => null,
+		} ?? switch (path) {
 			'music.desktopLyrics' => '桌面歌词',
 			'music.desktopLyricsOn' => '桌面歌词已开启',
 			'music.desktopLyricsOff' => '桌面歌词已关闭',
-			_ => null,
-		} ?? switch (path) {
 			'music.desktopLyricsUnavailable' => '当前平台没有桌面歌词窗口或未授权',
 			'music.desktopLyricPreviewHint' => '示例：桌面歌词会按下面的样式显示。',
 			'music.desktopLyricEnableDesc' => '在桌面上悬浮显示当前歌词；关闭后保留下面的样式。',
@@ -18209,11 +18221,11 @@ extension on Translations {
 			'recorder.saveDirDefaultInUse' => '当前就是默认目录。',
 			'recorder.folderInUseTitle' => '有录制正在进行',
 			'recorder.folderInUseBody' => ({required int count}) => '正在录制的 ${count} 个任务会继续写入原目录，完成后文件也留在原目录；新录制才使用新目录，已有文件不会移动。',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.folderInUseConfirm' => '仍然修改',
 			'recorder.folderChangedActive' => '新目录已保存；正在录制的任务仍在原目录',
 			'recorder.resetAll' => '恢复默认设置',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.resetAllConfirmTitle' => '恢复默认设置？',
 			'recorder.resetAllConfirmDesc' => '画质、命名、分段、各类上限、开播检测与缓存都会回到出厂值；保存目录与弹幕保存格式不受影响。',
 			'recorder.resetAllDone' => '已恢复默认设置',
@@ -18723,11 +18735,11 @@ extension on Translations {
 			'search.linkDetected' => '检测到直播间链接',
 			'search.linkOpen' => '打开直播间',
 			'search.linkFailed' => '没有解析到直播间',
+			_ => null,
+		} ?? switch (path) {
 			'search.scopeTitle' => '搜索范围',
 			'search.scopeHint' => '“全部”会同时搜索勾选的平台；至少保留一个。',
 			'search.scopeDomestic' => '国内平台',
-			_ => null,
-		} ?? switch (path) {
 			'search.scopeOverseas' => '海外平台',
 			'search.scopeDomesticOnly' => '仅国内',
 			'search.scopeSelectAll' => '全选',
@@ -19237,11 +19249,11 @@ extension on Translations {
 			'settings.fontCategoryDisplay' => '展示',
 			'settings.fontCategoryMonospace' => '等宽',
 			'settings.fontCategoryOther' => '其他',
+			_ => null,
+		} ?? switch (path) {
 			'settings.textScale' => '文本缩放',
 			'settings.textScaleDescription' => '按比例缩放全应用文字；100% 为原始大小。',
 			'settings.backHome' => '返回应用',
-			_ => null,
-		} ?? switch (path) {
 			'settings.navCache' => '缓存',
 			'settings.cacheDescription' => '图片按用途分别缓存，容量、策略与清理。',
 			'settings.cacheSize' => '当前缓存大小',
@@ -19751,11 +19763,11 @@ extension on Translations {
 			'settings.downloadClearFinished' => '清除已完成',
 			'settings.downloadDuplicateRunning' => '这个文件正在下载',
 			'settings.downloadDuplicateDone' => '这个文件已经下载过了',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadManagerOpenFolder' => '打开文件夹',
 			'settings.downloadFilterAll' => '全部',
 			'settings.downloadFilterEmpty' => '没有符合这个状态的记录',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadFilterEmptyDesc' => '换一个筛选，或先去视频页添加下载。',
 			'settings.downloadKindFilter' => '按类型筛选',
 			'settings.downloadFilterLabel' => '筛选',
@@ -20265,11 +20277,11 @@ extension on Translations {
 			'settings.downloadDirectoryDefaultDesc' => '回到应用默认的视频目录。',
 			'settings.downloadDirectoryDefault' => '恢复默认目录',
 			'settings.downloadDirectoryUpdated' => '保存目录已更新',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadDirectoryResetDone' => '已恢复默认目录',
 			'settings.downloadDirectoryFailed' => '保存目录未能更新',
 			'settings.downloadDirectory' => '保存目录',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadDeleteFileBody' => '视频文件会被一并删除，此操作无法撤销。',
 			'settings.downloadDeleteFailed' => '文件未能删除',
 			'settings.downloadRecordRemoveFailed' => '下载记录未能移除',
