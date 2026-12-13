@@ -354,7 +354,7 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
                     ),
                     Text(
                       t.recorder.selectedCount(count: _selected.length),
-                      style: theme.typography.small.copyWith(color: colors.text, fontWeight: FontWeight.w500),
+                      style: theme.typography.label.copyWith(color: colors.text),
                     ),
                     DsButton(
                       variant: DsButtonVariant.dangerSoft,
@@ -1658,7 +1658,7 @@ final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
                             name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.typography.small.copyWith(color: colors.text, fontWeight: FontWeight.w500),
+                            style: theme.typography.label.copyWith(color: colors.text),
                           ),
                           if (subtitle.isNotEmpty)
                             Text(
@@ -1867,7 +1867,7 @@ final class _TakeRow extends StatelessWidget {
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.typography.small.copyWith(color: colors.text, fontWeight: FontWeight.w500),
+                      style: theme.typography.label.copyWith(color: colors.text),
                     ),
                     Text(
                       meta,

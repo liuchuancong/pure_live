@@ -779,7 +779,7 @@ final class _PaneTile extends ConsumerWidget {
             child: Text(
               '${slot.index + 1}',
               style: theme.typography.numeric(
-                theme.typography.overline.copyWith(
+                theme.typography.caption.copyWith(
                   color: active ? colors.accentText : colors.textSubtle,
                   fontWeight: FontWeight.w600,
                 ),
@@ -818,7 +818,7 @@ final class _PaneTile extends ConsumerWidget {
                 slot.platform,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.typography.overline.copyWith(color: OnVideoColors.inkMuted, fontWeight: FontWeight.w600),
+                style: theme.typography.caption.copyWith(color: OnVideoColors.inkMuted, fontWeight: FontWeight.w600),
               ),
             ),
           Flexible(
@@ -986,7 +986,7 @@ final class _DragRoomChip extends StatelessWidget {
                   ),
                 ),
               if (platform.isNotEmpty)
-                Text(platform, style: theme.typography.overline.copyWith(color: colors.textMuted)),
+                Text(platform, style: theme.typography.caption.copyWith(color: colors.textMuted)),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 180),
                 child: Text(
@@ -1172,7 +1172,7 @@ final class _PaneStreamBadge extends StatelessWidget {
         text,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: theme.typography.overline.copyWith(color: audible ? OnVideoColors.foreground : OnVideoColors.inkMuted),
+        style: theme.typography.caption.copyWith(color: audible ? OnVideoColors.foreground : OnVideoColors.inkMuted),
       ),
     );
   }

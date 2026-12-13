@@ -192,12 +192,12 @@ final class RecorderTakeCoverState extends ConsumerState<RecorderTakeCover> {
             top: 6,
             end: 6,
             child: DecoratedBox(
-              decoration: BoxDecoration(color: OnVideoColors.scrimDeep, borderRadius: BorderRadius.circular(5)),
+              decoration: BoxDecoration(color: OnVideoColors.coverMark, borderRadius: BorderRadius.circular(5)),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                 child: Text(
                   badge,
-                  style: theme.typography.overline.copyWith(
+                  style: theme.typography.caption.copyWith(
                     color: OnVideoColors.foreground,
                     fontWeight: FontWeight.w600,
                     height: 1.1,
@@ -211,7 +211,7 @@ final class RecorderTakeCoverState extends ConsumerState<RecorderTakeCover> {
             end: 6,
             bottom: 6,
             child: DecoratedBox(
-              decoration: BoxDecoration(color: OnVideoColors.scrimDeep, borderRadius: BorderRadius.circular(5)),
+              decoration: BoxDecoration(color: OnVideoColors.coverMark, borderRadius: BorderRadius.circular(5)),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 child: Text(

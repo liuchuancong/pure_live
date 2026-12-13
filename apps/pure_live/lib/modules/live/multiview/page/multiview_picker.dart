@@ -69,7 +69,7 @@ final class _MultiviewPickerDock extends StatelessWidget {
                         child: Text(
                           '$activeCount/$capacity',
                           style: theme.typography.numeric(
-                            theme.typography.overline.copyWith(color: colors.textMuted, fontWeight: FontWeight.w600),
+                            theme.typography.caption.copyWith(color: colors.textMuted, fontWeight: FontWeight.w600),
                           ),
                         ),
                       ),
@@ -407,7 +407,7 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
           ),
         );
       }
-      return const Center(child: DsSpinner());
+      return const SkeletonRows();
     }
 
     final liveCount = follows.rooms.where((r) => r.broadcast.isLiveNow).length;
@@ -614,7 +614,7 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
         const SizedBox(height: DsSpace.s6),
         Expanded(
           child: feed == null || (feed.loading && rooms.isEmpty)
-              ? const Center(child: DsSpinner())
+              ? const SkeletonRows()
               : feed.error != null && rooms.isEmpty
               ? Center(
                   child: DsEmptyState(
@@ -653,7 +653,7 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
     // that silently drops those platforms' hits reads as the full answer.
     final failed = ref.watch(searchFailuresProvider);
     if (search.loading && search.rooms.isEmpty) {
-      return const Center(child: DsSpinner());
+      return const SkeletonRows();
     }
     if (search.query.trim().isEmpty) {
       return Center(
@@ -792,7 +792,7 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
           ),
         );
       }
-      return const Center(child: DsSpinner());
+      return const SkeletonRows();
     }
     final rooms = <LiveRoom>[];
     final seen = <String>{};
@@ -997,7 +997,7 @@ final class _PickerRoomCard extends StatelessWidget {
                               platformLabel,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.typography.overline.copyWith(color: colors.textMuted),
+                              style: theme.typography.caption.copyWith(color: colors.textMuted),
                             ),
                           ),
                         ),
@@ -1007,7 +1007,7 @@ final class _PickerRoomCard extends StatelessWidget {
                               anchor,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.typography.overline.copyWith(color: colors.textSubtle),
+                              style: theme.typography.caption.copyWith(color: colors.textSubtle),
                             ),
                           ),
                         if (viewers != null && viewers > 0 && isLive)
@@ -1017,7 +1017,7 @@ final class _PickerRoomCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.typography.numeric(
-                                theme.typography.overline.copyWith(color: colors.textSubtle),
+                                theme.typography.caption.copyWith(color: colors.textSubtle),
                               ),
                             ),
                           ),
@@ -1038,7 +1038,7 @@ final class _PickerRoomCard extends StatelessWidget {
                       Text(
                         '#${assignedSlot! + 1}',
                         style: theme.typography.numeric(
-                          theme.typography.overline.copyWith(color: colors.onAccent, fontWeight: FontWeight.w700),
+                          theme.typography.caption.copyWith(color: colors.onAccent, fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],

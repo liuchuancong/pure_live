@@ -2230,7 +2230,7 @@ final class _TaskCard extends ConsumerWidget {
                             title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.typography.small.copyWith(color: colors.text, fontWeight: FontWeight.w500),
+                            style: theme.typography.label.copyWith(color: colors.text),
                           ),
                           Row(
                             spacing: DsSpace.s6,
