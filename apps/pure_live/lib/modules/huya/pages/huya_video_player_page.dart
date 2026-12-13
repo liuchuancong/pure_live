@@ -1681,7 +1681,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                       top: 0,
                       start: 0,
                       end: 0,
-                      child: _strip(context, detail, immersive: immersive),
+                      child: PlayerChromeReveal(shift: -12, child: _strip(context, detail, immersive: immersive)),
                     ),
                   // The picture's right edge is the room column's shape: the
                   // frame's copy floats at the middle of the edge, the lock
@@ -1795,10 +1795,13 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                       end: 0,
                       // Resting on the bar keeps it; leaving it settles the
                       // bar the way an idle pointer does.
-                      child: MouseRegion(
-                        onEnter: (_) => _hideTimer?.cancel(),
-                        onExit: (_) => _scheduleHide(),
-                        child: _bar(context),
+                      child: PlayerChromeReveal(
+                        shift: 12,
+                        child: MouseRegion(
+                          onEnter: (_) => _hideTimer?.cancel(),
+                          onExit: (_) => _scheduleHide(),
+                          child: _bar(context),
+                        ),
                       ),
                     )
                   // The bar away, the picture keeps one line at its bottom

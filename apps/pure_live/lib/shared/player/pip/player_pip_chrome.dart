@@ -235,7 +235,12 @@ final class PlayerPipChrome extends StatelessWidget {
           child: IgnorePointer(
             child: reveal(
               DecoratedBox(
-                decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
+                decoration: BoxDecoration(
+                  gradient: OnVideoColors.shade(
+                    edge: VerticalDirection.up,
+                    mid: OnVideoColors.scrim.withValues(alpha: 0.5),
+                  ),
+                ),
               ),
             ),
           ),

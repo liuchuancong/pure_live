@@ -69,6 +69,7 @@ import 'package:pure_live/shared/shared.dart'
         PlaybackLayout,
         PlaybackWindowClass,
         PlayerChoiceOption,
+        PlayerChromeReveal,
         PlayerEdgeActions,
         PlayerIdleProgress,
         PlayerMoreHues,
@@ -2930,15 +2931,18 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                   top: 0,
                   start: 0,
                   end: 0,
-                  child: PlayerTitleStrip(
-                    title: _capsuleTitle,
-                    immersive: true,
-                    presentation: _presentationMode,
-                    onExit: () {
-                      _wake();
-                      _leave();
-                    },
-                    verbs: (context, {required compact}) => _pictureVerbs(t, compact: compact),
+                  child: PlayerChromeReveal(
+                    shift: -12,
+                    child: PlayerTitleStrip(
+                      title: _capsuleTitle,
+                      immersive: true,
+                      presentation: _presentationMode,
+                      onExit: () {
+                        _wake();
+                        _leave();
+                      },
+                      verbs: (context, {required compact}) => _pictureVerbs(t, compact: compact),
+                    ),
                   ),
                 ),
               if (stageOnly && showBar)
@@ -2946,20 +2950,23 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                   top: 0,
                   start: 0,
                   end: 0,
-                  child: PlayerTitleStrip(
-                    title: _capsuleTitle,
-                    onBack: () {
-                      _wake();
-                      // A cold deep link leaves nothing to pop; the
-                      // feed is the way out (the video page's own
-                      // back pill).
-                      if (Navigator.of(context).canPop()) {
-                        Navigator.of(context).pop();
-                      } else {
-                        context.go(RouteNames.popular);
-                      }
-                    },
-                    verbs: (context, {required compact}) => _pictureVerbs(t, compact: compact),
+                  child: PlayerChromeReveal(
+                    shift: -12,
+                    child: PlayerTitleStrip(
+                      title: _capsuleTitle,
+                      onBack: () {
+                        _wake();
+                        // A cold deep link leaves nothing to pop; the
+                        // feed is the way out (the video page's own
+                        // back pill).
+                        if (Navigator.of(context).canPop()) {
+                          Navigator.of(context).pop();
+                        } else {
+                          context.go(RouteNames.popular);
+                        }
+                      },
+                      verbs: (context, {required compact}) => _pictureVerbs(t, compact: compact),
+                    ),
                   ),
                 ),
               // The picture's right edge, the room column's shape: the
@@ -2990,19 +2997,22 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                   top: 0,
                   start: 0,
                   end: 0,
-                  child: PlayerTitleStrip(
-                    title: _capsuleTitle,
-                    onBack: () {
-                      _wake();
-                      // A cold deep link leaves nothing to pop; the feed is
-                      // the way out (the video page's own capsule head).
-                      if (Navigator.of(context).canPop()) {
-                        Navigator.of(context).pop();
-                      } else {
-                        context.go(RouteNames.popular);
-                      }
-                    },
-                    verbs: (context, {required compact}) => _pictureVerbs(t, compact: compact),
+                  child: PlayerChromeReveal(
+                    shift: -12,
+                    child: PlayerTitleStrip(
+                      title: _capsuleTitle,
+                      onBack: () {
+                        _wake();
+                        // A cold deep link leaves nothing to pop; the feed is
+                        // the way out (the video page's own capsule head).
+                        if (Navigator.of(context).canPop()) {
+                          Navigator.of(context).pop();
+                        } else {
+                          context.go(RouteNames.popular);
+                        }
+                      },
+                      verbs: (context, {required compact}) => _pictureVerbs(t, compact: compact),
+                    ),
                   ),
                 ),
               // Keep the source notice clear of the top bar's picture verbs.
@@ -3035,268 +3045,271 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                   // The archive bar's own chrome, not this page's: one
                   // shade, one inset, and the archive's own buttons inside
                   // it, so the two detail pages answer alike.
-                  child: PlayerControlBar(
-                    key: _barAnchor,
-                    padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
-                    onFocusChange: _onControlsFocus,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: DsSpace.s4,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // The step to the next episode is announced and counted,
-                        // so a viewer who is not done with this one can stop it.
-                        if (_countdown > 0)
-                          Align(alignment: AlignmentDirectional.centerEnd, child: _countdownNotice(t)),
-                        // The preview's own last word: the stop is the
-                        // members' wall, not the episode's end.
-                        if (_previewEnded)
-                          Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: VodPictureNotice(
-                              icon: DsIcons.crown,
-                              text: t.vod.previewEnded,
-                              actionLabel: t.vod.previewOpenMember,
-                              onAction: _openMembership,
-                            ),
-                          ),
-                        // The episode's download under way, then the line the
-                        // episode is read by: the rows the page's bar and the
-                        // small window's shade both carry, so neither goes
-                        // unsaid because the window got small.
-                        ?_downloadRow(t, theme, episode),
-                        _seekLine(t),
-                        // The bar's spacing and its buttons are the shared
-                        // player's, so the season answers like the archive: one
-                        // control line under the seek line — the transport
-                        // leading it, the catalogues beside it and the way out
-                        // at the line's end — and a line that cannot carry the
-                        // catalogues gives them the one above, so play stays
-                        // the first control of the bottom line whatever the
-                        // width. The session verbs (the download, the frame
-                        // copy) live in the picture's top pill and the rows
-                        // over this one, not on it.
-                        LayoutBuilder(
-                          builder: (context, barConstraints) {
-                            final barWidth = barConstraints.maxWidth;
-                            final tv = PlayerBarTier.tvOf(context);
-                            final gap = tv ? DsSpace.s8 : DsSpace.s4;
-                            final control = PlayerBarTier.controlFootprint(context);
-                            final pip = _presentationMode == PresentationMode.pip;
-                            final previous = _hasPreviousEpisode;
-                            final next = _hasNextEpisode;
-                            // The bar's own width is the volume ladder's ruler:
-                            // 96 px when it is roomy, 72 when it bends, and gone
-                            // under 480, where the mute and the wheel still speak.
-                            final volumeWidth = barWidth >= 720 ? 96.0 : (barWidth >= 480 ? 72.0 : null);
-                            // The catalogues' three answers, as their chips
-                            // draw them.
-                            final qualityLabel = _qualityMenuLabel(t);
-                            final speedLabel = VodSpeedChoice.nearest(_speed).label;
-                            final episodeLabel = episode == null
-                                ? t.vod.episodes
-                                : t.vod.episodeNo(index: episode.index);
-                            final hasEpisodes = _seasonDetail != null && _seasonDetail!.episodes.length > 1;
-                            // The line is read before it is laid out, by the
-                            // shared rule and off the bar's own width: the
-                            // words go first, then the line gives way to the
-                            // one above.
-                            final line = playerBarLine(
-                              barWidth: barWidth,
-                              gap: gap,
-                              fixed: [
-                                if (previous) control,
-                                control,
-                                if (next) control,
-                                control,
-                                ?volumeWidth,
-                                if (_desktop && !pip) control,
-                                if (!pip) control,
-                              ],
-                              worded: [
-                                if (qualities.isNotEmpty)
-                                  PlayerBarChoice.extentOf(context, qualityLabel, compact: false),
-                                PlayerBarChoice.extentOf(context, speedLabel, compact: false),
-                                if (hasEpisodes) PlayerBarChoice.extentOf(context, episodeLabel, compact: false),
-                              ],
-                              glyphs: [
-                                if (qualities.isNotEmpty)
-                                  PlayerBarChoice.extentOf(context, qualityLabel, compact: true),
-                                PlayerBarChoice.extentOf(context, speedLabel, compact: true),
-                                if (hasEpisodes) PlayerBarChoice.extentOf(context, episodeLabel, compact: true),
-                              ],
-                            );
-                            final compact = !line.words;
-                            return PlayerBarRows(
-                              // The shared reading decides: one line while the
-                              // width carries all three groups, the catalogues
-                              // on the line above when it does not — never a
-                              // threshold of this page's own.
-                              foldWidth: line.inline ? 0 : double.infinity,
-                              foldAbove: true,
-                              gap: gap,
-                              start: Row(
-                                spacing: gap,
-                                children: [
-                                  // The steps between episodes lead, the way
-                                  // every serial's bar carries them: the
-                                  // episode before, play, the episode after —
-                                  // where the thumb starts, at every width. A
-                                  // season is watched in both directions, and
-                                  // the catalogue keeps the jump to any one.
-                                  if (previous)
-                                    PlayerBarButton(
-                                      icon: DsIcons.skipBack,
-                                      label: t.vod.previousPart,
-                                      onPressed: () {
-                                        _wake();
-                                        _openSteppedEpisode(-1);
-                                      },
-                                    ),
-                                  PlayerBarButton(
-                                    icon: playing ? DsIcons.pause : DsIcons.play,
-                                    label: playing ? t.player.pause : t.player.play,
-                                    onPressed: playable == null
-                                        ? null
-                                        : () {
-                                            _wake();
-                                            unawaited(_togglePlay());
-                                          },
-                                  ),
-                                  if (next)
-                                    PlayerBarButton(
-                                      icon: DsIcons.skipForward,
-                                      label: t.vod.nextPart,
-                                      onPressed: () {
-                                        _wake();
-                                        _openSteppedEpisode(1);
-                                      },
-                                    ),
-                                  // The volume the archive bar carries: the
-                                  // pair, then the slider, exactly where the
-                                  // archive keeps them.
-                                  PlayerBarButton(
-                                    // The glyph answers the sound actually
-                                    // heard: a global mute silences this
-                                    // handle without flipping its own flag
-                                    // (the video page's bar reads the same
-                                    // effective state).
-                                    icon: _effectivelyMuted ? DsIcons.volumeX : DsIcons.volume2,
-                                    label: _effectivelyMuted ? t.player.unmute : t.player.mute,
-                                    onPressed: playable == null
-                                        ? null
-                                        : () {
-                                            _wake();
-                                            unawaited(_toggleMute());
-                                          },
-                                  ),
-                                  if (volumeWidth case final width?) _volumeSlider(t, width),
-                                ],
+                  child: PlayerChromeReveal(
+                    shift: 12,
+                    child: PlayerControlBar(
+                      key: _barAnchor,
+                      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
+                      onFocusChange: _onControlsFocus,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: DsSpace.s4,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // The step to the next episode is announced and counted,
+                          // so a viewer who is not done with this one can stop it.
+                          if (_countdown > 0)
+                            Align(alignment: AlignmentDirectional.centerEnd, child: _countdownNotice(t)),
+                          // The preview's own last word: the stop is the
+                          // members' wall, not the episode's end.
+                          if (_previewEnded)
+                            Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: VodPictureNotice(
+                                icon: DsIcons.crown,
+                                text: t.vod.previewEnded,
+                                actionLabel: t.vod.previewOpenMember,
+                                onAction: _openMembership,
                               ),
-                              // The net under the reading: a catalogue the
-                              // measure said fits and the type draws a hair
-                              // wider scrolls here rather than painting past
-                              // the bar.
-                              middle: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
+                            ),
+                          // The episode's download under way, then the line the
+                          // episode is read by: the rows the page's bar and the
+                          // small window's shade both carry, so neither goes
+                          // unsaid because the window got small.
+                          ?_downloadRow(t, theme, episode),
+                          _seekLine(t),
+                          // The bar's spacing and its buttons are the shared
+                          // player's, so the season answers like the archive: one
+                          // control line under the seek line — the transport
+                          // leading it, the catalogues beside it and the way out
+                          // at the line's end — and a line that cannot carry the
+                          // catalogues gives them the one above, so play stays
+                          // the first control of the bottom line whatever the
+                          // width. The session verbs (the download, the frame
+                          // copy) live in the picture's top pill and the rows
+                          // over this one, not on it.
+                          LayoutBuilder(
+                            builder: (context, barConstraints) {
+                              final barWidth = barConstraints.maxWidth;
+                              final tv = PlayerBarTier.tvOf(context);
+                              final gap = tv ? DsSpace.s8 : DsSpace.s4;
+                              final control = PlayerBarTier.controlFootprint(context);
+                              final pip = _presentationMode == PresentationMode.pip;
+                              final previous = _hasPreviousEpisode;
+                              final next = _hasNextEpisode;
+                              // The bar's own width is the volume ladder's ruler:
+                              // 96 px when it is roomy, 72 when it bends, and gone
+                              // under 480, where the mute and the wheel still speak.
+                              final volumeWidth = barWidth >= 720 ? 96.0 : (barWidth >= 480 ? 72.0 : null);
+                              // The catalogues' three answers, as their chips
+                              // draw them.
+                              final qualityLabel = _qualityMenuLabel(t);
+                              final speedLabel = VodSpeedChoice.nearest(_speed).label;
+                              final episodeLabel = episode == null
+                                  ? t.vod.episodes
+                                  : t.vod.episodeNo(index: episode.index);
+                              final hasEpisodes = _seasonDetail != null && _seasonDetail!.episodes.length > 1;
+                              // The line is read before it is laid out, by the
+                              // shared rule and off the bar's own width: the
+                              // words go first, then the line gives way to the
+                              // one above.
+                              final line = playerBarLine(
+                                barWidth: barWidth,
+                                gap: gap,
+                                fixed: [
+                                  if (previous) control,
+                                  control,
+                                  if (next) control,
+                                  control,
+                                  ?volumeWidth,
+                                  if (_desktop && !pip) control,
+                                  if (!pip) control,
+                                ],
+                                worded: [
+                                  if (qualities.isNotEmpty)
+                                    PlayerBarChoice.extentOf(context, qualityLabel, compact: false),
+                                  PlayerBarChoice.extentOf(context, speedLabel, compact: false),
+                                  if (hasEpisodes) PlayerBarChoice.extentOf(context, episodeLabel, compact: false),
+                                ],
+                                glyphs: [
+                                  if (qualities.isNotEmpty)
+                                    PlayerBarChoice.extentOf(context, qualityLabel, compact: true),
+                                  PlayerBarChoice.extentOf(context, speedLabel, compact: true),
+                                  if (hasEpisodes) PlayerBarChoice.extentOf(context, episodeLabel, compact: true),
+                                ],
+                              );
+                              final compact = !line.words;
+                              return PlayerBarRows(
+                                // The shared reading decides: one line while the
+                                // width carries all three groups, the catalogues
+                                // on the line above when it does not — never a
+                                // threshold of this page's own.
+                                foldWidth: line.inline ? 0 : double.infinity,
+                                foldAbove: true,
+                                gap: gap,
+                                start: Row(
                                   spacing: gap,
                                   children: [
-                                    if (qualities.isNotEmpty)
-                                      PlayerBarChoice(
-                                        anchorKey: _qualityAnchor,
-                                        label: t.player.quality,
-                                        value: qualityLabel,
-                                        icon: DsIcons.gauge,
-                                        selected: _openPanel == 'quality',
-                                        compact: compact,
-                                        onPressed: () => _togglePanel('quality'),
+                                    // The steps between episodes lead, the way
+                                    // every serial's bar carries them: the
+                                    // episode before, play, the episode after —
+                                    // where the thumb starts, at every width. A
+                                    // season is watched in both directions, and
+                                    // the catalogue keeps the jump to any one.
+                                    if (previous)
+                                      PlayerBarButton(
+                                        icon: DsIcons.skipBack,
+                                        label: t.vod.previousPart,
+                                        onPressed: () {
+                                          _wake();
+                                          _openSteppedEpisode(-1);
+                                        },
                                       ),
-                                    // The pace, the button the keyboard's comma
-                                    // and period have always walked: the same
-                                    // ladder the vod page lists, now with a
-                                    // door of its own.
-                                    PlayerBarChoice(
-                                      anchorKey: _speedAnchor,
-                                      label: t.player.speed,
-                                      value: speedLabel,
-                                      icon: DsIcons.timer,
-                                      selected: _openPanel == 'speed',
-                                      compact: compact,
-                                      onPressed: playable == null ? null : () => _togglePanel('speed'),
+                                    PlayerBarButton(
+                                      icon: playing ? DsIcons.pause : DsIcons.play,
+                                      label: playing ? t.player.pause : t.player.play,
+                                      onPressed: playable == null
+                                          ? null
+                                          : () {
+                                              _wake();
+                                              unawaited(_togglePlay());
+                                            },
                                     ),
-                                    // The episodes catalogue, where the archive
-                                    // keeps its parts. It rides the bar, so it
-                                    // shows and hides with it.
-                                    if (hasEpisodes)
+                                    if (next)
+                                      PlayerBarButton(
+                                        icon: DsIcons.skipForward,
+                                        label: t.vod.nextPart,
+                                        onPressed: () {
+                                          _wake();
+                                          _openSteppedEpisode(1);
+                                        },
+                                      ),
+                                    // The volume the archive bar carries: the
+                                    // pair, then the slider, exactly where the
+                                    // archive keeps them.
+                                    PlayerBarButton(
+                                      // The glyph answers the sound actually
+                                      // heard: a global mute silences this
+                                      // handle without flipping its own flag
+                                      // (the video page's bar reads the same
+                                      // effective state).
+                                      icon: _effectivelyMuted ? DsIcons.volumeX : DsIcons.volume2,
+                                      label: _effectivelyMuted ? t.player.unmute : t.player.mute,
+                                      onPressed: playable == null
+                                          ? null
+                                          : () {
+                                              _wake();
+                                              unawaited(_toggleMute());
+                                            },
+                                    ),
+                                    if (volumeWidth case final width?) _volumeSlider(t, width),
+                                  ],
+                                ),
+                                // The net under the reading: a catalogue the
+                                // measure said fits and the type draws a hair
+                                // wider scrolls here rather than painting past
+                                // the bar.
+                                middle: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    spacing: gap,
+                                    children: [
+                                      if (qualities.isNotEmpty)
+                                        PlayerBarChoice(
+                                          anchorKey: _qualityAnchor,
+                                          label: t.player.quality,
+                                          value: qualityLabel,
+                                          icon: DsIcons.gauge,
+                                          selected: _openPanel == 'quality',
+                                          compact: compact,
+                                          onPressed: () => _togglePanel('quality'),
+                                        ),
+                                      // The pace, the button the keyboard's comma
+                                      // and period have always walked: the same
+                                      // ladder the vod page lists, now with a
+                                      // door of its own.
                                       PlayerBarChoice(
-                                        anchorKey: _episodesAnchor,
-                                        label: t.vod.episodes,
-                                        value: episodeLabel,
-                                        icon: DsIcons.listVideo,
-                                        selected: _openPanel == 'episodes',
+                                        anchorKey: _speedAnchor,
+                                        label: t.player.speed,
+                                        value: speedLabel,
+                                        icon: DsIcons.timer,
+                                        selected: _openPanel == 'speed',
                                         compact: compact,
-                                        onPressed: () => _togglePanel('episodes'),
+                                        onPressed: playable == null ? null : () => _togglePanel('speed'),
+                                      ),
+                                      // The episodes catalogue, where the archive
+                                      // keeps its parts. It rides the bar, so it
+                                      // shows and hides with it.
+                                      if (hasEpisodes)
+                                        PlayerBarChoice(
+                                          anchorKey: _episodesAnchor,
+                                          label: t.vod.episodes,
+                                          value: episodeLabel,
+                                          icon: DsIcons.listVideo,
+                                          selected: _openPanel == 'episodes',
+                                          compact: compact,
+                                          onPressed: () => _togglePanel('episodes'),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                end: Row(
+                                  spacing: gap,
+                                  children: [
+                                    // The window's own shape with the arrows that say
+                                    // which way it goes — the desktop verb, present in
+                                    // the immersive shell too, its pair beside it.
+                                    if (_desktop && !pip)
+                                      PlayerBarButton(
+                                        icon: _presentationMode == PresentationMode.windowFullscreen
+                                            ? DsIcons.squareShrinkUpLeftDownRight
+                                            : DsIcons.squareExpandUpRightDownLeft,
+                                        label: _presentationMode == PresentationMode.windowFullscreen
+                                            ? t.player.windowFullscreenOff
+                                            : t.player.windowFullscreenOn,
+                                        selected: _presentationMode == PresentationMode.windowFullscreen,
+                                        onPressed: playable == null
+                                            ? null
+                                            : () {
+                                                _wake();
+                                                unawaited(_presentationNotifier.toggleWindowFullscreen(playable.id));
+                                              },
+                                      ),
+                                    // The system fullscreen, the phone's way
+                                    // and the F key's. It reads as the way in
+                                    // from the window's own fullscreen too: the
+                                    // two variants answer to their own buttons,
+                                    // and neither is the other's exit.
+                                    if (!pip)
+                                      PlayerBarButton(
+                                        icon: _presentationMode == PresentationMode.fullscreen
+                                            ? DsIcons.minimize
+                                            : DsIcons.maximize,
+                                        label: _presentationMode == PresentationMode.fullscreen
+                                            ? t.player.fullscreenOff
+                                            : t.player.fullscreen,
+                                        selected: _presentationMode == PresentationMode.fullscreen,
+                                        onPressed: playable == null
+                                            ? null
+                                            : () {
+                                                _wake();
+                                                _toggleFullscreen();
+                                              },
                                       ),
                                   ],
                                 ),
-                              ),
-                              end: Row(
-                                spacing: gap,
-                                children: [
-                                  // The window's own shape with the arrows that say
-                                  // which way it goes — the desktop verb, present in
-                                  // the immersive shell too, its pair beside it.
-                                  if (_desktop && !pip)
-                                    PlayerBarButton(
-                                      icon: _presentationMode == PresentationMode.windowFullscreen
-                                          ? DsIcons.squareShrinkUpLeftDownRight
-                                          : DsIcons.squareExpandUpRightDownLeft,
-                                      label: _presentationMode == PresentationMode.windowFullscreen
-                                          ? t.player.windowFullscreenOff
-                                          : t.player.windowFullscreenOn,
-                                      selected: _presentationMode == PresentationMode.windowFullscreen,
-                                      onPressed: playable == null
-                                          ? null
-                                          : () {
-                                              _wake();
-                                              unawaited(_presentationNotifier.toggleWindowFullscreen(playable.id));
-                                            },
-                                    ),
-                                  // The system fullscreen, the phone's way
-                                  // and the F key's. It reads as the way in
-                                  // from the window's own fullscreen too: the
-                                  // two variants answer to their own buttons,
-                                  // and neither is the other's exit.
-                                  if (!pip)
-                                    PlayerBarButton(
-                                      icon: _presentationMode == PresentationMode.fullscreen
-                                          ? DsIcons.minimize
-                                          : DsIcons.maximize,
-                                      label: _presentationMode == PresentationMode.fullscreen
-                                          ? t.player.fullscreenOff
-                                          : t.player.fullscreen,
-                                      selected: _presentationMode == PresentationMode.fullscreen,
-                                      onPressed: playable == null
-                                          ? null
-                                          : () {
-                                              _wake();
-                                              _toggleFullscreen();
-                                            },
-                                    ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                        // An open failure belongs to the alert alone — the
-                        // stage is covered by it and the same sentence in
-                        // the bar would read twice. The bar's line carries
-                        // the post-open failures only (a seek the engine
-                        // refused); the small window's chrome, which has
-                        // no alert, keeps its own ungated line.
-                        if (handle != null && _error != null) _barError(theme, _error!),
-                      ],
+                              );
+                            },
+                          ),
+                          // An open failure belongs to the alert alone — the
+                          // stage is covered by it and the same sentence in
+                          // the bar would read twice. The bar's line carries
+                          // the post-open failures only (a seek the engine
+                          // refused); the small window's chrome, which has
+                          // no alert, keeps its own ungated line.
+                          if (handle != null && _error != null) _barError(theme, _error!),
+                        ],
+                      ),
                     ),
                   ),
                 ),

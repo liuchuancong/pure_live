@@ -96,43 +96,60 @@ final class MediaBarButton extends StatelessWidget {
         // also draws the ring, because the fill alone is faint from a sofa.
         final focused = states.contains(WidgetState.focused);
         final lit = states.contains(WidgetState.hovered) || focused;
+        final pressed = states.contains(WidgetState.pressed) && enabled;
         final corners = theme.radii.controlCorners(null, side);
         final glyphSide = iconSize ?? theme.sizes.iconLg;
         final stateColor = selected ? selectedColor : null;
+        // A control the viewer turned on reads in the theme's own ink: the
+        // accent glyph over its faint accent fill says "this is latched"
+        // instead of the pressed-white that momentary and latched states
+        // used to share. A caller that names its own ink (the followed
+        // room's red heart) keeps the old white answer.
+        final accentSelected = selected && onDark && selectedColor == null;
         final glyphColor = onDark
             ? !enabled
                   ? OnVideoColors.iconDim
-                  : stateColor ?? OnVideoColors.foreground
+                  : stateColor ?? (accentSelected ? colors.accent : OnVideoColors.foreground)
             : !enabled
             ? colors.textSubtle
             : stateColor ?? (selected ? colors.text : colors.textMuted);
-        return Container(
-          width: side,
-          height: side,
-          decoration: DsBoxDecoration(
-            color: lit && enabled
-                ? (onDark ? OnVideoColors.inkHover : colors.hover)
-                : selected && onDark
-                ? OnVideoColors.inkPressed
+        final Color? fill;
+        if (accentSelected) {
+          fill = colors.accent.withValues(alpha: lit ? 0.32 : 0.24);
+        } else if (lit && enabled) {
+          fill = onDark ? OnVideoColors.inkHover : colors.hover;
+        } else if (selected && onDark) {
+          fill = OnVideoColors.inkPressed;
+        } else {
+          fill = null;
+        }
+        return AnimatedScale(
+          // The press answers in scale: a hair of give under the finger the
+          // fill's few-percent step never carried.
+          scale: pressed ? 0.94 : 1.0,
+          duration: theme.motion.toneDuration,
+          curve: theme.motion.toneCurve,
+          child: Container(
+            width: side,
+            height: side,
+            decoration: DsBoxDecoration(color: fill, borderRadius: corners),
+            foregroundDecoration: focusRing && focused && enabled
+                ? BoxDecoration(
+                    border: Border.all(color: OnVideoColors.foreground, width: 2),
+                    borderRadius: corners,
+                  )
                 : null,
-            borderRadius: corners,
-          ),
-          foregroundDecoration: focusRing && focused && enabled
-              ? BoxDecoration(
-                  border: Border.all(color: OnVideoColors.foreground, width: 2),
-                  borderRadius: corners,
-                )
-              : null,
-          child: Center(
-            child: switch (iconAsset) {
-              final String asset => SvgPicture.asset(
-                asset,
-                width: glyphSide,
-                height: glyphSide,
-                colorFilter: ColorFilter.mode(glyphColor, BlendMode.srcIn),
-              ),
-              _ => DsIcon(icon!, size: glyphSide, color: glyphColor, fill: selected && selectedFill ? true : null),
-            },
+            child: Center(
+              child: switch (iconAsset) {
+                final String asset => SvgPicture.asset(
+                  asset,
+                  width: glyphSide,
+                  height: glyphSide,
+                  colorFilter: ColorFilter.mode(glyphColor, BlendMode.srcIn),
+                ),
+                _ => DsIcon(icon!, size: glyphSide, color: glyphColor, fill: selected && selectedFill ? true : null),
+              },
+            ),
           ),
         );
       },

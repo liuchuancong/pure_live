@@ -3297,7 +3297,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                     ),
                   ),
                 if (barUp)
-                  PositionedDirectional(top: 0, start: 0, end: 0, child: _vodTopStrip(t, detail, immersive: immersive)),
+                  PositionedDirectional(
+                    top: 0,
+                    start: 0,
+                    end: 0,
+                    child: PlayerChromeReveal(shift: -12, child: _vodTopStrip(t, detail, immersive: immersive)),
+                  ),
                 // The picture's right edge is the room column's shape: the
                 // frame's copy floats at the middle of the edge, the lock
                 // under it — the live room's own capture-and-lock cluster.
@@ -3326,34 +3331,37 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                     // the way an idle pointer does. The small window draws none
                     // of this column: its chrome carries the download's pill and
                     // the part's offers over its own seek line.
-                    child: MouseRegion(
-                      onEnter: (_) => _hideTimer?.cancel(),
-                      onExit: (_) => _scheduleHide(),
-                      child: Column(
-                        key: _bottomChromeKey,
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // The part's download under way, over the bar's
-                          // foot: it says its own percent, and the press
-                          // pauses it.
-                          if (_downloadPill(t, theme) case final pill?)
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(end: DsSpace.s12, bottom: DsSpace.s4),
-                              child: pill,
-                            ),
-                          // The part's own one-time offers, over its foot:
-                          // the position the player jumped back to, the
-                          // countdown before the next part, the opening and
-                          // the ending the viewer can step over. They are not
-                          // watching verbs, so they stand outside the bar.
-                          for (final notice in _vodNotices(t))
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(end: DsSpace.s12, bottom: DsSpace.s4),
-                              child: Align(alignment: AlignmentDirectional.centerEnd, child: notice),
-                            ),
-                          _vodControlBar(context, partsOnBar: immersive || fills),
-                        ],
+                    child: PlayerChromeReveal(
+                      shift: 12,
+                      child: MouseRegion(
+                        onEnter: (_) => _hideTimer?.cancel(),
+                        onExit: (_) => _scheduleHide(),
+                        child: Column(
+                          key: _bottomChromeKey,
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // The part's download under way, over the bar's
+                            // foot: it says its own percent, and the press
+                            // pauses it.
+                            if (_downloadPill(t, theme) case final pill?)
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(end: DsSpace.s12, bottom: DsSpace.s4),
+                                child: pill,
+                              ),
+                            // The part's own one-time offers, over its foot:
+                            // the position the player jumped back to, the
+                            // countdown before the next part, the opening and
+                            // the ending the viewer can step over. They are not
+                            // watching verbs, so they stand outside the bar.
+                            for (final notice in _vodNotices(t))
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(end: DsSpace.s12, bottom: DsSpace.s4),
+                                child: Align(alignment: AlignmentDirectional.centerEnd, child: notice),
+                              ),
+                            _vodControlBar(context, partsOnBar: immersive || fills),
+                          ],
+                        ),
                       ),
                     ),
                   )

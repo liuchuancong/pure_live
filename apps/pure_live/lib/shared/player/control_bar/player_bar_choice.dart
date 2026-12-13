@@ -59,11 +59,11 @@ final class PlayerBarChoice extends StatelessWidget {
 
   /// The glyph, the gap and the chevron: the control's chrome when it draws
   /// the glyph alone (the word folded away).
-  static const double _chrome = 16 + DsSpace.s4 + 12;
+  static const double _chrome = 16 + DsSpace.s4 + 14;
 
   /// The word's side: the gap and the chevron, without the glyph — with room
   /// for words the glyph steps aside (the room bar's picker rule).
-  static const double _wordChrome = DsSpace.s4 + 12;
+  static const double _wordChrome = DsSpace.s4 + 14;
 
   /// The most a choice's word takes on the bar: past it the word is cut with
   /// an ellipsis, so one long title never decides the shape of the line.
@@ -102,48 +102,63 @@ final class PlayerBarChoice extends StatelessWidget {
           builder: (context, states, _) {
             final focused = states.contains(WidgetState.focused);
             final lit = states.contains(WidgetState.hovered) || focused;
-            final ink = onPressed == null ? OnVideoColors.inkMuted : OnVideoColors.foreground;
-            return Container(
-              height: control,
-              padding: EdgeInsets.symmetric(horizontal: compact ? DsSpace.s6 : DsSpace.s8),
-              decoration: BoxDecoration(
-                color: selected
-                    ? OnVideoColors.inkPressed
-                    : lit
-                    ? OnVideoColors.inkHover
+            final pressed = states.contains(WidgetState.pressed);
+            // The open pick wears the theme's ink over its faint fill, the
+            // bar button's own latched read: the anchor that holds the card
+            // is the one lit control on the line.
+            final colors = DsTheme.colorsOf(context);
+            final open = selected;
+            final ink = onPressed == null
+                ? OnVideoColors.inkMuted
+                : open
+                ? colors.accent
+                : OnVideoColors.foreground;
+            return AnimatedScale(
+              scale: pressed && onPressed != null ? 0.94 : 1.0,
+              duration: theme.motion.toneDuration,
+              curve: theme.motion.toneCurve,
+              child: Container(
+                height: control,
+                padding: EdgeInsets.symmetric(horizontal: compact ? DsSpace.s6 : DsSpace.s8),
+                decoration: BoxDecoration(
+                  color: open
+                      ? colors.accent.withValues(alpha: lit ? 0.32 : 0.24)
+                      : lit
+                      ? OnVideoColors.inkHover
+                      : null,
+                  borderRadius: corners,
+                ),
+                foregroundDecoration: focused
+                    ? BoxDecoration(
+                        border: Border.all(color: OnVideoColors.foreground, width: 2),
+                        borderRadius: corners,
+                      )
                     : null,
-                borderRadius: corners,
-              ),
-              foregroundDecoration: focused
-                  ? BoxDecoration(
-                      border: Border.all(color: OnVideoColors.foreground, width: 2),
-                      borderRadius: corners,
-                    )
-                  : null,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: DsSpace.s4,
-                children: [
-                  // With room for words the glyph steps aside: 「线路1 ⌃」
-                  // reads the way the room's pickers draw it, and the folded
-                  // pass keeps the glyph alone.
-                  if (compact) DsIcon(icon, size: 16, color: ink),
-                  // The word is cut, never the line: a value longer than the
-                  // room a bar gives a word ends in an ellipsis.
-                  if (!compact)
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: _wordMax),
-                      child: Text(
-                        value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(color: ink),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: DsSpace.s4,
+                  children: [
+                    // With room for words the glyph steps aside: 「线路1 ⌃」
+                    // reads the way the room's pickers draw it, and the folded
+                    // pass keeps the glyph alone.
+                    if (compact) DsIcon(icon, size: 16, color: ink),
+                    // The word is cut, never the line: a value longer than the
+                    // room a bar gives a word ends in an ellipsis.
+                    if (!compact)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: _wordMax),
+                        child: Text(
+                          value,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.caption.copyWith(color: ink),
+                        ),
                       ),
-                    ),
-                  // The card opens upward over the bar, so the closed chevron
-                  // points up (the room's own pickers).
-                  DsIcon(selected ? DsIcons.chevronDown : DsIcons.chevronUp, size: 12, color: OnVideoColors.inkMuted),
-                ],
+                    // The card opens upward over the bar, so the closed chevron
+                    // points up (the room's own pickers).
+                    DsIcon(open ? DsIcons.chevronDown : DsIcons.chevronUp, size: 14, color: OnVideoColors.inkMuted),
+                  ],
+                ),
               ),
             );
           },

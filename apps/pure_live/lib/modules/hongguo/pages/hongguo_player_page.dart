@@ -2950,17 +2950,20 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     child: MouseRegion(
                       onEnter: (_) => _hideTimer?.cancel(),
                       onExit: (_) => _scheduleHide(),
-                      child: PlayerTitleStrip(
-                        title: _stageTitle(t, detail),
-                        immersive: true,
-                        presentation: ref.watch(roomPresentationProvider),
-                        clusterKey: _panelAnchors[_HongguoPanel.sleep],
-                        onExit: () {
-                          _wake();
-                          _leave();
-                        },
-                        verbs: (context, {required compact}) =>
-                            detail == null ? const <Widget>[] : _stageCornerVerbs(t, detail),
+                      child: PlayerChromeReveal(
+                        shift: -12,
+                        child: PlayerTitleStrip(
+                          title: _stageTitle(t, detail),
+                          immersive: true,
+                          presentation: ref.watch(roomPresentationProvider),
+                          clusterKey: _panelAnchors[_HongguoPanel.sleep],
+                          onExit: () {
+                            _wake();
+                            _leave();
+                          },
+                          verbs: (context, {required compact}) =>
+                              detail == null ? const <Widget>[] : _stageCornerVerbs(t, detail),
+                        ),
                       ),
                     ),
                   ),
@@ -2977,12 +2980,15 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     child: MouseRegion(
                       onEnter: (_) => _hideTimer?.cancel(),
                       onExit: (_) => _scheduleHide(),
-                      child: PlayerTitleStrip(
-                        title: _stageTitle(t, detail),
-                        onBack: _leave,
-                        clusterKey: _panelAnchors[_HongguoPanel.sleep],
-                        verbs: (context, {required compact}) =>
-                            detail == null ? const <Widget>[] : _stageCornerVerbs(t, detail),
+                      child: PlayerChromeReveal(
+                        shift: -12,
+                        child: PlayerTitleStrip(
+                          title: _stageTitle(t, detail),
+                          onBack: _leave,
+                          clusterKey: _panelAnchors[_HongguoPanel.sleep],
+                          verbs: (context, {required compact}) =>
+                              detail == null ? const <Widget>[] : _stageCornerVerbs(t, detail),
+                        ),
                       ),
                     ),
                   ),
@@ -3278,13 +3284,16 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     start: 0,
                     end: 0,
                     // Resting on the bar keeps it; leaving settles it away.
-                    child: MouseRegion(
-                      onEnter: (_) => _hideTimer?.cancel(),
-                      onExit: (_) => _scheduleHide(),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [_controlBar(context, immersive: immersive)],
+                    child: PlayerChromeReveal(
+                      shift: 12,
+                      child: MouseRegion(
+                        onEnter: (_) => _hideTimer?.cancel(),
+                        onExit: (_) => _scheduleHide(),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [_controlBar(context, immersive: immersive)],
+                        ),
                       ),
                     ),
                   )

@@ -1514,6 +1514,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                 end: 0,
                 child: PlayerOverlayVisibility(
                   visible: barUp,
+                  slideFrom: const Offset(0, -0.08),
                   child: _strip(context, name, immersive: immersive),
                 ),
               ),
@@ -1563,6 +1564,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                 // state, but leave the pointer, semantics and focus trees.
                 child: PlayerOverlayVisibility(
                   visible: barUp,
+                  slideFrom: const Offset(0, 0.08),
                   child: MouseRegion(
                     onEnter: (_) => _hideTimer?.cancel(),
                     onExit: (_) => _scheduleHide(),

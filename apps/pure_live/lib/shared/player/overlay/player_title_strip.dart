@@ -144,7 +144,12 @@ final class PlayerTitleStrip extends StatelessWidget {
         if (compact) {
           return Container(
             padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
-            decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
+            decoration: BoxDecoration(
+              gradient: OnVideoColors.shade(
+                edge: VerticalDirection.up,
+                mid: OnVideoColors.scrim.withValues(alpha: 0.5),
+              ),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -158,7 +163,9 @@ final class PlayerTitleStrip extends StatelessWidget {
         }
         return Container(
           padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
-          decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
+          decoration: BoxDecoration(
+            gradient: OnVideoColors.shade(edge: VerticalDirection.up, mid: OnVideoColors.scrim.withValues(alpha: 0.5)),
+          ),
           child: Row(spacing: DsSpace.s8, children: [name, ?trailing, ?cluster]),
         );
       },

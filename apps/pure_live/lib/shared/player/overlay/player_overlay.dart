@@ -10,6 +10,11 @@ import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 /// surface with a subtle glass hairline instead of a per-frame `BackdropFilter`
 /// blur over 60 fps video and danmaku, avoiding expensive offscreen `saveLayer`
 /// compositing passes on every video frame.
+///
+/// The glass is read, not simulated with a blur: a top edge that catches light
+/// (the brighter top border), a fill that lifts toward its light (the faint
+/// top-down wash over the dark ground) and one soft drop that lifts the chip
+/// off the picture. Three cheap paints, no filter passes.
 final class PlayerGlassPill extends StatelessWidget {
   /// The pill's contents.
   const PlayerGlassPill({required this.child, this.radius, super.key});
@@ -30,8 +35,21 @@ final class PlayerGlassPill extends StatelessWidget {
         color: OnVideoColors.ground.withValues(alpha: 0.72),
         borderRadius: corners,
         border: Border.all(color: OnVideoColors.foreground.withValues(alpha: 0.14)),
+        boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 16, offset: Offset(0, 4))],
       ),
-      child: ClipRRect(borderRadius: corners, child: child),
+      child: ClipRRect(
+        borderRadius: corners,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [OnVideoColors.foreground.withValues(alpha: 0.08), OnVideoColors.foreground.withValues(alpha: 0)],
+            ),
+          ),
+          child: child,
+        ),
+      ),
     );
   }
 }
@@ -39,10 +57,12 @@ final class PlayerGlassPill extends StatelessWidget {
 /// Keeps a player's mounted overlay layer out of the pointer, semantics and
 /// focus trees while it is hidden. Hosts that keep a bar mounted preserve its
 /// state; the invisible controls can no longer be tapped, announced or reached
-/// with Tab or a remote.
+/// with Tab or a remote. The hide itself answers in place: the layer drifts
+/// a step toward [slideFrom] and fades, so chrome leaving the picture reads
+/// as chrome and not as a frame dropped.
 final class PlayerOverlayVisibility extends StatelessWidget {
   /// Shows or hides [child] without unmounting it.
-  const PlayerOverlayVisibility({required this.visible, required this.child, super.key});
+  const PlayerOverlayVisibility({required this.visible, required this.child, this.slideFrom = Offset.zero, super.key});
 
   /// Whether the layer participates in interaction and accessibility.
   final bool visible;
@@ -50,17 +70,61 @@ final class PlayerOverlayVisibility extends StatelessWidget {
   /// The overlay layer, usually a bar and its seek line.
   final Widget child;
 
+  /// Where the hidden layer drifts toward, as a fraction of its size — a
+  /// bottom bar's `(0, 0.08)` sinks, a top strip's `(0, -0.08)` lifts.
+  final Offset slideFrom;
+
   @override
   Widget build(BuildContext context) {
-    return Offstage(
-      offstage: !visible,
-      child: IgnorePointer(
-        ignoring: !visible,
-        child: ExcludeSemantics(
-          excluding: !visible,
-          child: ExcludeFocus(excluding: !visible, child: child),
+    final theme = DsTheme.of(context);
+    return AnimatedSlide(
+      offset: visible ? Offset.zero : slideFrom,
+      duration: theme.motion.toneDuration,
+      curve: theme.motion.toneCurve,
+      child: AnimatedOpacity(
+        opacity: visible ? 1 : 0,
+        duration: theme.motion.toneDuration,
+        curve: theme.motion.toneCurve,
+        child: IgnorePointer(
+          ignoring: !visible,
+          child: ExcludeSemantics(
+            excluding: !visible,
+            child: ExcludeFocus(excluding: !visible, child: child),
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// The chrome's entrance: a fresh mount slides a short way to its place and
+/// fades in, so a bar returning to the picture arrives instead of popping.
+/// The leave is the unmount itself, which stays instant — a leaving veil
+/// would hold the picture's frames back.
+final class PlayerChromeReveal extends StatelessWidget {
+  /// Reveals [child] with [shift] pixels of travel toward its place.
+  const PlayerChromeReveal({required this.child, this.shift = 12, super.key});
+
+  /// The chrome layer, usually the bar or the strip the page mounts while
+  /// the controls are up.
+  final Widget child;
+
+  /// The pixels the child starts away from its place: positive arrives from
+  /// below (a bottom bar rising), negative from above (a strip settling).
+  final double shift;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: theme.motion.toneDuration,
+      curve: theme.motion.toneCurve,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, shift * (1 - t)), child: child),
+      ),
+      child: child,
     );
   }
 }
@@ -146,8 +210,10 @@ final class PlayerCapsuleHead extends StatelessWidget {
 /// A seekable picture shows how far it has played; a live one has no end to
 /// draw against, so [position] and [duration] stay null and the line is the
 /// live edge alone. The strip is taller than the line it draws, so the
-/// pointer finds it without aiming, and resting on it wakes the full bar.
-final class PlayerIdleProgress extends StatelessWidget {
+/// pointer finds it without aiming, and resting on it wakes the full bar —
+/// the line itself thickening under the pointer first, so the strip answers
+/// before the bar arrives.
+final class PlayerIdleProgress extends StatefulWidget {
   /// The idle line; [onWake] brings the bar back.
   const PlayerIdleProgress({required this.onWake, this.position, this.duration, super.key});
 
@@ -161,24 +227,35 @@ final class PlayerIdleProgress extends StatelessWidget {
   final VoidCallback onWake;
 
   @override
+  State<PlayerIdleProgress> createState() => _PlayerIdleProgressState();
+}
+
+final class _PlayerIdleProgressState extends State<PlayerIdleProgress> {
+  bool _handOn = false;
+
+  @override
   Widget build(BuildContext context) {
-    final total = duration?.inMilliseconds ?? 0;
-    final played = total <= 0 ? null : ((position?.inMilliseconds ?? 0) / total).clamp(0.0, 1.0);
-    final track = Container(height: 3, color: OnVideoColors.track);
-    final fill = Container(height: 3, color: OnVideoColors.foreground);
+    final total = widget.duration?.inMilliseconds ?? 0;
+    final played = total <= 0 ? null : ((widget.position?.inMilliseconds ?? 0) / total).clamp(0.0, 1.0);
+    final on = _handOn;
+    final height = on ? 6.0 : 3.0;
+    final track = Container(height: height, color: OnVideoColors.track);
+    final fill = Container(height: height, color: DsTheme.colorsOf(context).accent);
     return ExcludeSemantics(
       // A wake strip is a pointer's door, not a control.
       child: MouseRegion(
-        onHover: (_) => onWake(),
+        onHover: (_) => widget.onWake(),
+        onEnter: (_) => setState(() => _handOn = true),
+        onExit: (_) => setState(() => _handOn = false),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: onWake,
+          onTap: widget.onWake,
           child: SizedBox(
             height: 14,
             child: Align(
               alignment: Alignment.bottomCenter,
               child: SizedBox(
-                height: 3,
+                height: height,
                 width: double.infinity,
                 child: played == null
                     ? track
@@ -300,7 +377,9 @@ final class PlayerPanelOption extends StatelessWidget {
         final active = states.contains(WidgetState.hovered) || focused;
         final disabled = states.contains(WidgetState.disabled);
         return Container(
-          color: active ? OnVideoColors.inkHover : null,
+          // The plate under this row is near-black; the bar's 14% hover step
+          // disappears on it, so the row answers with its own 20% wash.
+          color: active ? OnVideoColors.foreground.withValues(alpha: 0.20) : null,
           foregroundDecoration: focused
               ? BoxDecoration(border: Border.all(color: OnVideoColors.foreground, width: 2))
               : null,
@@ -332,7 +411,7 @@ final class PlayerPanelOption extends StatelessWidget {
                         detail,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(fontSize: 11, color: OnVideoColors.inkSubtle),
+                        style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle),
                       ),
                   ],
                 ),
@@ -797,7 +876,10 @@ final class _PlayerPanelHostState extends State<PlayerPanelHost> {
         if (_inline) {
           return Padding(
             padding: EdgeInsetsDirectional.only(start: left),
-            child: SizedBox(width: width, child: widget.child),
+            child: SizedBox(
+              width: width,
+              child: _PanelEnter(up: widget.side == PlayerPanelSide.above, child: widget.child),
+            ),
           );
         }
         final height = constraints.maxHeight;
@@ -816,12 +898,49 @@ final class _PlayerPanelHostState extends State<PlayerPanelHost> {
               bottom: bottom,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: width, maxHeight: math.max(0, room).toDouble()),
-                child: SizedBox(width: width, child: widget.child),
+                child: SizedBox(
+                  width: width,
+                  child: _PanelEnter(up: widget.side == PlayerPanelSide.above, child: widget.child),
+                ),
               ),
             ),
           ],
         );
       },
+    );
+  }
+}
+
+/// The catalogue's entrance: the card fades in and grows a hair out of the
+/// control that opened it — a menu arriving under the button, not a
+/// rectangle appearing over the picture. A fresh mount plays it once; the
+/// leave is the host unmounting, which stays instant.
+final class _PanelEnter extends StatelessWidget {
+  const _PanelEnter({required this.child, required this.up});
+
+  /// The card.
+  final Widget child;
+
+  /// Whether the card hangs above its trigger — a card growing out of the
+  /// button above it scales from its bottom edge, one below from its top.
+  final bool up;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: theme.motion.toneDuration,
+      curve: theme.motion.toneCurve,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.scale(
+          scale: 0.96 + 0.04 * t,
+          alignment: up ? Alignment.bottomCenter : Alignment.topCenter,
+          child: child,
+        ),
+      ),
+      child: child,
     );
   }
 }

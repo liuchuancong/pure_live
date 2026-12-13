@@ -1245,110 +1245,113 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                       top: widget.topInset,
                       start: 0,
                       end: widget.topBarEndInset,
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final stageWidth = constraints.maxWidth;
-                          final cluster = _TopToolCluster(
-                            room: room,
-                            onWake: _wake,
-                            onMore: widget.onMore,
-                            narrow: stageWidth < 460,
-                            locked: _locked,
-                          );
-                          // A desktop window that shows a capsule shape has no
-                          // strip of its own: the page fills the window, so the
-                          // shell's caption stands down (see
-                          // _PlayerWindowChrome), and nothing drew the window's
-                          // three keys or a band to move it by. The corner gets
-                          // both, over the cluster. A presentation mode that
-                          // owns the window keeps neither: the system fullscreen
-                          // has no window to size or move, and the window
-                          // fullscreen carries its own caption above.
-                          final ownCaption =
-                              capsuleIdentity &&
-                              WindowChromeState.drawsCaptionControls &&
-                              presentation == PresentationMode.normal;
-                          // The window fullscreen strips the capsule's back
-                          // door: the caption strip above already carries the
-                          // way out, and the system fullscreen keeps the
-                          // arrow — there it is the only way back.
-                          final identity = capsuleIdentity
-                              ? _ImmersiveCapsule(
-                                  room: room,
-                                  onWake: _wake,
-                                  onBack: widget.onLeave,
-                                  showBack: presentation != PresentationMode.windowFullscreen,
-                                  dense: roomCapsulePlan(stageWidth: stageWidth).dense,
-                                )
-                              : widget.showTopBack
-                              ? PlayerGlassPill(
-                                  child: PlayerBarButton(
-                                    icon: DsIcons.chevronLeft,
-                                    label: context.t.common.back,
-                                    onPressed: widget.onLeave,
-                                  ),
-                                )
-                              : widget.showTitleCaption
-                              ? const _RoomTitleCaption()
-                              : const SizedBox.shrink();
-                          final leadingInset = capsuleIdentity || widget.showTopBack;
-                          final leading = Padding(
-                            padding: EdgeInsetsDirectional.only(
-                              start: leadingInset ? DsSpace.s12 : 0,
-                              top: leadingInset ? DsSpace.s12 : 0,
-                            ),
-                            child: Align(alignment: AlignmentDirectional.centerStart, child: identity),
-                          );
-                          final trailingRow = widget.topTrailingExtra == null
-                              ? cluster
-                              : Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  spacing: DsSpace.s8,
-                                  children: [widget.topTrailingExtra!, cluster],
-                                );
-                          return Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                // The band left of the cluster is the window's
-                                // handle where this band is the caption: the
-                                // capsule and the air beside it both move it.
-                                child: ownCaption
-                                    ? _WindowDragBand(
-                                        child: Row(
+                      child: PlayerChromeReveal(
+                        shift: -12,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final stageWidth = constraints.maxWidth;
+                            final cluster = _TopToolCluster(
+                              room: room,
+                              onWake: _wake,
+                              onMore: widget.onMore,
+                              narrow: stageWidth < 460,
+                              locked: _locked,
+                            );
+                            // A desktop window that shows a capsule shape has no
+                            // strip of its own: the page fills the window, so the
+                            // shell's caption stands down (see
+                            // _PlayerWindowChrome), and nothing drew the window's
+                            // three keys or a band to move it by. The corner gets
+                            // both, over the cluster. A presentation mode that
+                            // owns the window keeps neither: the system fullscreen
+                            // has no window to size or move, and the window
+                            // fullscreen carries its own caption above.
+                            final ownCaption =
+                                capsuleIdentity &&
+                                WindowChromeState.drawsCaptionControls &&
+                                presentation == PresentationMode.normal;
+                            // The window fullscreen strips the capsule's back
+                            // door: the caption strip above already carries the
+                            // way out, and the system fullscreen keeps the
+                            // arrow — there it is the only way back.
+                            final identity = capsuleIdentity
+                                ? _ImmersiveCapsule(
+                                    room: room,
+                                    onWake: _wake,
+                                    onBack: widget.onLeave,
+                                    showBack: presentation != PresentationMode.windowFullscreen,
+                                    dense: roomCapsulePlan(stageWidth: stageWidth).dense,
+                                  )
+                                : widget.showTopBack
+                                ? PlayerGlassPill(
+                                    child: PlayerBarButton(
+                                      icon: DsIcons.chevronLeft,
+                                      label: context.t.common.back,
+                                      onPressed: widget.onLeave,
+                                    ),
+                                  )
+                                : widget.showTitleCaption
+                                ? const _RoomTitleCaption()
+                                : const SizedBox.shrink();
+                            final leadingInset = capsuleIdentity || widget.showTopBack;
+                            final leading = Padding(
+                              padding: EdgeInsetsDirectional.only(
+                                start: leadingInset ? DsSpace.s12 : 0,
+                                top: leadingInset ? DsSpace.s12 : 0,
+                              ),
+                              child: Align(alignment: AlignmentDirectional.centerStart, child: identity),
+                            );
+                            final trailingRow = widget.topTrailingExtra == null
+                                ? cluster
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: DsSpace.s8,
+                                    children: [widget.topTrailingExtra!, cluster],
+                                  );
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  // The band left of the cluster is the window's
+                                  // handle where this band is the caption: the
+                                  // capsule and the air beside it both move it.
+                                  child: ownCaption
+                                      ? _WindowDragBand(
+                                          child: Row(
+                                            children: [
+                                              Flexible(child: leading),
+                                              const SizedBox(width: DsSpace.s8),
+                                            ],
+                                          ),
+                                        )
+                                      : Row(
                                           children: [
                                             Flexible(child: leading),
                                             const SizedBox(width: DsSpace.s8),
                                           ],
                                         ),
-                                      )
-                                    : Row(
-                                        children: [
-                                          Flexible(child: leading),
-                                          const SizedBox(width: DsSpace.s8),
-                                        ],
-                                      ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsetsDirectional.only(top: DsSpace.s12),
-                                child: ownCaption
-                                    ? Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment: CrossAxisAlignment.end,
-                                        spacing: DsSpace.s8,
-                                        children: [
-                                          const WindowCaptionControls(
-                                            height: DsSpace.s8 * 4,
-                                            ink: OnVideoColors.foreground,
-                                          ),
-                                          trailingRow,
-                                        ],
-                                      )
-                                    : trailingRow,
-                              ),
-                            ],
-                          );
-                        },
+                                ),
+                                Padding(
+                                  padding: const EdgeInsetsDirectional.only(top: DsSpace.s12),
+                                  child: ownCaption
+                                      ? Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          crossAxisAlignment: CrossAxisAlignment.end,
+                                          spacing: DsSpace.s8,
+                                          children: [
+                                            const WindowCaptionControls(
+                                              height: DsSpace.s8 * 4,
+                                              ink: OnVideoColors.foreground,
+                                            ),
+                                            trailingRow,
+                                          ],
+                                        )
+                                      : trailingRow,
+                                ),
+                              ],
+                            );
+                          },
+                        ),
                       ),
                     ),
                   // The TV keeps the full strip: the ten-foot room owns the
@@ -1447,42 +1450,45 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                       bottom: widget.bottomInset + keyboardLift,
                       left: 0,
                       right: widget.controlBarEndInset,
-                      child: MouseRegion(
-                        onEnter: (_) => _hideTimer?.cancel(),
-                        onExit: (_) => _scheduleHide(),
-                        // The bar stands over the gesture layer and keeps the pointer
-                        // from it, yet it is the floor of the portrait full screen's
-                        // restore band: the swipe up is listened for here as well.
-                        child: _RestoreSwipe(
-                          onRestore: widget.onPortraitRestore,
-                          child: _ControlBar(
-                            key: _barKey,
-                            handle: handle,
-                            onWake: _wake,
-                            onDanmakuSettings: _toggleDanmakuSettings,
-                            danmakuSettingsAnchor: _danmakuSettingsAnchor,
-                            flyingDanmaku: widget.flyingDanmaku,
-                            streamPickers: ({required labelled, required catalogues}) => _StreamPickerRow(
-                              room: room,
-                              open: _openPicker,
-                              anchors: _pickerAnchors,
-                              labelled: labelled,
-                              catalogues: catalogues,
-                              onToggle: _togglePicker,
+                      child: PlayerChromeReveal(
+                        shift: 12,
+                        child: MouseRegion(
+                          onEnter: (_) => _hideTimer?.cancel(),
+                          onExit: (_) => _scheduleHide(),
+                          // The bar stands over the gesture layer and keeps the pointer
+                          // from it, yet it is the floor of the portrait full screen's
+                          // restore band: the swipe up is listened for here as well.
+                          child: _RestoreSwipe(
+                            onRestore: widget.onPortraitRestore,
+                            child: _ControlBar(
+                              key: _barKey,
+                              handle: handle,
+                              onWake: _wake,
+                              onDanmakuSettings: _toggleDanmakuSettings,
+                              danmakuSettingsAnchor: _danmakuSettingsAnchor,
+                              flyingDanmaku: widget.flyingDanmaku,
+                              streamPickers: ({required labelled, required catalogues}) => _StreamPickerRow(
+                                room: room,
+                                open: _openPicker,
+                                anchors: _pickerAnchors,
+                                labelled: labelled,
+                                catalogues: catalogues,
+                                onToggle: _togglePicker,
+                              ),
+                              autofocusPlay: widget.autofocusFirstControl,
+                              portraitFullscreen: widget.portraitFullscreen,
+                              onFullscreen: widget.onFullscreen,
+                              shaded: widget.controlBarShade,
+                              startInset: widget.controlBarStartInset,
                             ),
-                            autofocusPlay: widget.autofocusFirstControl,
-                            portraitFullscreen: widget.portraitFullscreen,
-                            onFullscreen: widget.onFullscreen,
-                            shaded: widget.controlBarShade,
-                            startInset: widget.controlBarStartInset,
                           ),
                         ),
                       ),
                     )
-                  // The bar away, the picture keeps an invisible strip along its
-                  // bottom edge as the place to wake it from — not the shared idle
-                  // progress line, because a live stream has no played share to
-                  // draw and a line of its own would read as a timeline.
+                  // The bar away, the picture keeps the shared idle line along
+                  // its bottom edge: a live stream has no played share, so the
+                  // line is the faint track alone — an affordance to wake the
+                  // chrome from that thickens under the pointer first.
                   else if (playing && !mini && handle != null && !_locked)
                     Positioned(
                       bottom: widget.bottomInset + keyboardLift,
@@ -1490,7 +1496,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                       right: widget.controlBarEndInset,
                       child: _RestoreSwipe(
                         onRestore: widget.onPortraitRestore,
-                        child: _IdleWakeStrip(onWake: _wake),
+                        child: PlayerIdleProgress(onWake: _wake),
                       ),
                     ),
                   // The open catalogue, above the bar that raised it. The layer

@@ -236,7 +236,7 @@ final class PlayerLiveBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(theme.radii.control(22)),
-        border: Border.all(color: OnVideoColors.signal.withValues(alpha: 0.55)),
+        border: Border.all(color: OnVideoColors.signal.withValues(alpha: 0.8)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -479,7 +479,10 @@ class _SeekLineState extends State<_SeekLine> {
                         height: trackHeight,
                         width: fraction * width,
                         decoration: BoxDecoration(
-                          color: OnVideoColors.foreground,
+                          // The watched stretch wears the theme's ink: the
+                          // same answer the panel sliders give, so the bar's
+                          // one coloured line is the picture's own.
+                          color: DsTheme.colorsOf(context).accent,
                           borderRadius: BorderRadius.circular(DsRadii.pill),
                         ),
                       ),
@@ -489,7 +492,7 @@ class _SeekLineState extends State<_SeekLine> {
                           child: Container(
                             width: 12,
                             height: 12,
-                            decoration: const BoxDecoration(color: OnVideoColors.foreground, shape: BoxShape.circle),
+                            decoration: BoxDecoration(color: DsTheme.colorsOf(context).accent, shape: BoxShape.circle),
                           ),
                         ),
                     ],

@@ -178,12 +178,12 @@ final class _ControlBarState extends ConsumerState<_ControlBar> {
                   child: DsSlider(
                     value: (room.volume * 100).clamp(0.0, 100.0),
                     max: 100,
-                    style: const DsSliderStyle(
+                    style: DsSliderStyle(
                       height: 24,
                       trackHeight: 4,
                       trackColor: OnVideoColors.track,
-                      fillColor: OnVideoColors.foreground,
-                      thumbColor: OnVideoColors.foreground,
+                      fillColor: DsTheme.colorsOf(context).accent,
+                      thumbColor: DsTheme.colorsOf(context).accent,
                       thumbSize: 12,
                     ),
                     onChanged: (value) {
@@ -329,30 +329,6 @@ final class _DanmakuBarCluster extends ConsumerWidget {
       ],
     );
   }
-}
-
-/// The strip the live room keeps while its bar is hidden: the same hit height
-/// as the shared idle line, with nothing drawn. Hovering or tapping it wakes
-/// the controls; a live picture has no progress to show in the meantime.
-final class _IdleWakeStrip extends StatelessWidget {
-  const _IdleWakeStrip({required this.onWake});
-
-  /// Wakes the bar this strip belongs to.
-  final VoidCallback onWake;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    // A wake strip is a pointer's door, not a control: the verbs it
-    // reveals are all named on the bar itself.
-    child: MouseRegion(
-      onEnter: (_) => onWake(),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onWake,
-        child: const SizedBox(height: 14, width: double.infinity),
-      ),
-    ),
-  );
 }
 
 /// Whether an upward swipe of [upward] pixels that ended at [velocity] (upwards

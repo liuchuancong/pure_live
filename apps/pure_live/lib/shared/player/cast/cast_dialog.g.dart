@@ -19,8 +19,7 @@ final castControllerProvider = CastControllerProvider._();
 /// commands behind media_core's [CastController]. Discovery starts on first
 /// use and stops with the provider.
 
-final class CastControllerProvider
-    extends $FunctionalProvider<CastController, CastController, CastController>
+final class CastControllerProvider extends $FunctionalProvider<CastController, CastController, CastController>
     with $Provider<CastController> {
   /// The app's one DLNA casting controller: SSDP discovery and the AVTransport
   /// commands behind media_core's [CastController]. Discovery starts on first
@@ -41,8 +40,7 @@ final class CastControllerProvider
 
   @$internal
   @override
-  $ProviderElement<CastController> $createElement($ProviderPointer pointer) =>
-      $ProviderElement(pointer);
+  $ProviderElement<CastController> $createElement($ProviderPointer pointer) => $ProviderElement(pointer);
 
   @override
   CastController create(Ref ref) {
@@ -51,10 +49,7 @@ final class CastControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(CastController value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<CastController>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<CastController>(value));
   }
 }
 
