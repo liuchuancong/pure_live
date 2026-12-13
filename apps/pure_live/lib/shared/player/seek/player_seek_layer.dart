@@ -452,7 +452,10 @@ class _SeekLineState extends State<_SeekLine> {
                   final width = constraints.maxWidth;
                   final fraction = _fraction;
                   final total = widget.duration.inMilliseconds <= 0 ? 1 : widget.duration.inMilliseconds;
+                  final theme = DsTheme.of(context);
+                  final dragSeconds = _dragSeconds;
                   return Stack(
+                    clipBehavior: Clip.none,
                     alignment: AlignmentDirectional.centerStart,
                     children: [
                       Container(
@@ -493,6 +496,27 @@ class _SeekLineState extends State<_SeekLine> {
                             width: 12,
                             height: 12,
                             decoration: BoxDecoration(color: DsTheme.colorsOf(context).accent, shape: BoxShape.circle),
+                          ),
+                        ),
+                      if (_dragging && dragSeconds != null)
+                        PositionedDirectional(
+                          start: (fraction * width - 32).clamp(0.0, math.max(0.0, width - 64)).toDouble(),
+                          bottom: 18,
+                          child: IgnorePointer(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s3),
+                              decoration: BoxDecoration(
+                                color: OnVideoColors.menuPlate,
+                                borderRadius: BorderRadius.circular(DsRadii.pill),
+                                border: Border.all(color: OnVideoColors.foreground.withValues(alpha: 0.14)),
+                              ),
+                              child: Text(
+                                playerClockText(Duration(milliseconds: (dragSeconds * 1000).round())),
+                                style: theme.typography.numeric(
+                                  theme.typography.caption.copyWith(color: OnVideoColors.foreground),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                     ],

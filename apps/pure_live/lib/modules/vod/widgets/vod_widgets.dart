@@ -538,8 +538,10 @@ final class _VodVideoCardState extends ConsumerState<VodVideoCard> with CoverPre
                                 runSpacing: DsSpace.s3,
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                                  if (plays.isNotEmpty) _CoverChip(icon: DsIcons.play, label: plays),
-                                  if (danmaku.isNotEmpty) _CoverChip(icon: DsIcons.captions, label: danmaku),
+                                  if (plays.isNotEmpty)
+                                    _CoverChip(icon: DsIcons.play, label: plays)
+                                  else if (danmaku.isNotEmpty)
+                                    _CoverChip(icon: DsIcons.captions, label: danmaku),
                                 ],
                               ),
                             ),

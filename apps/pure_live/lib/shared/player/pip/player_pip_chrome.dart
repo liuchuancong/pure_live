@@ -226,25 +226,28 @@ final class PlayerPipChrome extends StatelessWidget {
     final progress = this.progress;
     return Stack(
       children: [
-        // Soft top scrim for crisp legibility over bright video edges.
-        PositionedDirectional(
-          top: 0,
-          start: 0,
-          end: 0,
-          height: topControl + DsSpace.s24,
-          child: IgnorePointer(
-            child: reveal(
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: OnVideoColors.shade(
-                    edge: VerticalDirection.up,
-                    mid: OnVideoColors.scrim.withValues(alpha: 0.5),
+        // Soft top scrim for crisp legibility over bright video edges when the
+        // floating glass pods are shown (the merged bar paints its own opaque
+        // top strip, so a scrim behind it would be dead paint).
+        if (!merged)
+          PositionedDirectional(
+            top: 0,
+            start: 0,
+            end: 0,
+            height: topControl + DsSpace.s24,
+            child: IgnorePointer(
+              child: reveal(
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: OnVideoColors.shade(
+                      edge: VerticalDirection.up,
+                      mid: OnVideoColors.scrim.withValues(alpha: 0.5),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
         // The top row: a solid black bar flush with the window's top edge on a
         // window that names itself — the small window's own title bar, not a
         // capsule floating over the picture. A window that does not name
