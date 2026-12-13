@@ -39,8 +39,10 @@ import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart';
 import 'package:pure_live/modules/music/widgets/music_spectrum.dart';
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/layout/layout.dart' show AdaptiveLayoutScope;
+import 'package:pure_live/shared/player/control_bar/player_bar_tier.dart' show PlayerBarButton;
 import 'package:pure_live/shared/player/layout/playback_layout.dart' show PlaybackLayout;
 import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
+import 'package:pure_live/shared/player/overlay/player_overlay.dart' show PlayerGlassPill;
 import 'package:pure_live/shared/shared.dart' show LiveWindow, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/music_stage_artwork.dart';
@@ -127,6 +129,12 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
         // on a face built around them they outrank a coincidental combo.
         ...musicHotkeyBindings(ref),
         const SingleActivator(LogicalKeyboardKey.space): () => unawaited(controller.toggle()),
+        // The replay pages' own chords, so both stages answer alike: the
+        // lyrics' fullscreen pair, and the mute.
+        const SingleActivator(LogicalKeyboardKey.keyF): () => unawaited(_presentation.toggleBareFullscreen()),
+        const SingleActivator(LogicalKeyboardKey.f11): () => unawaited(_presentation.toggleBareFullscreen()),
+        const SingleActivator(LogicalKeyboardKey.keyM): () =>
+            unawaited(ref.read(musicPlayerProvider.notifier).setMuted(muted: !ref.read(musicPlayerProvider).muted)),
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
           final current = ref.read(musicPlayerProvider).position;
           final target = current - const Duration(seconds: 5);
@@ -232,10 +240,10 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
   }
 
   /// The page's own line: the way back, the stage's two shapes, the song's
-  /// other verbs, and the fullscreen the lyrics can take.
+  /// other verbs, and the fullscreen the lyrics can take — the pill
+  /// language every player's strip speaks, over the stage's own dark.
   Widget _topLine(BuildContext context, {required bool fullscreen}) {
     final t = context.t;
-    final colors = DsTheme.colorsOf(context);
     final mode = _stageMode();
     final drawsCaptionControls = WindowChromeState.drawsCaptionControls;
     return Padding(
@@ -267,29 +275,14 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
               ),
             ],
           );
-          Widget glassPill(Widget child) => DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.surface.withValues(alpha: 0.52),
-              borderRadius: BorderRadius.circular(DsRadii.pill),
-              border: Border.all(color: colors.border.withValues(alpha: 0.35)),
-            ),
-            child: child,
-          );
           Widget primary({required bool withMode}) => Row(
             spacing: DsSpace.s8,
             children: [
-              glassPill(
-                DsTooltip(
-                  excludeFromSemantics: true,
-                  message: t.common.close,
-                  child: DsButton.icon(
-                    variant: DsButtonVariant.ghost,
-                    size: DsSize.sm,
-                    semanticLabel: t.common.close,
-                    onPressed: _leave,
-                    icon: const DsIcon(DsIcons.chevronDown),
-                  ),
-                ),
+              // The way back, the bar family's own: an arrow named back, the
+              // stage's leave behind it — the lyrics' fullscreen folds first,
+              // the page itself next.
+              PlayerGlassPill(
+                child: PlayerBarButton(icon: DsIcons.arrowLeft, label: t.common.back, onPressed: _leave),
               ),
               if (drawsCaptionControls)
                 const Expanded(child: WindowDragArea(child: SizedBox(height: 40)))
@@ -302,27 +295,22 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
                 Flexible(
                   child: FittedBox(fit: BoxFit.scaleDown, child: modeSwitch()),
                 ),
-              glassPill(
-                Row(
+              PlayerGlassPill(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  spacing: DsSpace.s4,
                   children: [
                     const _PlayerMenu(),
-                    DsTooltip(
-                      excludeFromSemantics: true,
-                      message: fullscreen ? t.player.fullscreenOff : t.player.fullscreen,
-                      child: DsButton.icon(
-                        variant: DsButtonVariant.ghost,
-                        size: DsSize.sm,
-                        semanticLabel: fullscreen ? t.player.fullscreenOff : t.player.fullscreen,
-                        onPressed: () => unawaited(_presentation.toggleBareFullscreen()),
-                        icon: DsIcon(fullscreen ? DsIcons.minimize : DsIcons.fullscreen),
-                      ),
+                    PlayerBarButton(
+                      icon: fullscreen ? DsIcons.minimize : DsIcons.maximize,
+                      label: fullscreen ? t.player.fullscreenOff : t.player.fullscreen,
+                      onPressed: () => unawaited(_presentation.toggleBareFullscreen()),
                     ),
                   ],
                 ),
               ),
               if (drawsCaptionControls) ...[
-                WindowCaptionControls(height: 40, ink: colors.text),
+                const WindowCaptionControls(height: 40, ink: OnVideoColors.foreground),
                 const SizedBox(width: DsSpace.s4),
               ],
             ],
@@ -857,17 +845,10 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
           ),
         ],
       ],
-      builder: (context, controller, _) => DsTooltip(
-        excludeFromSemantics: true,
-        message: t.music.moreActions,
-        child: DsButton.icon(
-          variant: DsButtonVariant.secondary,
-          size: DsSize.sm,
-          semanticLabel: t.music.moreActions,
-          onPressed: controller.toggle,
-          icon: const DsIcon(DsIcons.ellipsisVertical),
-        ),
-      ),
+      builder: (context, controller, _) =>
+          // The bar family's own glyph and ink: the more door the strips
+          // carry, the menu hanging under it as before.
+          PlayerBarButton(icon: DsIcons.ellipsis, label: t.music.moreActions, onPressed: controller.toggle),
     );
   }
 }

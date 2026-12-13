@@ -38,7 +38,7 @@ import 'package:pure_live/shared/lyric/pure_lyric_adapter.dart';
 import 'package:pure_live/shared/player/control_bar/player_bar_tier.dart' show PlayerBarButton;
 import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 import 'package:pure_live/shared/player/overlay/player_overlay.dart' show PlayerGlassPill;
-import 'package:pure_live/shared/shared.dart' show cachedImage, playerRateLabel;
+import 'package:pure_live/shared/shared.dart' show LiveWindow, cachedImage, playerRateLabel;
 import 'package:pure_live/shared/widgets/music_stage_artwork.dart';
 
 enum _BiliStageTab { lyrics, related }
@@ -713,12 +713,12 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
           // flag is a caption-window tier only — without the caption the
           // mid composition still fits below 420.
           final full = width >= (drawsCaption ? 720 : 560);
-          final slim = width < 420;
+          final slim = width < LiveWindow.pair;
           return Row(
             spacing: DsSpace.s8,
             children: [
               PlayerGlassPill(
-                child: PlayerBarButton(icon: DsIcons.chevronDown, label: t.common.back, onPressed: _leave),
+                child: PlayerBarButton(icon: DsIcons.arrowLeft, label: t.common.back, onPressed: _leave),
               ),
               if (song != null && full) qualityPill(),
               // The pill carries the song's name: three quarters of the
@@ -790,11 +790,8 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
                         DsMenuAnchor(
                           semanticLabel: t.common.more,
                           items: overflowItems(withQuality: true, withQueue: false, withFavorite: false),
-                          builder: (context, menu, _) => PlayerBarButton(
-                            icon: DsIcons.ellipsisVertical,
-                            label: t.common.more,
-                            onPressed: menu.toggle,
-                          ),
+                          builder: (context, menu, _) =>
+                              PlayerBarButton(icon: DsIcons.ellipsis, label: t.common.more, onPressed: menu.toggle),
                         ),
                       ],
                     ),
@@ -810,7 +807,7 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
                   onPressed: () => unawaited(_toggleFullscreen()),
                 ),
               ),
-              if (drawsCaption) const WindowCaptionControls(height: 36, ink: OnVideoColors.foreground),
+              if (drawsCaption) const WindowCaptionControls(height: 40, ink: OnVideoColors.foreground),
             ],
           );
         },
