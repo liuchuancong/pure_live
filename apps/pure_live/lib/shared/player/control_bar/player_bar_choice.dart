@@ -23,6 +23,7 @@ final class PlayerBarChoice extends StatelessWidget {
     required this.onPressed,
     this.selected = false,
     this.compact,
+    this.focusNode,
     super.key,
   });
 
@@ -48,6 +49,10 @@ final class PlayerBarChoice extends StatelessWidget {
   /// reads the window's own width ([compactOf]); a bar that decides its line
   /// by the bar's width — a narrow stage in a wide window — passes its own.
   final bool? compact;
+
+  /// The remote's focus slot, when the page owns one — a picker a panel
+  /// closed onto takes the focus back (the vod bar's restore rule).
+  final FocusNode? focusNode;
 
   /// The padding on both of the control's sides.
   static const double _inset = DsSpace.s8 * 2;
@@ -90,6 +95,7 @@ final class PlayerBarChoice extends StatelessWidget {
         excludeFromSemantics: true,
         message: words,
         child: DsPressable(
+          focusNode: focusNode,
           semanticLabel: words,
           selected: selected,
           onPressed: onPressed,

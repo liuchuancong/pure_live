@@ -60,6 +60,16 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
 
   /// The bar panel standing now (quality, speed, list); a tap anywhere else
   /// puts it away.
+  /// Where a drag on the bar's own seek line stands, in seconds; null
+  /// reads the engine (the season line's drag rule).
+  double? _barScrub;
+
+  /// The volume the picture's gestures are setting, shown as the shared
+  /// HUD chip while it moves — the room's own feedback, one gesture
+  /// learned once (the hongguo page's chip).
+  double? _volumeHud;
+  Timer? _volumeHudTimer;
+
   String? _openPanel;
 
   /// The watching lock, the room's own rule: locked, the strip, the bar and
@@ -525,7 +535,8 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     if (_route != null) _routeObserver?.unsubscribe(this);
     _route = null;
     _tipTimer?.cancel();
-    _hideTimer?.cancel();
+
+    _volumeHudTimer?.cancel();
     _keySeekTimer?.cancel();
     // A drag still resting when the page leaves: the resting value is what
     // the module should remember. Untouched sessions write nothing.
@@ -747,7 +758,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     _volumeFrom = next;
     // The shared verb, not the raw handle: a drag on a muted picture also
     // unmutes it, and the resting value reaches the module's memory.
-    _holdTip(VodGestureKind.volume, '${(next * 100).round()}%');
+    _showVolumeHud(next);
     unawaited(_setVolume(next));
   }
 
@@ -759,8 +770,19 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     // mute lifts and the module remembers.
     final step = ref.read(playbackSettingsProvider).volumeWheelStepPercent / 100;
     final next = (handle.playbackStream.value.volume - delta.sign * step).clamp(0.0, 1.0);
-    _tip(VodGestureKind.volume, '${(next * 100).round()}%');
+    _showVolumeHud(next);
     unawaited(_setVolume(next));
+  }
+
+  /// Shows the shared volume chip at [value] until the gesture rests —
+  /// the moment after the last step, the same chip and timing the room,
+  /// the season and the hongguo players use.
+  void _showVolumeHud(double value) {
+    _volumeHudTimer?.cancel();
+    setState(() => _volumeHud = value.clamp(0.0, 1.0));
+    _volumeHudTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _volumeHud = null);
+    });
   }
 
   /// A hold runs the picture faster until the finger lifts.
@@ -1235,7 +1257,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       if (handle == null) return;
       _wake();
       final next = (handle.volume + delta).clamp(0.0, 1.0);
-      _tip(VodGestureKind.volume, '${(next * 100).round()}%');
+      _showVolumeHud(next);
       unawaited(_setVolume(next));
     }
 
@@ -1584,6 +1606,12 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                       child: const SizedBox.expand(),
                     ),
                   ),
+                  // The figure rides the picture's middle, the room's own
+                  // place for it: the side edges belong to the bars' buttons.
+                  if (_volumeHud case final value?)
+                    Positioned.fill(
+                      child: Center(child: PlayerVolumeHud(value: value)),
+                    ),
                   if (_tipKind case final kind?) VodGestureTip(kind: kind, value: _tipValue, note: _tipNote),
                   if (failed)
                     Center(
@@ -1801,7 +1829,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                       child: PlayerPanelHost(
                         anchorKey: _speedAnchor,
                         barKey: _barAnchor,
-                        width: 220,
+                        width: 180,
                         // Hung on the button rather than the bar's top: the
                         // seek row sits above the transport row, and the
                         // card reads as the speed button's own menu.
@@ -2357,6 +2385,9 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     );
     return PlayerControlBar(
       key: _barAnchor,
+      // The family's one inset — the live bar's own shape, the shade's edge
+      // standing off the picture by the same measure on every replay page.
+      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
       child: AbsorbPointer(
         absorbing: !_playerReady,
         child: Column(
@@ -2377,14 +2408,21 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   /// own seek riding between them, a drag and a press seeking alike. The
   /// page's bar and the small window's chrome draw the same line.
   Widget _seekLine(HuyaVideoPlaybackController controller, {required Duration position, required Duration total}) {
+    // The second a drag on the line is holding: the clocks follow the
+    // finger, not the decoder that has not caught up yet — the season
+    // line's rule. `onScrub` hands null back when the drag lets go, and
+    // the line reads the engine again.
+    final drag = _barScrub;
+    final shown = drag != null ? Duration(milliseconds: (drag * 1000).round()) : position;
     return PlayerSeekLayer.replay(
-      position: position,
+      position: shown,
       duration: total,
       seekBar: VodSeekBar(
-        position: position,
+        position: shown,
         duration: total,
         buffered: _transport?.buffer.ranges ?? const [],
         coverUrl: controller.video.cover.isEmpty ? null : controller.video.cover,
+        onScrub: (seconds) => setState(() => _barScrub = seconds),
         onSeek: (seconds) => unawaited(controller.seek(Duration(milliseconds: (seconds * 1000).round()))),
       ),
     );

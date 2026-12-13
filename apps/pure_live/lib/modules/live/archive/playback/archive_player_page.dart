@@ -95,6 +95,17 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
   /// The immersive parts catalogue: the chip it hangs from, the bar it
   /// floats above, and whether it stands open.
   final GlobalKey _partsAnchor = GlobalKey();
+
+  /// Where a drag on the bar's own seek line stands, in seconds; null
+  /// reads the engine (the season line's drag rule).
+  /// The volume the picture's gestures are setting, shown as the shared
+  /// HUD chip while it moves — the room's own feedback, one gesture
+  /// learned once (the hongguo page's chip).
+  double? _volumeHud;
+  Timer? _volumeHudTimer;
+
+  double? _barScrub;
+
   final GlobalKey _barAnchor = GlobalKey();
   final GlobalKey _qualityAnchor = GlobalKey();
   final GlobalKey _speedAnchor = GlobalKey();
@@ -554,7 +565,8 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     if (_floatOnExitReady()) unawaited(_floatOnExit());
     _audioArbiter.release(AudioOwner(AudioOwnerKind.archive, _soundId()));
     _tipTimer?.cancel();
-    _hideTimer?.cancel();
+
+    _volumeHudTimer?.cancel();
     _keySeekTimer?.cancel();
     // A pending save reads `ref`, which is dead by now.
     _volumeSave?.cancel();
@@ -717,15 +729,30 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     final next = (_volumeFrom - delta / 240).clamp(0.0, 1.0);
     _volumeFrom = next;
     unawaited(handle.setVolume(next));
-    _holdTip(VodGestureKind.volume, '${(next * 100).round()}%');
+    _showVolumeHud(next);
   }
 
   void _onWheel(double delta) {
     final handle = _handle;
     if (handle == null) return;
-    final next = (handle.playbackStream.value.volume - delta.sign * 0.05).clamp(0.0, 1.0);
-    unawaited(handle.setVolume(next));
-    _tip(VodGestureKind.volume, '${(next * 100).round()}%');
+    // The settings' own step — the wheel's ruler on every replay page, not
+    // a remembered five percent — through the page's own volume verb, so
+    // the mute flag follows the same path the keyboard's nudges take.
+    final step = ref.read(playbackSettingsProvider).volumeWheelStepPercent / 100;
+    final next = (handle.playbackStream.value.volume - delta.sign * step).clamp(0.0, 1.0);
+    unawaited(_setVolume(next));
+    _showVolumeHud(next);
+  }
+
+  /// Shows the shared volume chip at [value] until the gesture rests —
+  /// the moment after the last step, the same chip and timing the room,
+  /// the season and the hongguo players use.
+  void _showVolumeHud(double value) {
+    _volumeHudTimer?.cancel();
+    setState(() => _volumeHud = value.clamp(0.0, 1.0));
+    _volumeHudTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _volumeHud = null);
+    });
   }
 
   /// A hold runs the picture faster until the finger lifts.
@@ -1069,7 +1096,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
       if (handle == null) return;
       _wake();
       final next = (handle.volume + delta).clamp(0.0, 1.0);
-      _tip(VodGestureKind.volume, '${(next * 100).round()}%');
+      _showVolumeHud(next);
       unawaited(_setVolume(next));
     }
 
@@ -1418,6 +1445,12 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                     ),
                   ),
                 ),
+              // The figure rides the picture's middle, the room's own
+              // place for it: the side edges belong to the bars' buttons.
+              if (_volumeHud case final value?)
+                Positioned.fill(
+                  child: Center(child: PlayerVolumeHud(value: value)),
+                ),
               if (_tipKind case final kind?) VodGestureTip(kind: kind, value: _tipValue, note: _tipNote),
               // The picture's own vocabulary, measured against this surface
               // and answered by the methods below.
@@ -1437,7 +1470,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                   ),
                 ),
               if (_starting || (controller != null && controller.busy))
-                const Center(child: DsSpinner())
+                const Center(child: DsSpinner(style: DsSpinnerStyle(size: 24)))
               else if (failed)
                 Center(
                   child: SingleChildScrollView(
@@ -1483,6 +1516,23 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                           unawaited(_screenshot());
                         }
                       : null,
+                ),
+              // The bar away, the recording keeps one line at its bottom edge:
+              // how far it has run, and the strip that brings the bar back
+              // under the pointer — the idle line every replay page draws.
+              // Locked, the line stands down too, nothing reading as chrome
+              // but the unlock pill; the small window draws none, its chrome
+              // carrying its own.
+              if (!smallWindow && !barUp && playing && controller != null && !_locked)
+                PositionedDirectional(
+                  bottom: 0,
+                  start: 0,
+                  end: 0,
+                  child: PlayerIdleProgress(
+                    position: _transport?.position,
+                    duration: controller.duration,
+                    onWake: _wake,
+                  ),
                 ),
               PositionedDirectional(
                 bottom: 0,
@@ -1635,7 +1685,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                   child: PlayerPanelHost(
                     anchorKey: _speedAnchor,
                     barKey: _barAnchor,
-                    width: 220,
+                    width: 180,
                     // Hung on the button rather than the bar's top: the seek
                     // row sits above the transport row, and the card reads
                     // as the speed button's own menu.
@@ -1931,8 +1981,13 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     final presentation = ref.watch(roomPresentationProvider);
     final playing = _transport?.isPlaying ?? false;
     return PlayerControlBar(
+      // The bar's own key: the anchored panels measure the bar they hang
+      // over, not an inner row of it.
+      key: _barAnchor,
+      // The family's one inset — the live bar's own shape, the shade's edge
+      // standing off the picture by the same measure on every replay page.
+      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
       child: Column(
-        key: _barAnchor,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: DsSpace.s4,
         mainAxisSize: MainAxisSize.min,
@@ -2168,7 +2223,14 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
   /// recording's own line; one builder for both, so a drag seeks by the same
   /// callback wherever it starts.
   Widget _seekLine(ArchivePlaybackController controller) {
-    final position = _transport?.position ?? Duration.zero;
+    // The second a drag on the line is holding: the clocks follow the
+    // finger, not the decoder that has not caught up yet — the season
+    // line's rule. `onScrub` hands null back when the drag lets go, and
+    // the line reads the engine again.
+    final drag = _barScrub;
+    final position = drag != null
+        ? Duration(milliseconds: (drag * 1000).round())
+        : _transport?.position ?? Duration.zero;
     final total = controller.duration > Duration.zero ? controller.duration : Duration.zero;
     void seek(double seconds) {
       _openResume = null;
@@ -2183,6 +2245,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
         position: position,
         duration: total,
         buffered: _transport?.buffer.ranges ?? const [],
+        onScrub: (seconds) => setState(() => _barScrub = seconds),
         onSeek: seek,
       ),
     );

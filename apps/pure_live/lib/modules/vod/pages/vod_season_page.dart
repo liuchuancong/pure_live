@@ -77,6 +77,7 @@ import 'package:pure_live/shared/shared.dart'
         PlayerMoreTiles,
         PlayerSmallWindowSurface,
         PlayerTitleStrip,
+        PlayerVolumeHud,
         RoomCoverChip,
         SectionHeader,
         cachedImage,
@@ -171,6 +172,12 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   final GlobalKey _speedAnchor = GlobalKey();
 
   /// The bar's box; the panel host measures its card against it.
+  /// The volume the picture's gestures are setting, shown as the shared
+  /// HUD chip while it moves — the room's own feedback, one gesture
+  /// learned once (the hongguo page's chip).
+  double? _volumeHud;
+  Timer? _volumeHudTimer;
+
   final GlobalKey _barAnchor = GlobalKey();
 
   /// The episodes catalogue's chip: the cluster's list button, whose panel
@@ -675,7 +682,8 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       _backgroundGate?.dispose();
       _backgroundGate = null;
       _gestureTimer?.cancel();
-      _hideTimer?.cancel();
+
+      _volumeHudTimer?.cancel();
       _countdownTimer?.cancel();
       // A drag still resting when the page leaves: the resting value is
       // what the module should remember. Untouched sessions write nothing
@@ -1026,7 +1034,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   void _nudge(double delta) {
     final next = (_volume + delta).clamp(0.0, 1.0);
     _wake();
-    _showGesture(VodGestureKind.volume, '${(next * 100).round()}%');
+    _showVolumeHud(next);
     unawaited(_setVolume(next));
   }
 
@@ -1245,7 +1253,18 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     }
     _dragIsBrightness = false;
     _dragVolume = _volume;
-    _showGesture(VodGestureKind.volume, '${(_volume * 100).round()}%');
+    _showVolumeHud(_volume);
+  }
+
+  /// Shows the shared volume chip at [value] until the gesture rests —
+  /// the moment after the last step, the same chip and timing the room,
+  /// the season and the hongguo players use.
+  void _showVolumeHud(double value) {
+    _volumeHudTimer?.cancel();
+    setState(() => _volumeHud = value.clamp(0.0, 1.0));
+    _volumeHudTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _volumeHud = null);
+    });
   }
 
   void _dragPictureBy(double delta) {
@@ -1265,7 +1284,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     }
     final next = (_dragVolume - delta / 220).clamp(0.0, 1.0);
     _dragVolume = next;
-    _showGesture(VodGestureKind.volume, '${(next * 100).round()}%');
+    _showVolumeHud(next);
     unawaited(_setVolume(next));
   }
 
@@ -1273,7 +1292,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     if (_playableHandle == null) return;
     final step = ref.read(playbackSettingsProvider).volumeWheelStepPercent / 100;
     final next = (_volume + (delta > 0 ? -step : step)).clamp(0.0, 1.0);
-    _showGesture(VodGestureKind.volume, '${(next * 100).round()}%');
+    _showVolumeHud(next);
     unawaited(_setVolume(next));
   }
 
@@ -2863,12 +2882,18 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                   child: const SizedBox.expand(),
                 ),
               ),
+              // The figure rides the picture's middle, the room's own
+              // place for it: the side edges belong to the bars' buttons.
+              if (_volumeHud case final value?)
+                Positioned.fill(
+                  child: Center(child: PlayerVolumeHud(value: value)),
+                ),
               if (_gestureKind case final kind?)
                 Positioned.fill(
                   child: VodGestureTip(kind: kind, value: _gestureValue ?? '', note: _gestureNote),
                 ),
               if (_opening || (transport?.isBuffering ?? false))
-                const Center(child: DsSpinner(style: DsSpinnerStyle(size: 40))),
+                const Center(child: DsSpinner(style: DsSpinnerStyle(size: 24))),
               if (openFailure case final error? when (immersive || stageOnly) && !smallWindow)
                 Positioned.fill(
                   child: ColoredBox(
@@ -3007,7 +3032,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                   // it, so the two detail pages answer alike.
                   child: PlayerControlBar(
                     key: _barAnchor,
-                    padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, 0, DsSpace.s12, DsSpace.s8),
+                    padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
                     onFocusChange: _onControlsFocus,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,

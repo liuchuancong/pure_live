@@ -3220,7 +3220,10 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     ),
                   )
                 // The bar away, the episode keeps one line on its bottom edge.
-                else if (!smallWindow && playing && handle != null)
+                // Locked, the line stands down too — nothing reads as chrome
+                // but the unlock pill, the room's own rule every sibling
+                // keeps.
+                else if (!smallWindow && playing && handle != null && !_locked)
                   PositionedDirectional(
                     bottom: 0,
                     start: 0,
@@ -3768,11 +3771,16 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                       ),
                     // The small window has no fullscreen of its own to toggle —
                     // its way back rides the small window's chrome — so the verb
-                    // stands down there.
+                    // stands down there. The mode the pair names, the state all
+                    // three of its parts read: icon, word and tint answer the
+                    // system fullscreen, not a layout's guess (the vod bars'
+                    // rule — a window fullscreen must not read as one to leave).
                     if (presentation != PresentationMode.pip)
                       PlayerBarButton(
-                        icon: immersive ? DsIcons.minimize : DsIcons.maximize,
-                        label: immersive ? t.player.fullscreenOff : t.player.fullscreen,
+                        icon: presentation == PresentationMode.fullscreen ? DsIcons.minimize : DsIcons.maximize,
+                        label: presentation == PresentationMode.fullscreen
+                            ? t.player.fullscreenOff
+                            : t.player.fullscreen,
                         selected: presentation == PresentationMode.fullscreen,
                         onPressed: handle == null ? null : () => unawaited(_toggleFullscreen()),
                       ),

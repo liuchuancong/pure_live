@@ -358,6 +358,13 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   final Map<_VodPanel, GlobalKey> _panelAnchors = {
     for (final panel in _VodPanel.values) panel: GlobalKey(debugLabel: 'vod-picker-${panel.name}'),
   };
+
+  /// The volume the picture's gestures are setting, shown as the shared
+  /// HUD chip while it moves — the room's own feedback, one gesture
+  /// learned once (the hongguo page's chip).
+  double? _volumeHud;
+  Timer? _volumeHudTimer;
+
   final Map<_VodPanel, FocusNode> _panelFocus = {
     for (final panel in _VodPanel.values) panel: FocusNode(debugLabel: 'vod-picker-focus-${panel.name}'),
   };
@@ -738,6 +745,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       if (handle != null) _releaseHandle(handle);
     }
     try {
+      _volumeHudTimer?.cancel();
       _hideTimer?.cancel();
       _hoverTimer?.cancel();
       _leaveTimer?.cancel();
@@ -1734,7 +1742,18 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     }
     _dragIsBrightness = false;
     _dragVolume = _volume;
-    _showGesture(VodGestureKind.volume, '${(_volume * 100).round()}%');
+    _showVolumeHud(_volume);
+  }
+
+  /// Shows the shared volume chip at [value] until the gesture rests —
+  /// the moment after the last step, the same chip and timing the room,
+  /// the season and the hongguo players use.
+  void _showVolumeHud(double value) {
+    _volumeHudTimer?.cancel();
+    setState(() => _volumeHud = value.clamp(0.0, 1.0));
+    _volumeHudTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() => _volumeHud = null);
+    });
   }
 
   void _dragPictureBy(double delta) {
@@ -1757,7 +1776,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     }
     final next = (_dragVolume - delta / 220).clamp(0.0, 1.0);
     _dragVolume = next;
-    _showGesture(VodGestureKind.volume, '${(next * 100).round()}%');
+    _showVolumeHud(next);
     unawaited(_setVolume(next));
   }
 
@@ -1768,7 +1787,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     if (_playableHandle == null) return;
     final step = ref.read(playbackSettingsProvider).volumeWheelStepPercent / 100;
     final next = (_volume + (delta > 0 ? -step : step)).clamp(0.0, 1.0);
-    _showGesture(VodGestureKind.volume, '${(next * 100).round()}%');
+    _showVolumeHud(next);
     unawaited(_setVolume(next));
   }
 
@@ -2724,7 +2743,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     final volumeStep = ref.watch(playbackSettingsProvider.select((settings) => settings.volumeWheelStepPercent)) / 100;
     void nudgeVolume(double delta) {
       _wake();
-      _showGesture(VodGestureKind.volume, '${((_volume + delta).clamp(0.0, 1.0) * 100).round()}%');
+      _showVolumeHud((_volume + delta).clamp(0.0, 1.0));
       unawaited(_setVolume((_volume + delta).clamp(0.0, 1.0)));
     }
 
@@ -3209,6 +3228,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                   ),
                 // What the last gesture on the picture did, in the corner it
                 // happened in.
+                // The figure rides the picture's middle, the room's own
+                // place for it: the side edges belong to the bars' buttons.
+                if (_volumeHud case final value?)
+                  Positioned.fill(
+                    child: Center(child: PlayerVolumeHud(value: value)),
+                  ),
                 if (_gestureKind case final kind?)
                   Positioned.fill(
                     child: VodGestureTip(kind: kind, value: _gestureValue ?? '', note: _gestureNote),
@@ -3236,7 +3261,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                   child: const SizedBox.expand(),
                 ),
                 if (_opening || (transport?.isBuffering ?? false))
-                  const Center(child: DsSpinner(style: DsSpinnerStyle(size: 40))),
+                  const Center(child: DsSpinner(style: DsSpinnerStyle(size: 24))),
                 if ((fills || immersive) && !smallWindow && (_error != null || (_play?.silent ?? _silent)))
                   Positioned.fill(
                     child: Align(
@@ -3419,6 +3444,17 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                       );
                     },
                   ),
+                // The bar's pickers hang their cards over the picture: a tap
+                // anywhere else closes whichever one stands — the siblings'
+                // scrim, so a catalogue never needs its own door to leave.
+                if (barUp && _openPanel != null)
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _closePanel,
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
                 // The catalogue floats over the bar and its pill, so a menu
                 // never hides behind the download status — each one over the
                 // picker that raised it, the parts among them now that their
@@ -3431,6 +3467,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                         anchorKey: _panelAnchors[panel]!,
                         barKey: _barAnchor,
                         width: _panelWidth(panel),
+                        // Hung on the button rather than the bar's top: the
+                        // seek row sits above the transport row, and the card
+                        // reads as the speed button's own menu (the siblings'
+                        // hug).
+                        hugTrigger: panel == _VodPanel.speed,
                         child: MouseRegion(
                           onEnter: (_) => _leaveTimer?.cancel(),
                           onExit: (_) => _leavePanelSoon(),
@@ -4000,10 +4041,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           // carry the sound.
           final volumeWidth = barWidth >= 720 ? 96.0 : (barWidth >= 480 ? 72.0 : null);
           // The catalogues' extents, with their words and with the glyph
-          // alone. The line is read off the bar's own width: the words go
+          // alone — measured by the control that draws them, so the line's
+          // count and the drawing cannot drift (the siblings' shared
+          // reading). The line is read off the bar's own width: the words go
           // first, then the line gives way to the one above.
           double picker(String label, {required bool words}) =>
-              playerBarPickerExtent(context, label, compact: !words, maxWord: 110);
+              PlayerBarChoice.extentOf(context, label, compact: !words);
           final line = playerBarLine(
             barWidth: barWidth,
             gap: gap,
@@ -4314,8 +4357,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     );
   }
 
-  /// One picker on the bar: the glyph, the current choice's words when the
-  /// bar has room, and the chevron that says a panel hangs above it.
+  /// One picker on the bar: the shared choice control — the glyph, the
+  /// choice in force, the chevron — with this page's hover wiring and focus
+  /// restore kept around it, the page's own behaviour on the shared drawing
+  /// (the hongguo and huya bars' control, one picker language across the
+  /// players).
   Widget _vodPickerButton({
     required _VodPanel panel,
     required DsIconData icon,
@@ -4324,63 +4370,30 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     required bool compact,
     bool enabled = true,
   }) {
-    final theme = DsTheme.of(context);
     final open = _openPanel == panel;
-    final announcedLabel = label == semanticLabel ? semanticLabel : '$semanticLabel · $label';
-    return KeyedSubtree(
-      key: _panelAnchors[panel],
-      child: MouseRegion(
-        onEnter: enabled ? (_) => _hoverPanel(panel) : null,
-        onExit: (_) => _leavePanelSoon(),
-        child: DsPressable(
-          focusNode: _panelFocus[panel],
-          semanticLabel: announcedLabel,
-          expanded: open,
-          onPressed: enabled
-              ? () {
-                  _wake();
-                  if (_openPanel == panel) {
-                    _closePanel();
-                  } else {
-                    _showPanel(panel);
-                  }
+    return MouseRegion(
+      onEnter: enabled ? (_) => _hoverPanel(panel) : null,
+      onExit: (_) => _leavePanelSoon(),
+      child: PlayerBarChoice(
+        anchorKey: _panelAnchors[panel]!,
+        // The word the control draws is the choice in force; the name a
+        // reader hears leads it.
+        label: semanticLabel,
+        value: label,
+        icon: icon,
+        selected: open,
+        compact: compact,
+        focusNode: _panelFocus[panel],
+        onPressed: enabled
+            ? () {
+                _wake();
+                if (_openPanel == panel) {
+                  _closePanel();
+                } else {
+                  _showPanel(panel);
                 }
-              : null,
-          builder: (context, states, _) {
-            final lit =
-                enabled && (open || states.contains(WidgetState.hovered) || states.contains(WidgetState.focused));
-            final ink = enabled ? OnVideoColors.foreground : OnVideoColors.inkMuted;
-            return Container(
-              height: theme.sizes.md,
-              padding: EdgeInsets.symmetric(horizontal: compact ? DsSpace.s6 : DsSpace.s8),
-              decoration: DsBoxDecoration(
-                color: lit ? OnVideoColors.inkHover : null,
-                borderRadius: theme.radii.controlCorners(null, theme.sizes.md),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: DsSpace.s4,
-                children: [
-                  // With room for words the glyph steps aside — 「1080P ⌃」
-                  // reads the way the room bar's pickers draw it — and the
-                  // folded pass keeps the glyph alone.
-                  if (compact) DsIcon(icon, size: theme.sizes.iconLg, color: ink),
-                  if (!compact)
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 110),
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(color: ink),
-                      ),
-                    ),
-                  DsIcon(open ? DsIcons.chevronDown : DsIcons.chevronUp, size: 12, color: ink),
-                ],
-              ),
-            );
-          },
-        ),
+              }
+            : null,
       ),
     );
   }
