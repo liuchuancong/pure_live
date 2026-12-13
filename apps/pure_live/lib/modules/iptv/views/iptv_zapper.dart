@@ -293,286 +293,297 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
       child: Focus(
         focusNode: _focus,
         autofocus: true,
-        child: DsSurface(
-          decoration: DsBoxDecoration(
-            color: OnVideoColors.menuPlate,
-            borderRadius: BorderRadius.circular(theme.radii.card),
-            // The kit's overlay stack carries a white hairline ring and an
-            // inset top highlight — on a picture they read as a white edge
-            // along the panel's top. A plain dark drop keeps the depth.
-            shadows: [
-              DsShadow(
-                color: const Color(0xFF000000).withValues(alpha: 0.45),
-                offset: const Offset(0, 10),
-                blur: 28,
-                spread: -10,
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(DsSpace.s12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s8,
-              children: [
-                Row(
-                  spacing: DsSpace.s8,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        t.iptv.zapperTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.title.copyWith(color: OnVideoColors.foreground),
-                      ),
-                    ),
-                    PlayerBarButton(label: t.common.close, icon: DsIcons.x, onPressed: widget.onClose),
-                  ],
+        child: DsTheme(
+          // The plate is always-dark chrome, but the widgets inside read the
+          // ambient theme's ink — a light skin's dark ink on a near-black
+          // surface: the zapper's clocks and empties were unreadable. The
+          // stage's own dark scope is the pattern.
+          data: theme.copyWith(brightness: Brightness.dark),
+          child: DsSurface(
+            decoration: DsBoxDecoration(
+              color: OnVideoColors.menuPlate,
+              borderRadius: BorderRadius.circular(theme.radii.card),
+              // The kit's overlay stack carries a white hairline ring and an
+              // inset top highlight — on a picture they read as a white edge
+              // along the panel's top. A plain dark drop keeps the depth.
+              shadows: [
+                DsShadow(
+                  color: const Color(0xFF000000).withValues(alpha: 0.45),
+                  offset: const Offset(0, 10),
+                  blur: 28,
+                  spread: -10,
                 ),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final groupsColumn = ListView.builder(
-                        controller: _groupScroll,
-                        itemExtent: _rowHeight,
-                        itemCount: groups.length,
-                        itemBuilder: (context, index) => _ZapperRow(
-                          height: _rowHeight,
-                          title: Text(
-                            groupLabel(groups[index]),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.typography.body.copyWith(color: OnVideoColors.foreground),
-                          ),
-                          selected: index == groupIndex,
-                          onPressed: () => _chooseGroup(index),
+              ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(DsSpace.s12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: DsSpace.s8,
+                children: [
+                  Row(
+                    spacing: DsSpace.s8,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          t.iptv.zapperTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.title.copyWith(color: OnVideoColors.foreground),
                         ),
-                      );
-                      final channelsColumn = channels.isEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.all(DsSpace.s8),
-                              child: Center(
-                                child: DsEmptyState(
-                                  icon: const DsIcon(DsIcons.tv),
-                                  title: Text(t.iptv.zapperEmptyGroup),
+                      ),
+                      PlayerBarButton(label: t.common.close, icon: DsIcons.x, onPressed: widget.onClose),
+                    ],
+                  ),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final groupsColumn = ListView.builder(
+                          controller: _groupScroll,
+                          itemExtent: _rowHeight,
+                          itemCount: groups.length,
+                          itemBuilder: (context, index) => _ZapperRow(
+                            height: _rowHeight,
+                            title: Text(
+                              groupLabel(groups[index]),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.body.copyWith(color: OnVideoColors.foreground),
+                            ),
+                            selected: index == groupIndex,
+                            onPressed: () => _chooseGroup(index),
+                          ),
+                        );
+                        final channelsColumn = channels.isEmpty
+                            ? Padding(
+                                padding: const EdgeInsets.all(DsSpace.s8),
+                                child: Center(
+                                  child: DsEmptyState(
+                                    icon: const DsIcon(DsIcons.tv),
+                                    title: Text(t.iptv.zapperEmptyGroup),
+                                  ),
                                 ),
-                              ),
-                            )
-                          : ListView.builder(
-                              controller: _channelScroll,
-                              itemExtent: _rowHeight,
-                              itemCount: channels.length,
-                              itemBuilder: (context, index) {
-                                final entry = channels[index];
-                                return _ZapperRow(
-                                  height: _rowHeight,
-                                  // The row's own title already speaks the
-                                  // channel's name; the logo's label beside it
-                                  // would read the same word twice.
-                                  leading: ExcludeSemantics(
-                                    child: IptvChannelLogo(channel: entry, size: DsSize.xs),
-                                  ),
-                                  title: Text(
-                                    // The same switch every other channel row
-                                    // answers to; this rail used to print the
-                                    // number whatever the viewer had set.
-                                    [
-                                      if (browse.showChannelNumber && entry.number != null) '${entry.number}',
-                                      entry.entry.name,
-                                    ].join('  '),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.typography.body.copyWith(color: OnVideoColors.foreground),
-                                  ),
-                                  selected: index == channelIndex,
-                                  trailing: PlayerBarButton(
-                                    label: entry.favorite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
-                                    icon: entry.favorite ? DsIcons.heart : DsIcons.heartPlus,
-                                    selected: entry.favorite,
-                                    selectedColor: OnVideoColors.signal,
-                                    selectedFill: entry.favorite,
-                                    onPressed: () => unawaited(_toggleFavourite(entry)),
-                                  ),
-                                  onPressed: () => _chooseChannel(index),
-                                );
-                              },
-                            );
-                      final programmesColumn = schedule.isEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.all(DsSpace.s8),
-                              child: Center(
-                                child: DsEmptyState(icon: const DsIcon(DsIcons.list), title: Text(t.iptv.guideEmpty)),
-                              ),
-                            )
-                          : ListView.builder(
-                              controller: _programmeScroll,
-                              itemExtent: _programmeRowHeight,
-                              itemCount: schedule.length,
-                              itemBuilder: (context, index) {
-                                final programme = schedule[index];
-                                final live =
-                                    classifyIptvProgramme(start: programme.start, stop: programme.stop, now: now) ==
-                                    IptvProgrammePhase.live;
-                                final subtitle = (programme.subtitle ?? '').trim();
-                                return _ZapperRow(
-                                  height: _programmeRowHeight,
-                                  // The two clocks live in the guide page's own
-                                  // column: this list is the same day's schedule
-                                  // that page draws, and the row used to name
-                                  // the start twice — once in front of the
-                                  // title, once as the range under it — which
-                                  // cost the programme name half of a 220px
-                                  // column for a fact already printed.
-                                  leading: IptvProgrammeTimes(start: programme.start, stop: programme.stop, live: live),
-                                  title: Text(
-                                    programme.title.isEmpty ? '—' : programme.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.typography.body.copyWith(
-                                      color: live ? OnVideoColors.foreground : OnVideoColors.inkMuted,
-                                      fontWeight: live ? FontWeight.w600 : null,
+                              )
+                            : ListView.builder(
+                                controller: _channelScroll,
+                                itemExtent: _rowHeight,
+                                itemCount: channels.length,
+                                itemBuilder: (context, index) {
+                                  final entry = channels[index];
+                                  return _ZapperRow(
+                                    height: _rowHeight,
+                                    // The row's own title already speaks the
+                                    // channel's name; the logo's label beside it
+                                    // would read the same word twice.
+                                    leading: ExcludeSemantics(
+                                      child: IptvChannelLogo(channel: entry, size: DsSize.xs),
                                     ),
-                                  ),
-                                  description: subtitle.isEmpty
-                                      ? null
-                                      : Text(
-                                          subtitle,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle),
-                                        ),
-                                  detail: Flexible(
-                                    child: Text(
-                                      actionLabel(programme),
+                                    title: Text(
+                                      // The same switch every other channel row
+                                      // answers to; this rail used to print the
+                                      // number whatever the viewer had set.
+                                      [
+                                        if (browse.showChannelNumber && entry.number != null) '${entry.number}',
+                                        entry.entry.name,
+                                      ].join('  '),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: theme.typography.caption.copyWith(
-                                        color: live ? colors.accent : OnVideoColors.inkMuted,
+                                      style: theme.typography.body.copyWith(color: OnVideoColors.foreground),
+                                    ),
+                                    selected: index == channelIndex,
+                                    trailing: PlayerBarButton(
+                                      label: entry.favorite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
+                                      icon: entry.favorite ? DsIcons.heart : DsIcons.heartPlus,
+                                      selected: entry.favorite,
+                                      selectedColor: OnVideoColors.signal,
+                                      selectedFill: entry.favorite,
+                                      onPressed: () => unawaited(_toggleFavourite(entry)),
+                                    ),
+                                    onPressed: () => _chooseChannel(index),
+                                  );
+                                },
+                              );
+                        final programmesColumn = schedule.isEmpty
+                            ? Padding(
+                                padding: const EdgeInsets.all(DsSpace.s8),
+                                child: Center(
+                                  child: DsEmptyState(icon: const DsIcon(DsIcons.list), title: Text(t.iptv.guideEmpty)),
+                                ),
+                              )
+                            : ListView.builder(
+                                controller: _programmeScroll,
+                                itemExtent: _programmeRowHeight,
+                                itemCount: schedule.length,
+                                itemBuilder: (context, index) {
+                                  final programme = schedule[index];
+                                  final live =
+                                      classifyIptvProgramme(start: programme.start, stop: programme.stop, now: now) ==
+                                      IptvProgrammePhase.live;
+                                  final subtitle = (programme.subtitle ?? '').trim();
+                                  return _ZapperRow(
+                                    height: _programmeRowHeight,
+                                    // The two clocks live in the guide page's own
+                                    // column: this list is the same day's schedule
+                                    // that page draws, and the row used to name
+                                    // the start twice — once in front of the
+                                    // title, once as the range under it — which
+                                    // cost the programme name half of a 220px
+                                    // column for a fact already printed.
+                                    leading: IptvProgrammeTimes(
+                                      start: programme.start,
+                                      stop: programme.stop,
+                                      live: live,
+                                    ),
+                                    title: Text(
+                                      programme.title.isEmpty ? '—' : programme.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.typography.body.copyWith(
+                                        color: live ? OnVideoColors.foreground : OnVideoColors.inkMuted,
+                                        fontWeight: live ? FontWeight.w600 : null,
                                       ),
                                     ),
-                                  ),
-                                  selected: index == programmeIndex,
-                                  onPressed: channel == null ? null : () => unawaited(_act(channel, programme)),
-                                );
-                              },
-                            );
-                      // Three forms of the same three levels. Wide, they
-                      // stand side by side and the keys walk across them.
-                      // Below the three-column floor the groups leave their
-                      // column and ride the channel level's head — a
-                      // selector line over the list while two levels still
-                      // stand side by side, the library's groups as one
-                      // scroll of chips under the segments on a phone — and
-                      // the keys keep all three levels: up and down move the
-                      // group the head names, left and right step on to the
-                      // channels and the day's programmes.
-                      final groupChoices = [
-                        for (var index = 0; index < groups.length; index++)
-                          (index: index, label: groupLabel(groups[index])),
-                      ];
-                      if (constraints.maxWidth >= _kThreeColumnMinWidth) {
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: DsSpace.s8,
-                          children: [
-                            SizedBox(
-                              width: _kGroupColumnWidth,
-                              child: _Column(active: _column == 0, header: t.iptv.zapperGroups, child: groupsColumn),
-                            ),
-                            SizedBox(
-                              width: _kChannelColumnWidth,
-                              child: _Column(
-                                active: _column == 1,
-                                header: t.iptv.zapperChannels,
-                                child: channelsColumn,
-                              ),
-                            ),
-                            Expanded(
-                              child: _Column(
-                                active: _column == 2,
-                                header: t.iptv.zapperProgrammes,
-                                child: programmesColumn,
-                              ),
-                            ),
-                          ],
-                        );
-                      }
-                      if (constraints.maxWidth >= _kTwoColumnMinWidth) {
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: DsSpace.s8,
-                          children: [
-                            SizedBox(
-                              width: _kChannelColumnWidth,
-                              child: _Column(
-                                active: _column == 1,
-                                header: t.iptv.zapperChannels,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                  spacing: DsSpace.s4,
-                                  children: [
-                                    _GroupSelectorRow(
-                                      label: group == null ? t.iptv.zapperGroups : groupLabel(group),
-                                      active: _column == 0,
-                                      selected: groupIndex,
-                                      groups: groupChoices,
-                                      onSelected: _pickGroup,
+                                    description: subtitle.isEmpty
+                                        ? null
+                                        : Text(
+                                            subtitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle),
+                                          ),
+                                    detail: Flexible(
+                                      child: Text(
+                                        actionLabel(programme),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.typography.caption.copyWith(
+                                          color: live ? colors.accent : OnVideoColors.inkMuted,
+                                        ),
+                                      ),
                                     ),
-                                    Expanded(child: channelsColumn),
-                                  ],
+                                    selected: index == programmeIndex,
+                                    onPressed: channel == null ? null : () => unawaited(_act(channel, programme)),
+                                  );
+                                },
+                              );
+                        // Three forms of the same three levels. Wide, they
+                        // stand side by side and the keys walk across them.
+                        // Below the three-column floor the groups leave their
+                        // column and ride the channel level's head — a
+                        // selector line over the list while two levels still
+                        // stand side by side, the library's groups as one
+                        // scroll of chips under the segments on a phone — and
+                        // the keys keep all three levels: up and down move the
+                        // group the head names, left and right step on to the
+                        // channels and the day's programmes.
+                        final groupChoices = [
+                          for (var index = 0; index < groups.length; index++)
+                            (index: index, label: groupLabel(groups[index])),
+                        ];
+                        if (constraints.maxWidth >= _kThreeColumnMinWidth) {
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: DsSpace.s8,
+                            children: [
+                              SizedBox(
+                                width: _kGroupColumnWidth,
+                                child: _Column(active: _column == 0, header: t.iptv.zapperGroups, child: groupsColumn),
+                              ),
+                              SizedBox(
+                                width: _kChannelColumnWidth,
+                                child: _Column(
+                                  active: _column == 1,
+                                  header: t.iptv.zapperChannels,
+                                  child: channelsColumn,
                                 ),
                               ),
-                            ),
-                            Expanded(
-                              child: _Column(
-                                active: _column == 2,
-                                header: t.iptv.zapperProgrammes,
-                                child: programmesColumn,
-                              ),
-                            ),
-                          ],
-                        );
-                      }
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: DsSpace.s8,
-                        children: [
-                          DsSegmentedControl<int>(
-                            value: _column <= 1 ? 1 : _column,
-                            onChanged: _showColumn,
-                            semanticLabel: t.iptv.zapperTitle,
-                            segments: [
-                              DsSegment(value: 1, icon: const DsIcon(DsIcons.tv), label: Text(t.iptv.zapperChannels)),
-                              DsSegment(
-                                value: 2,
-                                icon: const DsIcon(DsIcons.list),
-                                label: Text(t.iptv.zapperProgrammes),
+                              Expanded(
+                                child: _Column(
+                                  active: _column == 2,
+                                  header: t.iptv.zapperProgrammes,
+                                  child: programmesColumn,
+                                ),
                               ),
                             ],
-                          ),
-                          Expanded(
-                            child: _column == 2
-                                ? programmesColumn
-                                : Column(
+                          );
+                        }
+                        if (constraints.maxWidth >= _kTwoColumnMinWidth) {
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: DsSpace.s8,
+                            children: [
+                              SizedBox(
+                                width: _kChannelColumnWidth,
+                                child: _Column(
+                                  active: _column == 1,
+                                  header: t.iptv.zapperChannels,
+                                  child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.stretch,
                                     spacing: DsSpace.s4,
                                     children: [
-                                      _GroupChips(
-                                        groups: groupChoices,
+                                      _GroupSelectorRow(
+                                        label: group == null ? t.iptv.zapperGroups : groupLabel(group),
+                                        active: _column == 0,
                                         selected: groupIndex,
-                                        keys: _chipKeys,
+                                        groups: groupChoices,
                                         onSelected: _pickGroup,
                                       ),
                                       Expanded(child: channelsColumn),
                                     ],
                                   ),
-                          ),
-                        ],
-                      );
-                    },
+                                ),
+                              ),
+                              Expanded(
+                                child: _Column(
+                                  active: _column == 2,
+                                  header: t.iptv.zapperProgrammes,
+                                  child: programmesColumn,
+                                ),
+                              ),
+                            ],
+                          );
+                        }
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: DsSpace.s8,
+                          children: [
+                            DsSegmentedControl<int>(
+                              value: _column <= 1 ? 1 : _column,
+                              onChanged: _showColumn,
+                              semanticLabel: t.iptv.zapperTitle,
+                              segments: [
+                                DsSegment(value: 1, icon: const DsIcon(DsIcons.tv), label: Text(t.iptv.zapperChannels)),
+                                DsSegment(
+                                  value: 2,
+                                  icon: const DsIcon(DsIcons.list),
+                                  label: Text(t.iptv.zapperProgrammes),
+                                ),
+                              ],
+                            ),
+                            Expanded(
+                              child: _column == 2
+                                  ? programmesColumn
+                                  : Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      spacing: DsSpace.s4,
+                                      children: [
+                                        _GroupChips(
+                                          groups: groupChoices,
+                                          selected: groupIndex,
+                                          keys: _chipKeys,
+                                          onSelected: _pickGroup,
+                                        ),
+                                        Expanded(child: channelsColumn),
+                                      ],
+                                    ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

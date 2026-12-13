@@ -164,7 +164,11 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
               ),
             ),
           ),
-          if (_word.isEmpty)
+          // The idle wall owns the page until a word runs: typing the first
+          // query lifts the completions over it instead of hiding them
+          // behind a submit (the typed word is not on screen yet, so the
+          // history stays below as the page's face).
+          if (_word.isEmpty && _typing.isEmpty)
             Expanded(
               // The page's first face: the words this device searched, each
               // a chip that asks again — the other stations' 搜索历史 wall.
@@ -177,7 +181,7 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
             // there says the index came back empty before it did. A failed
             // read is no answer either — the grid below carries the failure
             // and its retry (the material page's own guard).
-            if (!state.loading && state.error == null && state.query == _word)
+            if (_word.isNotEmpty && !state.loading && state.error == null && state.query == _word)
               Padding(
                 padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
                 child: Text(
@@ -240,25 +244,30 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
                 );
               },
             ),
-            Expanded(
-              child: HuyaVideoGrid(
-                // A word is a new feed: the grid starts over.
-                storageKey: 'huya-search-$_word',
-                videos: state.videos,
-                loading: state.loading,
-                hasMore: false,
-                onLoadMore: () async {},
-                onOpen: _open,
-                // The pull re-asks the word on screen (the controller's
-                // refresh path, past the same-word guard the typed search
-                // keeps).
-                onRefresh: controller.refresh,
-                error: vodFailureText(state.error),
-                onRetry: () => unawaited(controller.search(_word)),
-                emptyTitle: t.huya.searchEmpty,
-                emptyDescription: t.huya.searchEmptyDescription,
-              ),
-            ),
+            if (_word.isNotEmpty)
+              Expanded(
+                child: HuyaVideoGrid(
+                  // A word is a new feed: the grid starts over.
+                  storageKey: 'huya-search-$_word',
+                  videos: state.videos,
+                  loading: state.loading,
+                  hasMore: false,
+                  onLoadMore: () async {},
+                  onOpen: _open,
+                  // The pull re-asks the word on screen (the controller's
+                  // refresh path, past the same-word guard the typed search
+                  // keeps).
+                  onRefresh: controller.refresh,
+                  error: vodFailureText(state.error),
+                  onRetry: () => unawaited(controller.search(_word)),
+                  emptyTitle: t.huya.searchEmpty,
+                  emptyDescription: t.huya.searchEmptyDescription,
+                ),
+              )
+            // Still typing the first ask: the history stays the page's face
+            // under the completions, a run one tap away.
+            else
+              Expanded(child: _HuyaSearchIdle(onPick: _run)),
           ],
         ],
       ),

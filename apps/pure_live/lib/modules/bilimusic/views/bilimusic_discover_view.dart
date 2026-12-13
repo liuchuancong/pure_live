@@ -247,6 +247,13 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
                           controller: _query,
                           placeholder: t.bilimusic.searchHint,
                           semanticLabel: t.bilimusic.searchHint,
+                          // The clear button empties the field through this
+                          // callback, not through submit: the landing's own
+                          // field walks back to the banner when the word
+                          // empties, and this one went mute instead.
+                          onChanged: (value) {
+                            if (value.isEmpty) _resetSearch();
+                          },
                           onSubmitted: (value) => unawaited(ref.read(biliMusicSearchProvider.notifier).search(value)),
                         ),
                 ),
@@ -705,7 +712,9 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
         ),
         if (pageCount > 1)
           Padding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
+            // The phone's glass bar floats over the list's tail: the pager
+            // keeps the same safe inset the lists above it do.
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12 + MediaQuery.paddingOf(context).bottom),
             child: Center(
               child: Row(
                 mainAxisSize: MainAxisSize.min,

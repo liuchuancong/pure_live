@@ -718,7 +718,15 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
                       ),
                     )
                   : Padding(
-                      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s8),
+                      // The safe area rides here too: a lone page hides the
+                      // pager below (its inset lives there), and the phone's
+                      // glass bar would cover the last task's row.
+                      padding: EdgeInsets.fromLTRB(
+                        inset,
+                        DsSpace.s4,
+                        inset,
+                        DsSpace.s8 + MediaQuery.paddingOf(context).bottom,
+                      ),
                       child: _LiveClock(
                         active: attention.any((task) => task.state == RecordingTaskState.recording),
                         child: (_) => LayoutBuilder(

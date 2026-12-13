@@ -875,55 +875,61 @@ final class _PaneTile extends ConsumerWidget {
       );
     }
     if (playback.stage == MultiviewPaneStage.failed) {
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          Opacity(opacity: 0.25, child: cover),
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(DsSpace.s12),
-              // The failed verdict shares the island's scaleDown rule: a
-              // failed pane in a 3×3 wall on a landscape phone is a routine
-              // state, and the verdict must fit the pane it failed in.
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: DsSpace.s8,
-                  children: [
-                    const DsIcon(DsIcons.wifiOff, size: 22, color: OnVideoColors.inkMuted),
-                    Text(
-                      paneFailureText(playback, t),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: theme.typography.caption.copyWith(color: OnVideoColors.foreground),
-                    ),
-                    Wrap(
-                      spacing: DsSpace.s6,
-                      runSpacing: DsSpace.s6,
-                      alignment: WrapAlignment.center,
-                      children: [
-                        DsButton(
-                          variant: DsButtonVariant.secondary,
-                          size: DsSize.xs,
-                          onPressed: onRetry,
-                          child: Text(t.multiview.retryPane),
-                        ),
-                        DsButton(
-                          variant: DsButtonVariant.ghost,
-                          size: DsSize.xs,
-                          onPressed: onPick,
-                          child: Text(t.multiview.replacePane),
-                        ),
-                      ],
-                    ),
-                  ],
+      return DsTheme(
+        // The pane's stage is always black; the verdict's buttons read the
+        // ambient theme's ink — a light skin's ghost went dark on black.
+        // The stage's own dark scope is the family's answer.
+        data: theme.copyWith(brightness: Brightness.dark),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Opacity(opacity: 0.25, child: cover),
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(DsSpace.s12),
+                // The failed verdict shares the island's scaleDown rule: a
+                // failed pane in a 3×3 wall on a landscape phone is a routine
+                // state, and the verdict must fit the pane it failed in.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: DsSpace.s8,
+                    children: [
+                      const DsIcon(DsIcons.wifiOff, size: 22, color: OnVideoColors.inkMuted),
+                      Text(
+                        paneFailureText(playback, t),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: theme.typography.caption.copyWith(color: OnVideoColors.foreground),
+                      ),
+                      Wrap(
+                        spacing: DsSpace.s6,
+                        runSpacing: DsSpace.s6,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          DsButton(
+                            variant: DsButtonVariant.secondary,
+                            size: DsSize.xs,
+                            onPressed: onRetry,
+                            child: Text(t.multiview.retryPane),
+                          ),
+                          DsButton(
+                            variant: DsButtonVariant.ghost,
+                            size: DsSize.xs,
+                            onPressed: onPick,
+                            child: Text(t.multiview.replacePane),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
 

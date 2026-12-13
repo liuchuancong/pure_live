@@ -626,7 +626,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
                 ),
               )
             : navBar,
-        drawer: _drawer(context, t, tabs, rail, wallpaper),
+        drawer: _drawer(context, t, tabs, rail, wallpaper, showTabs: !atTab || widget.fullscreenContent),
         body: withPageLayout(
           WindowClassScope(
             child: glass && atTab && !widget.fullscreenContent
@@ -851,7 +851,14 @@ final class _AppShellState extends ConsumerState<AppShell> {
 
   /// The phone's drawer: the same navigation the sidebar shows — the app
   /// switcher, the module's menu in its blocks, settings last.
-  Widget _drawer(BuildContext context, Translations t, List<NavigationItem> tabs, Color rail, bool wallpaper) {
+  Widget _drawer(
+    BuildContext context,
+    Translations t,
+    List<NavigationItem> tabs,
+    Color rail,
+    bool wallpaper, {
+    required bool showTabs,
+  }) {
     return Builder(
       builder: (context) {
         void pick(NavigationItem item) {
@@ -864,11 +871,14 @@ final class _AppShellState extends ConsumerState<AppShell> {
           widget.onModuleSelected(next);
         }
 
+        // The tabs step aside on a tab page — the bottom bar already names
+        // them — and return when the bar is away: a non-tab page's drawer is
+        // the only road back to the primary destinations.
         final groups = [
           for (final group in navigationOf(widget.module).menu)
             [
               for (final item in _menuItems(group, ref.watch(toolOrderProvider)))
-                if (!tabs.contains(item)) item,
+                if (showTabs || !tabs.contains(item)) item,
             ],
         ].where((group) => group.isNotEmpty).toList();
         return Drawer(

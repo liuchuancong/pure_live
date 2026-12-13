@@ -539,7 +539,6 @@ final class _InlineFocusBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
-    final theme = DsTheme.of(context);
     final pane = ref.watch(multiviewPanePlaybackProvider(slot));
     final controls = ref.read(multiviewPlaybackProvider.notifier);
 
@@ -594,7 +593,8 @@ final class _InlineFocusBar extends ConsumerWidget {
         : null;
 
     return Container(
-      height: theme.sizes.sm + 4,
+      // No pinned height: the band grows with the text it holds, so a
+      // scaled face cannot clip its own labels.
       padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6),
       decoration: BoxDecoration(
         color: colors.surface,
@@ -933,7 +933,6 @@ final class _StreamChip extends StatelessWidget {
     Widget chip({required bool lit}) => ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 160),
       child: Container(
-        height: theme.sizes.sm - 2,
         padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
         decoration: DsBoxDecoration(
           color: lit ? colors.hover : null,
