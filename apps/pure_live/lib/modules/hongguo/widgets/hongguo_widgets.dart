@@ -1081,7 +1081,11 @@ final class HongguoShelf extends ConsumerWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.typography.title.copyWith(color: colors.text),
+                  // A shelf line reads at the section voices' level: the
+                  // page-title size outran the page heads every other
+                  // module opens with, inverting the hierarchy between
+                  // modules.
+                  style: theme.typography.heading.copyWith(color: colors.text),
                 ),
               ),
               ...actions,

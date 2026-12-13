@@ -102,88 +102,95 @@ final class MusicPlaylistCard extends StatelessWidget {
       if (creator.isNotEmpty) creator,
       if (plays > 0) t.music.playsCount(count: AudienceFormat.format(plays)),
     ].join(' · ');
-    return DsCard(
-      onPressed: onOpen,
-      style: DsCardStyle(
-        padding: EdgeInsets.zero,
-        hovered: DsCardStyle(background: colors.hover),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(theme.radii.card),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Stack(
-              children: [
-                DsImage(
-                  image: (coverUrl ?? '').isEmpty
-                      ? null
-                      : cachedImage(coverUrl!, policy: ImageCachePolicies.albumCover),
-                  aspectRatio: 1,
-                  semanticLabel: title,
-                  fallback: fallback,
-                  style: DsImageStyle(borderRadius: BorderRadius.vertical(top: Radius.circular(theme.radii.card))),
-                ),
-                const Positioned.fill(
-                  child: IgnorePointer(
-                    child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
+    return _HoverRing(
+      child: DsCard(
+        onPressed: onOpen,
+        style: DsCardStyle(
+          padding: EdgeInsets.zero,
+          hovered: DsCardStyle(
+            background: colors.hover,
+            shadows: [DsShadow(color: colors.overlay, blur: DsSpace.s20, offset: const Offset(0, DsSpace.s6))],
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(theme.radii.card),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Stack(
+                children: [
+                  _HoverZoom(
+                    child: DsImage(
+                      image: (coverUrl ?? '').isEmpty
+                          ? null
+                          : cachedImage(coverUrl!, policy: ImageCachePolicies.albumCover),
+                      aspectRatio: 1,
+                      semanticLabel: title,
+                      fallback: fallback,
+                      style: DsImageStyle(borderRadius: BorderRadius.vertical(top: Radius.circular(theme.radii.card))),
+                    ),
                   ),
-                ),
-                if (menuBuilder != null)
+                  const Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
+                    ),
+                  ),
+                  if (menuBuilder != null)
+                    PositionedDirectional(
+                      top: DsSpace.s8,
+                      end: DsSpace.s8,
+                      child: Builder(builder: menuBuilder!),
+                    ),
                   PositionedDirectional(
-                    top: DsSpace.s8,
+                    start: DsSpace.s8,
                     end: DsSpace.s8,
-                    child: Builder(builder: menuBuilder!),
+                    bottom: DsSpace.s8,
+                    child: Row(
+                      children: [
+                        RoomCoverChip(
+                          text: t.music.songsCount(count: trackCount),
+                          icon: DsIcons.listMusic,
+                          maxWidth: 120,
+                          compact: true,
+                        ),
+                      ],
+                    ),
                   ),
-                PositionedDirectional(
-                  start: DsSpace.s8,
-                  end: DsSpace.s8,
-                  bottom: DsSpace.s8,
-                  child: Row(
+                ],
+              ),
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: musicPlaylistInfoHeight(context)),
+                child: Padding(
+                  // The name sits close under the cover: the card reads as one
+                  // block.
+                  padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s6, DsSpace.s12, DsSpace.s8),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: DsSpace.s4,
                     children: [
-                      RoomCoverChip(
-                        text: t.music.songsCount(count: trackCount),
-                        icon: DsIcons.listMusic,
-                        maxWidth: 120,
-                        compact: true,
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
                       ),
+                      // One listing line under the name: who made the list, and
+                      // where the platform names no creator — migu's tag rows
+                      // give only a play figure — how often it has been played.
+                      if (metadata.isNotEmpty)
+                        Text(
+                          metadata,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.caption.copyWith(color: colors.textMuted),
+                        ),
                     ],
                   ),
                 ),
-              ],
-            ),
-            ConstrainedBox(
-              constraints: BoxConstraints(minHeight: musicPlaylistInfoHeight(context)),
-              child: Padding(
-                // The name sits close under the cover: the card reads as one
-                // block.
-                padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s6, DsSpace.s12, DsSpace.s8),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: DsSpace.s4,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
-                    ),
-                    // One listing line under the name: who made the list, and
-                    // where the platform names no creator — migu's tag rows
-                    // give only a play figure — how often it has been played.
-                    if (metadata.isNotEmpty)
-                      Text(
-                        metadata,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(color: colors.textMuted),
-                      ),
-                  ],
-                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -477,6 +484,69 @@ final class MusicCardMenuButton extends StatelessWidget {
             borderWidth: 1,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The cover that leans in under the pointer: the walls' shared hover, kept
+/// self-contained so the card stays stateless — the pointer's enter and exit
+/// belong to this wrapper alone.
+final class _HoverZoom extends StatefulWidget {
+  const _HoverZoom({required this.child});
+
+  /// The cover.
+  final Widget child;
+
+  @override
+  State<_HoverZoom> createState() => _HoverZoomState();
+}
+
+final class _HoverZoomState extends State<_HoverZoom> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: AnimatedScale(
+        scale: _hover ? 1.03 : 1.0,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// The hairline the pointer lights: the theme's own ink at the row hover's
+/// strength, the house card's ring on a music card.
+final class _HoverRing extends StatefulWidget {
+  const _HoverRing({required this.child});
+
+  /// The card under the ring.
+  final Widget child;
+
+  @override
+  State<_HoverRing> createState() => _HoverRingState();
+}
+
+final class _HoverRingState extends State<_HoverRing> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = DsTheme.colorsOf(context);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: Container(
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(DsTheme.of(context).radii.card),
+          border: Border.all(color: colors.accent.withValues(alpha: _hover ? 0.45 : 0)),
+        ),
+        child: widget.child,
       ),
     );
   }

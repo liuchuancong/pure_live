@@ -476,6 +476,10 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                   ? colors.accent.withValues(alpha: 0.4)
                   : colors.border,
             ),
+            // The ring keeps answering; the card also lifts on the theme's
+            // shade, the walls' shared hover the ring alone used to halve.
+            if (states.contains(WidgetState.hovered))
+              DsShadow(color: colors.overlay, blur: DsSpace.s20, offset: const Offset(0, DsSpace.s6)),
           ],
         ),
         // DsBoxDecoration cannot produce a clip path, so the cover clips
@@ -487,31 +491,34 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
               borderRadius: BorderRadius.vertical(top: Radius.circular(theme.radii.card)),
               child: AspectRatio(
                 aspectRatio: 16 / 10,
-                child: cover == null
-                    ? DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: AlignmentDirectional.topStart,
-                            end: AlignmentDirectional.bottomEnd,
-                            colors: builtIn
-                                ? [colors.danger.tint, colors.accentTint]
-                                : [colors.accentTint, colors.control],
+                child: _CardZoom(
+                  hovered: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused),
+                  child: cover == null
+                      ? DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: AlignmentDirectional.topStart,
+                              end: AlignmentDirectional.bottomEnd,
+                              colors: builtIn
+                                  ? [colors.danger.tint, colors.accentTint]
+                                  : [colors.accentTint, colors.control],
+                            ),
                           ),
-                        ),
-                        child: Center(
-                          child: DsIcon(
-                            builtIn ? DsIcons.heart : DsIcons.listMusic,
-                            size: 32,
-                            color: builtIn ? colors.danger.text : colors.accentText,
+                          child: Center(
+                            child: DsIcon(
+                              builtIn ? DsIcons.heart : DsIcons.listMusic,
+                              size: 32,
+                              color: builtIn ? colors.danger.text : colors.accentText,
+                            ),
                           ),
+                        )
+                      : DsImage(
+                          image: cover,
+                          aspectRatio: 16 / 10,
+                          semanticLabel: title,
+                          fallback: ColoredBox(color: colors.control),
                         ),
-                      )
-                    : DsImage(
-                        image: cover,
-                        aspectRatio: 16 / 10,
-                        semanticLabel: title,
-                        fallback: ColoredBox(color: colors.control),
-                      ),
+                ),
               ),
             ),
             Padding(
@@ -528,7 +535,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.typography.label.copyWith(color: colors.text, fontWeight: FontWeight.w600),
+                          style: theme.typography.body.copyWith(color: colors.text, fontWeight: FontWeight.w600),
                         ),
                         Text(
                           t.bilimusic.songCount(count: playlist.songs.length),
@@ -1113,6 +1120,28 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// The cover that leans in under the pointer: the walls' shared zoom, fed
+/// the host card's own hover state — a wrapper, not a second hover source.
+final class _CardZoom extends StatelessWidget {
+  const _CardZoom({required this.hovered, required this.child});
+
+  /// Whether the card is under the pointer or the focus.
+  final bool hovered;
+
+  /// The cover.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedScale(
+      scale: hovered ? 1.03 : 1.0,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      child: child,
     );
   }
 }

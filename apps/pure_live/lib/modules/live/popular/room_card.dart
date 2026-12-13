@@ -419,8 +419,15 @@ final class _GridTileState extends State<_GridTile> with CoverPreviewDwell<_Grid
     final theme = DsTheme.of(context);
     final radius = BorderRadius.circular(theme.radii.card);
     final visibility = widget.visibility;
-    final showsType = visibility.shows(RoomCardElement.coverType) && widget.area.isNotEmpty;
+    // The cover's chip budget is two: the category yields its slot when a
+    // figure or a note rides the far end — five marks on one cover is how
+    // nothing among them reads as the important one.
     final showsAudience = visibility.shows(RoomCardElement.audience) && widget.figure != null;
+    final showsType =
+        visibility.shows(RoomCardElement.coverType) &&
+        widget.area.isNotEmpty &&
+        widget.figure == null &&
+        widget.cornerNote == null;
     // The merged card reads as one block, so a label only repeats what the
     // card's own text already says: the cover names the title for the
     // reader when no title text sits under it.
@@ -429,137 +436,166 @@ final class _GridTileState extends State<_GridTile> with CoverPreviewDwell<_Grid
         visibility.shows(RoomCardElement.platformBadge) &&
         (widget.platformName.isNotEmpty || widget.platformIcon != null);
     final pill = _StatePill(text: context.t.settings.roomCardReplay);
+    final colors = DsTheme.colorsOf(context);
     return DsCard(
       onPressed: widget.onOpen,
       statesController: _states,
-      style: const DsCardStyle(padding: EdgeInsets.zero),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 320.0;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Stack(
-                  children: [
-                    DsImage(
-                      image: widget.image,
-                      aspectRatio: kRoomCardCoverRatio,
-                      // The info block's title text already reads; labelling
-                      // the picture with it too would say the line twice.
-                      semanticLabel: showsTitle ? null : widget.title,
-                      fallback: CoverFallback(title: widget.title),
-                      style: DsImageStyle(borderRadius: BorderRadius.vertical(top: Radius.circular(theme.radii.card))),
-                    ),
-                    // Darkens the cover's lower edge so the chips keep their
-                    // contrast over a bright picture.
-                    const Positioned.fill(
-                      child: IgnorePointer(
-                        child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
+      style: DsCardStyle(
+        padding: EdgeInsets.zero,
+        // The pointer's answer is the walls' shared one: the card lifts on
+        // the theme's own shade and its cover leans in, the vod card's
+        // hover carried to the house card.
+        hovered: DsCardStyle(
+          background: colors.hover,
+          shadows: [DsShadow(color: colors.overlay, blur: DsSpace.s20, offset: const Offset(0, DsSpace.s6))],
+        ),
+      ),
+      child: Container(
+        // The theme's ink draws the hover's hairline: the first place the
+        // live wall answers in the viewer's own colour.
+        foregroundDecoration: BoxDecoration(
+          borderRadius: radius,
+          border: Border.all(color: colors.accent.withValues(alpha: _hoverOrFocus ? 0.45 : 0)),
+        ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 320.0;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Stack(
+                    children: [
+                      ListenableBuilder(
+                        listenable: _states,
+                        builder: (context, child) => AnimatedScale(
+                          scale: _hoverOrFocus ? 1.03 : 1.0,
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeOutCubic,
+                          child: child,
+                        ),
+                        child: DsImage(
+                          image: widget.image,
+                          aspectRatio: kRoomCardCoverRatio,
+                          // The info block's title text already reads; labelling
+                          // the picture with it too would say the line twice.
+                          semanticLabel: showsTitle ? null : widget.title,
+                          fallback: CoverFallback(title: widget.title),
+                          style: DsImageStyle(
+                            borderRadius: BorderRadius.vertical(top: Radius.circular(theme.radii.card)),
+                          ),
+                        ),
                       ),
-                    ),
-                    // The hover's live preview: the room's own picture, played
-                    // where the cover stood in for it. It sits under the
-                    // corner pieces, so the card's facts keep reading over the
-                    // moving picture.
-                    if (widget.livePreview && coverPreviewing) Positioned.fill(child: buildCoverPreview()),
-                    // The platform keeps the corner the state used to take:
-                    // its mark and brand read at a glance, larger than the
-                    // meta line ever had room for.
-                    if (showsPlatform)
+                      // Darkens the cover's lower edge so the chips keep their
+                      // contrast over a bright picture.
+                      const Positioned.fill(
+                        child: IgnorePointer(
+                          child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
+                        ),
+                      ),
+                      // The hover's live preview: the room's own picture, played
+                      // where the cover stood in for it. It sits under the
+                      // corner pieces, so the card's facts keep reading over the
+                      // moving picture.
+                      if (widget.livePreview && coverPreviewing) Positioned.fill(child: buildCoverPreview()),
+                      // The platform keeps the corner the state used to take:
+                      // its mark and brand read at a glance, larger than the
+                      // meta line ever had room for.
+                      if (showsPlatform)
+                        PositionedDirectional(
+                          top: DsSpace.s8,
+                          start: DsSpace.s8,
+                          // Capped like the corner chips below: on a phone's
+                          // two-column card a long platform name would paint
+                          // over the resident corner row — a Stack child is
+                          // never negotiated, so the mark bounds itself.
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: width * 0.4),
+                            child: _PlatformMark(icon: widget.platformIcon, name: widget.platformName),
+                          ),
+                        ),
                       PositionedDirectional(
                         top: DsSpace.s8,
-                        start: DsSpace.s8,
-                        // Capped like the corner chips below: on a phone's
-                        // two-column card a long platform name would paint
-                        // over the resident corner row — a Stack child is
-                        // never negotiated, so the mark bounds itself.
+                        end: DsSpace.s8,
+                        // Capped like the platform mark across the corner: at a
+                        // large text scale the caption pill grows past the room
+                        // left of the mark and would paint over it — a Stack
+                        // child is never negotiated, so the corner bounds
+                        // itself and the pill (the flexible piece) shrinks on
+                        // its own ellipsis; the heart stays whole.
                         child: ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: width * 0.4),
-                          child: _PlatformMark(icon: widget.platformIcon, name: widget.platformName),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: DsSpace.s6,
+                            children: [
+                              // The heart is the followed state, not an offer:
+                              // an unfollowed room says nothing here. It arrives
+                              // with attention; the state pill holds the corner
+                              // so the resident piece never moves.
+                              if (widget.removeButton != null)
+                                _reveal(widget.removeButton!)
+                              else if (widget.followed && widget.showFollowState)
+                                _reveal(_FollowButton(onPressed: widget.onFollow)),
+                              if (widget.showsState) Flexible(child: pill),
+                            ],
+                          ),
                         ),
                       ),
-                    PositionedDirectional(
-                      top: DsSpace.s8,
-                      end: DsSpace.s8,
-                      // Capped like the platform mark across the corner: at a
-                      // large text scale the caption pill grows past the room
-                      // left of the mark and would paint over it — a Stack
-                      // child is never negotiated, so the corner bounds
-                      // itself and the pill (the flexible piece) shrinks on
-                      // its own ellipsis; the heart stays whole.
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: width * 0.4),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: DsSpace.s6,
-                          children: [
-                            // The heart is the followed state, not an offer:
-                            // an unfollowed room says nothing here. It arrives
-                            // with attention; the state pill holds the corner
-                            // so the resident piece never moves.
-                            if (widget.removeButton != null)
-                              _reveal(widget.removeButton!)
-                            else if (widget.followed && widget.showFollowState)
-                              _reveal(_FollowButton(onPressed: widget.onFollow)),
-                            if (widget.showsState) Flexible(child: pill),
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (showsType || showsAudience || widget.cornerNote != null)
-                      PositionedDirectional(
-                        start: DsSpace.s8,
-                        end: DsSpace.s8,
-                        bottom: DsSpace.s8,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            // The category holds the corner it starts in and
-                            // the figure the opposite one: the spacer takes
-                            // whatever the category does not need, so the
-                            // figure never drifts in off the right edge.
-                            Expanded(
-                              child: Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: showsType
-                                    ? _reveal(RoomCoverChip(text: widget.area, maxWidth: width * 0.55))
-                                    : const SizedBox.shrink(),
-                              ),
-                            ),
-                            if (showsType && (showsAudience || widget.cornerNote != null))
-                              const SizedBox(width: DsSpace.s8),
-                            if (widget.cornerNote != null)
-                              RoomCoverChip(text: widget.cornerNote!, maxWidth: width * 0.45)
-                            else if (showsAudience)
-                              RoomCoverChip(
-                                text: AudienceFormat.format(widget.figure),
-                                icon: DsIcons.flame,
-                                maxWidth: width * 0.3,
-                                style: theme.typography.numeric(
-                                  theme.typography.caption.copyWith(
-                                    color: OnVideoColors.foreground,
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                      if (showsType || showsAudience || widget.cornerNote != null)
+                        PositionedDirectional(
+                          start: DsSpace.s8,
+                          end: DsSpace.s8,
+                          bottom: DsSpace.s8,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              // The category holds the corner it starts in and
+                              // the figure the opposite one: the spacer takes
+                              // whatever the category does not need, so the
+                              // figure never drifts in off the right edge.
+                              Expanded(
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: showsType
+                                      ? _reveal(RoomCoverChip(text: widget.area, maxWidth: width * 0.55))
+                                      : const SizedBox.shrink(),
                                 ),
                               ),
-                          ],
+                              if (showsType && (showsAudience || widget.cornerNote != null))
+                                const SizedBox(width: DsSpace.s8),
+                              if (widget.cornerNote != null)
+                                RoomCoverChip(text: widget.cornerNote!, maxWidth: width * 0.45)
+                              else if (showsAudience)
+                                RoomCoverChip(
+                                  text: AudienceFormat.format(widget.figure),
+                                  icon: DsIcons.flame,
+                                  maxWidth: width * 0.3,
+                                  style: theme.typography.numeric(
+                                    theme.typography.caption.copyWith(
+                                      color: OnVideoColors.foreground,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
-                  ],
-                ),
-                Expanded(
-                  child: _GridInfo(
-                    title: widget.title,
-                    anchorName: widget.anchorName,
-                    avatarUrl: widget.avatarUrl,
-                    visibility: visibility,
+                    ],
                   ),
-                ),
-              ],
-            );
-          },
+                  Expanded(
+                    child: _GridInfo(
+                      title: widget.title,
+                      anchorName: widget.anchorName,
+                      avatarUrl: widget.avatarUrl,
+                      visibility: visibility,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );

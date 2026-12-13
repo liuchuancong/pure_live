@@ -37,9 +37,16 @@ const int kBrowsePhoneColumnsDefault = 2;
 /// already uses; the reference's 6 px default is one of the steps.
 const List<double> kBrowseSpacingChoices = [DsSpace.s3, DsSpace.s4, DsSpace.s5, DsSpace.s6, DsSpace.s8, DsSpace.s12];
 
-/// The gap a feed starts with when the store never answered: the reference's
-/// 6, which is one of the tokens above.
-const double kBrowseSpacingDefault = DsSpace.s6;
+/// The gap a feed starts with when the store never answered: twelve, the
+/// step where 340px cards stop reading as one merged texture and start
+/// reading as cards. Six — the reference's old answer — migrates up with
+/// the default below, since a viewer who never touched the setting never
+/// chose it.
+const double kBrowseSpacingDefault = DsSpace.s12;
+
+/// The gap the defaults carried before the walls found their air: a stored
+/// value still holding it was never a choice, so it rides the new default.
+const double _kBrowseSpacingLegacyDefault = DsSpace.s6;
 
 /// The token nearest [value]: what a gap becomes when it arrives from a
 /// backup, another window or the days when this setting was a free slider.
@@ -63,7 +70,6 @@ double nearestBrowseSpacing(double value) {
 /// comes from the stored `browse.crossSpacing`/`browse.mainSpacing` and every
 /// setter writes it back, and no widget changes.
 @Riverpod(keepAlive: true, name: 'browseSettingsProvider')
-
 final class BrowseSettingsController extends _$BrowseSettingsController {
   @override
   BrowseSettings build() {
@@ -93,7 +99,8 @@ final class BrowseSettingsController extends _$BrowseSettingsController {
     try {
       final stored = StoragePrefs.getDouble(key);
       if (stored == null) return kBrowseSpacingDefault;
-      return nearestBrowseSpacing(stored);
+      final token = nearestBrowseSpacing(stored);
+      return token == _kBrowseSpacingLegacyDefault ? kBrowseSpacingDefault : token;
     } on Object {
       return kBrowseSpacingDefault;
     }

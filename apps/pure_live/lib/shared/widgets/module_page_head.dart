@@ -40,9 +40,13 @@ final class ModulePageHead extends StatelessWidget {
               child: Text.rich(
                 TextSpan(
                   children: [
+                    // The page declares itself at the heading's voice: the
+                    // label's 13px line read as a row caption, and the page
+                    // — the hottest thing in the window — opened smaller
+                    // than the cards it lists.
                     TextSpan(
                       text: title,
-                      style: theme.typography.labelStrong.copyWith(color: colors.text),
+                      style: theme.typography.heading.copyWith(color: colors.text),
                     ),
                     if (description != null) ...[
                       TextSpan(

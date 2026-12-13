@@ -107,7 +107,8 @@ final class WindowTitleBar extends ConsumerWidget {
                           t.common.appTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: DsTheme.of(context).typography.caption.copyWith(color: colors.textMuted),
+                          style: DsTheme.of(context).typography.small
+                              .copyWith(color: colors.text, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ),
@@ -208,7 +209,8 @@ final class WindowCaptionBar extends ConsumerWidget {
                       t.common.appTitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: DsTheme.of(context).typography.caption.copyWith(color: colors.textMuted),
+                      style: DsTheme.of(context).typography.small
+                          .copyWith(color: colors.text, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),
