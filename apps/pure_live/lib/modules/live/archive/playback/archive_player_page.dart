@@ -30,6 +30,7 @@ import 'package:pure_live/modules/live/room/player/sleep_timer/sleep_timer.dart'
 import 'package:pure_live/modules/vod/widgets/vod_picture_gestures.dart';
 import 'package:pure_live/modules/vod/widgets/vod_player_chrome.dart';
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart';
+import 'package:pure_live/shared/network/failure_text.dart' show vodFailureText;
 import 'package:pure_live/shared/player/danmaku/player_danmaku_list_panel.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -405,6 +406,14 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     unawaited(silencePlayer(handle));
     final kernel = _kernel;
     if (kernel != null) unawaited(kernel.release(handle.id));
+  }
+
+  /// The end card's verb: plays the recording from its start.
+  Future<void> _restart() async {
+    final controller = _controller;
+    if (controller != null) await controller.seek(Duration.zero);
+    final handle = _handle;
+    if (handle != null) await handle.play();
   }
 
   /// The failure overlay's one retry path: reopen a living controller, or
@@ -1423,10 +1432,11 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
         listenable: controller ?? _idle,
         builder: (context, _) {
           final failed = controller == null || _startFailed || controller.error != null;
+          final t = context.t;
           return Stack(
             fit: StackFit.expand,
             children: [
-              const ColoredBox(color: Color(0xFF000000)),
+              const ColoredBox(color: OnVideoColors.ground),
               if (handle != null) MediaPlayerView(handle: handle),
               // The recording's own comments, on a clock the binding keeps
               // equal to the picture's; hidden while the layer is switched
@@ -1470,22 +1480,32 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                   ),
                 ),
               if (_starting || (controller != null && controller.busy))
-                const Center(child: DsSpinner(style: DsSpinnerStyle(size: 24)))
+                Positioned.fill(child: PlayerStageScene(title: t.vod.opening, busy: true))
               else if (failed)
-                Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(DsSpace.s24),
-                    child: DsAlert(
-                      status: DsStatus.danger,
-                      title: Text(context.t.room.replayFailed),
-                      description: controller?.error == null ? null : Text('${controller?.error}'),
-                      action: DsButton(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        onPressed: () => unawaited(_retry()),
-                        child: Text(context.t.common.retry),
-                      ),
-                    ),
+                Positioned.fill(
+                  child: PlayerStageScene(
+                    title: t.room.replayFailed,
+                    reason: controller?.error == null ? null : vodFailureText(controller!.error),
+                    dim: PlayerStageDim.heavy,
+                    autofocusFirstAction: true,
+                    actions: [
+                      PlayerStageAction(label: t.common.retry, onPressed: () => unawaited(_retry())),
+                      PlayerStageAction(label: t.common.back, onPressed: _leave),
+                    ],
+                  ),
+                )
+              else if (_transport?.isBuffering == true)
+                Positioned.fill(child: PlayerStageScene(title: t.room.buffering, busy: true))
+              else if (_transport?.isCompleted == true)
+                Positioned.fill(
+                  child: PlayerStageScene(
+                    title: t.room.replayEnded,
+                    dim: PlayerStageDim.heavy,
+                    autofocusFirstAction: true,
+                    actions: [
+                      PlayerStageAction(label: t.player.play, onPressed: () => unawaited(_restart())),
+                      PlayerStageAction(label: t.common.back, onPressed: _leave),
+                    ],
                   ),
                 ),
               PositionedDirectional(

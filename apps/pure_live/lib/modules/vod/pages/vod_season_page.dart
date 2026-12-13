@@ -76,6 +76,9 @@ import 'package:pure_live/shared/shared.dart'
         PlayerMoreTile,
         PlayerMoreTiles,
         PlayerSmallWindowSurface,
+        PlayerStageAction,
+        PlayerStageDim,
+        PlayerStageScene,
         PlayerTitleStrip,
         PlayerVolumeHud,
         RoomCoverChip,
@@ -2892,23 +2895,25 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                 Positioned.fill(
                   child: VodGestureTip(kind: kind, value: _gestureValue ?? '', note: _gestureNote),
                 ),
-              if (_opening || (transport?.isBuffering ?? false))
-                const Center(child: DsSpinner(style: DsSpinnerStyle(size: 24))),
+              if (_opening)
+                Positioned.fill(
+                  child: PlayerStageScene(
+                    title: t.vod.opening,
+                    busy: true,
+                    dim: PlayerStageDim.cover,
+                    coverArt: _episode?.coverUrl?.toString() ?? _seasonDetail?.coverUrl?.toString() ?? '',
+                  ),
+                )
+              else if (transport?.isBuffering ?? false)
+                Positioned.fill(child: PlayerStageScene(title: t.room.buffering, busy: true)),
               if (openFailure case final error? when (immersive || stageOnly) && !smallWindow)
                 Positioned.fill(
-                  child: ColoredBox(
-                    color: colors.overlay.withValues(alpha: 0.82),
-                    child: SafeArea(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(DsSpace.s20),
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 360),
-                            child: _OpenFailureAlert(message: error, onRetry: _playNow),
-                          ),
-                        ),
-                      ),
-                    ),
+                  child: PlayerStageScene(
+                    title: t.vod.openFailed,
+                    reason: error,
+                    dim: PlayerStageDim.heavy,
+                    autofocusFirstAction: true,
+                    actions: [PlayerStageAction(label: t.common.retry, onPressed: _playNow)],
                   ),
                 ),
               // The strip over the picture, the shared one every replay page

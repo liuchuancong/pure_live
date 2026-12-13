@@ -899,6 +899,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get firstEpisode => 'This is the first episode';
 	@override String get lastEpisode => 'This is the last episode';
 	@override String get nextEpisode => 'Next episode';
+	@override String nextEpisodeIn({required int seconds}) => 'Up next in ${seconds}s';
 	@override String get previousEpisode => 'Previous episode';
 	@override String get expand => 'More';
 	@override String get collapse => 'Less';
@@ -6345,6 +6346,7 @@ extension on TranslationsEn {
 			'hongguo.firstEpisode' => 'This is the first episode',
 			'hongguo.lastEpisode' => 'This is the last episode',
 			'hongguo.nextEpisode' => 'Next episode',
+			'hongguo.nextEpisodeIn' => ({required int seconds}) => 'Up next in ${seconds}s',
 			'hongguo.previousEpisode' => 'Previous episode',
 			'hongguo.expand' => 'More',
 			'hongguo.collapse' => 'Less',
@@ -6461,9 +6463,9 @@ extension on TranslationsEn {
 			'hongguo.accountNotRead' => 'Not read yet',
 			'hongguo.accountReadCount' => ({required Object count}) => '${count} titles read',
 			'hongguo.historyFilterWatched' => 'Finished',
-			'hongguo.historyFilterUnwatched' => 'In progress',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.historyFilterUnwatched' => 'In progress',
 			'hongguo.sleep' => 'Sleep timer',
 			'hongguo.sleepOff' => 'Turn off',
 			'hongguo.sleepAfter' => ({required Object minutes}) => 'In ${minutes} min',
@@ -6975,9 +6977,9 @@ extension on TranslationsEn {
 			'iptv.previewName' => 'Name',
 			'iptv.previewLinesCount' => ({required int count}) => '${count} lines',
 			'iptv.previewMore' => ({required int count}) => '${count} more channels',
-			'iptv.nameClashReplace' => ({required Object name}) => 'Replace the existing “${name}”',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.nameClashReplace' => ({required Object name}) => 'Replace the existing “${name}”',
 			'iptv.nameClashRename' => ({required Object name}) => 'Save as “${name}”',
 			'iptv.guideNameOf' => ({required Object name}) => '${name} guide',
 			'iptv.sort' => 'Sort',
@@ -7489,9 +7491,9 @@ extension on TranslationsEn {
 			'music.lyricStyleMoss' => 'Moss',
 			'music.lyricStyleCinema' => 'Cinema',
 			'music.lyricBlur' => 'Lyric depth blur',
-			'music.lyricBlurDesc' => 'While on, distant lines soften with distance; off fades them instead, keeping every line sharp.',
 			_ => null,
 		} ?? switch (path) {
+			'music.lyricBlurDesc' => 'While on, distant lines soften with distance; off fades them instead, keeping every line sharp.',
 			'music.desktopLyrics' => 'Desktop lyrics',
 			'music.desktopLyricsOn' => 'Desktop lyrics shown',
 			'music.desktopLyricsOff' => 'Desktop lyrics hidden',
@@ -8003,9 +8005,9 @@ extension on TranslationsEn {
 			'recorder.saveDirResetDesc' => 'Back to the default; saved recordings stay.',
 			'recorder.folderInUseTitle' => 'A recording is in progress',
 			'recorder.folderInUseBody' => ({required int count}) => '${count} take(s) will keep writing to the old folder and their files stay there; only new recordings use the new folder, and existing files are not moved.',
-			'recorder.folderInUseConfirm' => 'Change anyway',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.folderInUseConfirm' => 'Change anyway',
 			'recorder.folderChangedActive' => 'New folder saved; the running takes are still in the old folder',
 			'recorder.saveDirDefaultInUse' => 'The default folder is already in use.',
 			'recorder.resetAll' => 'Reset to defaults',
@@ -8517,9 +8519,9 @@ extension on TranslationsEn {
 			'search.filterReset' => 'Reset',
 			'search.linkDetected' => 'Live room link detected',
 			'search.linkOpen' => 'Open room',
-			'search.linkFailed' => 'The link did not resolve to a room',
 			_ => null,
 		} ?? switch (path) {
+			'search.linkFailed' => 'The link did not resolve to a room',
 			'search.scopeTitle' => 'Search scope',
 			'search.scopeHint' => '“All” searches every ticked platform; keep at least one.',
 			'search.scopeDomestic' => 'Domestic',
@@ -9031,9 +9033,9 @@ extension on TranslationsEn {
 			'settings.fontCategorySansSerif' => 'Sans-serif',
 			'settings.fontCategoryDisplay' => 'Display',
 			'settings.fontCategoryMonospace' => 'Monospace',
-			'settings.fontCategoryOther' => 'Other',
 			_ => null,
 		} ?? switch (path) {
+			'settings.fontCategoryOther' => 'Other',
 			'settings.textScale' => 'Text scale',
 			'settings.textScaleDescription' => 'Scales all text in the app; 100% is the original size.',
 			'settings.backHome' => 'Back to app',
@@ -9545,9 +9547,9 @@ extension on TranslationsEn {
 			'settings.downloadRemoveBody' => 'Removes the record only; the saved file stays.',
 			'settings.downloadClearFinished' => 'Clear finished',
 			'settings.downloadDuplicateRunning' => 'That file is already downloading',
-			'settings.downloadDuplicateDone' => 'That file has already been downloaded',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadDuplicateDone' => 'That file has already been downloaded',
 			'settings.downloadManagerOpenFolder' => 'Open folder',
 			'settings.downloadFilterAll' => 'All',
 			'settings.downloadFilterEmpty' => 'Nothing under this status',
@@ -10059,9 +10061,9 @@ extension on TranslationsEn {
 			'settings.downloadMaxConcurrentDesc' => 'How many tasks run at once; a change applies at once.',
 			'settings.downloadDirectoryDefaultDesc' => 'Back to the app\'s default Videos folder.',
 			'settings.downloadDirectoryDefault' => 'Restore default folder',
-			'settings.downloadDirectoryUpdated' => 'Save location updated',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadDirectoryUpdated' => 'Save location updated',
 			'settings.downloadDirectoryResetDone' => 'Back to the default folder',
 			'settings.downloadDirectoryFailed' => 'Couldn\'t update the save location',
 			'settings.downloadDirectory' => 'Save location',

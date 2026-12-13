@@ -501,6 +501,13 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     unawaited(_start());
   }
 
+  /// The end card's verb: plays the video from its start.
+  Future<void> _restart() async {
+    final controller = _controller;
+    if (controller != null) await controller.seek(Duration.zero);
+    await _handle?.play();
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _backgroundGate?.handleLifecycle(state);
@@ -1613,39 +1620,62 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                       child: Center(child: PlayerVolumeHud(value: value)),
                     ),
                   if (_tipKind case final kind?) VodGestureTip(kind: kind, value: _tipValue, note: _tipNote),
-                  if (failed)
-                    Center(
-                      child: DsAlert(
-                        status: DsStatus.danger,
-                        title: Text(t.room.replayFailed),
-                        // The start's own exception speaks when the detail
-                        // never failed: a bare "replay failed" with no
-                        // description reads as the page not knowing.
-                        description: controller?.error == null && _startFailure == null
-                            ? null
-                            : Text(vodFailureText(controller?.error ?? _startFailure)),
-                        action: DsButton(
-                          variant: DsButtonVariant.secondary,
-                          size: DsSize.sm,
-                          onPressed: () {
-                            final current = controller;
-                            if (current != null) {
-                              _beginRouteOpen();
-                              unawaited(
-                                current.open(widget.id, autoPlay: !_routeCovered && !_sleepStopped).then((_) async {
-                                  if (!_disposed && _handle != null) await _settleRouteAutoplay(_handle!);
-                                }),
-                              );
-                            } else {
-                              _retry();
-                            }
-                          },
-                          child: Text(t.common.retry),
-                        ),
+                  if (!ready && !failed)
+                    Positioned.fill(
+                      child: PlayerStageScene(
+                        title: t.vod.opening,
+                        busy: true,
+                        dim: PlayerStageDim.cover,
+                        coverArt: detail?.video.cover ?? '',
                       ),
                     )
-                  else if (!ready)
-                    const Center(child: DsSpinner(style: DsSpinnerStyle(size: 24))),
+                  else if (failed)
+                    Positioned.fill(
+                      child: PlayerStageScene(
+                        title: t.room.replayFailed,
+                        // The start's own exception speaks when the detail
+                        // never failed: a bare "replay failed" with no
+                        // reason reads as the page not knowing.
+                        reason: controller?.error == null && _startFailure == null
+                            ? null
+                            : vodFailureText(controller?.error ?? _startFailure),
+                        dim: PlayerStageDim.heavy,
+                        autofocusFirstAction: true,
+                        actions: [
+                          PlayerStageAction(
+                            label: t.common.retry,
+                            onPressed: () {
+                              final current = controller;
+                              if (current != null) {
+                                _beginRouteOpen();
+                                unawaited(
+                                  current.open(widget.id, autoPlay: !_routeCovered && !_sleepStopped).then((_) async {
+                                    if (!_disposed && _handle != null) await _settleRouteAutoplay(_handle!);
+                                  }),
+                                );
+                              } else {
+                                _retry();
+                              }
+                            },
+                          ),
+                          PlayerStageAction(label: t.common.back, onPressed: _leave),
+                        ],
+                      ),
+                    )
+                  else if (_transport?.isBuffering == true)
+                    Positioned.fill(child: PlayerStageScene(title: t.room.buffering, busy: true))
+                  else if (_transport?.isCompleted == true)
+                    Positioned.fill(
+                      child: PlayerStageScene(
+                        title: t.room.replayEnded,
+                        dim: PlayerStageDim.heavy,
+                        autofocusFirstAction: true,
+                        actions: [
+                          PlayerStageAction(label: t.player.play, onPressed: () => unawaited(_restart())),
+                          PlayerStageAction(label: t.common.back, onPressed: _leave),
+                        ],
+                      ),
+                    ),
                   if (ownChrome)
                     PositionedDirectional(
                       top: 0,

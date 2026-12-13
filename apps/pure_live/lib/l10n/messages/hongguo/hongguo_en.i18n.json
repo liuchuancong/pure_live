@@ -28,6 +28,7 @@
   "firstEpisode": "This is the first episode",
   "lastEpisode": "This is the last episode",
   "nextEpisode": "Next episode",
+  "nextEpisodeIn": "Up next in {seconds: int}s",
   "previousEpisode": "Previous episode",
   "expand": "More",
   "collapse": "Less",

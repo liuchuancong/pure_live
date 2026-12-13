@@ -3260,29 +3260,38 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                   onWheel: _wheelVolume,
                   child: const SizedBox.expand(),
                 ),
-                if (_opening || (transport?.isBuffering ?? false))
-                  const Center(child: DsSpinner(style: DsSpinnerStyle(size: 24))),
-                if ((fills || immersive) && !smallWindow && (_error != null || (_play?.silent ?? _silent)))
+                if (_opening)
+                  Positioned.fill(
+                    child: PlayerStageScene(
+                      title: t.vod.opening,
+                      busy: true,
+                      dim: PlayerStageDim.cover,
+                      coverArt: detail?.coverUrl?.toString() ?? '',
+                    ),
+                  )
+                else if (transport?.isBuffering ?? false)
+                  Positioned.fill(child: PlayerStageScene(title: t.room.buffering, busy: true)),
+                if ((fills || immersive) && !smallWindow && _error != null)
+                  Positioned.fill(
+                    child: PlayerStageScene(
+                      title: t.vod.openFailed,
+                      reason: _error,
+                      dim: PlayerStageDim.heavy,
+                      autofocusFirstAction: true,
+                      actions: [
+                        if (_part != null) PlayerStageAction(label: t.common.retry, onPressed: _retryOpen),
+                        PlayerStageAction(label: t.common.back, onPressed: _leave),
+                      ],
+                    ),
+                  )
+                else if ((fills || immersive) && !smallWindow && (_play?.silent ?? _silent))
                   Positioned.fill(
                     child: Align(
                       child: SingleChildScrollView(
                         padding: EdgeInsets.symmetric(horizontal: DsSpace.s16, vertical: showBar ? 88 : DsSpace.s16),
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 560),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: DsSpace.s8,
-                            children: [
-                              if (_error case final error?)
-                                _RetryAlert(
-                                  title: t.vod.openFailed,
-                                  description: error,
-                                  onRetry: _part == null ? null : _retryOpen,
-                                ),
-                              if (_play?.silent ?? _silent)
-                                DsAlert(status: DsStatus.warning, title: Text(t.vod.silentNotice)),
-                            ],
-                          ),
+                          child: DsAlert(status: DsStatus.warning, title: Text(t.vod.silentNotice)),
                         ),
                       ),
                     ),

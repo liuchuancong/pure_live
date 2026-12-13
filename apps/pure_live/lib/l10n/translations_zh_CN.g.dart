@@ -2423,6 +2423,9 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '下一集'
 	String get nextEpisode => '下一集';
 
+	/// zh-CN: '{seconds: int} 秒后播放下一集'
+	String nextEpisodeIn({required int seconds}) => '${seconds} 秒后播放下一集';
+
 	/// zh-CN: '上一集'
 	String get previousEpisode => '上一集';
 
@@ -16562,6 +16565,7 @@ extension on Translations {
 			'hongguo.firstEpisode' => '已经是第一集',
 			'hongguo.lastEpisode' => '已经是最后一集',
 			'hongguo.nextEpisode' => '下一集',
+			'hongguo.nextEpisodeIn' => ({required int seconds}) => '${seconds} 秒后播放下一集',
 			'hongguo.previousEpisode' => '上一集',
 			'hongguo.expand' => '展开',
 			'hongguo.collapse' => '收起',
@@ -16678,9 +16682,9 @@ extension on Translations {
 			'hongguo.accountNotRead' => '尚未读取',
 			'hongguo.accountReadCount' => ({required Object count}) => '已读取 ${count} 部',
 			'hongguo.historyFilterWatched' => '已看完',
-			'hongguo.historyFilterUnwatched' => '未看完',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.historyFilterUnwatched' => '未看完',
 			'hongguo.sleep' => '定时停止',
 			'hongguo.sleepOff' => '关闭定时停止',
 			'hongguo.sleepAfter' => ({required Object minutes}) => '${minutes} 分钟后',
@@ -17192,9 +17196,9 @@ extension on Translations {
 			'iptv.previewName' => '名称',
 			'iptv.previewLinesCount' => ({required int count}) => '${count} 条线路',
 			'iptv.previewMore' => ({required int count}) => '另有 ${count} 个频道',
-			'iptv.nameClashReplace' => ({required Object name}) => '替换已有的“${name}”',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.nameClashReplace' => ({required Object name}) => '替换已有的“${name}”',
 			'iptv.nameClashRename' => ({required Object name}) => '另存为“${name}”',
 			'iptv.guideNameOf' => ({required Object name}) => '${name} 节目单',
 			'iptv.sort' => '排序',
@@ -17706,9 +17710,9 @@ extension on Translations {
 			'music.lyricStyleMoss' => '经典素雅',
 			'music.lyricStyleCinema' => '影院字幕',
 			'music.lyricBlur' => '歌词景深模糊',
-			'music.lyricBlurDesc' => '开启时非当前行按距离柔和虚化；关闭时改为淡出渐隐，每行都保持锐利。',
 			_ => null,
 		} ?? switch (path) {
+			'music.lyricBlurDesc' => '开启时非当前行按距离柔和虚化；关闭时改为淡出渐隐，每行都保持锐利。',
 			'music.desktopLyrics' => '桌面歌词',
 			'music.desktopLyricsOn' => '桌面歌词已开启',
 			'music.desktopLyricsOff' => '桌面歌词已关闭',
@@ -18220,9 +18224,9 @@ extension on Translations {
 			'recorder.saveDirResetDesc' => '恢复默认位置，已有录像不动。',
 			'recorder.saveDirDefaultInUse' => '当前就是默认目录。',
 			'recorder.folderInUseTitle' => '有录制正在进行',
-			'recorder.folderInUseBody' => ({required int count}) => '正在录制的 ${count} 个任务会继续写入原目录，完成后文件也留在原目录；新录制才使用新目录，已有文件不会移动。',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.folderInUseBody' => ({required int count}) => '正在录制的 ${count} 个任务会继续写入原目录，完成后文件也留在原目录；新录制才使用新目录，已有文件不会移动。',
 			'recorder.folderInUseConfirm' => '仍然修改',
 			'recorder.folderChangedActive' => '新目录已保存；正在录制的任务仍在原目录',
 			'recorder.resetAll' => '恢复默认设置',
@@ -18734,9 +18738,9 @@ extension on Translations {
 			'search.filterReset' => '重置',
 			'search.linkDetected' => '检测到直播间链接',
 			'search.linkOpen' => '打开直播间',
-			'search.linkFailed' => '没有解析到直播间',
 			_ => null,
 		} ?? switch (path) {
+			'search.linkFailed' => '没有解析到直播间',
 			'search.scopeTitle' => '搜索范围',
 			'search.scopeHint' => '“全部”会同时搜索勾选的平台；至少保留一个。',
 			'search.scopeDomestic' => '国内平台',
@@ -19248,9 +19252,9 @@ extension on Translations {
 			'settings.fontCategorySansSerif' => '无衬线',
 			'settings.fontCategoryDisplay' => '展示',
 			'settings.fontCategoryMonospace' => '等宽',
-			'settings.fontCategoryOther' => '其他',
 			_ => null,
 		} ?? switch (path) {
+			'settings.fontCategoryOther' => '其他',
 			'settings.textScale' => '文本缩放',
 			'settings.textScaleDescription' => '按比例缩放全应用文字；100% 为原始大小。',
 			'settings.backHome' => '返回应用',
@@ -19762,9 +19766,9 @@ extension on Translations {
 			'settings.downloadRemoveBody' => '只移除这条记录，不会删除已保存的文件。',
 			'settings.downloadClearFinished' => '清除已完成',
 			'settings.downloadDuplicateRunning' => '这个文件正在下载',
-			'settings.downloadDuplicateDone' => '这个文件已经下载过了',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadDuplicateDone' => '这个文件已经下载过了',
 			'settings.downloadManagerOpenFolder' => '打开文件夹',
 			'settings.downloadFilterAll' => '全部',
 			'settings.downloadFilterEmpty' => '没有符合这个状态的记录',
@@ -20276,9 +20280,9 @@ extension on Translations {
 			'settings.downloadMaxConcurrentDesc' => '同时进行的下载任务数量，改动即时生效。',
 			'settings.downloadDirectoryDefaultDesc' => '回到应用默认的视频目录。',
 			'settings.downloadDirectoryDefault' => '恢复默认目录',
-			'settings.downloadDirectoryUpdated' => '保存目录已更新',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadDirectoryUpdated' => '保存目录已更新',
 			'settings.downloadDirectoryResetDone' => '已恢复默认目录',
 			'settings.downloadDirectoryFailed' => '保存目录未能更新',
 			'settings.downloadDirectory' => '保存目录',

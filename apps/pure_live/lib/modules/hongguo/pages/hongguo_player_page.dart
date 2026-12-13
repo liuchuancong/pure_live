@@ -185,6 +185,11 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   bool _opening = false;
   bool _disposed = false;
   bool _finished = false;
+
+  /// The end's next-episode offer: the seconds it still counts, zero while
+  /// no offer stands.
+  int _nextSeconds = 0;
+  Timer? _nextTimer;
   String? _error;
   double? _dragSeconds;
   double? _resumeSeconds;
@@ -627,6 +632,8 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     _recoveryTicker = null;
     _keySeekTimer?.cancel();
     _keySeekTimer = null;
+    _nextTimer?.cancel();
+    _nextTimer = null;
     _networkWait?.close();
     _networkWait = null;
     unawaited(_transportSub?.cancel() ?? Future<void>.value());
@@ -1197,6 +1204,9 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         if (state.isPlaying) {
           _scheduleHide();
           if (_routeCovered) unawaited(_pauseForRoute(handle));
+          // The viewer sought back onto the episode: the end's offer belongs
+          // to the end, and a playing picture takes it down.
+          _retireNextNotice();
         }
         final detail = _detail;
         final episode = _episode;
@@ -1268,8 +1278,41 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     if (current == null) return;
     final index = episodes.indexWhere((episode) => episode.vid == current.vid);
     if (index >= 0 && index + 1 < episodes.length) {
-      await _openEpisode(episodes[index + 1]);
+      _armNextEpisode(episodes[index + 1]);
     }
+  }
+
+  /// The end's offer: counting five seconds down to the next episode over
+  /// the final frame — the vod pages' own offer-then-count pattern, where an
+  /// instant cut reads as the page losing its place. The count itself opens;
+  /// the verb on the notice stands the offer down.
+  void _armNextEpisode(HongguoEpisode next) {
+    _nextTimer?.cancel();
+    if (mounted) setState(() => _nextSeconds = 5);
+    _nextTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final left = _nextSeconds - 1;
+      if (left <= 0) {
+        timer.cancel();
+        _nextTimer = null;
+        setState(() => _nextSeconds = 0);
+        unawaited(_openEpisode(next));
+        return;
+      }
+      setState(() => _nextSeconds = left);
+    });
+  }
+
+  /// Takes the next-episode offer down: the viewer cancelled it, or the
+  /// picture is playing again. Nothing re-arms it — the finished flag waits
+  /// for the episode's next true end.
+  void _retireNextNotice() {
+    _nextTimer?.cancel();
+    _nextTimer = null;
+    if (_nextSeconds != 0 && mounted) setState(() => _nextSeconds = 0);
   }
 
   Future<void> _togglePlay() async {
@@ -2852,6 +2895,23 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                   Positioned.fill(
                     child: Center(child: PlayerVolumeHud(value: value)),
                   ),
+                // The end's offer, at the bar's line like the vod pages': the
+                // count names when the next episode opens, the verb keeps the
+                // frame — one-time offers that leave when taken or refused.
+                if (_nextSeconds > 0)
+                  PositionedDirectional(
+                    bottom: showBar ? DsSpace.s8 + PlayerBarTier.controlSize(context) + DsSpace.s4 : DsSpace.s16,
+                    start: 0,
+                    end: 0,
+                    child: Align(
+                      child: PlayerPictureNotice(
+                        text: t.hongguo.nextEpisodeIn(seconds: _nextSeconds),
+                        icon: DsIcons.skipNext,
+                        actionLabel: t.common.cancel,
+                        onAction: _retireNextNotice,
+                      ),
+                    ),
+                  ),
                 // The picture itself is the bar's switch: a press toggles it,
                 // a double press plays or pauses, a held press fast-forwards,
                 // and a vertical swipe walks the episodes. The wheel is the
@@ -3002,8 +3062,17 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                         ? _actionRail(t, detail, onVideo: true)
                         : Center(child: _actionRail(t, detail, onVideo: true)),
                   ),
-                if (_error == null && (!ready || (transport?.isBuffering ?? false)))
-                  const Center(child: DsSpinner(style: DsSpinnerStyle(size: 24))),
+                if (_error == null && !ready)
+                  Positioned.fill(
+                    child: PlayerStageScene(
+                      title: t.vod.opening,
+                      busy: true,
+                      dim: PlayerStageDim.cover,
+                      coverArt: detail?.meta.cover ?? '',
+                    ),
+                  )
+                else if (_error == null && (transport?.isBuffering ?? false))
+                  Positioned.fill(child: PlayerStageScene(title: t.room.buffering, busy: true)),
                 // A failure that outlived the automatic recovery: what went
                 // wrong, what the budget is doing, and the four ways out the
                 // reference offers.

@@ -25,6 +25,8 @@ export 'pip/fullscreen_orientation.dart';
 export 'pip/player_pip_chrome.dart';
 export 'pip/player_small_window.dart';
 export 'recording/recording_indicator.dart';
+export 'scene/player_picture_notice.dart';
+export 'scene/player_stage_scene.dart';
 export 'screenshot/player_screenshot.dart';
 export 'seek/player_seek_layer.dart';
 export 'stats/player_stats_overlay.dart';
