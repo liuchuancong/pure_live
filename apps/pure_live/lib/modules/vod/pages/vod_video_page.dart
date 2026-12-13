@@ -3270,36 +3270,15 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 // the room's own rule for its compact window — but a locked
                 // picture is never left without its unlock.
                 if (barUp || _locked)
-                  PositionedDirectional(
-                    end: DsSpace.s8,
-                    top: 0,
-                    bottom: 0,
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: DsSpace.s4,
-                        children: [
-                          if (!_locked && (_playableHandle?.canCaptureScreenshot ?? false))
-                            PlayerGlassPill(
-                              child: PlayerBarButton(
-                                icon: DsIcons.camera,
-                                label: t.player.screenshot,
-                                onPressed: () {
-                                  _wake();
-                                  unawaited(_screenshot());
-                                },
-                              ),
-                            ),
-                          PlayerGlassPill(
-                            child: PlayerBarButton(
-                              icon: _locked ? DsIcons.unlock : DsIcons.lock,
-                              label: _locked ? t.room.unlockControls : t.room.lockControls,
-                              onPressed: _toggleLock,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  PlayerEdgeActions(
+                    locked: _locked,
+                    onToggleLock: _toggleLock,
+                    onScreenshot: (_playableHandle?.canCaptureScreenshot ?? false)
+                        ? () {
+                            _wake();
+                            unawaited(_screenshot());
+                          }
+                        : null,
                   ),
                 if (showBar && !smallWindow)
                   PositionedDirectional(
@@ -3700,212 +3679,112 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     ];
   }
 
-  /// The strip over the picture's top edge: what acts on the picture — fold
-  /// it into a window, send it to a TV — in one glass pill led by the small
-  /// window, the rest under a ⋮ menu beside it, and, when the picture owns
-  /// the whole window, the way out and the archive's name at the left.
-  ///
-  /// In-page the strip is the page's head — the page header is gone — so the
-  /// way back and the caption naming the archive sit at its left and only
-  /// the verbs at its right. Same rule as the live room's strip. The
-  /// desktop's small window is the one owned mode that wears none of this:
-  /// the shared chrome is its way back, its name and its close.
+  /// The strip over the picture's top edge: the way back and what plays
+  /// naming itself in one capsule at the left, the verbs that act on the
+  /// picture in one cluster at the right — the shared strip every replay
+  /// page draws. In-page the strip is the page's head — the page header is
+  /// gone — so the way back and the caption sit at its left and only the
+  /// verbs at its right. Same rule as the live room's strip. The desktop's
+  /// small window is the one owned mode that wears none of this: the shared
+  /// chrome is its way back, its name and its close.
   Widget _vodTopStrip(Translations t, VodDetail? detail, {required bool immersive}) {
-    final theme = DsTheme.of(context);
     final presentation = ref.watch(roomPresentationProvider);
     final pipAvailable = _playableHandle != null && ref.read(roomPresentationProvider.notifier).pipAvailable();
-    // The cluster holds every verb that acts on the picture, in one order on
-    // every video page: the uploader's follow first, then where the picture
-    // goes — the cast, the small window, the app's own corner — and the more
-    // door last. The frame's copy keeps the picture's right edge with the
-    // lock, the room's own place; the lock keeps it there.
-    final actions = <Widget>[
-      ?_stripFollow,
-      if (_play != null && vodCastUrlOf(_play!) != null)
-        PlayerBarButton(
-          icon: DsIcons.cast,
-          label: t.player.cast,
-          onPressed: () {
-            _wake();
-            unawaited(_cast());
-          },
-        ),
-      // The small window follows: where the picture goes comes before what
-      // is done to it. A picture already in its small window carries no
-      // second way into it.
-      if (pipAvailable && presentation != PresentationMode.pip)
-        PlayerBarButton(
-          icon: DsIcons.pictureInPicture,
-          label: t.player.pipOn,
-          onPressed: () {
-            _wake();
-            unawaited(_togglePip());
-          },
-        ),
-      // The mini window rides the cluster as the third destination — keep
-      // the picture, send it to a TV, shrink it to a corner of the app.
-      // Settings-governed: off, the cluster carries no chip at all.
-      if (_miniWindowReady && ref.watch(playbackSettingsProvider.select((settings) => settings.floatWindow)))
-        PlayerBarButton(
-          icon: DsIcons.appWindow,
-          label: t.common.miniWindow,
-          onPressed: () {
-            _wake();
-            unawaited(_enterMiniWindow());
-          },
-        ),
-    ];
-    // The session verbs and the more door share one pill — the room
-    // cluster's single form, never two pills drifting apart. No handle, no
-    // verbs: pills would only promise what cannot run yet.
-    final backPill = PlayerGlassPill(
-      child: PlayerBarButton(
-        icon: DsIcons.arrowLeft,
-        label: t.common.back,
-        onPressed: () {
-          _wake();
-          // A cold deep link leaves nothing to pop; the feed is the way
-          // out (the room page's own fallback).
-          if (Navigator.of(context).canPop()) {
-            Navigator.of(context).pop();
-          } else {
-            context.go(RouteNames.popular);
-          }
-        },
-      ),
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final facts = AdaptiveLayoutScope.of(context);
-        final layout = PlaybackLayout.fromFacts(
-          facts: facts,
-          device: ref.watch(adaptiveDeviceProvider),
-          containerSize: constraints.biggest,
-          barWidth: constraints.maxWidth,
-        );
-        final compactActions = layout.containerSize.width < LiveWindow.table;
-        // The title rides the strip as the live room's caption does: what is
-        // playing names itself on the picture, whatever is scrolled beneath.
-        // Narrow picture, a shorter leash.
-        final caption = PlayerGlassPill(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: compactActions ? 220.0 : 380.0),
-            child: Text(
-              _partOf(_openedIdentity)?.title ?? detail?.title ?? '',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.typography.labelStrong.copyWith(color: OnVideoColors.foreground),
-            ),
-          ),
-        );
-        final moreButton = PlayerBarButton(
-          icon: DsIcons.ellipsis,
-          label: t.common.more,
-          onPressed: () {
-            _wake();
-            unawaited(
-              showPlayerMoreContainer(
-                context,
-                content: (context, {required labeled}) => _vodMoreContent(t, compactPictureActions: compactActions),
-              ),
-            );
-          },
-        );
-        final clusterPill = PlayerGlassPill(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: PlayerBarTier.tvOf(context) ? DsSpace.s8 : DsSpace.s4,
-            children: [...actions, moreButton],
-          ),
-        );
-        final actionsPill = compactActions ? PlayerGlassPill(child: moreButton) : clusterPill;
-        if (!immersive) {
-          // The strip is the page's head now: the way back, the caption
-          // naming what plays, then the verbs once a player exists to act
-          // on. No handle, no verbs — the pills would only promise what
-          // cannot run yet.
-          final ground = Container(
-            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
-            decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
-            child: Row(
-              spacing: DsSpace.s8,
-              children: [
-                backPill,
-                // The caption yields before the verbs do: between the strip's
-                // breakpoint and the pill's own leash the three rigid pills
-                // would overrun the row, so the title is the one that bends.
-                // It takes an Expanded slot rather than a loose Flexible
-                // beside a Spacer: two flex children would split the slack,
-                // and the caption's unused share stayed on the row's end —
-                // the verbs floated a pill's width off the picture's corner.
-                if (!compactActions)
-                  Expanded(
-                    child: Align(alignment: AlignmentDirectional.centerStart, child: caption),
-                  )
-                else
-                  const Spacer(),
-                if (_playableHandle != null) actionsPill,
-              ],
-            ),
-          );
-          return ground;
+    return PlayerTitleStrip(
+      title: _partOf(_openedIdentity)?.title ?? detail?.title ?? '',
+      immersive: immersive,
+      presentation: presentation,
+      onBack: () {
+        _wake();
+        // A cold deep link leaves nothing to pop; the feed is the way
+        // out (the room page's own fallback).
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        } else {
+          context.go(RouteNames.popular);
         }
-        return Container(
-          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
-          decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
-          child: Row(
-            spacing: DsSpace.s8,
-            children: [
-              // The leading pill is the shape's own way out: it names the shape
-              // it sits in and leaves that one — the window fullscreen hands the
-              // window back, the system fullscreen the screen — and never falls
-              // into the other on the way, the way the bar's pair never does. The
-              // small window has no strip: its way back, the drag on its name and
-              // its close are the shared chrome's.
-              PlayerGlassPill(
-                child: PlayerBarButton(
-                  icon: switch (presentation) {
-                    PresentationMode.windowFullscreen => DsIcons.squareShrinkUpLeftDownRight,
-                    _ => DsIcons.minimize,
-                  },
-                  label: switch (presentation) {
-                    PresentationMode.windowFullscreen => t.player.windowFullscreenOff,
-                    _ => t.player.fullscreenOff,
-                  },
-                  autofocus: true,
-                  onPressed: () {
-                    _wake();
-                    _leave();
-                  },
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  detail?.title ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typography.title.copyWith(color: OnVideoColors.foreground),
-                ),
-              ),
-              // The page's own bookmark, reachable from the fullscreen picture: the
-              // action row under the player is page chrome, and an immersive
-              // surface has none of it — an action that vanished with the chrome is
-              // one the viewer has to leave fullscreen to reach. One verb, so it is
-              // a button rather than a menu of one row.
-              if (detail != null)
-                PlayerGlassPill(
-                  child: PlayerBarButton(
-                    icon: DsIcons.heart,
-                    label: savedOf(detail.bvid) ? t.vod.savedVideo : t.vod.saveVideo,
-                    selected: savedOf(detail.bvid),
-                    onPressed: () => unawaited(_toggleFavourite()),
-                  ),
-                ),
-              if (_playableHandle != null) actionsPill,
-            ],
-          ),
-        );
       },
+      onExit: () {
+        _wake();
+        _leave();
+      },
+      verbs: (context, {required compact}) {
+        // No handle, no verbs: pills would only promise what cannot run
+        // yet.
+        if (_playableHandle == null) return const <Widget>[];
+        // The cluster holds every verb that acts on the picture, in one
+        // order on every video page: the uploader's follow first, then
+        // where the picture goes — the cast, the small window, the app's
+        // own corner — and the more door last. The frame's copy keeps the
+        // picture's right edge with the lock, the room's own place; the
+        // lock keeps it there. Folded, the picture verbs move under the
+        // more door, so a narrow strip loses none of them.
+        return [
+          ?_stripFollow,
+          if (_play != null && vodCastUrlOf(_play!) != null)
+            PlayerBarButton(
+              icon: DsIcons.cast,
+              label: t.player.cast,
+              onPressed: () {
+                _wake();
+                unawaited(_cast());
+              },
+            ),
+          // The small window follows: where the picture goes comes before
+          // what is done to it. A picture already in its small window
+          // carries no second way into it.
+          if (pipAvailable && presentation != PresentationMode.pip)
+            PlayerBarButton(
+              icon: DsIcons.pictureInPicture,
+              label: t.player.pipOn,
+              onPressed: () {
+                _wake();
+                unawaited(_togglePip());
+              },
+            ),
+          // The mini window rides the cluster as the third destination —
+          // keep the picture, send it to a TV, shrink it to a corner of
+          // the app. Settings-governed: off, the cluster carries no chip
+          // at all.
+          if (_miniWindowReady && ref.watch(playbackSettingsProvider.select((settings) => settings.floatWindow)))
+            PlayerBarButton(
+              icon: DsIcons.appWindow,
+              label: t.common.miniWindow,
+              onPressed: () {
+                _wake();
+                unawaited(_enterMiniWindow());
+              },
+            ),
+          PlayerBarButton(
+            icon: DsIcons.ellipsis,
+            label: t.common.more,
+            onPressed: () {
+              _wake();
+              unawaited(
+                showPlayerMoreContainer(
+                  context,
+                  content: (context, {required labeled}) => _vodMoreContent(t, compactPictureActions: compact),
+                ),
+              );
+            },
+          ),
+        ];
+      },
+      // The page's own bookmark, reachable from the fullscreen picture: the
+      // action row under the player is page chrome, and an immersive
+      // surface has none of it — an action that vanished with the chrome is
+      // one the viewer has to leave fullscreen to reach. One verb, so it is
+      // a button rather than a menu of one row.
+      trailing: immersive && detail != null
+          ? PlayerGlassPill(
+              child: PlayerBarButton(
+                icon: DsIcons.heart,
+                label: savedOf(detail.bvid) ? t.vod.savedVideo : t.vod.saveVideo,
+                selected: savedOf(detail.bvid),
+                onPressed: () => unawaited(_toggleFavourite()),
+              ),
+            )
+          : null,
     );
   }
 

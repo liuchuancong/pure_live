@@ -19,6 +19,7 @@ export 'overlay/on_video_colors.dart';
 export 'overlay/player_glass_card.dart';
 export 'overlay/player_more_container.dart';
 export 'overlay/player_overlay.dart';
+export 'overlay/player_title_strip.dart';
 export 'pip/floating_video.dart';
 export 'pip/fullscreen_orientation.dart';
 export 'pip/player_pip_chrome.dart';

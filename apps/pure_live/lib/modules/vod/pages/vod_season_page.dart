@@ -68,8 +68,8 @@ import 'package:pure_live/shared/shared.dart'
         LiveWindow,
         PlaybackLayout,
         PlaybackWindowClass,
-        PlayerCapsuleHead,
         PlayerChoiceOption,
+        PlayerEdgeActions,
         PlayerIdleProgress,
         PlayerMoreHues,
         PlayerMoreRow,
@@ -77,6 +77,7 @@ import 'package:pure_live/shared/shared.dart'
         PlayerMoreTiles,
         PlayerPipChrome,
         PlayerPipVerb,
+        PlayerTitleStrip,
         RoomCoverChip,
         SectionHeader,
         cachedImage,
@@ -2225,7 +2226,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         },
       ),
     PlayerBarButton(
-      icon: DsIcons.ellipsisVertical,
+      icon: DsIcons.ellipsis,
       label: t.common.more,
       onPressed: () {
         _wake();
@@ -2442,10 +2443,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     } else if (season.episodes.isEmpty) {
       body = _page(season);
     } else if (immersive) {
-      body = _player(
-        immersive: true,
-        compactPictureActions: playbackLayout.containerSize.width < kPlaybackCompactBreakpoint,
-      );
+      body = _player(immersive: true);
     } else if (sizeStage) {
       // The sideways window plays over black: the letterbox a shorter-than-
       // 16:9 stage leaves is part of the picture, not of the page.
@@ -2517,7 +2515,6 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
 
   Widget _page(VodSeasonDetail detail) {
     final t = context.t;
-    final width = PageLayoutScope.contentWidthOf(context);
     final inset = PageLayoutScope.insetOf(context);
     final device = ref.watch(adaptiveDeviceProvider);
     final playbackLayout = PlaybackLayout.fromFacts(
@@ -2525,26 +2522,22 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       device: device,
       mediaAspectRatio: _aspectRatio,
     );
+    // The head's poster keeps the mockup's two sizes: the wall card's
+    // measure beside the words on a desk, a phone's narrower tile where
+    // the column cannot spare the room.
+    final compact = playbackLayout.windowClass == PlaybackWindowClass.compact;
     final showDetails = ref.watch(vodPlaybackSettingsProvider).showDetails;
     final episode = _episode;
     final episodes = detail.episodes;
     final openFailure = _handle == null ? _error : null;
     // The stage: the picture and the season's head. The ladder's shelf
     // travels beside it on a wide window and under it otherwise.
-    Widget stage({double? availableWidth}) {
-      final stageWidth = availableWidth ?? width;
-      final stageLayout = PlaybackLayout.fromFacts(
-        facts: AdaptiveLayoutScope.of(context),
-        device: device,
-        containerSize: Size(stageWidth, playbackLayout.availableHeight),
-        mediaAspectRatio: _aspectRatio,
-      );
-      final compact = stageLayout.containerClass == PlaybackWindowClass.compact;
+    Widget stage() {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: DsSpace.s20,
         children: [
-          if (episodes.isNotEmpty) _player(immersive: false, compactPictureActions: compact),
+          if (episodes.isNotEmpty) _player(immersive: false),
           if (openFailure case final error?) _OpenFailureAlert(message: error, onRetry: _playNow),
           // The members-only cut says its own name where the answer landed:
           // the picture will stop at the preview's end, and the page says
@@ -2630,10 +2623,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                     DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
                   ),
                   child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1100),
-                      child: stage(availableWidth: pageSize.width - railWidth - DsSpace.s24 * 2),
-                    ),
+                    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1100), child: stage()),
                   ),
                 ),
               ),
@@ -2809,7 +2799,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
 
   /// The picture and its controls; [immersive] drops the page's chrome and
   /// puts the way out over the picture, since the app bar is gone there.
-  Widget _player({required bool immersive, bool stageOnly = false, bool compactPictureActions = false}) {
+  Widget _player({required bool immersive, bool stageOnly = false}) {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
@@ -2891,77 +2881,50 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                     ),
                   ),
                 ),
-              // The way out of the two fullscreens, the system's and the
-              // window's: the pill is the shape's own way out — it names the
-              // shape it sits in and leaves that one, never falling into the
-              // other on the way, the way the bar's pair never does. The small
-              // window draws no pill here: its top-left is the shared chrome's
-              // way back to the page.
-              if (immersive && !smallWindow && !_locked)
+              // The strip over the picture, the shared one every replay page
+              // draws. Immersive, its leading pill is the way out of the two
+              // fullscreens — it names the shape it sits in and leaves that
+              // one, never falling into the other on the way, the way the
+              // bar's pair never does — and the season's own line rides
+              // beside it. The sideways stage-only body wears the inline
+              // shape: its leading pill is the way back instead. The small
+              // window draws no strip at all: its top-left is the shared
+              // chrome's way back to the page.
+              if (immersive && showBar && !smallWindow)
                 PositionedDirectional(
-                  top: DsSpace.s8,
-                  start: DsSpace.s8,
-                  child: SafeArea(
-                    child: PlayerGlassPill(
-                      child: PlayerBarButton(
-                        icon: switch (_presentationMode) {
-                          PresentationMode.windowFullscreen => DsIcons.squareShrinkUpLeftDownRight,
-                          _ => DsIcons.minimize,
-                        },
-                        label: switch (_presentationMode) {
-                          PresentationMode.windowFullscreen => t.player.windowFullscreenOff,
-                          _ => t.player.fullscreenOff,
-                        },
-                        onPressed: () {
-                          _wake();
-                          _leave();
-                        },
-                      ),
-                    ),
+                  top: 0,
+                  start: 0,
+                  end: 0,
+                  child: PlayerTitleStrip(
+                    title: _capsuleTitle,
+                    immersive: true,
+                    presentation: _presentationMode,
+                    onExit: () {
+                      _wake();
+                      _leave();
+                    },
+                    verbs: (context, {required compact}) => _pictureVerbs(t, compact: compact),
                   ),
                 ),
-              // Immersive keeps the picture verbs too: the way out sits at
-              // the top-left, the verbs at the top-right, over both stage
-              // shapes this page draws. The sideways stage-only body does
-              // the same, its top-left pill being the way back instead. The
-              // small window's corners are the shared chrome's, so the cluster
-              // stands down there: its compact-window button would otherwise
-              // show the way in while being the way out.
-              if ((immersive || stageOnly) && !smallWindow && !_locked && handle != null)
+              if (stageOnly && showBar)
                 PositionedDirectional(
-                  top: DsSpace.s8,
-                  end: DsSpace.s8,
-                  child: SafeArea(
-                    child: PlayerGlassPill(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: _pictureVerbs(t, compact: compactPictureActions),
-                      ),
-                    ),
-                  ),
-                ),
-              if (stageOnly && !_locked)
-                PositionedDirectional(
-                  top: DsSpace.s8,
-                  start: DsSpace.s8,
-                  child: SafeArea(
-                    child: PlayerGlassPill(
-                      child: PlayerBarButton(
-                        icon: DsIcons.arrowLeft,
-                        label: t.common.back,
-                        onPressed: () {
-                          _wake();
-                          // A cold deep link leaves nothing to pop; the
-                          // feed is the way out (the video page's own
-                          // back pill).
-                          if (Navigator.of(context).canPop()) {
-                            Navigator.of(context).pop();
-                          } else {
-                            context.go(RouteNames.popular);
-                          }
-                        },
-                      ),
-                    ),
+                  top: 0,
+                  start: 0,
+                  end: 0,
+                  child: PlayerTitleStrip(
+                    title: _capsuleTitle,
+                    onBack: () {
+                      _wake();
+                      // A cold deep link leaves nothing to pop; the
+                      // feed is the way out (the video page's own
+                      // back pill).
+                      if (Navigator.of(context).canPop()) {
+                        Navigator.of(context).pop();
+                      } else {
+                        context.go(RouteNames.popular);
+                      }
+                    },
+                    verbs: (context, {required compact}) => _pictureVerbs(t, compact: compact),
                   ),
                 ),
               // The picture's right edge, the room column's shape: the
@@ -2972,85 +2935,39 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
               // belong to the shared chrome, so the column stands down there
               // — save as that unlock pill: a locked picture with no unlock
               // on it is a door bricked from inside.
-              if (handle != null && (_locked || (!smallWindow && (immersive || stageOnly || showBar))))
-                PositionedDirectional(
-                  end: DsSpace.s8,
-                  top: 0,
-                  bottom: 0,
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: DsSpace.s4,
-                      children: [
-                        if (!_locked && !smallWindow && handle.canCaptureScreenshot)
-                          PlayerGlassPill(
-                            child: PlayerBarButton(
-                              icon: DsIcons.camera,
-                              label: t.player.screenshot,
-                              onPressed: () {
-                                _wake();
-                                unawaited(_screenshot());
-                              },
-                            ),
-                          ),
-                        PlayerGlassPill(
-                          child: PlayerBarButton(
-                            icon: _locked ? DsIcons.unlock : DsIcons.lock,
-                            label: _locked ? t.room.unlockControls : t.room.lockControls,
-                            onPressed: _toggleLock,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+              if (handle != null && (_locked || (!smallWindow && showBar)))
+                PlayerEdgeActions(
+                  locked: _locked,
+                  onToggleLock: _toggleLock,
+                  onScreenshot: handle.canCaptureScreenshot
+                      ? () {
+                          _wake();
+                          unawaited(_screenshot());
+                        }
+                      : null,
                 ),
               // The page's head, over the picture: the way back and the
-              // line the small window carries — the season's name and the
-              // episode playing — riding the same shade the archive strip
-              // wears. The sideways stage-only body leads with its own
-              // pill, and the title would only fight it for the corner.
+              // season's own line — the season's name and the episode
+              // playing — riding the same strip every replay page draws, the
+              // picture verbs at the far end.
               if (showBar && !immersive && !stageOnly)
                 PositionedDirectional(
                   top: 0,
                   start: 0,
                   end: 0,
-                  child: Container(
-                    padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
-                    decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
-                    child: Row(
-                      spacing: DsSpace.s8,
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: PlayerCapsuleHead(
-                              title: _capsuleTitle,
-                              onBack: () {
-                                _wake();
-                                // A cold deep link leaves nothing to pop;
-                                // the feed is the way out (the video page's
-                                // own capsule head).
-                                if (Navigator.of(context).canPop()) {
-                                  Navigator.of(context).pop();
-                                } else {
-                                  context.go(RouteNames.popular);
-                                }
-                              },
-                            ),
-                          ),
-                        ),
-                        // The picture verbs at the row's far end — the
-                        // same cluster every player carries, sized for
-                        // the stage that shows it.
-                        if (handle != null)
-                          PlayerGlassPill(
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: _pictureVerbs(t, compact: compactPictureActions),
-                            ),
-                          ),
-                      ],
-                    ),
+                  child: PlayerTitleStrip(
+                    title: _capsuleTitle,
+                    onBack: () {
+                      _wake();
+                      // A cold deep link leaves nothing to pop; the feed is
+                      // the way out (the video page's own capsule head).
+                      if (Navigator.of(context).canPop()) {
+                        Navigator.of(context).pop();
+                      } else {
+                        context.go(RouteNames.popular);
+                      }
+                    },
+                    verbs: (context, {required compact}) => _pictureVerbs(t, compact: compact),
                   ),
                 ),
               // Keep the source notice clear of the top bar's picture verbs.

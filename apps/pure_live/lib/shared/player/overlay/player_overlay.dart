@@ -71,13 +71,19 @@ final class PlayerOverlayVisibility extends StatelessWidget {
 /// words. The back control follows the shared bar's footprint and focus rules.
 final class PlayerCapsuleHead extends StatelessWidget {
   /// The head naming [title]; [onBack] null leaves the arrow out.
-  const PlayerCapsuleHead({required this.title, this.onBack, super.key});
+  const PlayerCapsuleHead({required this.title, this.onBack, this.onTitleTap, super.key});
 
   /// The words the capsule names; null leaves only the navigation control.
   final String? title;
 
   /// Leaves the page; null draws no arrow.
   final VoidCallback? onBack;
+
+  /// What tapping the title does; null leaves it a label — the live room's
+  /// caption opens its details, a page with no details sheet to open passes
+  /// nothing. The press carries no ink of its own: the capsule is the
+  /// surface, and the title is the caption's whole point.
+  final VoidCallback? onTitleTap;
 
   @override
   Widget build(BuildContext context) {
@@ -101,15 +107,31 @@ final class PlayerCapsuleHead extends StatelessWidget {
                 ),
               if (title case final title?)
                 Flexible(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typography.caption.copyWith(
-                      color: OnVideoColors.foreground,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  child: onTitleTap == null
+                      ? Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.caption.copyWith(
+                            color: OnVideoColors.foreground,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )
+                      // No label: the title text is the caption's whole point
+                      // and merges into the press (the room title caption's
+                      // rule).
+                      : DsPressable(
+                          onPressed: onTitleTap,
+                          builder: (context, _, _) => Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.caption.copyWith(
+                              color: OnVideoColors.foreground,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
                 ),
             ],
           ),

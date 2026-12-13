@@ -1,0 +1,211 @@
+import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:media_core/media_core.dart' show PresentationMode;
+import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/layout/window_breakpoints.dart' show LiveWindow;
+import 'package:pure_live/shared/player/control_bar/player_bar_tier.dart' show PlayerBarButton, PlayerBarTier;
+import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
+import 'package:pure_live/shared/player/overlay/player_overlay.dart' show PlayerCapsuleHead, PlayerGlassPill;
+
+/// Builds a strip's verbs once the strip knows its own width. [compact] is
+/// the strip's own fold verdict — the same reading the more container's
+/// content takes, so a folded cluster's picture verbs reappear as menu rows
+/// instead of vanishing.
+typedef PlayerStripVerbsBuilder = List<Widget> Function(BuildContext context, {required bool compact});
+
+/// The strip over a replay picture's top edge — the live room's strip, kept
+/// for the replay pages: the way back (or, over a shape that owns the window,
+/// that shape's way out), what plays naming itself, and one glass cluster of
+/// the verbs that act on the picture. A page whose page header is gone — the
+/// strip is its head — passes its title here, so the way out and the name
+/// stay where a viewer's eye already is at every width.
+///
+/// The band rides the bars' auto-hide with everything else: the host shows it
+/// only while its controls are up, and the idle progress line is what brings
+/// it back. One fold rule for every surface — below the pair width, or a
+/// text scale that would overrun the row, the verbs take a line of their own
+/// under the head — so no page remembers a width of its own.
+final class PlayerTitleStrip extends StatelessWidget {
+  /// A strip naming [title], riding [immersive] when the shape owns the
+  /// window.
+  const PlayerTitleStrip({
+    required this.title,
+    required this.verbs,
+    this.immersive = false,
+    this.presentation = PresentationMode.normal,
+    this.onBack,
+    this.onExit,
+    this.onTitleTap,
+    this.trailing,
+    super.key,
+  });
+
+  /// What plays: the inline capsule names it; a fullscreen shape states it
+  /// plainly. Null draws no name.
+  final String? title;
+
+  /// The verbs that act on the picture, the more door included. Empty, no
+  /// cluster draws — pills would only promise what cannot run yet.
+  final PlayerStripVerbsBuilder verbs;
+
+  /// Whether this strip rides a shape that owns the window: the back pill
+  /// becomes the shape's own way out.
+  final bool immersive;
+
+  /// The mode the way out names — the window fullscreen hands the window
+  /// back, the system fullscreen the screen — and never falls into the other
+  /// on the way, the way the bar's pair never does.
+  final PresentationMode presentation;
+
+  /// Leaves the page (inline); a cold start with nothing to pop walks to the
+  /// feed inside the closure, the room page's own fallback.
+  final VoidCallback? onBack;
+
+  /// Leaves the fullscreen the strip rides (immersive).
+  final VoidCallback? onExit;
+
+  /// What tapping the caption does; null leaves it inert — the live room's
+  /// caption opens its details, a replay page with no details sheet to open
+  /// passes nothing.
+  final VoidCallback? onTitleTap;
+
+  /// One more pill between the name and the cluster — an action the
+  /// fullscreen picture has no other surface for (the archive's bookmark).
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The one fold rule every replay page reads — huya's, promoted: the
+        // pair width is the smallest surface a strip still names itself on,
+        // and a grown text scale outruns a row before the width does.
+        final compact = constraints.maxWidth < LiveWindow.pair || MediaQuery.textScalerOf(context).scale(14) > 21;
+        final verbWidgets = verbs(context, compact: compact);
+        final cluster = verbWidgets.isEmpty
+            ? null
+            : PlayerGlassPill(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: PlayerBarTier.tvOf(context) ? DsSpace.s8 : DsSpace.s4,
+                  children: verbWidgets,
+                ),
+              );
+        final Widget head;
+        if (immersive) {
+          final t = context.t;
+          // The leading pill is the shape's own way out: it names the shape it
+          // sits in and leaves that one. It takes the focus when the strip
+          // first builds — a remote's first press has a door to press.
+          head = PlayerGlassPill(
+            child: PlayerBarButton(
+              icon: switch (presentation) {
+                PresentationMode.windowFullscreen => DsIcons.squareShrinkUpLeftDownRight,
+                _ => DsIcons.minimize,
+              },
+              label: switch (presentation) {
+                PresentationMode.windowFullscreen => t.player.windowFullscreenOff,
+                _ => t.player.fullscreenOff,
+              },
+              autofocus: true,
+              onPressed: onExit,
+            ),
+          );
+        } else {
+          head = Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: PlayerCapsuleHead(title: title, onBack: onBack, onTitleTap: onTitleTap),
+            ),
+          );
+        }
+        // The fullscreen name is a label, not a door (the room capsule's own
+        // rule), in the type the room's identity wears.
+        final name = immersive
+            ? Expanded(
+                // No opaque gesture wall around the title: one would eat the
+                // taps this stretch owes the picture — the same wake/toggle
+                // the rest of the surface answers.
+                child: Text(
+                  title ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: DsTheme.of(context).typography.bodyStrong.copyWith(color: OnVideoColors.foreground),
+                ),
+              )
+            : head;
+        if (compact) {
+          return Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
+            decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              spacing: DsSpace.s4,
+              children: [
+                Row(spacing: DsSpace.s8, children: [name, ?trailing]),
+                if (cluster case final cluster?) Align(alignment: AlignmentDirectional.centerEnd, child: cluster),
+              ],
+            ),
+          );
+        }
+        return Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
+          decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
+          child: Row(spacing: DsSpace.s8, children: [name, ?trailing, ?cluster]),
+        );
+      },
+    );
+  }
+}
+
+/// The replay picture's right edge: the frame's copy above the lock — the
+/// live room's capture-and-lock column, kept for the replay pages. Locked,
+/// the unlock pill is the only thing drawn, whatever the page does next; the
+/// caller owns when the column shows at all (a small window draws none of
+/// it) — and a page whose picture's edge belongs to another column (the
+/// short drama's episode rail) keeps its capture and lock in its own cluster
+/// instead, that edge having no room for a second.
+final class PlayerEdgeActions extends StatelessWidget {
+  /// A column showing the lock; [onScreenshot] null leaves the copy out.
+  const PlayerEdgeActions({required this.locked, required this.onToggleLock, this.onScreenshot, super.key});
+
+  /// Whether the picture is locked: the pill unlocks, and the copy stands
+  /// down — nothing reads as chrome but the unlock.
+  final bool locked;
+
+  /// Toggles the lock.
+  final VoidCallback? onToggleLock;
+
+  /// Copies the frame; null hides the pill.
+  final VoidCallback? onScreenshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return PositionedDirectional(
+      end: DsSpace.s8,
+      top: 0,
+      bottom: 0,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: DsSpace.s4,
+          children: [
+            if (!locked && onScreenshot != null)
+              PlayerGlassPill(
+                child: PlayerBarButton(icon: DsIcons.camera, label: t.player.screenshot, onPressed: onScreenshot),
+              ),
+            PlayerGlassPill(
+              child: PlayerBarButton(
+                icon: locked ? DsIcons.unlock : DsIcons.lock,
+                label: locked ? t.room.unlockControls : t.room.lockControls,
+                onPressed: onToggleLock,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
