@@ -33,8 +33,6 @@ const List<int> kMusicSleepMinutes = [15, 30, 45, 60, 90];
 /// A window-scoped, one-shot request to open the existing queue sheet.
 /// The bar clears the request after consuming it.
 @Riverpod(keepAlive: true, name: 'musicQueueOpenRequestProvider')
-
-
 final class MusicQueueOpenRequestController extends _$MusicQueueOpenRequestController {
   @override
   int? build() => null;
@@ -743,13 +741,17 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
               size: DsSize.sm,
               semanticLabel: state.muted ? t.player.unmute : t.player.mute,
               onPressed: () => unawaited(controller.setMuted(muted: !state.muted)),
-              icon: DsIcon(state.muted ? DsIcons.volumeOff : DsIcons.volume),
+              // The family's own pair — the glyph every player's mute
+              // speaks, dock or stage.
+              icon: DsIcon(state.muted ? DsIcons.volumeX : DsIcons.volume2),
             ),
           ),
           // The slider yields before the row does: at the expanded bar's
           // floor a rigid 96 px seat plus the sleep chip's standing seat
           // overflowed the right group, so the slider now gives what the
-          // width lacks, 96 px being only its ceiling.
+          // width lacks, 96 px being only its ceiling. On the stage it
+          // draws in the players' on-video white, the same line the
+          // seek under it wears.
           Flexible(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 96),
@@ -759,6 +761,16 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
                 // Spoken as the percentage the quick sheet's row shows, not
                 // the raw 0..1 the default announces.
                 semanticFormatter: (value) => '${(value * 100).round()}%',
+                style: widget.onStage
+                    ? const DsSliderStyle(
+                        height: 24,
+                        trackHeight: 4,
+                        trackColor: OnVideoColors.track,
+                        fillColor: OnVideoColors.foreground,
+                        thumbColor: OnVideoColors.foreground,
+                        thumbSize: 12,
+                      )
+                    : null,
                 onChanged: (value) async {
                   await controller.setVolume(value);
                   // Dragging out of a mute says "I want to hear it": the
@@ -884,10 +896,13 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (!regular) const _BarProgress(),
+                // On the stage the seek reads in the players' own white —
+                // the on-video slider every stage draws — so one stage wears
+                // one line; under list pages the dock keeps the theme's own.
                 if (regular && widget.onStage)
                   const Padding(
                     padding: EdgeInsets.only(top: DsSpace.s6),
-                    child: _BarSeek(),
+                    child: _BarSeek(onStage: true),
                   ),
                 row,
                 if (regular && !widget.onStage) const _BarSeek(),
@@ -1053,7 +1068,13 @@ final class _SleepChip extends ConsumerWidget {
 /// stands — the clock under the pointer's hand — and the song jumps when the
 /// drag ends, not on every pixel of it.
 final class _BarSeek extends ConsumerStatefulWidget {
-  const _BarSeek();
+  /// Whether the seek sits on the player stage: there it draws in the
+  /// players' on-video white, the line every stage shares; a dock under
+  /// list pages keeps the theme's own accent.
+  const _BarSeek({this.onStage = false});
+
+  /// Whether the seek sits on the player stage.
+  final bool onStage;
 
   @override
   ConsumerState<_BarSeek> createState() => _BarSeekState();
@@ -1095,6 +1116,19 @@ final class _BarSeekState extends ConsumerState<_BarSeek> {
               // Spoken as a clock position like the neighbours' text is —
               // the raw 0..1 default means nothing against a timeline.
               semanticFormatter: (value) => musicDurationText(Duration(milliseconds: (value * total).round())),
+              // The stage's line is the players' on-video white — the same
+              // track, fill and thumb the season bar and the small windows
+              // draw — so one stage wears one line.
+              style: widget.onStage
+                  ? const DsSliderStyle(
+                      height: 24,
+                      trackHeight: 4,
+                      trackColor: OnVideoColors.track,
+                      fillColor: OnVideoColors.foreground,
+                      thumbColor: OnVideoColors.foreground,
+                      thumbSize: 12,
+                    )
+                  : null,
               onChanged: total <= 0 ? null : (value) => setState(() => _drag = value),
               onChangeEnd: total <= 0
                   ? null

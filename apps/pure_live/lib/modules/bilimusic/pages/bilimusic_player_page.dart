@@ -1194,12 +1194,10 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
                 ),
               ),
             ),
+            // The family's own pair — the glyph every player's mute
+            // speaks, the live bar's own.
             PlayerBarButton(
-              icon: effectiveVolume <= 0
-                  ? DsIcons.volumeX
-                  : effectiveVolume < 0.5
-                  ? DsIcons.volume1
-                  : DsIcons.volume2,
+              icon: playback.muted ? DsIcons.volumeX : DsIcons.volume2,
               label: playback.muted ? t.player.unmute : t.player.mute,
               onPressed: () => unawaited(controller.setMuted(muted: !playback.muted)),
             ),
@@ -1212,13 +1210,15 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
                   // Spoken as the percentage, not the raw 0..1 the default
                   // announces — the music bar's same slider reads this way.
                   semanticFormatter: (value) => '${(value * 100).round()}%',
+                  // The family's on-video white, one reading everywhere:
+                  // the progress line beside it, the small windows' level.
                   style: const DsSliderStyle(
                     height: 24,
-                    trackHeight: 3,
+                    trackHeight: 4,
                     trackColor: OnVideoColors.track,
                     fillColor: OnVideoColors.foreground,
                     thumbColor: OnVideoColors.foreground,
-                    thumbSize: 10,
+                    thumbSize: 12,
                   ),
                   onChanged: (value) async {
                     await controller.setVolume(value);
