@@ -53,7 +53,7 @@ import 'package:pure_live/shared/player/control_bar/player_bar_tier.dart' show P
 import 'package:pure_live/shared/player/control_bar/player_control_bar.dart' show PlayerBarRows, PlayerControlBar;
 import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 import 'package:pure_live/shared/player/overlay/player_overlay.dart'
-    show PlayerGlassPill, PlayerOverlayPanel, PlayerPanelHost, PlayerPanelOption;
+    show PlayerOverlayPanel, PlayerPanelHost, PlayerPanelOption;
 import 'package:pure_live/shared/player/seek/player_seek_layer.dart' show PlayerSeekLayer;
 import 'package:pure_live/shared/shared.dart'
     show
@@ -75,8 +75,7 @@ import 'package:pure_live/shared/shared.dart'
         PlayerMoreRow,
         PlayerMoreTile,
         PlayerMoreTiles,
-        PlayerPipChrome,
-        PlayerPipVerb,
+        PlayerSmallWindowSurface,
         PlayerTitleStrip,
         RoomCoverChip,
         SectionHeader,
@@ -357,7 +356,13 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   /// reason: the leaving page reads its own field, not `ref`.
   PresentationMode _presentationMode = PresentationMode.normal;
 
-  bool get _immersive => ref.read(roomPresentationProvider.notifier).modeOwnsWindow(ref.read(roomPresentationProvider));
+  /// Whether a presentation mode is standing at all — the leave's gate is
+  /// `!= normal`, not `modeOwnsWindow`: on a phone that last answers false
+  /// for the system's PiP, so back would pop the page and the dispose right
+  /// behind it would kill the window and the engine under it. First back
+  /// folds the picture in, second leaves (the hongguo page's rule, one
+  /// ladder on every replay page).
+  bool get _modeStanding => ref.read(roomPresentationProvider) != PresentationMode.normal;
   bool get _effectivelyMuted => _muted || _globalMute;
 
   _SeasonMediaIdentity _identityOf(VodEpisode episode) =>
@@ -1984,7 +1989,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       return;
     }
     final handle = _handle;
-    if (handle != null && _immersive) {
+    if (handle != null && _modeStanding) {
       unawaited(ref.read(roomPresentationProvider.notifier).exit(handle.id));
       return;
     }
@@ -3344,41 +3349,96 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                   width: 280,
                   child: _episodesCatalogue(),
                 ),
-              // The desktop's small window, its last layers: the band that
-              // moves the window — the top 44 px, under the chrome, a double
-              // press on it handing the page back — then the shared chrome
-              // over the picture, and the countdown to the next episode as
-              // its pill over the two. The bar carries that offer above its
-              // seek line; stacked into a shade this short it would push the
-              // bar up over the corners, and over the close with them.
-              if (smallWindow) ...[
-                PositionedDirectional(
-                  start: 0,
-                  end: 0,
-                  top: 0,
-                  height: 44,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onPanStart: (_) {
-                      final window = ref.read(windowsPipWindowProvider);
-                      if (window != null) unawaited(window.startDragging());
-                    },
-                    onDoubleTap: () {
-                      _wake();
-                      unawaited(_togglePip());
-                    },
+              // The desktop's small window: the shared surface — the drag
+              // band along its top edge and the chrome over the whole
+              // picture, assembled by the shared kit — and the countdown to
+              // the next episode as its pill over the two. The bar carries
+              // that offer above its seek line; stacked into a shade this
+              // short it would push the bar up over the corners, and over
+              // the close with them. A failure that outlives recovery keeps
+              // the chrome up, the error riding its own progress line.
+              if (smallWindow)
+                PlayerSmallWindowSurface(
+                  visible: showBar || _error != null,
+                  playing: playing,
+                  title: _capsuleTitle,
+                  onRestore: () {
+                    _wake();
+                    unawaited(_togglePip());
+                  },
+                  onClose: () {
+                    _wake();
+                    // A refused pause is the engine's event to report, not
+                    // the close's (the sleep timer's fire is the same
+                    // shape); the window closes either way.
+                    unawaited(_playableHandle?.pause().catchError((Object _) {}));
+                    final close = ref.read(roomLeaveProvider);
+                    if (close != null) {
+                      unawaited(close());
+                      return;
+                    }
+                    // The page's own window cannot close itself: the
+                    // episode stops and the small window hands the page
+                    // back.
+                    _leave();
+                  },
+                  onWake: _wake,
+                  // The top bar is opaque: hand its drags to the window move
+                  // the picture already starts, so grabbing the title moves
+                  // the window too.
+                  onDragStart: () {
+                    final window = ref.read(windowsPipWindowProvider);
+                    if (window != null) unawaited(window.startDragging());
+                  },
+                  onTogglePlay: _playableHandle == null
+                      ? null
+                      : () {
+                          _wake();
+                          unawaited(_togglePlay());
+                        },
+                  muted: _effectivelyMuted,
+                  onToggleMute: _playableHandle == null
+                      ? null
+                      : () {
+                          _wake();
+                          unawaited(_toggleMute());
+                        },
+                  volume: _playableHandle?.volume ?? _volume,
+                  onVolume: _playableHandle == null
+                      ? null
+                      : (value) {
+                          _wake();
+                          unawaited(_setVolume(value));
+                        },
+                  onUnmute: () {
+                    _wake();
+                    unawaited(_setMuted(muted: false));
+                  },
+                  progress: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: DsSpace.s4,
+                    children: [
+                      ?_downloadRow(t, theme, _episode),
+                      _seekLine(t),
+                      if (_error case final error?) _barError(theme, error),
+                    ],
                   ),
+                  pinned: ref.watch(playbackSettingsProvider.select((settings) => settings.windowsPipAlwaysOnTop)),
+                  onTogglePin: () {
+                    final next = !ref.read(playbackSettingsProvider).windowsPipAlwaysOnTop;
+                    unawaited(ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: next));
+                    // The window may be on its way down when the toggle
+                    // lands: a rejected platform verb must not fall into the
+                    // zone unheard (the huya player's own net).
+                    unawaited(
+                      ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next).catchError((Object _) {}),
+                    );
+                  },
                 ),
-                Positioned.fill(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) =>
-                        _smallWindowChrome(context, constraints.maxWidth, visible: showBar),
-                  ),
-                ),
-                // The offer rides out the lock, the main stage's reading: the
-                // step to the next episode is announced wherever it is made.
-                if ((showBar || _locked) && _countdown > 0) Positioned.fill(child: Center(child: _countdownNotice(t))),
-              ],
+              // The offer rides out the lock, the main stage's reading: the
+              // step to the next episode is announced wherever it is made.
+              if ((showBar || _locked) && _countdown > 0) Positioned.fill(child: Center(child: _countdownNotice(t))),
             ],
           ),
         ),
@@ -3554,126 +3614,6 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       style: theme.typography.caption.copyWith(color: theme.colors.danger.text),
     ),
   );
-
-  /// The desktop's small window: the shared chrome over the episode's
-  /// picture. The season's name beside the way back, the transport leading
-  /// the bar, the sound after it, the season's own seek line running along
-  /// the bottom edge above them, and the pin at the bar's end; what the
-  /// page's bar says around that line — a download under way, a failure —
-  /// rides the same slot. The picture underneath keeps every gesture it has
-  /// on the page.
-  Widget _smallWindowChrome(BuildContext context, double width, {required bool visible}) {
-    final t = context.t;
-    final theme = DsTheme.of(context);
-    final handle = _playableHandle;
-    final playing = _transport?.isPlaying ?? false;
-    // The glyph answers the sound actually heard: a global mute silences
-    // this handle without flipping its own flag (the stage bar's button
-    // reads the same effective state).
-    final muted = _effectivelyMuted;
-    final control = PlayerBarTier.controlFootprint(context);
-    // The name's room: what the two corner pills and the window's insets
-    // leave of the window.
-    final nameMax = (width - 2 * control - 56).clamp(0, double.infinity).toDouble();
-    // Play and pause: the bar's first control on a desktop's window, the
-    // middle of the picture on a phone's.
-    Widget transportButton({double? size, double? glyph}) => PlayerBarButton(
-      icon: playing ? DsIcons.pause : DsIcons.play,
-      label: playing ? t.player.pause : t.player.play,
-      size: size,
-      iconSize: glyph,
-      onPressed: handle == null
-          ? null
-          : () {
-              _wake();
-              unawaited(_togglePlay());
-            },
-    );
-    return PlayerPipChrome(
-      visible: visible,
-      width: width,
-      control: control,
-      onRestore: () {
-        _wake();
-        unawaited(_togglePip());
-      },
-      onClose: () {
-        _wake();
-        // A refused pause is the engine's event to report, not the close's
-        // (the sleep timer's fire is the same shape); the window closes
-        // either way.
-        unawaited(_playableHandle?.pause().catchError((Object _) {}) ?? Future<void>.value());
-        final close = ref.read(roomLeaveProvider);
-        if (close != null) {
-          unawaited(close());
-          return;
-        }
-        // The page's own window cannot close itself: the episode stops and
-        // the small window hands the page back.
-        _leave();
-      },
-      onWake: _wake,
-      // The top bar is opaque: hand its drags to the window move the picture
-      // already starts, so grabbing the title moves the window too.
-      onDragStart: () {
-        final window = ref.read(windowsPipWindowProvider);
-        if (window != null) unawaited(window.startDragging());
-      },
-      identity: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: nameMax),
-        child: Text(
-          // The word the page's own head prints over the picture.
-          ref.watch(vodSeasonDetailProvider(widget.seasonId)).value?.title ?? t.vod.opening,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.typography.labelStrong.copyWith(color: OnVideoColors.foreground),
-        ),
-      ),
-      leading: transportButton(),
-      playPause: PlayerGlassPill(
-        child: Padding(
-          padding: const EdgeInsets.all(DsSpace.s8),
-          child: transportButton(size: theme.sizes.lg, glyph: DsSpace.s24),
-        ),
-      ),
-      verbs: [
-        PlayerPipVerb(
-          child: PlayerBarButton(
-            icon: muted ? DsIcons.volumeX : DsIcons.volume2,
-            label: muted ? t.player.unmute : t.player.mute,
-            onPressed: handle == null
-                ? null
-                : () {
-                    _wake();
-                    unawaited(_toggleMute());
-                  },
-          ),
-        ),
-        // The level where the window is wide enough to trim it; under that
-        // the mute pill alone names the sound.
-        if (width >= 480) PlayerPipVerb(extent: 88, child: _volumeSlider(t, 88)),
-      ],
-      progress: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: DsSpace.s4,
-        children: [
-          ?_downloadRow(t, theme, _episode),
-          _seekLine(t),
-          if (_error case final error?) _barError(theme, error),
-        ],
-      ),
-      onTogglePin: () {
-        final next = !ref.read(playbackSettingsProvider).windowsPipAlwaysOnTop;
-        unawaited(ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: next));
-        // The window may be on its way down when the toggle lands: a rejected
-        // platform verb must not fall into the zone unheard (the huya player's
-        // own net).
-        unawaited(ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next).catchError((Object _) {}));
-      },
-      pinned: ref.watch(playbackSettingsProvider.select((settings) => settings.windowsPipAlwaysOnTop)),
-    );
-  }
 }
 
 /// An episode that could not open: a durable recovery point on the page or

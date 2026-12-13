@@ -37,6 +37,7 @@ final class PlayerTitleStrip extends StatelessWidget {
     this.onExit,
     this.onTitleTap,
     this.trailing,
+    this.clusterKey,
     super.key,
   });
 
@@ -73,6 +74,11 @@ final class PlayerTitleStrip extends StatelessWidget {
   /// fullscreen picture has no other surface for (the archive's bookmark).
   final Widget? trailing;
 
+  /// The cluster pill's key, for a host whose anchored panels measure the
+  /// cluster they hang from — a picker anchored to the verbs it was opened
+  /// from, not to a width the host guesses at.
+  final GlobalKey? clusterKey;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -85,6 +91,7 @@ final class PlayerTitleStrip extends StatelessWidget {
         final cluster = verbWidgets.isEmpty
             ? null
             : PlayerGlassPill(
+                key: clusterKey,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   spacing: PlayerBarTier.tvOf(context) ? DsSpace.s8 : DsSpace.s4,

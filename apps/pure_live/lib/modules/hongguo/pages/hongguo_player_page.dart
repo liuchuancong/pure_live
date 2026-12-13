@@ -1467,6 +1467,9 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         title: _detail?.meta.title ?? episode.title,
         module: AppModule.hongguo,
         resume: handle.position,
+        // The length the page resolved, so the window's progress line reads
+        // against the episode's own end (the vod handoff's field).
+        duration: _transport?.duration ?? Duration.zero,
         rate: handle.rate,
         muted: handle.muted,
         volume: handle.volume,
@@ -1511,6 +1514,9 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         title: title,
         module: AppModule.hongguo,
         resume: handle.position,
+        // The length the page resolved, so the window's progress line reads
+        // against the episode's own end (the vod handoff's field).
+        duration: _transport?.duration ?? Duration.zero,
         rate: handle.rate,
         muted: handle.muted,
         volume: handle.volume,
@@ -2877,7 +2883,27 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                   ),
                 ),
                 if (immersive && showBar && !smallWindow)
-                  PositionedDirectional(top: 0, start: 0, end: 0, child: _topStrip(t, detail)),
+                  PositionedDirectional(
+                    top: 0,
+                    start: 0,
+                    end: 0,
+                    child: MouseRegion(
+                      onEnter: (_) => _hideTimer?.cancel(),
+                      onExit: (_) => _scheduleHide(),
+                      child: PlayerTitleStrip(
+                        title: _stageTitle(t, detail),
+                        immersive: true,
+                        presentation: ref.watch(roomPresentationProvider),
+                        clusterKey: _panelAnchors[_HongguoPanel.sleep],
+                        onExit: () {
+                          _wake();
+                          _leave();
+                        },
+                        verbs: (context, {required compact}) =>
+                            detail == null ? const <Widget>[] : _stageCornerVerbs(t, detail),
+                      ),
+                    ),
+                  ),
                 // The in-page stage wears the room's top strip, the same band
                 // every video page draws: the way back and the series' name
                 // in a capsule at the start, the frame's verbs at the end.
@@ -2888,27 +2914,15 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     top: 0,
                     start: 0,
                     end: 0,
-                    child: Container(
-                      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
-                      decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
-                      child: Row(
-                        spacing: DsSpace.s8,
-                        children: [
-                          Expanded(
-                            child: Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: PlayerCapsuleHead(
-                                title: detail == null
-                                    ? null
-                                    : _episode == null
-                                    ? detail.meta.title
-                                    : '${detail.meta.title} · ${t.hongguo.episodeLabel(index: _episode!.index)}',
-                                onBack: _leave,
-                              ),
-                            ),
-                          ),
-                          if (detail != null) _stageCornerActions(t, detail),
-                        ],
+                    child: MouseRegion(
+                      onEnter: (_) => _hideTimer?.cancel(),
+                      onExit: (_) => _scheduleHide(),
+                      child: PlayerTitleStrip(
+                        title: _stageTitle(t, detail),
+                        onBack: _leave,
+                        clusterKey: _panelAnchors[_HongguoPanel.sleep],
+                        verbs: (context, {required compact}) =>
+                            detail == null ? const <Widget>[] : _stageCornerVerbs(t, detail),
                       ),
                     ),
                   ),
@@ -2917,13 +2931,11 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                 if (_holding)
                   PositionedDirectional(
                     // The strip is 8 of padding, one control and 20 below it;
-                    // the stage's corner cluster is 12 of padding, one control
-                    // and 12 more — both read from the tier, so a TV's taller
-                    // controls do not cover this.
-                    top: immersive && showBar && !smallWindow
+                    // both stage shapes draw the same one now, so one offset
+                    // reads from the tier, and a TV's taller controls do not
+                    // cover the tip.
+                    top: showBar && !smallWindow
                         ? DsSpace.s8 + PlayerBarTier.controlSize(context) + DsSpace.s20
-                        : showBar && detail != null && !immersive
-                        ? DsSpace.s12 + PlayerBarTier.controlSize(context) + DsSpace.s12
                         : DsSpace.s16,
                     end: DsSpace.s12,
                     child: PlayerGlassPill(
@@ -2950,10 +2962,10 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                 // Locked, the unlock pill is the whole chrome — the room's
                 // own rule: the clusters and the episode's own action column
                 // stand down with the bar, and this is the only thing left
-                // to press.
+                // to press. The edge's own inset, the room column's s8.
                 if (_locked)
                   PositionedDirectional(
-                    end: DsSpace.s12,
+                    end: DsSpace.s8,
                     top: 0,
                     bottom: 0,
                     child: Center(
@@ -3101,33 +3113,95 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     ),
                   ),
                 if (smallWindow)
-                // The band that moves the window: the top 44 px, under the
-                // chrome. A double press on it hands the page back.
-                ...[
-                  PositionedDirectional(
-                    start: 0,
-                    end: 0,
-                    top: 0,
-                    height: 44,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onPanStart: (_) {
-                        final window = ref.read(windowsPipWindowProvider);
-                        if (window != null) unawaited(window.startDragging());
-                      },
-                      onDoubleTap: () {
-                        _wake();
-                        unawaited(_togglePip());
-                      },
-                    ),
+                  // The shared surface: the band that moves the window along
+                  // its top edge and the chrome over the whole picture,
+                  // assembled by the shared kit — the transport, the
+                  // danmaku's switch, the sound and the pin included.
+                  PlayerSmallWindowSurface(
+                    visible: !_locked && (_controlsVisible || !playing || _error != null),
+                    playing: playing,
+                    title: _stageTitle(t, detail),
+                    onRestore: () {
+                      _wake();
+                      unawaited(_togglePip());
+                    },
+                    onClose: () {
+                      _wake();
+                      unawaited(_handle?.pause().catchError((Object _) {}));
+                      final close = ref.read(roomLeaveProvider);
+                      if (close != null) {
+                        unawaited(close());
+                        return;
+                      }
+                      // The page's own window cannot close itself: the
+                      // episode stops and the small window hands the page
+                      // back.
+                      _leave();
+                    },
+                    onWake: _wake,
+                    // The top bar is opaque: hand its drags to the window
+                    // move the picture already starts, so grabbing the title
+                    // moves the window too.
+                    onDragStart: () {
+                      final window = ref.read(windowsPipWindowProvider);
+                      if (window != null) unawaited(window.startDragging());
+                    },
+                    onTogglePlay: handle == null || !ready
+                        ? null
+                        : () {
+                            _wake();
+                            unawaited(_togglePlay());
+                          },
+                    muted: _effectivelyMuted,
+                    onToggleMute: handle == null
+                        ? null
+                        : () {
+                            _wake();
+                            unawaited(_setMuted(muted: !_effectivelyMuted));
+                          },
+                    volume: _volume,
+                    onVolume: handle == null
+                        ? null
+                        : (value) {
+                            _wake();
+                            unawaited(_setVolume(value));
+                          },
+                    onUnmute: () {
+                      _wake();
+                      unawaited(_setMuted(muted: false));
+                    },
+                    danmakuOn: danmaku.enabled,
+                    onToggleDanmaku: handle == null
+                        ? null
+                        : () {
+                            _wake();
+                            unawaited(
+                              ref.read(hongguoDanmakuSettingsProvider.notifier).setEnabled(value: !danmaku.enabled),
+                            );
+                          },
+                    progress: ready
+                        ? PlayerSeekLayer.replay(
+                            position: _dragSeconds != null
+                                ? Duration(milliseconds: (_dragSeconds! * 1000).round())
+                                : (transport?.position ?? Duration.zero),
+                            duration: transport?.duration ?? Duration.zero,
+                            buffered: transport?.buffer.ranges ?? const [],
+                            onSeek: (seconds) => unawaited(_seekTo(seconds)),
+                            onScrub: (seconds) => setState(() => _dragSeconds = seconds),
+                          )
+                        : null,
+                    pinned: ref.watch(playbackSettingsProvider.select((settings) => settings.windowsPipAlwaysOnTop)),
+                    onTogglePin: () {
+                      final next = !ref.read(playbackSettingsProvider).windowsPipAlwaysOnTop;
+                      unawaited(ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: next));
+                      // The window may be on its way down when the toggle
+                      // lands: a rejected platform verb must not fall into
+                      // the zone unheard (the vod players' own net).
+                      unawaited(
+                        ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next).catchError((Object _) {}),
+                      );
+                    },
                   ),
-                  Positioned.fill(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) =>
-                          _smallWindowChrome(context, constraints.maxWidth, detail, episode: _episode),
-                    ),
-                  ),
-                ],
                 // The small window's chrome draws its own progress line.
                 if (showBar && !smallWindow)
                   PositionedDirectional(
@@ -3207,239 +3281,26 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     );
   }
 
-  /// The desktop's small window: the shared chrome over the episode's
-  /// picture. The title beside the way back, the transport leading the bar,
-  /// the danmaku's switch after it and the sound — the episode's seek line
-  /// running along the bottom edge above them — and the pin at the bar's end.
-  /// The picture underneath keeps every gesture it has on the page.
-  Widget _smallWindowChrome(
-    BuildContext context,
-    double width,
-    HongguoSeriesDetail? detail, {
-    required HongguoEpisode? episode,
-  }) {
-    final t = context.t;
-    final theme = DsTheme.of(context);
-    final handle = _handle;
-    final transport = _transport;
-    final playing = transport?.isPlaying ?? false;
-    final ready = _playerReady;
-    final danmaku = ref.watch(hongguoDanmakuSettingsProvider);
-    final pinTop = ref.watch(playbackSettingsProvider.select((settings) => settings.windowsPipAlwaysOnTop));
-    final title = detail == null
-        ? ''
-        : episode == null
+  /// What the stage's strip names: the series and the episode playing — the
+  /// same line the small window's bar carries.
+  String _stageTitle(Translations t, HongguoSeriesDetail? detail) {
+    final episode = _episode;
+    if (detail == null) return '';
+    return episode == null
         ? detail.meta.title
         : '${detail.meta.title} · ${t.hongguo.episodeLabel(index: episode.index)}';
-    final control = PlayerBarTier.controlFootprint(context);
-    // The name's room: what the two corner pills and the window's insets
-    // leave of the window.
-    final nameMax = (width - 2 * control - 56).clamp(0, double.infinity).toDouble();
-    // Play and pause: the bar's first control on a desktop's window, the
-    // middle of the picture on a phone's.
-    Widget transportButton({double? size, double? glyph}) => PlayerBarButton(
-      icon: playing ? DsIcons.pause : DsIcons.play,
-      label: playing ? t.player.pause : t.player.play,
-      size: size,
-      iconSize: glyph,
-      onPressed: handle == null || !ready
-          ? null
-          : () {
-              _wake();
-              unawaited(_togglePlay());
-            },
-    );
-    return PlayerPipChrome(
-      visible: !_locked && (_controlsVisible || !playing || _error != null),
-      width: width,
-      control: control,
-      onRestore: () {
-        _wake();
-        unawaited(_togglePip());
-      },
-      onClose: () {
-        _wake();
-        unawaited(_handle?.pause().catchError((Object _) {}));
-        final close = ref.read(roomLeaveProvider);
-        if (close != null) {
-          unawaited(close());
-          return;
-        }
-        // The page's own window cannot close itself: the episode stops and
-        // the small window hands the page back.
-        _leave();
-      },
-      onWake: _wake,
-      // The top bar is opaque: hand its drags to the window move the picture
-      // already starts, so grabbing the title moves the window too.
-      onDragStart: () {
-        final window = ref.read(windowsPipWindowProvider);
-        if (window != null) unawaited(window.startDragging());
-      },
-      identity: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: nameMax),
-        child: Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.typography.labelStrong.copyWith(color: OnVideoColors.foreground),
-        ),
-      ),
-      leading: transportButton(),
-      playPause: PlayerGlassPill(
-        child: Padding(
-          padding: const EdgeInsets.all(DsSpace.s8),
-          child: transportButton(size: theme.sizes.lg, glyph: DsSpace.s24),
-        ),
-      ),
-      verbs: [
-        PlayerPipVerb(
-          child: PlayerBarButton(
-            iconAsset: danmaku.enabled ? 'assets/icons/danmaku-on.svg' : 'assets/icons/danmaku-off.svg',
-            label: danmaku.enabled ? t.common.danmakuOff : t.common.danmakuOn,
-            onPressed: handle == null
-                ? null
-                : () {
-                    _wake();
-                    unawaited(ref.read(hongguoDanmakuSettingsProvider.notifier).setEnabled(value: !danmaku.enabled));
-                  },
-          ),
-        ),
-        PlayerPipVerb(
-          child: PlayerBarButton(
-            icon: _effectivelyMuted ? DsIcons.volumeX : DsIcons.volume2,
-            label: _effectivelyMuted ? t.player.unmute : t.player.mute,
-            onPressed: handle == null
-                ? null
-                : () {
-                    _wake();
-                    unawaited(_setMuted(muted: !_effectivelyMuted));
-                  },
-          ),
-        ),
-        // The level where the window is wide enough to trim it.
-        if (width >= 480)
-          PlayerPipVerb(
-            extent: 88,
-            child: SizedBox(
-              width: 88,
-              child: DsSlider(
-                value: _effectivelyMuted ? 0.0 : _volume,
-                style: const DsSliderStyle(
-                  height: 24,
-                  trackHeight: 4,
-                  trackColor: OnVideoColors.track,
-                  fillColor: OnVideoColors.foreground,
-                  thumbColor: OnVideoColors.foreground,
-                  thumbSize: 12,
-                ),
-                onChanged: !ready
-                    ? null
-                    : (value) async {
-                        await _setVolume(value);
-                        // Same drag-out-of-a-mute unmute as the control
-                        // bar's slider — the pip chrome speaks for the
-                        // same engine, silence otherwise.
-                        if (_effectivelyMuted && value > 0) await _setMuted(muted: false);
-                      },
-                semanticFormatter: (value) => '${(value * 100).round()}%',
-                semanticLabel: t.player.volume,
-              ),
-            ),
-          ),
-      ],
-      // The episode's own line: how far it has run, with the drag seeking.
-      progress: ready
-          ? PlayerSeekLayer.replay(
-              position: _dragSeconds != null
-                  ? Duration(milliseconds: (_dragSeconds! * 1000).round())
-                  : (transport?.position ?? Duration.zero),
-              duration: transport?.duration ?? Duration.zero,
-              buffered: transport?.buffer.ranges ?? const [],
-              onSeek: (seconds) => unawaited(_seekTo(seconds)),
-              onScrub: (seconds) => setState(() => _dragSeconds = seconds),
-            )
-          : null,
-      onTogglePin: () {
-        final next = !ref.read(playbackSettingsProvider).windowsPipAlwaysOnTop;
-        unawaited(ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: next));
-        // The window may be on its way down when the toggle lands: a rejected
-        // platform verb must not fall into the zone unheard (the huya and vod
-        // players' own nets).
-        unawaited(ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next).catchError((Object _) {}));
-      },
-      pinned: pinTop,
-    );
   }
 
-  /// The strip over an immersive picture: the way out and what is playing.
-  Widget _topStrip(Translations t, HongguoSeriesDetail? detail) {
-    final theme = DsTheme.of(context);
-    final episode = _episode;
-    // The strip answers the mode it sits in. The small window draws none of
-    // it — the shared chrome is its own — so what is left is the fullscreen
-    // pair, and the leading pill is the shape's own way out: it names the
-    // shape it sits in and leaves that one, never falling into the other on
-    // the way, the way the bar's pair never does.
-    final presentation = ref.watch(roomPresentationProvider);
-    // No pip branch here: this strip renders only while the mode owns its
-    // window and is not the pip that does (immersive && !smallWindow), so a
-    // pip presentation never reaches it — the dead branches are gone rather
-    // than carried.
-    return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
-      decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
-      child: Row(
-        spacing: DsSpace.s8,
-        children: [
-          PlayerGlassPill(
-            child: PlayerBarButton(
-              icon: switch (presentation) {
-                PresentationMode.windowFullscreen => DsIcons.squareShrinkUpLeftDownRight,
-                _ => DsIcons.minimize,
-              },
-              label: switch (presentation) {
-                PresentationMode.windowFullscreen => t.player.windowFullscreenOff,
-                _ => t.player.fullscreenOff,
-              },
-              autofocus: true,
-              onPressed: () {
-                _wake();
-                _leave();
-              },
-            ),
-          ),
-          Expanded(
-            // No opaque gesture wall around the title: one would eat the
-            // taps this stretch of the strip owes the picture — the same
-            // wake/toggle the rest of the surface answers (a detector with
-            // no handlers only blocks).
-            child: Text(
-              detail == null
-                  ? ''
-                  : episode == null
-                  ? detail.meta.title
-                  : '${detail.meta.title} · ${t.hongguo.episodeLabel(index: episode.index)}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.typography.title.copyWith(color: OnVideoColors.foreground),
-            ),
-          ),
-          // The stage's corner cluster rides the strip in fullscreen: the
-          // capture, the download and the switches the bar no longer carries.
-          if (detail != null) _stageCornerActions(t, detail),
-        ],
-      ),
-    );
-  }
-
-  /// The stage's corner cluster, the phone player's own: a pill with the
-  /// frame's capture and this episode's download, and a pill with the more
-  /// menu — statistics, the sleep timer, the audio mode, the compact window,
-  /// the picture bar, the danmaku and the mute. The three choices that want a
-  /// catalogue (sleep, fit, danmaku) hang their cards over the bar anchored
-  /// here, which is why this cluster carries their anchors.
-  Widget _stageCornerActions(Translations t, HongguoSeriesDetail detail) {
+  /// The stage's corner verbs, the phone player's own: the frame's capture,
+  /// where the picture goes, the watching lock, and the more menu — one
+  /// cluster pill, the shared strip's form, never two pills drifting apart.
+  /// The capture and the lock ride the cluster because the picture's edge
+  /// belongs to the episode's own action column (the room's edge column
+  /// having no room for a second); the download lives in the more container.
+  /// The three choices that want a catalogue (sleep, fit, danmaku) hang
+  /// their cards over the bar anchored to the cluster the strip draws — the
+  /// strip carries the anchor's key.
+  List<Widget> _stageCornerVerbs(Translations t, HongguoSeriesDetail detail) {
     final handle = _handle;
     final episode = _episode;
     final task = _episodeDownload(episode);
@@ -3458,217 +3319,183 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     final pipIn = handle != null && _presentationNotifier.pipAvailable();
     final presentation = ref.watch(roomPresentationProvider);
     final pipInMode = presentation == PresentationMode.pip;
-    return MouseRegion(
-      // Resting on the cluster holds the bar, the way resting on the bar does.
-      onEnter: (_) => _hideTimer?.cancel(),
-      onExit: (_) => _scheduleHide(),
-      child: KeyedSubtree(
-        key: _panelAnchors[_HongguoPanel.sleep],
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: DsSpace.s8,
-          children: [
-            // One pill, the room cluster's single form — never two pills
-            // drifting apart — holding every verb that acts on the picture,
-            // in one order on every video page: the frame's copy first, then
-            // where the picture goes, the lock, and the more door last. The
-            // capture shows on every stage: there is no edge column here
-            // that could carry it instead. The download lives in the more
-            // container.
-            PlayerGlassPill(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (handle?.canCaptureScreenshot ?? false)
-                    PlayerBarButton(
-                      icon: DsIcons.camera,
-                      label: t.player.screenshot,
-                      onPressed: () {
-                        _wake();
-                        unawaited(_screenshot());
-                      },
-                    ),
-                  // The small window follows, the room's own order: where
-                  // the picture goes comes before what is done to it.
-                  if (pipIn && !pipInMode)
-                    PlayerBarButton(
-                      icon: DsIcons.pictureInPicture,
-                      label: t.player.pipOn,
-                      onPressed: () {
-                        _wake();
-                        unawaited(_togglePip());
-                      },
-                    ),
-                  if (_miniWindowReady &&
-                      ref.watch(playbackSettingsProvider.select((settings) => settings.floatWindow)))
-                    PlayerBarButton(
-                      icon: DsIcons.appWindow,
-                      label: t.common.miniWindow,
-                      onPressed: () {
-                        _wake();
-                        unawaited(_enterMiniWindow());
-                      },
-                    ),
-                  // The watching lock, the room's own rule. The picture's
-                  // edge here belongs to the episode's own action column,
-                  // so the lock rides the cluster beside the capture
-                  // verb; taken, the unlock pill is the edge's whole
-                  // chrome.
-                  PlayerBarButton(
-                    icon: _locked ? DsIcons.unlock : DsIcons.lock,
-                    label: _locked ? t.room.unlockControls : t.room.lockControls,
-                    onPressed: _toggleLock,
-                  ),
-                  PlayerBarButton(
-                    icon: DsIcons.ellipsis,
-                    label: t.common.more,
-                    onPressed: () {
-                      _wake();
-                      unawaited(
-                        // The room's container — a side panel on a wide
-                        // window, a bottom sheet on a narrow one, the
-                        // room's own shape: the download and the audio
-                        // as round tiles, the switches and the choices as
-                        // one list. The timer gives way to its own
-                        // anchored panel, so the container pops first.
-                        showPlayerMoreContainer(
-                          context,
-                          content: (context, {required labeled}) => StatefulBuilder(
-                            builder: (context, setPanel) {
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                spacing: DsSpace.s12,
-                                children: [
-                                  // What the panel does, over what it sets: the episode's copy
-                                  // for the disk and the sound without the picture — the two
-                                  // verbs whose home is no bar. The capture and the lock ride
-                                  // the corner cluster, the like, the bookmark, the comments
-                                  // and the share the episode's action column.
-                                  PlayerMoreTiles(
-                                    tiles: [
-                                      if (episode != null)
-                                        PlayerMoreTile(
-                                          color: PlayerMoreHues.download,
-                                          icon: DsIcons.download,
-                                          // A task under way says its own state under the
-                                          // circle.
-                                          label: task == null ? t.hongguo.download : downloadLabel,
-                                          // A task running or already finished has
-                                          // nothing to press; a paused one resumes
-                                          // — the same promise the watch head's
-                                          // button makes.
-                                          onTap: busy || finished
-                                              ? null
-                                              : task?.phase == HongguoDownloadPhase.paused
-                                              ? () {
-                                                  Navigator.of(context).pop();
-                                                  _wake();
-                                                  unawaited(
-                                                    ref.read(hongguoDownloadsProvider.notifier).resume(task!.id),
-                                                  );
-                                                }
-                                              : () {
-                                                  Navigator.of(context).pop();
-                                                  _wake();
-                                                  unawaited(_startDownload());
-                                                },
-                                        ),
-                                      PlayerMoreTile(
-                                        color: PlayerMoreHues.audio,
-                                        icon: DsIcons.headphones,
-                                        label: _audioOnly ? t.player.restoreVideo : t.player.audioOnlyMode,
-                                        lit: _audioOnly,
-                                        onTap: handle == null
-                                            ? null
-                                            : () {
-                                                unawaited(_toggleAudioOnly());
-                                                setPanel(() {});
-                                              },
-                                      ),
-                                    ],
-                                  ),
-                                  DsListSection(
-                                    children: [
-                                      // The timer's panel takes the menu's place: the menu puts
-                                      // itself away first.
-                                      PlayerMoreRow(
-                                        label: t.hongguo.sleep,
-                                        leading: DsIcons.timer,
-                                        value: _sleep.active ? _sleep.label(t) : t.hongguo.sleepOff,
-                                        onTap: () {
-                                          Navigator.of(context).pop();
-                                          _wake();
-                                          _showPanel(_HongguoPanel.sleep);
-                                        },
-                                      ),
-                                      // The picture's shape, picked on the shared choice panel —
-                                      // the pick holds the notifier, since it runs once this
-                                      // container is gone.
-                                      PlayerMoreRow(
-                                        label: t.settings.fit,
-                                        leading: DsIcons.scaling,
-                                        value: fitLabels(t)[fit.index],
-                                        onTap: () => unawaited(
-                                          showPlayerChoicePanel(
-                                            context,
-                                            title: t.settings.fit,
-                                            options: [
-                                              for (final option in PlaybackFit.values)
-                                                PlayerChoiceOption(
-                                                  label: fitLabels(t)[option.index],
-                                                  selected: option == fit,
-                                                  onPick: () => unawaited(
-                                                    ref.read(playbackSettingsProvider.notifier).setFit(option),
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                      // The flying layer's switch. Its tuning — the gear — is the
-                                      // bar's own, where the viewer reaches for it.
-                                      PlayerMoreRow(
-                                        label: t.hongguo.danmaku,
-                                        leading: DsIcons.captions,
-                                        value: null,
-                                        onTap: () {
-                                          unawaited(
-                                            ref
-                                                .read(hongguoDanmakuSettingsProvider.notifier)
-                                                .setEnabled(value: !danmaku.enabled),
-                                          );
-                                          setPanel(() {});
-                                        },
-                                        trailing: DsSwitch(
-                                          value: danmaku.enabled,
-                                          onChanged: (_) {
-                                            unawaited(
-                                              ref
-                                                  .read(hongguoDanmakuSettingsProvider.notifier)
-                                                  .setEnabled(value: !danmaku.enabled),
-                                            );
-                                            setPanel(() {});
-                                          },
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: DsSpace.s12),
-                                ],
-                              );
+    return [
+      if (handle?.canCaptureScreenshot ?? false)
+        PlayerBarButton(
+          icon: DsIcons.camera,
+          label: t.player.screenshot,
+          onPressed: () {
+            _wake();
+            unawaited(_screenshot());
+          },
+        ),
+      // The small window follows, the room's own order: where
+      // the picture goes comes before what is done to it.
+      if (pipIn && !pipInMode)
+        PlayerBarButton(
+          icon: DsIcons.pictureInPicture,
+          label: t.player.pipOn,
+          onPressed: () {
+            _wake();
+            unawaited(_togglePip());
+          },
+        ),
+      if (_miniWindowReady && ref.watch(playbackSettingsProvider.select((settings) => settings.floatWindow)))
+        PlayerBarButton(
+          icon: DsIcons.appWindow,
+          label: t.common.miniWindow,
+          onPressed: () {
+            _wake();
+            unawaited(_enterMiniWindow());
+          },
+        ),
+      // The watching lock, the room's own rule. The picture's
+      // edge here belongs to the episode's own action column,
+      // so the lock rides the cluster beside the capture
+      // verb; taken, the unlock pill is the edge's whole
+      // chrome.
+      PlayerBarButton(
+        icon: _locked ? DsIcons.unlock : DsIcons.lock,
+        label: _locked ? t.room.unlockControls : t.room.lockControls,
+        onPressed: _toggleLock,
+      ),
+      PlayerBarButton(
+        icon: DsIcons.ellipsis,
+        label: t.common.more,
+        onPressed: () {
+          _wake();
+          unawaited(
+            // The room's container — a side panel on a wide
+            // window, a bottom sheet on a narrow one, the
+            // room's own shape: the download and the audio
+            // as round tiles, the switches and the choices as
+            // one list. The timer gives way to its own
+            // anchored panel, so the container pops first.
+            showPlayerMoreContainer(
+              context,
+              content: (context, {required labeled}) => StatefulBuilder(
+                builder: (context, setPanel) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: DsSpace.s12,
+                    children: [
+                      // What the panel does, over what it sets: the episode's copy
+                      // for the disk and the sound without the picture — the two
+                      // verbs whose home is no bar. The capture and the lock ride
+                      // the corner cluster, the like, the bookmark, the comments
+                      // and the share the episode's action column.
+                      PlayerMoreTiles(
+                        tiles: [
+                          if (episode != null)
+                            PlayerMoreTile(
+                              color: PlayerMoreHues.download,
+                              icon: DsIcons.download,
+                              // A task under way says its own state under the
+                              // circle.
+                              label: task == null ? t.hongguo.download : downloadLabel,
+                              // A task running or already finished has
+                              // nothing to press; a paused one resumes
+                              // — the same promise the watch head's
+                              // button makes.
+                              onTap: busy || finished
+                                  ? null
+                                  : task?.phase == HongguoDownloadPhase.paused
+                                  ? () {
+                                      Navigator.of(context).pop();
+                                      _wake();
+                                      unawaited(ref.read(hongguoDownloadsProvider.notifier).resume(task!.id));
+                                    }
+                                  : () {
+                                      Navigator.of(context).pop();
+                                      _wake();
+                                      unawaited(_startDownload());
+                                    },
+                            ),
+                          PlayerMoreTile(
+                            color: PlayerMoreHues.audio,
+                            icon: DsIcons.headphones,
+                            label: _audioOnly ? t.player.restoreVideo : t.player.audioOnlyMode,
+                            lit: _audioOnly,
+                            onTap: handle == null
+                                ? null
+                                : () {
+                                    unawaited(_toggleAudioOnly());
+                                    setPanel(() {});
+                                  },
+                          ),
+                        ],
+                      ),
+                      DsListSection(
+                        children: [
+                          // The timer's panel takes the menu's place: the menu puts
+                          // itself away first.
+                          PlayerMoreRow(
+                            label: t.hongguo.sleep,
+                            leading: DsIcons.timer,
+                            value: _sleep.active ? _sleep.label(t) : t.hongguo.sleepOff,
+                            onTap: () {
+                              Navigator.of(context).pop();
+                              _wake();
+                              _showPanel(_HongguoPanel.sleep);
                             },
                           ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
+                          // The picture's shape, picked on the shared choice panel —
+                          // the pick holds the notifier, since it runs once this
+                          // container is gone.
+                          PlayerMoreRow(
+                            label: t.settings.fit,
+                            leading: DsIcons.scaling,
+                            value: fitLabels(t)[fit.index],
+                            onTap: () => unawaited(
+                              showPlayerChoicePanel(
+                                context,
+                                title: t.settings.fit,
+                                options: [
+                                  for (final option in PlaybackFit.values)
+                                    PlayerChoiceOption(
+                                      label: fitLabels(t)[option.index],
+                                      selected: option == fit,
+                                      onPick: () =>
+                                          unawaited(ref.read(playbackSettingsProvider.notifier).setFit(option)),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          // The flying layer's switch. Its tuning — the gear — is the
+                          // bar's own, where the viewer reaches for it.
+                          PlayerMoreRow(
+                            label: t.hongguo.danmaku,
+                            leading: DsIcons.captions,
+                            value: null,
+                            onTap: () {
+                              unawaited(
+                                ref.read(hongguoDanmakuSettingsProvider.notifier).setEnabled(value: !danmaku.enabled),
+                              );
+                              setPanel(() {});
+                            },
+                            trailing: DsSwitch(
+                              value: danmaku.enabled,
+                              onChanged: (_) {
+                                unawaited(
+                                  ref.read(hongguoDanmakuSettingsProvider.notifier).setEnabled(value: !danmaku.enabled),
+                                );
+                                setPanel(() {});
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: DsSpace.s12),
+                    ],
+                  );
+                },
               ),
             ),
-          ],
-        ),
+          );
+        },
       ),
-    );
+    ];
   }
 
   /// The bar under the picture: the seek line, then one control line — the
