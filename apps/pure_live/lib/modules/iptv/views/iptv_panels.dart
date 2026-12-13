@@ -579,21 +579,7 @@ final class IptvChannelTile extends StatelessWidget {
                         ],
                       ),
                       if (slot?.progress case final progress?)
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(2),
-                          child: SizedBox(
-                            height: 2,
-                            child: Stack(
-                              children: [
-                                Positioned.fill(child: ColoredBox(color: colors.border.withValues(alpha: 0.45))),
-                                FractionallySizedBox(
-                                  widthFactor: progress.clamp(0.0, 1.0),
-                                  child: ColoredBox(color: colors.accent),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                        DsProgressBar(value: progress.clamp(0.0, 1.0), semanticLabel: t.iptv.onAir),
                     ],
                   )
                 : groupLine == null

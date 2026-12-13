@@ -144,7 +144,7 @@ final class _IptvCompactChannelBarState extends ConsumerState<IptvCompactChannel
                       padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s6),
                       decoration: DsBoxDecoration(
                         color: colors.control,
-                        borderRadius: BorderRadius.circular(theme.radii.control(10)),
+                        borderRadius: BorderRadius.circular(theme.radii.control(theme.sizes.md)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -189,21 +189,7 @@ final class _IptvCompactChannelBarState extends ConsumerState<IptvCompactChannel
                             ],
                           ),
                           if (progress case final value?)
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(2),
-                              child: SizedBox(
-                                height: 2,
-                                child: Stack(
-                                  children: [
-                                    Positioned.fill(child: ColoredBox(color: colors.border.withValues(alpha: 0.5))),
-                                    FractionallySizedBox(
-                                      widthFactor: value.clamp(0.0, 1.0),
-                                      child: ColoredBox(color: colors.accent),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                            DsProgressBar(value: value.clamp(0.0, 1.0), semanticLabel: t.iptv.onAir),
                         ],
                       ),
                     ),

@@ -166,7 +166,7 @@ final class _IptvGuidePanelState extends ConsumerState<IptvGuidePanel> {
           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s4, vertical: DsSpace.s3),
           decoration: DsBoxDecoration(
             color: colors.control,
-            borderRadius: BorderRadius.circular(theme.radii.control(10)),
+            borderRadius: BorderRadius.circular(theme.radii.control(theme.sizes.md)),
           ),
           child: Row(
             spacing: DsSpace.s4,

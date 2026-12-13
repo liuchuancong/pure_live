@@ -2089,12 +2089,12 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                         width: width,
                         child: DsSlider(
                           value: handle.volume,
-                          style: const DsSliderStyle(
+                          style: DsSliderStyle(
                             height: 24,
                             trackHeight: 4,
                             trackColor: OnVideoColors.track,
-                            fillColor: OnVideoColors.foreground,
-                            thumbColor: OnVideoColors.foreground,
+                            fillColor: DsTheme.colorsOf(context).accent,
+                            thumbColor: DsTheme.colorsOf(context).accent,
                             thumbSize: 12,
                           ),
                           onChanged: (value) {
