@@ -968,6 +968,9 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
         title: request.title,
         module: AppModule.live,
         resume: handle.position,
+        // The length the page resolved, so the window's progress line reads
+        // against the recording's own end (the vod handoff's field).
+        duration: _controller?.duration ?? Duration.zero,
         rate: handle.rate,
         muted: handle.muted,
         volume: handle.volume,
@@ -1002,6 +1005,9 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
         title: request.title,
         module: AppModule.live,
         resume: handle.position,
+        // The length the page resolved, so the window's progress line reads
+        // against the recording's own end (the vod handoff's field).
+        duration: _controller?.duration ?? Duration.zero,
         rate: handle.rate,
         muted: handle.muted,
         volume: handle.volume,
@@ -1041,10 +1047,13 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
       return;
     }
     final handle = _handle;
-    // A phone's picture-in-picture window floats over the page; leaving the
-    // page is the way out of it (the system owns its own close).
-    if (handle != null &&
-        ref.read(roomPresentationProvider.notifier).modeOwnsWindow(ref.read(roomPresentationProvider))) {
+    // Any window mode folds back into the page first — the dispose gate's
+    // own `!= normal`, not `modeOwnsWindow`: on a phone that last answers
+    // false for the system's PiP, so back would pop the page and the
+    // dispose right behind it would kill the window and the engine under
+    // it. First back folds the picture in, second leaves (the hongguo
+    // page's rule, one ladder on every replay page).
+    if (handle != null && ref.read(roomPresentationProvider) != PresentationMode.normal) {
       unawaited(ref.read(roomPresentationProvider.notifier).exit(handle.id));
       return;
     }
@@ -1465,36 +1474,15 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
               // leads to — but a locked picture is never left without its
               // unlock.
               if (barUp || _locked)
-                PositionedDirectional(
-                  end: DsSpace.s12,
-                  top: 0,
-                  bottom: 0,
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: DsSpace.s8,
-                      children: [
-                        if (!_locked && (_handle?.canCaptureScreenshot ?? false))
-                          PlayerGlassPill(
-                            child: PlayerBarButton(
-                              icon: DsIcons.camera,
-                              label: context.t.player.screenshot,
-                              onPressed: () {
-                                _wake();
-                                unawaited(_screenshot());
-                              },
-                            ),
-                          ),
-                        PlayerGlassPill(
-                          child: PlayerBarButton(
-                            icon: _locked ? DsIcons.unlock : DsIcons.lock,
-                            label: _locked ? context.t.room.unlockControls : context.t.room.lockControls,
-                            onPressed: _toggleLock,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                PlayerEdgeActions(
+                  locked: _locked,
+                  onToggleLock: _toggleLock,
+                  onScreenshot: (_handle?.canCaptureScreenshot ?? false)
+                      ? () {
+                          _wake();
+                          unawaited(_screenshot());
+                        }
+                      : null,
                 ),
               PositionedDirectional(
                 bottom: 0,
@@ -1512,34 +1500,84 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                   ),
                 ),
               ),
-              // The small window's chrome, in two layers: the band that
-              // moves the window along its top edge, and — over it, and the
-              // whole picture — the shared chrome itself.
-              if (smallWindow) ...[
-                PositionedDirectional(
-                  start: 0,
-                  end: 0,
-                  top: 0,
-                  height: 44,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onPanStart: (_) {
-                      final window = ref.read(windowsPipWindowProvider);
-                      if (window != null) unawaited(window.startDragging());
-                    },
-                    onDoubleTap: () {
-                      _wake();
-                      unawaited(_togglePip());
-                    },
-                  ),
+              // The small window's chrome, one surface now: the drag band
+              // along its top edge and the shared chrome over the whole
+              // picture, assembled by the shared kit — verbs, transport,
+              // name and pin included.
+              if (smallWindow)
+                PlayerSmallWindowSurface(
+                  visible: !_locked && (_controlsVisible || !playing),
+                  playing: playing,
+                  title: name,
+                  onRestore: () {
+                    _wake();
+                    unawaited(_togglePip());
+                  },
+                  onClose: () {
+                    _wake();
+                    unawaited(_handle?.pause().catchError((Object _) {}));
+                    final close = ref.read(roomLeaveProvider);
+                    if (close != null) {
+                      unawaited(close());
+                      return;
+                    }
+                    // The page's own window cannot close itself: the
+                    // recording stops and the small window hands the page
+                    // back.
+                    _leave();
+                  },
+                  onWake: _wake,
+                  // The top bar is opaque: hand its drags to the window move
+                  // the picture already starts, so grabbing the title moves
+                  // the window too.
+                  onDragStart: () {
+                    final window = ref.read(windowsPipWindowProvider);
+                    if (window != null) unawaited(window.startDragging());
+                  },
+                  onTogglePlay: controller == null
+                      ? null
+                      : () {
+                          _wake();
+                          unawaited(controller.togglePlayPause());
+                        },
+                  muted: _muted,
+                  onToggleMute: handle == null
+                      ? null
+                      : () {
+                          _wake();
+                          unawaited(_toggleMute());
+                        },
+                  volume: handle?.volume,
+                  onVolume: (value) {
+                    _wake();
+                    unawaited(_setVolume(value));
+                  },
+                  // The drag-out-of-a-mute unmute lands while muted, so the
+                  // toggle is the unmute (the shell only calls it then).
+                  onUnmute: () {
+                    _wake();
+                    unawaited(_toggleMute());
+                  },
+                  danmakuOn: controller?.danmakuVisible,
+                  onToggleDanmaku: controller == null
+                      ? null
+                      : () {
+                          _wake();
+                          controller.toggleDanmaku();
+                        },
+                  progress: controller == null ? null : _seekLine(controller),
+                  pinned: pinTop,
+                  onTogglePin: () {
+                    final next = !ref.read(playbackSettingsProvider).windowsPipAlwaysOnTop;
+                    unawaited(ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: next));
+                    // The window may be on its way down when the toggle lands:
+                    // a rejected platform verb must not fall into the zone
+                    // unheard (the huya player's own net).
+                    unawaited(
+                      ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next).catchError((Object _) {}),
+                    );
+                  },
                 ),
-                Positioned.fill(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) =>
-                        _smallWindowChrome(context, constraints.maxWidth, name: name, pinned: pinTop),
-                  ),
-                ),
-              ],
               // The immersive parts catalogue floats over the bar, centred
               // on its chip — the players' one popup language — at the width
               // a numbered grid is drawn: five tiles to a row.
@@ -1692,284 +1730,78 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     );
   }
 
-  /// The desktop's small window: the shared chrome over the recording's
-  /// picture. The video's name beside the way back, the transport leading the
-  /// bar, the comments' switch after it where the recording carries them and
-  /// the sound — the seek line running along the bottom edge above them —
-  /// and the pin at the bar's end. The picture underneath keeps every
-  /// gesture, its figures and its failure; the strip, the bar and their
-  /// catalogues stay with the page the way back leads to.
-  ///
-  /// The chrome is sized by the window, so it is built in a layout pass and
-  /// reads no provider there: the pin's state — [pinned] — is read by the
-  /// surface's own build and handed in.
-  Widget _smallWindowChrome(BuildContext context, double width, {required String name, required bool pinned}) {
-    final t = context.t;
-    final theme = DsTheme.of(context);
-    final controller = _controller;
-    final handle = _handle;
-    final playing = _transport?.isPlaying ?? false;
-    final control = PlayerBarTier.controlFootprint(context);
-    // The name's room: what the two corner pills and the window's insets
-    // leave of the window.
-    final nameMax = (width - 2 * control - 56).clamp(0, double.infinity).toDouble();
-    // Play and pause: the bar's first control on a desktop's window, the
-    // middle of the picture on a phone's. No controller yet, no transport —
-    // the bar keeps an empty room for one; here only the verb stands down.
-    Widget? transportButton({double? size, double? glyph}) => controller == null
-        ? null
-        : PlayerBarButton(
-            icon: playing ? DsIcons.pause : DsIcons.play,
-            label: playing ? t.player.pause : t.player.play,
-            size: size,
-            iconSize: glyph,
-            onPressed: () {
-              _wake();
-              unawaited(controller.togglePlayPause());
-            },
-          );
-    final transport = transportButton();
-    return PlayerPipChrome(
-      visible: !_locked && (_controlsVisible || !playing),
-      width: width,
-      control: control,
-      onRestore: () {
-        _wake();
-        unawaited(_togglePip());
-      },
-      onClose: () {
-        _wake();
-        unawaited(_handle?.pause());
-        final close = ref.read(roomLeaveProvider);
-        if (close != null) {
-          unawaited(close());
-          return;
-        }
-        // The page's own window cannot close itself: the recording stops and
-        // the small window hands the page back.
-        _leave();
-      },
-      onWake: _wake,
-      // The top bar is opaque: hand its drags to the window move the picture
-      // already starts, so grabbing the title moves the window too.
-      onDragStart: () {
-        final window = ref.read(windowsPipWindowProvider);
-        if (window != null) unawaited(window.startDragging());
-      },
-      identity: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: nameMax),
-        child: Text(
-          name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.typography.labelStrong.copyWith(color: OnVideoColors.foreground),
-        ),
-      ),
-      leading: transport,
-      playPause: transport == null
-          ? null
-          : PlayerGlassPill(
-              child: Padding(
-                padding: const EdgeInsets.all(DsSpace.s8),
-                child: transportButton(size: theme.sizes.lg, glyph: DsSpace.s24),
-              ),
-            ),
-      verbs: [
-        if (controller != null && controller.supportsDanmaku)
-          PlayerPipVerb(
-            child: PlayerBarButton(
-              iconAsset: controller.danmakuVisible ? 'assets/icons/danmaku-on.svg' : 'assets/icons/danmaku-off.svg',
-              label: controller.danmakuVisible ? t.common.danmakuOff : t.common.danmakuOn,
-              onPressed: () {
-                _wake();
-                controller.toggleDanmaku();
-              },
-            ),
-          ),
-        PlayerPipVerb(
-          child: PlayerBarButton(
-            icon: _muted ? DsIcons.volumeX : DsIcons.volume2,
-            label: _muted ? t.player.unmute : t.player.mute,
-            onPressed: handle == null
-                ? null
-                : () {
-                    _wake();
-                    unawaited(_toggleMute());
-                  },
-          ),
-        ),
-        // The level where the window is wide enough to trim it; the mute
-        // pill alone names the sound where it is not.
-        if (handle != null && width >= 480)
-          PlayerPipVerb(
-            extent: 88,
-            child: SizedBox(
-              width: 88,
-              child: DsSlider(
-                value: handle.volume,
-                style: const DsSliderStyle(
-                  height: 24,
-                  trackHeight: 4,
-                  trackColor: OnVideoColors.track,
-                  fillColor: OnVideoColors.foreground,
-                  thumbColor: OnVideoColors.foreground,
-                  thumbSize: 12,
-                ),
-                onChanged: (value) {
-                  _wake();
-                  unawaited(_setVolume(value));
-                },
-                semanticLabel: t.player.volume,
-              ),
-            ),
-          ),
-      ],
-      // The recording's own line: how far it has run, with the drag seeking
-      // by the bar's one callback.
-      progress: controller == null ? null : _seekLine(controller),
-      // The window's pin: live on the host, remembered for the next entry.
-      onTogglePin: () {
-        final next = !ref.read(playbackSettingsProvider).windowsPipAlwaysOnTop;
-        unawaited(ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: next));
-        // The window may be on its way down when the toggle lands: a rejected
-        // platform verb must not fall into the zone unheard (the huya player's
-        // own net).
-        unawaited(ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next).catchError((Object _) {}));
-      },
-      pinned: pinned,
-    );
-  }
-
   /// The strip over the picture: the way back and the name always, the frame
-  /// verbs and the small window once a player exists to act on — the small
-  /// window leading the cluster, the room's own order. [immersive] swaps the
-  /// back pill for the mode's way out. The desktop's small window wears none
-  /// of this strip: the shared chrome is its way back, its name and its close.
+  /// verbs and the small window once a player exists to act on — the shared
+  /// strip every replay page draws. [immersive] swaps the back capsule for
+  /// the mode's way out. The desktop's small window wears none of this strip:
+  /// the shared chrome is its way back, its name and its close.
   Widget _strip(BuildContext context, String name, {required bool immersive}) {
     final t = context.t;
-    final theme = DsTheme.of(context);
     final presentation = ref.watch(roomPresentationProvider);
     final pipAvailable = _handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable();
-    // The cluster keeps the where-to verbs: the small window and, behind the
-    // ⋯, the quieter ones. The frame's copy and the download live on the
-    // picture's right edge now — the picture's actions in one column — so
-    // the pill carries no second copy.
-    final actions = <Widget>[
-      // The small window leads the cluster, the room's own order: where the
-      // picture goes comes before what is done to it. A picture already in
-      // its small window carries no second way into it.
-      if (pipAvailable && presentation != PresentationMode.pip)
-        PlayerBarButton(
-          icon: DsIcons.pictureInPicture,
-          label: t.player.pipOn,
-          onPressed: () {
-            _wake();
-            unawaited(_togglePip());
-          },
-        ),
-      // The mini window is the cluster's other destination: keep the frame,
-      // copy it, shrink it to a corner of the app. Settings-governed: off,
-      // the cluster carries no chip at all.
-      if (_miniWindowReady && ref.watch(playbackSettingsProvider.select((settings) => settings.floatWindow)))
-        PlayerBarButton(
-          icon: DsIcons.appWindow,
-          label: t.common.miniWindow,
-          onPressed: () {
-            _wake();
-            unawaited(_enterMiniWindow());
-          },
-        ),
-    ];
-    // The session verbs and the more door share one pill, the room cluster's
-    // shape: the floating windows, then the ⋯ that opens the shared more
-    // container — the panel that is a side sheet on a wide window and a
-    // bottom sheet on a narrow one — carrying the verbs whose home is no bar:
-    // the recording's download, the stream's own numbers and the sleep timer.
-    final clusterPill = PlayerGlassPill(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: PlayerBarTier.tvOf(context) ? DsSpace.s8 : DsSpace.s4,
-        children: [
-          ...actions,
+    return PlayerTitleStrip(
+      title: name,
+      immersive: immersive,
+      presentation: presentation,
+      onBack: () {
+        _wake();
+        // A cold deep link leaves nothing to pop; the feed is the way out
+        // (the room page's own fallback).
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        } else {
+          context.go(RouteNames.popular);
+        }
+      },
+      onExit: () {
+        _wake();
+        _leave();
+      },
+      verbs: (context, {required compact}) {
+        // The cluster keeps the where-to verbs: the small window and, behind
+        // the ⋯, the quieter ones — in one order on every video page. The
+        // frame's copy and the download live on the picture's right edge now
+        // — the picture's actions in one column — so the pill carries no
+        // second copy. Folded, the small window moves under the more door,
+        // so a narrow strip loses none of them (the vod page's compact
+        // rule).
+        return [
+          if (pipAvailable && presentation != PresentationMode.pip)
+            PlayerBarButton(
+              icon: DsIcons.pictureInPicture,
+              label: t.player.pipOn,
+              onPressed: () {
+                _wake();
+                unawaited(_togglePip());
+              },
+            ),
+          // The mini window is the cluster's other destination: keep the
+          // frame, copy it, shrink it to a corner of the app.
+          // Settings-governed: off, the cluster carries no chip at all.
+          if (_miniWindowReady && ref.watch(playbackSettingsProvider.select((settings) => settings.floatWindow)))
+            PlayerBarButton(
+              icon: DsIcons.appWindow,
+              label: t.common.miniWindow,
+              onPressed: () {
+                _wake();
+                unawaited(_enterMiniWindow());
+              },
+            ),
           PlayerBarButton(
             icon: DsIcons.ellipsis,
             label: t.common.more,
             onPressed: () {
               _wake();
-              unawaited(showPlayerMoreContainer(context, content: (context, {required labeled}) => _moreContent(t)));
+              unawaited(
+                showPlayerMoreContainer(
+                  context,
+                  content: (context, {required labeled}) => _moreContent(t, compactPictureActions: compact),
+                ),
+              );
             },
           ),
-        ],
-      ),
-    );
-    if (!immersive) {
-      return Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
-        decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
-        child: Row(
-          spacing: DsSpace.s8,
-          children: [
-            // The capsule folds before the row overflows: between the
-            // capsule's own 420 cap plus the cluster's width and the strip
-            // being narrower, a long title can outrun the row — the huya
-            // player's head keeps the same guard.
-            Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: PlayerCapsuleHead(
-                  title: name,
-                  onBack: () {
-                    _wake();
-                    if (Navigator.of(context).canPop()) Navigator.of(context).pop();
-                  },
-                ),
-              ),
-            ),
-            clusterPill,
-          ],
-        ),
-      );
-    }
-    return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
-      decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
-      child: Row(
-        spacing: DsSpace.s8,
-        children: [
-          // The leading pill is the shape's own way out: it names the shape
-          // it sits in and leaves that one — the window fullscreen hands the
-          // window back, the system fullscreen the screen — and never falls
-          // into the other on the way, the way the bar's pair never does. The
-          // small window has no strip: its way back, the drag on its name and
-          // its close are the shared chrome's.
-          PlayerGlassPill(
-            child: PlayerBarButton(
-              icon: switch (presentation) {
-                PresentationMode.windowFullscreen => DsIcons.squareShrinkUpLeftDownRight,
-                _ => DsIcons.minimize,
-              },
-              label: switch (presentation) {
-                PresentationMode.windowFullscreen => t.player.windowFullscreenOff,
-                _ => t.room.fullscreenOff,
-              },
-              autofocus: true,
-              onPressed: () {
-                _wake();
-                _leave();
-              },
-            ),
-          ),
-          Expanded(
-            child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.typography.bodyStrong.copyWith(color: OnVideoColors.foreground),
-            ),
-          ),
-          clusterPill,
-        ],
-      ),
+        ];
+      },
     );
   }
 
@@ -1980,7 +1812,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
   /// download, the stream's own numbers and the timer that ends a long one.
   /// The StatefulBuilder is the panel's own redraw, so the switch never waits
   /// for the page's rebuild to look flipped.
-  Widget _moreContent(Translations t) {
+  Widget _moreContent(Translations t, {bool compactPictureActions = false}) {
     return StatefulBuilder(
       builder: (context, setPanel) {
         final download = ref.watch(archiveReplayDownloadProvider);
@@ -1989,6 +1821,34 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
         // The picks run on a panel of their own, once this container is gone,
         // so they hold the notifier.
         final sleep = ref.read(sleepTimerProvider.notifier);
+        final pipIn = ref.watch(roomPresentationProvider) == PresentationMode.pip;
+        // The picture verbs when the strip folded them off the picture — the
+        // vod page's compact rule: a narrow strip loses none of them, the
+        // more door carrying what left the cluster.
+        final pictureActions = <Widget>[
+          if (compactPictureActions && _handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable())
+            PlayerMoreRow(
+              label: pipIn ? t.player.pipOff : t.player.pipOn,
+              leading: pipIn ? DsIcons.pictureInPicture2 : DsIcons.pictureInPicture,
+              value: null,
+              onTap: () {
+                Navigator.of(context).pop();
+                _wake();
+                unawaited(_togglePip());
+              },
+            ),
+          if (compactPictureActions && _miniWindowReady && ref.read(playbackSettingsProvider).floatWindow)
+            PlayerMoreRow(
+              label: t.common.miniWindow,
+              leading: DsIcons.appWindow,
+              value: null,
+              onTap: () {
+                Navigator.of(context).pop();
+                _wake();
+                unawaited(_enterMiniWindow());
+              },
+            ),
+        ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s12,
@@ -2019,6 +1879,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
               ),
             DsListSection(
               children: [
+                ...pictureActions,
                 // A long recording ends itself; the choices stand on a panel
                 // of their own — the room's ASMR panel stays with the room.
                 PlayerMoreRow(
@@ -2283,7 +2144,9 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                     if (!pip)
                       PlayerBarButton(
                         icon: presentation == PresentationMode.fullscreen ? DsIcons.minimize : DsIcons.maximize,
-                        label: presentation == PresentationMode.fullscreen ? t.room.fullscreenOff : t.room.fullscreenOn,
+                        label: presentation == PresentationMode.fullscreen
+                            ? t.player.fullscreenOff
+                            : t.player.fullscreen,
                         selected: presentation == PresentationMode.fullscreen,
                         onPressed: () {
                           _wake();
