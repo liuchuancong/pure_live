@@ -247,7 +247,7 @@ final class _HomeTab extends ConsumerWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(title, style: theme.typography.title.copyWith(color: colors.text)),
+            child: Text(title, style: theme.typography.heading.copyWith(color: colors.text)),
           ),
           if (more != null)
             DsButton(variant: DsButtonVariant.secondary, size: DsSize.sm, onPressed: more, child: Text(t.huya.more)),

@@ -4,7 +4,6 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:pure_live/app/app.dart' show RouteNames;
 import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/app/routing/navigation/route_observer.dart' show routeObserverProvider;
@@ -104,12 +103,10 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final colors = DsTheme.colorsOf(context);
     final state = ref.watch(hongguoSeriesDetailProvider(widget.seriesId));
     final detail = state.detail;
-    return Scaffold(
-      backgroundColor: colors.canvas,
-      body: Column(
+    return PageSurface(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PageHeader(title: detail?.meta.title ?? t.hongguo.opening),
@@ -488,11 +485,6 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
                       semanticLabel: meta.title,
                       fallback: fallback,
                     ),
-                  const Positioned.fill(
-                    child: IgnorePointer(
-                      child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -507,7 +499,7 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
                 meta.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: theme.typography.heading.copyWith(fontWeight: FontWeight.w600, color: colors.text),
+                style: theme.typography.title.copyWith(color: colors.text),
               ),
               // The chips row leads with the rank's trophy — the station's
               // own billboard — then the categories, then the score in its

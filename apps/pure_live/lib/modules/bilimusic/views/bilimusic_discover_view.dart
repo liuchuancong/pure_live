@@ -419,7 +419,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
               _picksError!,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
+              style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).danger.text),
             ),
           ),
         const SizedBox(height: DsSpace.s12),
@@ -610,7 +610,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
               if (search.hits.isNotEmpty) ...[
                 Text(
                   t.bilimusic.searchResultCount(keyword: search.query, count: search.hits.length),
-                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+                  style: theme.typography.caption.copyWith(color: colors.danger.text),
                 ),
                 DsButton(
                   variant: DsButtonVariant.primary,
@@ -737,7 +737,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
               search.error!,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: theme.typography.caption.copyWith(color: colors.textMuted),
+              style: theme.typography.caption.copyWith(color: colors.danger.text),
             ),
           ),
       ],
@@ -789,7 +789,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: theme.typography.caption.copyWith(color: colors.textMuted),
+                      style: theme.typography.caption.copyWith(color: colors.danger.text),
                     ),
                   DsButton(
                     variant: DsButtonVariant.secondary,

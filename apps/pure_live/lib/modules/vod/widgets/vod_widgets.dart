@@ -560,7 +560,7 @@ final class _VodVideoCardState extends ConsumerState<VodVideoCard> with CoverPre
             // beside it, both beginning at the same edge.
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+                padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s4, DsSpace.s12, DsSpace.s8),
                 child: Row(
                   spacing: DsSpace.s8,
                   children: [

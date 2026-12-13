@@ -873,21 +873,18 @@ final class _SearchHistoryChip extends StatelessWidget {
                   ),
                 ),
                 AnimatedOpacity(
-                  opacity: rested ? 1 : 0,
+                  opacity: rested ? 1 : 0.6,
                   duration: theme.motion.toneDuration,
                   curve: theme.motion.toneCurve,
-                  child: IgnorePointer(
-                    ignoring: !rested,
-                    child: DsTooltip(
-                      message: t.vod.searchHistoryRemove(word: word),
-                      excludeFromSemantics: true,
-                      child: DsButton.icon(
-                        variant: DsButtonVariant.ghost,
-                        size: DsSize.xs,
-                        semanticLabel: t.vod.searchHistoryRemove(word: word),
-                        onPressed: onRemove,
-                        icon: const DsIcon(DsIcons.x, size: 14),
-                      ),
+                  child: DsTooltip(
+                    message: t.vod.searchHistoryRemove(word: word),
+                    excludeFromSemantics: true,
+                    child: DsButton.icon(
+                      variant: DsButtonVariant.ghost,
+                      size: DsSize.xs,
+                      semanticLabel: t.vod.searchHistoryRemove(word: word),
+                      onPressed: onRemove,
+                      icon: const DsIcon(DsIcons.x, size: 14),
                     ),
                   ),
                 ),

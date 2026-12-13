@@ -138,7 +138,7 @@ final class BiliSongRow extends StatelessWidget {
                     : hovered
                     ? colors.hover
                     : null,
-                borderRadius: BorderRadius.circular(theme.radii.control(8)),
+                borderRadius: BorderRadius.circular(theme.radii.control(theme.sizes.md)),
               ),
               // The song on air wears the accent edge — three points of the
               // accent at the row's start, the same mark the Music rows read.
@@ -182,7 +182,7 @@ final class BiliSongRow extends StatelessWidget {
                                 ),
                         ),
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(theme.radii.control(6)),
+                        borderRadius: BorderRadius.circular(theme.radii.control(_kBiliCoverHeight)),
                         child: SizedBox(
                           width: _kBiliCoverWidth,
                           height: _kBiliCoverHeight,
