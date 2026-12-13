@@ -22,12 +22,7 @@ final playerProxyProvider = PlayerProxyProvider._();
 /// so a change on the network page reaches a player that is already open.
 
 final class PlayerProxyProvider
-    extends
-        $FunctionalProvider<
-          PlayerProxyEndpoint?,
-          PlayerProxyEndpoint?,
-          PlayerProxyEndpoint?
-        >
+    extends $FunctionalProvider<PlayerProxyEndpoint?, PlayerProxyEndpoint?, PlayerProxyEndpoint?>
     with $Provider<PlayerProxyEndpoint?> {
   /// The proxy the player runs with: the app's network proxy, resolved the way
   /// the app's own requests resolve it (direct when the network page is off, a
@@ -49,9 +44,7 @@ final class PlayerProxyProvider
 
   @$internal
   @override
-  $ProviderElement<PlayerProxyEndpoint?> $createElement(
-    $ProviderPointer pointer,
-  ) => $ProviderElement(pointer);
+  $ProviderElement<PlayerProxyEndpoint?> $createElement($ProviderPointer pointer) => $ProviderElement(pointer);
 
   @override
   PlayerProxyEndpoint? create(Ref ref) {
@@ -60,10 +53,7 @@ final class PlayerProxyProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(PlayerProxyEndpoint? value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<PlayerProxyEndpoint?>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<PlayerProxyEndpoint?>(value));
   }
 }
 
@@ -75,8 +65,7 @@ String _$playerProxyHash() => r'2dc1d794668bca3a852316e137ef2889a5c1636b';
 final playerTuningProvider = PlayerTuningControllerProvider._();
 
 /// The viewer's mpv tuning, persisted under `player.tuning`.
-final class PlayerTuningControllerProvider
-    extends $NotifierProvider<PlayerTuningController, PlayerTuning> {
+final class PlayerTuningControllerProvider extends $NotifierProvider<PlayerTuningController, PlayerTuning> {
   /// The viewer's mpv tuning, persisted under `player.tuning`.
   PlayerTuningControllerProvider._()
     : super(
@@ -98,15 +87,11 @@ final class PlayerTuningControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(PlayerTuning value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<PlayerTuning>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<PlayerTuning>(value));
   }
 }
 
-String _$playerTuningControllerHash() =>
-    r'c4312395c555f45ac1525e72e90cb6e50fbd6095';
+String _$playerTuningControllerHash() => r'c4312395c555f45ac1525e72e90cb6e50fbd6095';
 
 /// The viewer's mpv tuning, persisted under `player.tuning`.
 
@@ -117,13 +102,7 @@ abstract class _$PlayerTuningController extends $Notifier<PlayerTuning> {
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<PlayerTuning, PlayerTuning>;
     final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<PlayerTuning, PlayerTuning>,
-              PlayerTuning,
-              Object?,
-              Object?
-            >;
+        ref.element as $ClassProviderElement<AnyNotifier<PlayerTuning, PlayerTuning>, PlayerTuning, Object?, Object?>;
     return element.handleCreate(ref, build);
   }
 }

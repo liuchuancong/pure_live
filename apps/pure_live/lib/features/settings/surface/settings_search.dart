@@ -91,7 +91,7 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
     _hit(SettingsSection.startup, s.splashAnimation, 'splash startup animation 启动 动画 闪屏'),
     _hit(SettingsSection.startup, s.autoShutdown, 'shutdown timer quit 定时 关机 退出 倒计时'),
     // Appearance.
-    _hit(SettingsSection.theme, s.themeMode, 'theme dark light system 主题 深色 浅色 跟随系统'),
+    _hit(SettingsSection.theme, s.personalizationChooseTheme, 'theme dark light system mode 主题 深色 浅色 跟随系统 模式'),
     _hit(
       SettingsSection.theme,
       s.followBackgroundTone,
@@ -189,6 +189,11 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
     _hit(SettingsSection.quality, s.backgroundPlay, 'background audio keep playing 后台 播放 声音'),
     _hit(SettingsSection.quality, s.pauseOnPipClose, 'pause pip picture in picture close background 画中画 小窗 关闭 暂停 后台'),
     _hit(SettingsSection.quality, s.asmrSleepMode, 'asmr sleep audio only 睡眠 音频模式'),
+    // The playback page's rows the catalogue had skipped.
+    _hit(SettingsSection.quality, s.volumeWheelStep, 'volume wheel step percent scroll 滚轮 音量 步长 滚动'),
+    _hit(SettingsSection.quality, s.backgroundPauseDanmaku, 'background pause danmaku keep 后台 弹幕 暂停 停留'),
+    _hit(SettingsSection.quality, s.backgroundAudioOnly, 'background audio only screen off 后台 仅音频 熄屏'),
+    _hit(SettingsSection.playback, s.tvMenuExpanded, 'tv menu expanded sidebar 电视 菜单 展开 侧栏'),
     _hit(SettingsSection.quality, s.asmrSleepTimer, 'asmr sleep timer duration 睡眠 时长 分钟'),
     _hit(
       SettingsSection.picture,
@@ -200,6 +205,7 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
     _hit(SettingsSection.floatingWindow, s.floatWindowSize, 'floating window size small medium large 悬浮窗 小窗 大小 小 中 大'),
     _hit(SettingsSection.floatingWindow, s.windowsPipAlwaysOnTop, 'windows pip topmost always on top 小窗 置顶 画中画'),
     _hit(SettingsSection.floatingWindow, s.rememberPipPosition, 'remember pip position 小窗 位置 记忆'),
+    _hit(SettingsSection.floatingWindow, s.videoFloatWindow, 'video pages small window chip 视频页 小窗 角标'),
     _hit(SettingsSection.floatingWindow, s.windowsPipBaseSize, 'windows pip base size 小窗 尺寸 基准'),
     _hit(SettingsSection.floatingWindow, s.windowsPipMinWidth, 'windows pip minimum width min 小窗 最小 宽度'),
     _hit(SettingsSection.floatingWindow, s.windowsPipMinHeight, 'windows pip minimum height min 小窗 最小 高度'),
@@ -429,6 +435,11 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
     _hit(SettingsSection.nodes, t.toolbox.toolNetworkTitle, 'platform node probe latency 平台 节点 测速 延迟 网络'),
     _hit(SettingsSection.nodes, t.toolbox.nodeTestAll, 'probe all sweep reachability latency 全部测速 测速 节点 延迟 连通'),
     _hit(SettingsSection.sites, s.showUnplayableTitle, 'unplayable restriction paid locked hidden 不能播放 付费 加锁 隐藏'),
+    // The browsing page's rows the catalogue had skipped.
+    _hit(SettingsSection.browsing, s.phoneColumns, 'phone columns count mobile grid 手机 列数 网格'),
+    _hit(SettingsSection.browsing, s.preferH264, 'h264 codec decode compatibility 编码 解码 兼容 h264'),
+    _hit(SettingsSection.browsing, s.youtubeAllChat, 'youtube chat comments all 聊天 评论 弹幕 全部'),
+    _hit(SettingsSection.browsing, s.twitchLanguages, 'twitch language filter channel 频道 语言 筛选'),
     // One row: the second curated copy's words (the custom-manage set) ride
     // here, since the results never repeat a destination.
     _hit(
@@ -652,6 +663,8 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
     _hit(SettingsSection.music, t.music.quality, 'music quality lossless flac 音质 品质 无损'),
     _hit(SettingsSection.music, t.music.skipOnError, 'music skip error next source 跳过 出错 音源'),
     _hit(SettingsSection.music, t.music.autoplay, 'music autoplay resume 自动 播放 继续'),
+    _hit(SettingsSection.music, t.music.audioCacheTitle, 'audio cache limit megabytes clear 音频 缓存 上限 清理'),
+    _hit(SettingsSection.music, t.music.audioCacheClear, 'audio cache clear free disk 音频 缓存 清理 释放'),
     _hit(SettingsSection.musicInterface, t.music.addToTop, 'music list top bottom order 列表 顶部 末尾 顺序'),
     _hit(SettingsSection.musicInterface, t.music.showSource, 'music list source tag 列表 音源 标签'),
     _hit(SettingsSection.musicSources, t.music.sourcesImportText, 'music custom source import script js lx 自定义源 导入 脚本'),
@@ -772,6 +785,8 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
     // in that row's keywords.
     _hit(SettingsSection.musicSync, t.music.syncHost, 'server address peer connect 同步 服务端 地址 连接'),
     _hit(SettingsSection.musicSync, t.music.syncHistory, 'previous addresses remembered 历史 地址 记录'),
+    _hit(SettingsSection.musicSync, t.music.syncServerAuthCode, 'server auth code pair 授权码 配对码 服务端'),
+    _hit(SettingsSection.musicSync, t.music.openApiStartFailed, 'open api start failed port restart 接口 启动 失败 端口 重试'),
     _hit(SettingsSection.musicSync, t.music.syncAuthCode, 'pairing code secret server 同步服务 连接码 配对 授权 密钥'),
     _hit(SettingsSection.musicSync, t.music.syncMode, 'mode client server off 同步 模式 客户端 关闭'),
     _hit(SettingsSection.musicSync, t.music.syncServerEnable, 'turn the sync service on 同步服务 启用 开关'),

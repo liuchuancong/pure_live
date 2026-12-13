@@ -71,6 +71,7 @@ final class StartupPane extends ConsumerWidget {
                 title: t.settings.splashAnimation,
                 description: t.settings.splashAnimationDesc,
                 control: DsSwitch(
+                  semanticLabel: t.settings.splashAnimation,
                   value: ref.watch(splashSettingsProvider),
                   onChanged: (value) => ref.read(splashSettingsProvider.notifier).setEnabled(value),
                 ),
@@ -99,6 +100,7 @@ final class StartupPane extends ConsumerWidget {
                 title: t.settings.noExitConfirm,
                 description: t.settings.noExitConfirmDescription,
                 control: DsSwitch(
+                  semanticLabel: t.settings.noExitConfirm,
                   value: window.dontAskExit,
                   onChanged: (value) =>
                       unawaited(ref.read(shellWindowSettingsProvider.notifier).setDontAskExit(value: value)),
@@ -143,6 +145,7 @@ final class RefreshPane extends ConsumerWidget {
               title: t.settings.followsAutoRefresh,
               description: t.settings.followsAutoRefreshDesc,
               control: DsSwitch(
+                semanticLabel: t.settings.followsAutoRefresh,
                 value: autoRefresh.enabled,
                 onChanged: (value) => unawaited(ref.read(followsAutoRefreshProvider.notifier).setEnabled(value: value)),
               ),
@@ -152,6 +155,7 @@ final class RefreshPane extends ConsumerWidget {
               title: t.settings.refreshOnResume,
               description: t.settings.refreshOnResumeDesc,
               control: DsSwitch(
+                semanticLabel: t.settings.refreshOnResume,
                 value: autoRefresh.onResume,
                 onChanged: (value) =>
                     unawaited(ref.read(followsAutoRefreshProvider.notifier).setOnResume(value: value)),
@@ -176,6 +180,7 @@ final class RefreshPane extends ConsumerWidget {
               title: t.settings.autoRoomSwitch,
               description: t.settings.autoRoomSwitchDesc,
               control: DsSwitch(
+                semanticLabel: t.settings.autoRoomSwitch,
                 value: ref.watch(autoRoomSwitchProvider),
                 onChanged: (value) => unawaited(ref.read(autoRoomSwitchProvider.notifier).set(value: value)),
               ),
@@ -199,6 +204,7 @@ final class RefreshPane extends ConsumerWidget {
               title: t.settings.refreshThumbnails,
               description: t.settings.refreshThumbnailsDesc,
               control: DsSwitch(
+                semanticLabel: t.settings.refreshThumbnails,
                 value: thumbnails.enabled,
                 onChanged: (value) => unawaited(ref.read(thumbnailRefreshProvider.notifier).setEnabled(value: value)),
               ),
@@ -227,6 +233,7 @@ final class RefreshPane extends ConsumerWidget {
               title: t.settings.liveAlert,
               description: t.settings.liveAlertDesc,
               control: DsSwitch(
+                semanticLabel: t.settings.liveAlert,
                 value: liveAlerts.enabled,
                 onChanged: (value) {
                   if (value) unawaited(requestUserNotificationPermission());
@@ -438,6 +445,7 @@ final class AboutPane extends ConsumerWidget {
               title: t.settings.autoCheckUpdate,
               description: t.settings.autoCheckUpdateDesc,
               control: DsSwitch(
+                semanticLabel: t.settings.autoCheckUpdate,
                 value: ref.watch(updateSettingsProvider),
                 onChanged: (value) => ref.read(updateSettingsProvider.notifier).setEnabled(value),
               ),

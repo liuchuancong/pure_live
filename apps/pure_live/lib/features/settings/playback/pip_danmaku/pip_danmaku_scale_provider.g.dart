@@ -14,8 +14,7 @@ part of 'pip_danmaku_scale_provider.dart';
 final pipDanmakuScaleProvider = PipDanmakuScaleControllerProvider._();
 
 /// Owns the two choices, persisted under `danmaku.pip.*`.
-final class PipDanmakuScaleControllerProvider
-    extends $NotifierProvider<PipDanmakuScaleController, PipDanmakuScale> {
+final class PipDanmakuScaleControllerProvider extends $NotifierProvider<PipDanmakuScaleController, PipDanmakuScale> {
   /// Owns the two choices, persisted under `danmaku.pip.*`.
   PipDanmakuScaleControllerProvider._()
     : super(
@@ -37,15 +36,11 @@ final class PipDanmakuScaleControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(PipDanmakuScale value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<PipDanmakuScale>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<PipDanmakuScale>(value));
   }
 }
 
-String _$pipDanmakuScaleControllerHash() =>
-    r'e14b74356a572b85564d288b25dc5626b49fdebc';
+String _$pipDanmakuScaleControllerHash() => r'e14b74356a572b85564d288b25dc5626b49fdebc';
 
 /// Owns the two choices, persisted under `danmaku.pip.*`.
 
@@ -57,12 +52,7 @@ abstract class _$PipDanmakuScaleController extends $Notifier<PipDanmakuScale> {
     final ref = this.ref as $Ref<PipDanmakuScale, PipDanmakuScale>;
     final element =
         ref.element
-            as $ClassProviderElement<
-              AnyNotifier<PipDanmakuScale, PipDanmakuScale>,
-              PipDanmakuScale,
-              Object?,
-              Object?
-            >;
+            as $ClassProviderElement<AnyNotifier<PipDanmakuScale, PipDanmakuScale>, PipDanmakuScale, Object?, Object?>;
     return element.handleCreate(ref, build);
   }
 }

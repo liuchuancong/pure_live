@@ -15,8 +15,7 @@ final roomSwitcherLayoutProvider = RoomSwitcherLayoutControllerProvider._();
 
 /// Owns the switcher's layout choice.
 final class RoomSwitcherLayoutControllerProvider
-    extends
-        $NotifierProvider<RoomSwitcherLayoutController, RoomSwitcherLayout> {
+    extends $NotifierProvider<RoomSwitcherLayoutController, RoomSwitcherLayout> {
   /// Owns the switcher's layout choice.
   RoomSwitcherLayoutControllerProvider._()
     : super(
@@ -38,20 +37,15 @@ final class RoomSwitcherLayoutControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(RoomSwitcherLayout value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<RoomSwitcherLayout>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<RoomSwitcherLayout>(value));
   }
 }
 
-String _$roomSwitcherLayoutControllerHash() =>
-    r'25652cf6d7f2edc7edc238153c15d5635a5100df';
+String _$roomSwitcherLayoutControllerHash() => r'25652cf6d7f2edc7edc238153c15d5635a5100df';
 
 /// Owns the switcher's layout choice.
 
-abstract class _$RoomSwitcherLayoutController
-    extends $Notifier<RoomSwitcherLayout> {
+abstract class _$RoomSwitcherLayoutController extends $Notifier<RoomSwitcherLayout> {
   RoomSwitcherLayout build();
   @$mustCallSuper
   @override
@@ -77,8 +71,7 @@ final portraitSwipeSwitchProvider = PortraitSwipeSwitchControllerProvider._();
 
 /// Owns the portrait-fullscreen swipe switch (the reference's
 /// `portraitFullscreenSwipeSwitch`, off by default).
-final class PortraitSwipeSwitchControllerProvider
-    extends $NotifierProvider<PortraitSwipeSwitchController, bool> {
+final class PortraitSwipeSwitchControllerProvider extends $NotifierProvider<PortraitSwipeSwitchController, bool> {
   /// Owns the portrait-fullscreen swipe switch (the reference's
   /// `portraitFullscreenSwipeSwitch`, off by default).
   PortraitSwipeSwitchControllerProvider._()
@@ -101,15 +94,11 @@ final class PortraitSwipeSwitchControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(bool value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<bool>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<bool>(value));
   }
 }
 
-String _$portraitSwipeSwitchControllerHash() =>
-    r'b97756f1cb2de78146af265d3e04835519b6019c';
+String _$portraitSwipeSwitchControllerHash() => r'b97756f1cb2de78146af265d3e04835519b6019c';
 
 /// Owns the portrait-fullscreen swipe switch (the reference's
 /// `portraitFullscreenSwipeSwitch`, off by default).
@@ -120,14 +109,7 @@ abstract class _$PortraitSwipeSwitchController extends $Notifier<bool> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<bool, bool>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<bool, bool>,
-              bool,
-              Object?,
-              Object?
-            >;
+    final element = ref.element as $ClassProviderElement<AnyNotifier<bool, bool>, bool, Object?, Object?>;
     return element.handleCreate(ref, build);
   }
 }

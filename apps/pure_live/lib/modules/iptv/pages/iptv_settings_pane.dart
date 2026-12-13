@@ -144,6 +144,7 @@ final class IptvBrowsePane extends ConsumerWidget {
               title: t.iptv.browseChannelNumber,
               description: t.iptv.browseChannelNumberDesc,
               control: DsSwitch(
+                semanticLabel: t.iptv.browseChannelNumber,
                 value: browse.showChannelNumber,
                 onChanged: (value) => unawaited(controller.setShowChannelNumber(value: value)),
               ),
@@ -153,6 +154,7 @@ final class IptvBrowsePane extends ConsumerWidget {
               title: t.iptv.browseReverse,
               description: t.iptv.browseReverseDesc,
               control: DsSwitch(
+                semanticLabel: t.iptv.browseReverse,
                 value: browse.reverseChannels,
                 onChanged: (value) => unawaited(controller.setReverseChannels(value: value)),
               ),
@@ -162,6 +164,7 @@ final class IptvBrowsePane extends ConsumerWidget {
               title: t.iptv.browseClock,
               description: t.iptv.browseClockDesc,
               control: DsSwitch(
+                semanticLabel: t.iptv.browseClock,
                 value: browse.showClock,
                 onChanged: (value) => unawaited(controller.setShowClock(value: value)),
               ),
@@ -171,6 +174,7 @@ final class IptvBrowsePane extends ConsumerWidget {
               title: t.iptv.browseProgrammeLine,
               description: t.iptv.browseProgrammeLineDesc,
               control: DsSwitch(
+                semanticLabel: t.iptv.browseProgrammeLine,
                 value: browse.showProgrammeLine,
                 onChanged: (value) => unawaited(controller.setShowProgrammeLine(value: value)),
               ),
@@ -240,6 +244,7 @@ final class IptvGroupsPane extends ConsumerWidget {
                 title: iptvGroupLabel(t, group.name),
                 detail: Text(t.iptv.channelCount(count: group.channels)),
                 control: DsSwitch(
+                  semanticLabel: iptvGroupLabel(t, group.name),
                   value: !group.hidden,
                   onChanged: (value) => unawaited(controller.setHidden(group.name, hidden: !value)),
                 ),

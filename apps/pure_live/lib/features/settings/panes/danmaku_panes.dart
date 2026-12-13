@@ -191,6 +191,7 @@ final class _DanmakuPaneState extends ConsumerState<DanmakuPane> {
               title: t.settings.styleTapInteraction,
               description: t.settings.styleTapInteractionDesc,
               control: DsSwitch(
+                semanticLabel: t.settings.styleTapInteraction,
                 value: ref.watch(danmakuTapInteractionProvider),
                 onChanged: (value) => unawaited(ref.read(danmakuTapInteractionProvider.notifier).set(value: value)),
               ),
@@ -200,6 +201,7 @@ final class _DanmakuPaneState extends ConsumerState<DanmakuPane> {
               title: t.settings.styleLongPressInteraction,
               description: t.settings.styleLongPressInteractionDesc,
               control: DsSwitch(
+                semanticLabel: t.settings.styleLongPressInteraction,
                 value: ref.watch(danmakuLongPressInteractionProvider),
                 onChanged: (value) =>
                     unawaited(ref.read(danmakuLongPressInteractionProvider.notifier).set(value: value)),
@@ -210,6 +212,7 @@ final class _DanmakuPaneState extends ConsumerState<DanmakuPane> {
               title: t.settings.holdDanmakuOnPress,
               description: t.settings.holdDanmakuOnPressDesc,
               control: DsSwitch(
+                semanticLabel: t.settings.holdDanmakuOnPress,
                 value: ref.watch(danmakuHoldProvider),
                 onChanged: (value) => unawaited(ref.read(danmakuHoldProvider.notifier).set(value: value)),
               ),
@@ -229,6 +232,7 @@ final class _DanmakuPaneState extends ConsumerState<DanmakuPane> {
               title: t.settings.danmakuChatGiftLines,
               description: t.settings.danmakuChatGiftLinesDesc,
               control: DsSwitch(
+                semanticLabel: t.settings.danmakuChatGiftLines,
                 value: ref.watch(chatShowGiftsProvider),
                 onChanged: (value) => unawaited(ref.read(chatShowGiftsProvider.notifier).set(value: value)),
               ),
@@ -238,6 +242,7 @@ final class _DanmakuPaneState extends ConsumerState<DanmakuPane> {
               title: t.settings.danmakuChatGiftsAboveTier,
               description: t.settings.danmakuChatGiftsAboveTierDesc,
               control: DsSwitch(
+                semanticLabel: t.settings.danmakuChatGiftsAboveTier,
                 value: ref.watch(chatGiftsAboveTierProvider),
                 onChanged: (value) => unawaited(ref.read(chatGiftsAboveTierProvider.notifier).set(value: value)),
               ),
@@ -442,6 +447,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
           leading: const DsIcon(DsIcons.italic),
           title: t.settings.styleItalic,
           control: DsSwitch(
+            semanticLabel: t.settings.styleItalic,
             value: style.italic,
             onChanged: (value) => unawaited(controller.setItalic(value: value)),
           ),
@@ -495,6 +501,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
           leading: const DsIcon(DsIcons.circleSlash),
           title: t.settings.styleNoEmoji,
           control: DsSwitch(
+            semanticLabel: t.settings.styleNoEmoji,
             value: style.noEmoji,
             onChanged: (value) => unawaited(controller.setNoEmoji(value: value)),
           ),
@@ -515,6 +522,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
           leading: const DsIcon(DsIcons.typeOutline),
           title: t.settings.styleStroke,
           control: DsSwitch(
+            semanticLabel: t.settings.styleStroke,
             value: style.showStroke,
             onChanged: (value) => unawaited(controller.setShowStroke(value: value)),
           ),
@@ -546,6 +554,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
           leading: const DsIcon(DsIcons.sunDim),
           title: t.settings.styleShadow,
           control: DsSwitch(
+            semanticLabel: t.settings.styleShadow,
             value: style.showShadow,
             onChanged: (value) => unawaited(controller.setShowShadow(value: value)),
           ),
@@ -708,6 +717,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
               leading: const DsIcon(DsIcons.shield),
               title: t.settings.styleSafeArea,
               control: DsSwitch(
+                semanticLabel: t.settings.styleSafeArea,
                 value: style.safeArea,
                 onChanged: (value) => unawaited(controller.setSafeArea(value: value)),
               ),
@@ -774,6 +784,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
           title: t.settings.styleMassMode,
           description: t.settings.styleMassModeDesc,
           control: DsSwitch(
+            semanticLabel: t.settings.styleMassMode,
             value: style.massMode,
             onChanged: (value) => unawaited(controller.setMassMode(value: value)),
           ),
@@ -782,6 +793,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
           leading: const DsIcon(DsIcons.sparkles),
           title: t.settings.styleFpsFollow,
           control: DsSwitch(
+            semanticLabel: t.settings.styleFpsFollow,
             value: frameRate.autoFps,
             onChanged: (value) => unawaited(frameRateController.setAutoFps(value: value)),
           ),
@@ -869,6 +881,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
           leading: const DsIcon(DsIcons.image),
           title: t.settings.styleRasterize,
           control: DsSwitch(
+            semanticLabel: t.settings.styleRasterize,
             value: style.rasterize,
             onChanged: (value) => unawaited(controller.setRasterize(value: value)),
           ),
@@ -950,6 +963,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
           leading: const DsIcon(DsIcons.pictureInPicture),
           title: t.settings.miniDanmakuVisible,
           control: DsSwitch(
+            semanticLabel: t.settings.miniDanmakuVisible,
             value: playback.miniDanmakuVisible,
             onChanged: (value) =>
                 unawaited(ref.read(playbackSettingsProvider.notifier).setMiniDanmakuVisible(value: value)),
@@ -970,6 +984,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
             leading: const DsIcon(DsIcons.appWindow),
             title: t.settings.pipDanmakuScaleAuto,
             control: DsSwitch(
+              semanticLabel: t.settings.pipDanmakuScaleAuto,
               value: pipScale.auto,
               onChanged: (value) => unawaited(pipScaleController.setAuto(value: value)),
             ),

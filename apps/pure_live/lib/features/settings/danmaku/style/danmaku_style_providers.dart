@@ -300,7 +300,6 @@ abstract final class DanmakuStyleRange {
 /// Owns the danmaku style, persisted under `danmaku.style.*`; the player
 /// surface rebuilds its barrage config on every change.
 @Riverpod(keepAlive: true, name: 'danmakuStyleProvider')
-
 class DanmakuStyleController extends _$DanmakuStyleController {
   /// The write trails the last change: the size/opacity/speed sliders land
   /// here on every drag tick, and one sweep is one preference write, not a

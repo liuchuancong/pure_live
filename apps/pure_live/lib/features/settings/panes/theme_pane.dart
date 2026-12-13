@@ -286,12 +286,13 @@ final class ThemePane extends ConsumerWidget {
         DsListSection(
           header: Text(t.settings.groupTheme),
           children: [
-            DsListRow(
+            SettingsConfigRow(
               leading: const DsIcon(DsIcons.contrast),
-              title: Text(t.settings.followBackgroundTone),
-              description: Text(t.settings.followBackgroundToneDescription),
-              trailing: DsSwitch(
+              title: t.settings.followBackgroundTone,
+              description: t.settings.followBackgroundToneDescription,
+              control: DsSwitch(
                 value: followTone,
+                semanticLabel: t.settings.followBackgroundTone,
                 onChanged: (value) => ref.read(backgroundSettingsProvider.notifier).setFollowTone(value: value),
               ),
             ),
@@ -323,12 +324,13 @@ final class ThemePane extends ConsumerWidget {
                   : null,
             ),
             if (dynamicSupported)
-              DsListRow(
+              SettingsConfigRow(
                 leading: const DsIcon(DsIcons.wandSparkles),
-                title: Text(t.settings.dynamicColor),
-                description: Text(t.settings.dynamicColorDescription),
-                trailing: DsSwitch(
+                title: t.settings.dynamicColor,
+                description: t.settings.dynamicColorDescription,
+                control: DsSwitch(
                   value: dynamicEnabled,
+                  semanticLabel: t.settings.dynamicColor,
                   onChanged: (value) => ref.read(dynamicColorProvider.notifier).setEnabled(value),
                 ),
               ),
@@ -354,12 +356,13 @@ final class ThemePane extends ConsumerWidget {
               ],
               onChanged: (value) => update(settings.rebuild((b) => b..selectionStyle = value)),
             ),
-            DsListRow(
+            SettingsConfigRow(
               leading: const DsIcon(DsIcons.wandSparkles),
-              title: Text(t.settings.autoClash),
-              description: Text(t.settings.autoClashDesc),
-              trailing: DsSwitch(
+              title: t.settings.autoClash,
+              description: t.settings.autoClashDesc,
+              control: DsSwitch(
                 value: settings.autoClashRule,
+                semanticLabel: t.settings.autoClash,
                 onChanged: (value) => update(settings.rebuild((b) => b..autoClashRule = value)),
               ),
             ),

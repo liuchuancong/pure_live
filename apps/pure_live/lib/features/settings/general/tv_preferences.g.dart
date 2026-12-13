@@ -14,8 +14,7 @@ part of 'tv_preferences.dart';
 final tvMenuExpandedProvider = TvMenuExpandedControllerProvider._();
 
 /// Owns the TV menu switch.
-final class TvMenuExpandedControllerProvider
-    extends $NotifierProvider<TvMenuExpandedController, bool> {
+final class TvMenuExpandedControllerProvider extends $NotifierProvider<TvMenuExpandedController, bool> {
   /// Owns the TV menu switch.
   TvMenuExpandedControllerProvider._()
     : super(
@@ -37,15 +36,11 @@ final class TvMenuExpandedControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(bool value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<bool>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<bool>(value));
   }
 }
 
-String _$tvMenuExpandedControllerHash() =>
-    r'646f21ba23097def5f7c2c912d136c72267c7503';
+String _$tvMenuExpandedControllerHash() => r'646f21ba23097def5f7c2c912d136c72267c7503';
 
 /// Owns the TV menu switch.
 
@@ -55,14 +50,7 @@ abstract class _$TvMenuExpandedController extends $Notifier<bool> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<bool, bool>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<bool, bool>,
-              bool,
-              Object?,
-              Object?
-            >;
+    final element = ref.element as $ClassProviderElement<AnyNotifier<bool, bool>, bool, Object?, Object?>;
     return element.handleCreate(ref, build);
   }
 }

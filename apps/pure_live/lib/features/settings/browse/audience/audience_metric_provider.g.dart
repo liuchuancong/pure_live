@@ -16,8 +16,7 @@ final audienceMetricProvider = AudienceMetricControllerProvider._();
 
 /// The viewer's card-metric choice, persisted under
 /// `browse.audienceMetric`; the cards read it live.
-final class AudienceMetricControllerProvider
-    extends $NotifierProvider<AudienceMetricController, AudienceMetricChoice> {
+final class AudienceMetricControllerProvider extends $NotifierProvider<AudienceMetricController, AudienceMetricChoice> {
   /// The viewer's card-metric choice, persisted under
   /// `browse.audienceMetric`; the cards read it live.
   AudienceMetricControllerProvider._()
@@ -40,21 +39,16 @@ final class AudienceMetricControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(AudienceMetricChoice value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<AudienceMetricChoice>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<AudienceMetricChoice>(value));
   }
 }
 
-String _$audienceMetricControllerHash() =>
-    r'962111a20da8fbb8c61b987f02f3f043350eac41';
+String _$audienceMetricControllerHash() => r'962111a20da8fbb8c61b987f02f3f043350eac41';
 
 /// The viewer's card-metric choice, persisted under
 /// `browse.audienceMetric`; the cards read it live.
 
-abstract class _$AudienceMetricController
-    extends $Notifier<AudienceMetricChoice> {
+abstract class _$AudienceMetricController extends $Notifier<AudienceMetricChoice> {
   AudienceMetricChoice build();
   @$mustCallSuper
   @override
@@ -84,8 +78,7 @@ final audiencePolicyProvider = AudiencePolicyControllerProvider._();
 /// persisted under `browse.preferRealOnline` and
 /// `browse.realOnlinePlatforms`; the cards and the audience sort read them
 /// live.
-final class AudiencePolicyControllerProvider
-    extends $NotifierProvider<AudiencePolicyController, AudiencePolicy> {
+final class AudiencePolicyControllerProvider extends $NotifierProvider<AudiencePolicyController, AudiencePolicy> {
   /// The "real online first" preference and the platforms it reaches,
   /// persisted under `browse.preferRealOnline` and
   /// `browse.realOnlinePlatforms`; the cards and the audience sort read them
@@ -110,15 +103,11 @@ final class AudiencePolicyControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(AudiencePolicy value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<AudiencePolicy>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<AudiencePolicy>(value));
   }
 }
 
-String _$audiencePolicyControllerHash() =>
-    r'767cf1a35f2b18d77871e595866fc8f78a0ca8ac';
+String _$audiencePolicyControllerHash() => r'767cf1a35f2b18d77871e595866fc8f78a0ca8ac';
 
 /// The "real online first" preference and the platforms it reaches,
 /// persisted under `browse.preferRealOnline` and
@@ -133,12 +122,7 @@ abstract class _$AudiencePolicyController extends $Notifier<AudiencePolicy> {
     final ref = this.ref as $Ref<AudiencePolicy, AudiencePolicy>;
     final element =
         ref.element
-            as $ClassProviderElement<
-              AnyNotifier<AudiencePolicy, AudiencePolicy>,
-              AudiencePolicy,
-              Object?,
-              Object?
-            >;
+            as $ClassProviderElement<AnyNotifier<AudiencePolicy, AudiencePolicy>, AudiencePolicy, Object?, Object?>;
     return element.handleCreate(ref, build);
   }
 }

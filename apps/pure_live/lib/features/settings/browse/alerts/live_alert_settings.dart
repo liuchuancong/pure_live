@@ -20,7 +20,6 @@ const Duration kLiveAlertCheckInterval = Duration(minutes: 15);
 
 /// Owns the live-alert switch and its tag filter.
 @Riverpod(keepAlive: true, name: 'liveAlertSettingsProvider')
-
 final class LiveAlertSettingsController extends _$LiveAlertSettingsController {
   StreamSubscription<Set<String>>? _subscription;
   Timer? _reload;

@@ -14,8 +14,7 @@ part of 'danmaku_fixed_providers.dart';
 final danmakuFixedTopProvider = DanmakuFixedTopControllerProvider._();
 
 /// Owns the top-pinned lane's switch.
-final class DanmakuFixedTopControllerProvider
-    extends $NotifierProvider<DanmakuFixedTopController, bool> {
+final class DanmakuFixedTopControllerProvider extends $NotifierProvider<DanmakuFixedTopController, bool> {
   /// Owns the top-pinned lane's switch.
   DanmakuFixedTopControllerProvider._()
     : super(
@@ -37,15 +36,11 @@ final class DanmakuFixedTopControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(bool value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<bool>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<bool>(value));
   }
 }
 
-String _$danmakuFixedTopControllerHash() =>
-    r'27f81f6057a97e4a57ea405ff05c78d428ca0670';
+String _$danmakuFixedTopControllerHash() => r'27f81f6057a97e4a57ea405ff05c78d428ca0670';
 
 /// Owns the top-pinned lane's switch.
 
@@ -55,14 +50,7 @@ abstract class _$DanmakuFixedTopController extends $Notifier<bool> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<bool, bool>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<bool, bool>,
-              bool,
-              Object?,
-              Object?
-            >;
+    final element = ref.element as $ClassProviderElement<AnyNotifier<bool, bool>, bool, Object?, Object?>;
     return element.handleCreate(ref, build);
   }
 }
@@ -73,8 +61,7 @@ abstract class _$DanmakuFixedTopController extends $Notifier<bool> {
 final danmakuFixedBottomProvider = DanmakuFixedBottomControllerProvider._();
 
 /// Owns the bottom-pinned lane's switch.
-final class DanmakuFixedBottomControllerProvider
-    extends $NotifierProvider<DanmakuFixedBottomController, bool> {
+final class DanmakuFixedBottomControllerProvider extends $NotifierProvider<DanmakuFixedBottomController, bool> {
   /// Owns the bottom-pinned lane's switch.
   DanmakuFixedBottomControllerProvider._()
     : super(
@@ -96,15 +83,11 @@ final class DanmakuFixedBottomControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(bool value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<bool>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<bool>(value));
   }
 }
 
-String _$danmakuFixedBottomControllerHash() =>
-    r'4fbc44e8d5a19fd7647a1c6e190fdf7d3f4500ad';
+String _$danmakuFixedBottomControllerHash() => r'4fbc44e8d5a19fd7647a1c6e190fdf7d3f4500ad';
 
 /// Owns the bottom-pinned lane's switch.
 
@@ -114,14 +97,7 @@ abstract class _$DanmakuFixedBottomController extends $Notifier<bool> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<bool, bool>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<bool, bool>,
-              bool,
-              Object?,
-              Object?
-            >;
+    final element = ref.element as $ClassProviderElement<AnyNotifier<bool, bool>, bool, Object?, Object?>;
     return element.handleCreate(ref, build);
   }
 }
@@ -132,8 +108,7 @@ abstract class _$DanmakuFixedBottomController extends $Notifier<bool> {
 final danmakuFixedDurationProvider = DanmakuFixedDurationControllerProvider._();
 
 /// Owns how long a pinned message stays.
-final class DanmakuFixedDurationControllerProvider
-    extends $NotifierProvider<DanmakuFixedDurationController, double> {
+final class DanmakuFixedDurationControllerProvider extends $NotifierProvider<DanmakuFixedDurationController, double> {
   /// Owns how long a pinned message stays.
   DanmakuFixedDurationControllerProvider._()
     : super(
@@ -155,15 +130,11 @@ final class DanmakuFixedDurationControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(double value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<double>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<double>(value));
   }
 }
 
-String _$danmakuFixedDurationControllerHash() =>
-    r'8f57a84086837e59b1d526ad8f367b74a1cf7bb9';
+String _$danmakuFixedDurationControllerHash() => r'8f57a84086837e59b1d526ad8f367b74a1cf7bb9';
 
 /// Owns how long a pinned message stays.
 
@@ -173,14 +144,7 @@ abstract class _$DanmakuFixedDurationController extends $Notifier<double> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<double, double>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<double, double>,
-              double,
-              Object?,
-              Object?
-            >;
+    final element = ref.element as $ClassProviderElement<AnyNotifier<double, double>, double, Object?, Object?>;
     return element.handleCreate(ref, build);
   }
 }

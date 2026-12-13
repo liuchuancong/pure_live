@@ -14,8 +14,7 @@ part of 'danmaku_show_gifts_provider.dart';
 final danmakuShowGiftsProvider = DanmakuShowGiftsControllerProvider._();
 
 /// Owns the flying-gift switch.
-final class DanmakuShowGiftsControllerProvider
-    extends $NotifierProvider<DanmakuShowGiftsController, bool> {
+final class DanmakuShowGiftsControllerProvider extends $NotifierProvider<DanmakuShowGiftsController, bool> {
   /// Owns the flying-gift switch.
   DanmakuShowGiftsControllerProvider._()
     : super(
@@ -37,15 +36,11 @@ final class DanmakuShowGiftsControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(bool value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<bool>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<bool>(value));
   }
 }
 
-String _$danmakuShowGiftsControllerHash() =>
-    r'bc1bfada95638dcaf0efd30327795ac08d4af106';
+String _$danmakuShowGiftsControllerHash() => r'bc1bfada95638dcaf0efd30327795ac08d4af106';
 
 /// Owns the flying-gift switch.
 
@@ -55,14 +50,7 @@ abstract class _$DanmakuShowGiftsController extends $Notifier<bool> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<bool, bool>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<bool, bool>,
-              bool,
-              Object?,
-              Object?
-            >;
+    final element = ref.element as $ClassProviderElement<AnyNotifier<bool, bool>, bool, Object?, Object?>;
     return element.handleCreate(ref, build);
   }
 }

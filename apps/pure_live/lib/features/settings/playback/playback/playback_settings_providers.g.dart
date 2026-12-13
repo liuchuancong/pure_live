@@ -18,8 +18,7 @@ final playbackSettingsProvider = PlaybackSettingsControllerProvider._();
 /// Owns the playback preferences, persisted under `playback.*`; the room
 /// controller applies them when a player handle arrives and the player
 /// surface reads them live.
-final class PlaybackSettingsControllerProvider
-    extends $NotifierProvider<PlaybackSettingsController, PlaybackSettings> {
+final class PlaybackSettingsControllerProvider extends $NotifierProvider<PlaybackSettingsController, PlaybackSettings> {
   /// Owns the playback preferences, persisted under `playback.*`; the room
   /// controller applies them when a player handle arrives and the player
   /// surface reads them live.
@@ -43,22 +42,17 @@ final class PlaybackSettingsControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(PlaybackSettings value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<PlaybackSettings>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<PlaybackSettings>(value));
   }
 }
 
-String _$playbackSettingsControllerHash() =>
-    r'f782ae73cd085777d45c42b5c887a42dc1c9991e';
+String _$playbackSettingsControllerHash() => r'f782ae73cd085777d45c42b5c887a42dc1c9991e';
 
 /// Owns the playback preferences, persisted under `playback.*`; the room
 /// controller applies them when a player handle arrives and the player
 /// surface reads them live.
 
-abstract class _$PlaybackSettingsController
-    extends $Notifier<PlaybackSettings> {
+abstract class _$PlaybackSettingsController extends $Notifier<PlaybackSettings> {
   PlaybackSettings build();
   @$mustCallSuper
   @override

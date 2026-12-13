@@ -545,7 +545,9 @@ final class SettingsSectionPane extends StatelessWidget {
     // Some pages own their height instead of scrolling the whole pane with
     // it: a wallpaper page fills the window with as many whole rows as fit,
     // and the font manager pins its filters over a table that scrolls by
-    // itself; the accounts table keeps its pages in view the same way.
+    // itself; the accounts table keeps its pages in view the same way. The
+    // height exemption is theirs alone — the wide window's measure stays,
+    // so their rows keep the readable line every sibling pane holds.
     if (section == SettingsSection.webdavSync ||
         section == SettingsSection.cloudAdmin ||
         section == SettingsSection.backgroundImages ||
@@ -553,7 +555,15 @@ final class SettingsSectionPane extends StatelessWidget {
         section == SettingsSection.backgroundDownloads ||
         section == SettingsSection.fontApp ||
         section == SettingsSection.fontDanmaku) {
-      return Padding(padding: padding, child: body);
+      return Padding(
+        padding: padding,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
+            child: body,
+          ),
+        ),
+      );
     }
     return SingleChildScrollView(
       padding: padding,

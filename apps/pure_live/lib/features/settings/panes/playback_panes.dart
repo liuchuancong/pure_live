@@ -67,6 +67,7 @@ final class WindowPane extends ConsumerWidget {
                 title: t.settings.tvMenuExpanded,
                 description: t.settings.tvMenuExpandedDesc,
                 control: DsSwitch(
+                  semanticLabel: t.settings.tvMenuExpanded,
                   value: ref.watch(tvMenuExpandedProvider),
                   onChanged: (value) => unawaited(ref.read(tvMenuExpandedProvider.notifier).set(value: value)),
                 ),
@@ -86,6 +87,7 @@ final class WindowPane extends ConsumerWidget {
                   title: t.settings.roomWindow,
                   description: t.settings.roomWindowDesc,
                   control: DsSwitch(
+                    semanticLabel: t.settings.roomWindow,
                     value: ref.watch(roomWindowsProvider),
                     onChanged: (value) => unawaited(ref.read(roomWindowsProvider.notifier).setEnabled(value: value)),
                   ),
@@ -244,6 +246,7 @@ final class QualityAudioPane extends ConsumerWidget {
                 title: t.settings.defaultMuted,
                 description: t.settings.defaultMutedDesc,
                 control: DsSwitch(
+                  semanticLabel: t.settings.defaultMuted,
                   value: settings.muted,
                   onChanged: (value) => unawaited(controller.setMuted(value: value)),
                 ),
@@ -253,6 +256,7 @@ final class QualityAudioPane extends ConsumerWidget {
               title: t.settings.globalMute,
               description: t.settings.globalMuteDesc,
               control: DsSwitch(
+                semanticLabel: t.settings.globalMute,
                 value: settings.globalMute,
                 onChanged: (value) => unawaited(controller.setGlobalMute(value: value)),
               ),
@@ -308,6 +312,7 @@ final class QualityAudioPane extends ConsumerWidget {
                   title: t.settings.backgroundPlay,
                   description: t.settings.backgroundPlayDesc,
                   control: DsSwitch(
+                    semanticLabel: t.settings.backgroundPlay,
                     value: settings.backgroundPlay,
                     onChanged: (value) => unawaited(controller.setBackgroundPlay(value: value)),
                   ),
@@ -331,6 +336,7 @@ final class QualityAudioPane extends ConsumerWidget {
                     title: t.settings.backgroundPauseDanmaku,
                     description: t.settings.backgroundPauseDanmakuDesc,
                     control: DsSwitch(
+                      semanticLabel: t.settings.backgroundPauseDanmaku,
                       value: settings.backgroundPauseDanmaku,
                       onChanged: (value) => unawaited(controller.setBackgroundPauseDanmaku(value: value)),
                     ),
@@ -340,6 +346,7 @@ final class QualityAudioPane extends ConsumerWidget {
                     title: t.settings.backgroundAudioOnly,
                     description: t.settings.backgroundAudioOnlyDesc,
                     control: DsSwitch(
+                      semanticLabel: t.settings.backgroundAudioOnly,
                       value: settings.backgroundAudioOnly,
                       onChanged: (value) => unawaited(controller.setBackgroundAudioOnly(value: value)),
                     ),
@@ -349,6 +356,7 @@ final class QualityAudioPane extends ConsumerWidget {
                     title: t.settings.pauseOnPipClose,
                     description: t.settings.pauseOnPipCloseDesc,
                     control: DsSwitch(
+                      semanticLabel: t.settings.pauseOnPipClose,
                       value: settings.pauseOnPipClose,
                       onChanged: (value) => unawaited(controller.setPauseOnPipClose(value: value)),
                     ),
@@ -358,6 +366,7 @@ final class QualityAudioPane extends ConsumerWidget {
                     title: t.settings.asmrSleepMode,
                     description: t.settings.asmrSleepModeDesc,
                     control: DsSwitch(
+                      semanticLabel: t.settings.asmrSleepMode,
                       value: settings.asmrSleepMode,
                       onChanged: (value) => unawaited(controller.setAsmrSleepMode(value: value)),
                     ),
@@ -367,7 +376,8 @@ final class QualityAudioPane extends ConsumerWidget {
                       leading: const DsIcon(DsIcons.timer),
                       title: Text(t.settings.asmrSleepTimer),
                       description: Text(t.settings.asmrSleepTimerDesc),
-                      trailing: Text(asmrSleepDurationLabel(t, settings.asmrSleepMinutes)),
+                      detail: Text(asmrSleepDurationLabel(t, settings.asmrSleepMinutes)),
+                      showChevron: true,
                       onPressed: () => unawaited(showAsmrSleepMinutesDialog(context, ref)),
                     ),
                 ],
@@ -380,6 +390,7 @@ final class QualityAudioPane extends ConsumerWidget {
                   title: t.settings.pauseOnPipClose,
                   description: t.settings.pauseOnPipCloseDesc,
                   control: DsSwitch(
+                    semanticLabel: t.settings.pauseOnPipClose,
                     value: settings.pauseOnPipClose,
                     onChanged: (value) => unawaited(controller.setPauseOnPipClose(value: value)),
                   ),
@@ -440,6 +451,7 @@ final class PicturePane extends ConsumerWidget {
                 title: t.settings.fullscreenDefault,
                 description: t.settings.fullscreenDefaultDesc,
                 control: DsSwitch(
+                  semanticLabel: t.settings.fullscreenDefault,
                   value: settings.fullscreenDefault,
                   onChanged: (value) => unawaited(controller.setFullscreenDefault(value: value)),
                 ),
@@ -452,6 +464,7 @@ final class PicturePane extends ConsumerWidget {
                 title: t.settings.portraitSwipeSwitch,
                 description: t.settings.portraitSwipeSwitchDesc,
                 control: DsSwitch(
+                  semanticLabel: t.settings.portraitSwipeSwitch,
                   value: ref.watch(portraitSwipeSwitchProvider),
                   onChanged: (value) => unawaited(ref.read(portraitSwipeSwitchProvider.notifier).set(value: value)),
                 ),
@@ -491,6 +504,7 @@ final class PicturePane extends ConsumerWidget {
               title: t.settings.keepScreenOn,
               description: t.settings.keepScreenOnDesc,
               control: DsSwitch(
+                semanticLabel: t.settings.keepScreenOn,
                 value: ref.watch(keepScreenOnProvider),
                 onChanged: (value) => ref.read(keepScreenOnProvider.notifier).setEnabled(value),
               ),
@@ -547,6 +561,7 @@ final class FloatingWindowPane extends ConsumerWidget {
                 title: t.settings.floatPlay,
                 description: t.settings.floatPlayDesc,
                 control: DsSwitch(
+                  semanticLabel: t.settings.floatPlay,
                   value: settings.floatPlay,
                   onChanged: (value) => unawaited(controller.setFloatPlay(value: value)),
                 ),
@@ -558,6 +573,7 @@ final class FloatingWindowPane extends ConsumerWidget {
               title: t.settings.videoFloatWindow,
               description: t.settings.videoFloatWindowDesc,
               control: DsSwitch(
+                semanticLabel: t.settings.videoFloatWindow,
                 value: settings.floatWindow,
                 onChanged: (value) => unawaited(controller.setFloatWindow(value: value)),
               ),
@@ -584,6 +600,7 @@ final class FloatingWindowPane extends ConsumerWidget {
               title: t.settings.autoPip,
               description: t.settings.autoPipDesc,
               control: DsSwitch(
+                semanticLabel: t.settings.autoPip,
                 value: settings.autoPipOnLeave,
                 onChanged: (value) => unawaited(controller.setAutoPipOnLeave(value: value)),
               ),
@@ -596,6 +613,7 @@ final class FloatingWindowPane extends ConsumerWidget {
                 title: t.settings.windowsPipAlwaysOnTop,
                 description: t.settings.windowsPipAlwaysOnTopDesc,
                 control: DsSwitch(
+                  semanticLabel: t.settings.windowsPipAlwaysOnTop,
                   value: settings.windowsPipAlwaysOnTop,
                   onChanged: (value) => unawaited(_setWindowsPipAlwaysOnTop(ref, value)),
                 ),
@@ -605,6 +623,7 @@ final class FloatingWindowPane extends ConsumerWidget {
                 title: t.settings.rememberPipPosition,
                 description: t.settings.rememberPipPositionDesc,
                 control: DsSwitch(
+                  semanticLabel: t.settings.rememberPipPosition,
                   value: settings.rememberPipPosition,
                   onChanged: (value) => unawaited(controller.setRememberPipPosition(value: value)),
                 ),
@@ -670,6 +689,7 @@ final class FloatingWindowPane extends ConsumerWidget {
                 title: t.settings.windowsPipFreeAspect,
                 description: t.settings.windowsPipFreeAspectDesc,
                 control: DsSwitch(
+                  semanticLabel: t.settings.windowsPipFreeAspect,
                   value: settings.windowsPipFreeAspect,
                   onChanged: (value) {
                     unawaited(controller.setWindowsPipFreeAspect(value: value));

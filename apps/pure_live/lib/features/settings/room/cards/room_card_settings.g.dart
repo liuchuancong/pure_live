@@ -46,23 +46,18 @@ final class RoomCardSettingsControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(RoomCardAppearance value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<RoomCardAppearance>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<RoomCardAppearance>(value));
   }
 }
 
-String _$roomCardSettingsControllerHash() =>
-    r'6e03f680e24845d497199b8bf5ba3e382c52a0a4';
+String _$roomCardSettingsControllerHash() => r'6e03f680e24845d497199b8bf5ba3e382c52a0a4';
 
 /// Owns the card appearance under `interface.roomCard`.
 ///
 /// One set serves phones, desktops and TVs alike: the designs are the same
 /// card and row everywhere, so a choice made on one device holds on the next.
 
-abstract class _$RoomCardSettingsController
-    extends $Notifier<RoomCardAppearance> {
+abstract class _$RoomCardSettingsController extends $Notifier<RoomCardAppearance> {
   RoomCardAppearance build();
   @$mustCallSuper
   @override

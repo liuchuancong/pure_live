@@ -13,18 +13,13 @@ part of 'module_playback_settings.dart';
 /// by the module, so the modules drift apart by choice and never by accident.
 
 @ProviderFor(ModulePlaybackSettingsController)
-final modulePlaybackSettingsProvider =
-    ModulePlaybackSettingsControllerFamily._();
+final modulePlaybackSettingsProvider = ModulePlaybackSettingsControllerFamily._();
 
 /// One module's stored playback settings, persisted under
 /// `playback.<module>.*`; the same keys the shared provider uses, namespaced
 /// by the module, so the modules drift apart by choice and never by accident.
 final class ModulePlaybackSettingsControllerProvider
-    extends
-        $NotifierProvider<
-          ModulePlaybackSettingsController,
-          ModulePlaybackSettings
-        > {
+    extends $NotifierProvider<ModulePlaybackSettingsController, ModulePlaybackSettings> {
   /// One module's stored playback settings, persisted under
   /// `playback.<module>.*`; the same keys the shared provider uses, namespaced
   /// by the module, so the modules drift apart by choice and never by accident.
@@ -51,21 +46,16 @@ final class ModulePlaybackSettingsControllerProvider
 
   @$internal
   @override
-  ModulePlaybackSettingsController create() =>
-      ModulePlaybackSettingsController();
+  ModulePlaybackSettingsController create() => ModulePlaybackSettingsController();
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(ModulePlaybackSettings value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<ModulePlaybackSettings>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<ModulePlaybackSettings>(value));
   }
 
   @override
   bool operator ==(Object other) {
-    return other is ModulePlaybackSettingsControllerProvider &&
-        other.argument == argument;
+    return other is ModulePlaybackSettingsControllerProvider && other.argument == argument;
   }
 
   @override
@@ -74,8 +64,7 @@ final class ModulePlaybackSettingsControllerProvider
   }
 }
 
-String _$modulePlaybackSettingsControllerHash() =>
-    r'05f1d873d787dcad4bc83d118b302953b426c305';
+String _$modulePlaybackSettingsControllerHash() => r'05f1d873d787dcad4bc83d118b302953b426c305';
 
 /// One module's stored playback settings, persisted under
 /// `playback.<module>.*`; the same keys the shared provider uses, namespaced
@@ -114,8 +103,7 @@ final class ModulePlaybackSettingsControllerFamily extends $Family
 /// `playback.<module>.*`; the same keys the shared provider uses, namespaced
 /// by the module, so the modules drift apart by choice and never by accident.
 
-abstract class _$ModulePlaybackSettingsController
-    extends $Notifier<ModulePlaybackSettings> {
+abstract class _$ModulePlaybackSettingsController extends $Notifier<ModulePlaybackSettings> {
   late final _$args = ref.$arg as PlayerModule;
   PlayerModule get module => _$args;
 
@@ -123,8 +111,7 @@ abstract class _$ModulePlaybackSettingsController
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref =
-        this.ref as $Ref<ModulePlaybackSettings, ModulePlaybackSettings>;
+    final ref = this.ref as $Ref<ModulePlaybackSettings, ModulePlaybackSettings>;
     final element =
         ref.element
             as $ClassProviderElement<

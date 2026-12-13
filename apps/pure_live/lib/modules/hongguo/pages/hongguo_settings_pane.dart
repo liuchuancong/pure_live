@@ -167,6 +167,7 @@ final class HongguoDanmakuPane extends ConsumerWidget {
           title: t.hongguo.danmaku,
           description: t.hongguo.danmakuEnabledDesc,
           control: DsSwitch(
+            semanticLabel: t.hongguo.danmaku,
             value: danmaku.enabled,
             onChanged: (value) => unawaited(controller.setEnabled(value: value)),
           ),

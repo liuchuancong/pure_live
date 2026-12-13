@@ -192,7 +192,6 @@ const String kRoomCardDesktopPrefsKey = 'interface.roomCard.desktop';
 /// One set serves phones, desktops and TVs alike: the designs are the same
 /// card and row everywhere, so a choice made on one device holds on the next.
 @Riverpod(keepAlive: true, name: 'roomCardSettingsProvider')
-
 final class RoomCardSettingsController extends _$RoomCardSettingsController {
   StreamSubscription<Set<String>>? _subscription;
   Timer? _reload;

@@ -37,20 +37,15 @@ final class LiveAlertSettingsControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(LiveAlertSettings value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<LiveAlertSettings>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<LiveAlertSettings>(value));
   }
 }
 
-String _$liveAlertSettingsControllerHash() =>
-    r'6586f16010e5317fc9218df97a4afeae889f5ac8';
+String _$liveAlertSettingsControllerHash() => r'6586f16010e5317fc9218df97a4afeae889f5ac8';
 
 /// Owns the live-alert switch and its tag filter.
 
-abstract class _$LiveAlertSettingsController
-    extends $Notifier<LiveAlertSettings> {
+abstract class _$LiveAlertSettingsController extends $Notifier<LiveAlertSettings> {
   LiveAlertSettings build();
   @$mustCallSuper
   @override

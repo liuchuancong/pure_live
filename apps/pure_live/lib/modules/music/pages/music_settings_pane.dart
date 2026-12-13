@@ -54,8 +54,15 @@ import 'package:pure_live/modules/music/playback/eq/presets/music_eq_custom_pres
     show kMusicCustomPresetPrefix, musicCustomPresetsProvider;
 import 'package:pure_live/modules/music/playback/hotkeys/music_hotkeys.dart'
     show MusicHotkeyAction, MusicHotkeyCombo, musicHotkeysProvider;
-import 'package:pure_live/modules/music/playback/open_api/music_open_api.dart' show musicOpenApiGateProvider, musicOpenApiLanProvider, musicOpenApiPortProvider, musicOpenApiProvider, musicOpenApiStartFailedProvider;
-import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicAudioDevicesProvider, musicPlayerProvider;
+import 'package:pure_live/modules/music/playback/open_api/music_open_api.dart'
+    show
+        musicOpenApiGateProvider,
+        musicOpenApiLanProvider,
+        musicOpenApiPortProvider,
+        musicOpenApiProvider,
+        musicOpenApiStartFailedProvider;
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart'
+    show musicAudioDevicesProvider, musicPlayerProvider;
 import 'package:pure_live/modules/music/playback/settings/music_playback_settings.dart'
     show MusicQuality, MusicSourceNameType, musicPlaybackSettingsProvider, musicSourceDisplayName;
 import 'package:pure_live/modules/music/settings/music_ui_settings.dart'
@@ -212,6 +219,7 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                 leading: const DsIcon(DsIcons.music),
                 title: t.music.preservesPitch,
                 control: DsSwitch(
+                  semanticLabel: t.music.preservesPitch,
                   value: settings.preservesPitch,
                   onChanged: (value) => unawaited(controller.setPreservesPitch(value: value)),
                 ),
@@ -236,6 +244,7 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                 title: t.music.autoplay,
                 description: t.music.autoplayDesc,
                 control: DsSwitch(
+                  semanticLabel: t.music.autoplay,
                   value: settings.autoplay,
                   onChanged: (value) => unawaited(controller.setAutoplay(value: value)),
                 ),
@@ -245,6 +254,7 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                 title: t.music.skipOnError,
                 description: t.music.skipOnErrorDesc,
                 control: DsSwitch(
+                  semanticLabel: t.music.skipOnError,
                   value: settings.skipOnError,
                   onChanged: (value) => unawaited(controller.setSkipOnError(value: value)),
                 ),
@@ -254,6 +264,7 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                 title: t.music.rememberProgress,
                 description: t.music.rememberProgressDesc,
                 control: DsSwitch(
+                  semanticLabel: t.music.rememberProgress,
                   value: settings.rememberProgress,
                   onChanged: (value) => unawaited(controller.setRememberProgress(value: value)),
                 ),
@@ -263,6 +274,7 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                 title: t.music.autoCleanPlayedList,
                 description: t.music.autoCleanPlayedListDesc,
                 control: DsSwitch(
+                  semanticLabel: t.music.autoCleanPlayedList,
                   value: settings.autoCleanPlayedList,
                   onChanged: (value) => unawaited(controller.setAutoCleanPlayedList(value: value)),
                 ),
@@ -278,6 +290,7 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                 title: t.music.uiBlurredBackdrop,
                 description: t.music.uiBlurredBackdropDesc,
                 control: DsSwitch(
+                  semanticLabel: t.music.uiBlurredBackdrop,
                   value: ui.shows(MusicUiElement.blurredBackdrop),
                   onChanged: (value) =>
                       unawaited(uiController.setElement(MusicUiElement.blurredBackdrop, visible: value)),
@@ -299,6 +312,7 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                 title: t.music.uiSpectrum,
                 description: t.music.uiSpectrumDesc,
                 control: DsSwitch(
+                  semanticLabel: t.music.uiSpectrum,
                   value: ui.shows(MusicUiElement.spectrum),
                   onChanged: (value) => unawaited(uiController.setElement(MusicUiElement.spectrum, visible: value)),
                 ),
@@ -344,6 +358,7 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                 title: t.music.addToTop,
                 description: t.music.addToTopDesc,
                 control: DsSwitch(
+                  semanticLabel: t.music.addToTop,
                   value: settings.addToTop,
                   onChanged: (value) => unawaited(controller.setAddToTop(value: value)),
                 ),
@@ -353,6 +368,7 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                 title: t.music.showSource,
                 description: t.music.showSourceDesc,
                 control: DsSwitch(
+                  semanticLabel: t.music.showSource,
                   value: settings.showSource,
                   onChanged: (value) => unawaited(controller.setShowSource(value: value)),
                 ),
@@ -372,6 +388,7 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                 title: t.music.searchHot,
                 description: t.music.searchHotDesc,
                 control: DsSwitch(
+                  semanticLabel: t.music.searchHot,
                   value: settings.showHotSearches,
                   onChanged: (value) => unawaited(controller.setShowHotSearches(value: value)),
                 ),
@@ -1047,6 +1064,7 @@ final class MusicDownloadPane extends ConsumerWidget {
               title: t.music.downloadUseOtherSource,
               description: t.music.downloadUseOtherSourceDesc,
               control: DsSwitch(
+                semanticLabel: t.music.downloadUseOtherSource,
                 value: settings.downloadUseOtherSource,
                 onChanged: (value) => unawaited(controller.setDownloadUseOtherSource(value: value)),
               ),
@@ -1064,6 +1082,7 @@ final class MusicDownloadPane extends ConsumerWidget {
               title: t.music.downloadSkipExisting,
               description: t.music.downloadSkipExistingDesc,
               control: DsSwitch(
+                semanticLabel: t.music.downloadSkipExisting,
                 value: settings.downloadSkipExisting,
                 onChanged: (value) => unawaited(controller.setDownloadSkipExisting(value: value)),
               ),
@@ -1097,6 +1116,7 @@ final class MusicDownloadPane extends ConsumerWidget {
               title: t.music.downloadGroupByList,
               description: t.music.downloadGroupByListDesc,
               control: DsSwitch(
+                semanticLabel: t.music.downloadGroupByList,
                 value: settings.downloadGroupByList,
                 onChanged: (value) => unawaited(controller.setDownloadGroupByList(value: value)),
               ),
@@ -1111,6 +1131,7 @@ final class MusicDownloadPane extends ConsumerWidget {
               title: t.music.downloadEmbedCover,
               description: t.music.downloadEmbedCoverDesc,
               control: DsSwitch(
+                semanticLabel: t.music.downloadEmbedCover,
                 value: settings.downloadEmbedCover,
                 onChanged: (value) => unawaited(controller.setDownloadEmbedCover(value: value)),
               ),
@@ -1120,6 +1141,7 @@ final class MusicDownloadPane extends ConsumerWidget {
               title: t.music.downloadEmbedLyric,
               description: t.music.downloadEmbedLyricDesc,
               control: DsSwitch(
+                semanticLabel: t.music.downloadEmbedLyric,
                 value: settings.downloadEmbedLyric,
                 onChanged: (value) => unawaited(controller.setDownloadEmbedLyric(value: value)),
               ),
@@ -1129,6 +1151,7 @@ final class MusicDownloadPane extends ConsumerWidget {
               title: t.music.downloadIncludeTranslation,
               description: t.music.downloadIncludeTranslationDesc,
               control: DsSwitch(
+                semanticLabel: t.music.downloadIncludeTranslation,
                 value: settings.downloadIncludeTranslation,
                 onChanged: (value) => unawaited(controller.setDownloadIncludeTranslation(value: value)),
               ),
@@ -1138,6 +1161,7 @@ final class MusicDownloadPane extends ConsumerWidget {
               title: t.music.downloadIncludeRomanization,
               description: t.music.downloadIncludeRomanizationDesc,
               control: DsSwitch(
+                semanticLabel: t.music.downloadIncludeRomanization,
                 value: settings.downloadIncludeRomanization,
                 onChanged: (value) => unawaited(controller.setDownloadIncludeRomanization(value: value)),
               ),
@@ -1147,6 +1171,7 @@ final class MusicDownloadPane extends ConsumerWidget {
               title: t.music.downloadWriteLyric,
               description: t.music.downloadWriteLyricDesc,
               control: DsSwitch(
+                semanticLabel: t.music.downloadWriteLyric,
                 value: settings.downloadWriteLyric,
                 onChanged: (value) => unawaited(controller.setDownloadWriteLyric(value: value)),
               ),
@@ -1228,6 +1253,7 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
               title: t.music.lyricTranslation,
               description: t.music.lyricTranslationDesc,
               control: DsSwitch(
+                semanticLabel: t.music.lyricTranslation,
                 value: settings.showTranslation,
                 onChanged: (value) => unawaited(controller.setShowTranslation(value: value)),
               ),
@@ -1237,6 +1263,7 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
               title: t.music.lyricRomanization,
               description: t.music.lyricRomanizationDesc,
               control: DsSwitch(
+                semanticLabel: t.music.lyricRomanization,
                 value: settings.showRomanization,
                 onChanged: (value) => unawaited(controller.setShowRomanization(value: value)),
               ),
@@ -1246,6 +1273,7 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
               title: t.music.lyricSwapSecondary,
               description: t.music.lyricSwapSecondaryDesc,
               control: DsSwitch(
+                semanticLabel: t.music.lyricSwapSecondary,
                 value: settings.swapLyricSecondary,
                 onChanged: (value) => unawaited(controller.setSwapLyricSecondary(value: value)),
               ),
@@ -1255,6 +1283,7 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
               title: t.music.lyricTraditionalize,
               description: t.music.lyricTraditionalizeDesc,
               control: DsSwitch(
+                semanticLabel: t.music.lyricTraditionalize,
                 value: settings.traditionalizeLyric,
                 onChanged: (value) => unawaited(controller.setTraditionalizeLyric(value: value)),
               ),
@@ -1264,6 +1293,7 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
               title: t.music.lyricWordTimed,
               description: t.music.lyricWordTimedDesc,
               control: DsSwitch(
+                semanticLabel: t.music.lyricWordTimed,
                 value: settings.playWordLyrics,
                 onChanged: (value) => unawaited(controller.setPlayWordLyrics(value: value)),
               ),
@@ -1288,6 +1318,7 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
               title: t.music.lyricBlur,
               description: t.music.lyricBlurDesc,
               control: DsSwitch(
+                semanticLabel: t.music.lyricBlur,
                 value: settings.lyricBlur,
                 onChanged: (value) => unawaited(controller.setLyricBlur(value: value)),
               ),
@@ -1326,6 +1357,7 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
               title: t.music.lyricZoomActive,
               description: t.music.lyricZoomActiveDesc,
               control: DsSwitch(
+                semanticLabel: t.music.lyricZoomActive,
                 value: settings.lyricZoomActive,
                 onChanged: (value) => unawaited(controller.setLyricZoomActive(value: value)),
               ),
@@ -1340,6 +1372,7 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
               title: t.music.lyricProgress,
               description: t.music.lyricProgressDesc,
               control: DsSwitch(
+                semanticLabel: t.music.lyricProgress,
                 value: settings.lyricProgress,
                 onChanged: (value) => unawaited(controller.setLyricProgress(value: value)),
               ),
@@ -1349,6 +1382,7 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
               title: t.music.lyricDragSeek,
               description: t.music.lyricDragSeekDesc,
               control: DsSwitch(
+                semanticLabel: t.music.lyricDragSeek,
                 value: settings.lyricDragSeek,
                 onChanged: (value) => unawaited(controller.setLyricDragSeek(value: value)),
               ),
@@ -1489,6 +1523,7 @@ final class _DesktopLyricSection extends ConsumerWidget {
               title: t.music.desktopLyrics,
               description: t.music.desktopLyricEnableDesc,
               control: DsSwitch(
+                semanticLabel: t.music.desktopLyrics,
                 value: settings.desktopLyrics,
                 onChanged: (value) => unawaited(_setEnabled(context, ref, value)),
               ),
@@ -1498,6 +1533,7 @@ final class _DesktopLyricSection extends ConsumerWidget {
               title: t.music.desktopLyricLock,
               description: t.music.desktopLyricLockDesc,
               control: DsSwitch(
+                semanticLabel: t.music.desktopLyricLock,
                 value: settings.desktopLyricLocked,
                 onChanged: (value) =>
                     unawaited(ref.read(musicPlayerProvider.notifier).setDesktopLyricLocked(locked: value)),
@@ -1648,6 +1684,7 @@ final class _DesktopLyricSection extends ConsumerWidget {
               title: t.music.desktopLyricBoldLine,
               description: t.music.desktopLyricBoldLineDesc,
               control: DsSwitch(
+                semanticLabel: t.music.desktopLyricBoldLine,
                 value: settings.desktopLyricBoldLine,
                 onChanged: (value) => unawaited(controller.setDesktopLyricBoldLine(value: value)),
               ),
@@ -1657,6 +1694,7 @@ final class _DesktopLyricSection extends ConsumerWidget {
               title: t.music.desktopLyricBoldExtended,
               description: t.music.desktopLyricBoldExtendedDesc,
               control: DsSwitch(
+                semanticLabel: t.music.desktopLyricBoldExtended,
                 value: settings.desktopLyricBoldExtended,
                 onChanged: (value) => unawaited(controller.setDesktopLyricBoldExtended(value: value)),
               ),
@@ -1700,6 +1738,7 @@ final class _DesktopLyricSection extends ConsumerWidget {
               title: t.music.desktopLyricSingleLine,
               description: t.music.desktopLyricSingleLineDesc,
               control: DsSwitch(
+                semanticLabel: t.music.desktopLyricSingleLine,
                 value: settings.desktopLyricSingleLine,
                 onChanged: (value) => unawaited(controller.setDesktopLyricSingleLine(value: value)),
               ),
@@ -1980,6 +2019,7 @@ final class MusicEqPane extends ConsumerWidget {
               title: t.music.eqEnabled,
               description: t.music.eqEnabledDesc,
               control: DsSwitch(
+                semanticLabel: t.music.eqEnabled,
                 value: eq.enabled,
                 onChanged: (value) => unawaited(controller.update(eq.copyWith(enabled: value))),
               ),
@@ -2289,6 +2329,7 @@ final class MusicFxRow extends ConsumerWidget {
           ],
         ),
         trailing: DsSwitch(
+          semanticLabel: title,
           value: node.enabled,
           // Null while the whole chain is off: the row's half opacity says
           // asleep, so the switch answers nothing instead of toggling a
@@ -2334,6 +2375,7 @@ final class MusicHotkeysPane extends ConsumerWidget {
               title: t.music.hkEnable,
               description: t.music.hkEnableDesc,
               control: DsSwitch(
+                semanticLabel: t.music.hkEnable,
                 value: config.enabled,
                 onChanged: (value) => unawaited(controller.setEnabled(value: value)),
               ),
@@ -2343,6 +2385,7 @@ final class MusicHotkeysPane extends ConsumerWidget {
               title: t.music.hkGlobal,
               description: t.music.hkGlobalDesc,
               control: DsSwitch(
+                semanticLabel: t.music.hkGlobal,
                 value: config.globalEnabled,
                 onChanged: (value) => unawaited(controller.setGlobalEnabled(value: value)),
               ),
@@ -2581,19 +2624,16 @@ final class MusicSyncPane extends ConsumerWidget {
                 child: Text(t.music.syncEdit),
               ),
             ),
-            SettingsConfigRow(
+            SettingsChoiceRow<String>(
               leading: const DsIcon(DsIcons.gitMerge),
               title: t.music.syncMode,
               description: musicSyncModeLabel(t, state.syncMode),
-              control: DsSelect<String>(
-                value: state.syncMode,
-                options: [
-                  for (final mode in kMusicSyncModes) DsSelectOption(value: mode, label: musicSyncModeLabel(t, mode)),
-                ],
-                onChanged: (mode) {
-                  if (mode != null) unawaited(controller.setSyncMode(mode));
-                },
-              ),
+              value: state.syncMode,
+              options: [
+                for (final mode in kMusicSyncModes) DsSelectOption(value: mode, label: musicSyncModeLabel(t, mode)),
+              ],
+              onChanged: (mode) => unawaited(controller.setSyncMode(mode)),
+              semanticLabel: t.music.syncMode,
             ),
             SettingsConfigRow(
               leading: const DsIcon(DsIcons.cable),
@@ -2645,6 +2685,7 @@ final class MusicSyncPane extends ConsumerWidget {
               title: t.music.syncServerEnable,
               description: t.music.syncServerTip,
               control: DsSwitch(
+                semanticLabel: t.music.syncServerEnable,
                 value: ref.watch(musicSyncServerGateProvider),
                 onChanged: (value) => unawaited(ref.read(musicSyncServerGateProvider.notifier).set(enabled: value)),
               ),
@@ -2666,6 +2707,7 @@ final class MusicSyncPane extends ConsumerWidget {
               leading: const DsIcon(DsIcons.wifi),
               title: t.music.syncServerLan,
               control: DsSwitch(
+                semanticLabel: t.music.syncServerLan,
                 value: ref.watch(musicSyncServerLanProvider),
                 onChanged: (value) => unawaited(ref.read(musicSyncServerLanProvider.notifier).set(lan: value)),
               ),
@@ -2715,6 +2757,7 @@ final class MusicSyncPane extends ConsumerWidget {
               leading: const DsIcon(DsIcons.globe),
               title: t.music.openApiEnable,
               control: DsSwitch(
+                semanticLabel: t.music.openApiEnable,
                 value: ref.watch(musicOpenApiGateProvider),
                 onChanged: (value) => unawaited(ref.read(musicOpenApiGateProvider.notifier).set(enabled: value)),
               ),
@@ -2734,6 +2777,7 @@ final class MusicSyncPane extends ConsumerWidget {
               leading: const DsIcon(DsIcons.wifi),
               title: t.music.openApiLan,
               control: DsSwitch(
+                semanticLabel: t.music.openApiLan,
                 value: ref.watch(musicOpenApiLanProvider),
                 onChanged: (value) => unawaited(ref.read(musicOpenApiLanProvider.notifier).set(lan: value)),
               ),
