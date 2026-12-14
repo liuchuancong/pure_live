@@ -14393,6 +14393,9 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '播放'
 	String get views => '播放';
 
+	/// zh-CN: '标签'
+	String get tags => '标签';
+
 	/// zh-CN: '评分'
 	String get score => '评分';
 
@@ -20529,6 +20532,7 @@ extension on Translations {
 			'vod.changeRelated' => '换一换',
 			'vod.parts' => '分P',
 			'vod.views' => '播放',
+			'vod.tags' => '标签',
 			'vod.score' => '评分',
 			'vod.danmaku' => '弹幕',
 			'vod.likes' => '点赞',

@@ -4985,6 +4985,7 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get changeRelated => 'Shuffle';
 	@override String get parts => 'Parts';
 	@override String get views => 'Views';
+	@override String get tags => 'Tags';
 	@override String get score => 'Rating';
 	@override String get danmaku => 'Danmaku';
 	@override String get likes => 'Likes';
@@ -10306,6 +10307,7 @@ extension on TranslationsEn {
 			'vod.changeRelated' => 'Shuffle',
 			'vod.parts' => 'Parts',
 			'vod.views' => 'Views',
+			'vod.tags' => 'Tags',
 			'vod.score' => 'Rating',
 			'vod.danmaku' => 'Danmaku',
 			'vod.likes' => 'Likes',

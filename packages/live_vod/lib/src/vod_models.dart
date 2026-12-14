@@ -260,6 +260,7 @@ final class VodDetail {
     required this.title,
     this.coverUrl,
     this.description = '',
+    this.tags = const [],
     this.uploader,
     this.uploaderMid,
     this.uploaderAvatar,
@@ -287,6 +288,9 @@ final class VodDetail {
 
   /// The uploader's description, plain text.
   final String description;
+
+  /// The archive's tags, in the source's order; empty when the channel gave none.
+  final List<String> tags;
 
   /// The uploader's name.
   final String? uploader;

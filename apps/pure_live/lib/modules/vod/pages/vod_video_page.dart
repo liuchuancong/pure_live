@@ -3028,10 +3028,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: DsSpace.s16,
-                  // The headline leads the column — the station's own page's
-                  // way: the name and its figures over the picture, the
-                  // details flowing under it.
-                  children: [_headlineBlock(context, detail, t), player, info],
+                  // The picture leads and the card under it carries the name,
+                  // the figures and the verbs — the station's own watch
+                  // page's order: one headline home under the player, not
+                  // one over it and another under it.
+                  children: [player, info],
                 ),
               ),
               if (rail != null && !_railOpen)
@@ -4751,17 +4752,66 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     return saved != null && saved.cid == part.cid ? saved.seconds : null;
   }
 
-  /// The archive's blurb: the shared fold at its six-line default, so the
-  /// season's 简介 answers with the same shape.
-  Widget _description(BuildContext context, VodDetail detail, Translations t) {
-    final text = detail.description.isEmpty ? t.vod.noDescription : detail.description;
-    return VodFoldedText(text: text);
+  /// The about panel: the archive's own words folded to three lines, the
+  /// tags it carries under them — the station's watch page keeps the two in
+  /// one quiet block, not as a loose paragraph the verbs scatter around. A
+  /// source with neither says so in the plain fold instead.
+  Widget _aboutPanel(BuildContext context, VodDetail detail, Translations t) {
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final tags = detail.tags;
+    final text = detail.description;
+    if (text.isEmpty && tags.isEmpty) {
+      return VodFoldedText(text: t.vod.noDescription);
+    }
+    return Container(
+      padding: const EdgeInsets.all(DsSpace.s12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(theme.radii.card),
+        border: Border.all(color: colors.borderControl),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: DsSpace.s8,
+        children: [
+          if (text.isNotEmpty) VodFoldedText(text: text, maxLines: 3),
+          if (tags.isNotEmpty)
+            Wrap(
+              spacing: DsSpace.s6,
+              runSpacing: DsSpace.s6,
+              children: [
+                for (final tag in tags)
+                  DsPressable(
+                    semanticLabel: tag,
+                    onPressed: () => unawaited(context.push('${RouteNames.vodSearch}?q=${Uri.encodeComponent(tag)}')),
+                    builder: (context, states, _) {
+                      final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s3),
+                        decoration: BoxDecoration(
+                          color: lit ? colors.hover : const Color(0x00000000),
+                          borderRadius: BorderRadius.circular(theme.sizes.sm / 2),
+                          border: Border.all(color: colors.borderChip),
+                        ),
+                        child: Text(
+                          tag,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.caption.copyWith(color: lit ? colors.accentText : colors.textMuted),
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
   }
 
-  /// The archive's headline: the name the page answers to, the figures the
-  /// station's own page carries under it, and the rendition's spec badges.
-  /// A wide window stands it over the picture, the station's own page's
-  /// way; a narrow one opens the info card with it.
+  /// The archive's headline: the name the page answers to, and the figures
+  /// and the rendition's marks on one line — the info card's opening block
+  /// at every width.
   Widget _headlineBlock(BuildContext context, VodDetail detail, Translations t) {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
@@ -4794,18 +4844,23 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       spacing: DsSpace.s8,
       children: [
         Text(detail.title, style: theme.typography.title.copyWith(color: colors.text)),
-        if (statLine.isNotEmpty)
-          Text(
-            statLine,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.typography.caption.copyWith(color: colors.textMuted),
-          ),
-        if (specs.isNotEmpty)
+        // The figures, the date and the rendition's marks on one line: two
+        // stacked meta rows read as two pages saying one thing.
+        if (statLine.isNotEmpty || specs.isNotEmpty)
           Wrap(
             spacing: DsSpace.s6,
             runSpacing: DsSpace.s4,
-            children: [for (final spec in specs) DsBadge(label: Text(spec), dot: false)],
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (statLine.isNotEmpty)
+                Text(
+                  statLine,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+                ),
+              for (final spec in specs) DsBadge(label: Text(spec), dot: false),
+            ],
           ),
       ],
     );
@@ -4966,10 +5021,61 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     if (liked == null || _likeBaseline?.aid != detail.aid) {
       _likeBaseline = liked == null ? null : (aid: detail.aid, liked: liked);
     }
-    // On a wide window the headline lives over the picture and the maker
-    // heads the rail; the narrow flow keeps them here, the station's own
-    // mobile page's order.
+    // The maker heads the rail on a wide window; the narrow flow keeps
+    // them under the headline, the station's own mobile page's order.
     final maker = wide ? null : _uploaderBlock(context, detail, t);
+    // The bar's one shape: the counts and the verbs in the same capsule —
+    // what happened and what the viewer does read as one bar because they
+    // answer as one bar. The like's optimistic figure rides its baseline,
+    // and the retry stands in the like's slot until the write channel
+    // answers.
+    int displayedLikeCount(int count) {
+      final baseline = _likeBaseline;
+      if (liked == null || baseline?.aid != detail.aid) return count;
+      final total = count + (liked ? 1 : 0) - (baseline!.liked ? 1 : 0);
+      return total < 0 ? 0 : total;
+    }
+
+    final actions = <Widget>[
+      if (detail.likeCount case final count?)
+        VodStatPill(
+          icon: DsIcons.thumbsUp,
+          label: t.vod.likes,
+          value: AudienceFormat.format(displayedLikeCount(count)),
+          active: writable && liked == true,
+          onPressed: writable && detail.aid > 0 && liked != null && !likeLoading
+              ? () => unawaited(_toggleLike())
+              : null,
+        )
+      else if (writable && detail.aid > 0 && liked == null && !likeLoading)
+        VodStatPill(
+          icon: DsIcons.refreshCw,
+          label: t.common.retry,
+          value: t.common.retry,
+          onPressed: () => unawaited(ref.read(vodLikeProvider(detail.aid).notifier).reload()),
+        ),
+      if (detail.coinCount case final count?)
+        VodStatPill(icon: DsIcons.coins, label: t.vod.coins, value: AudienceFormat.format(count)),
+      if (detail.favoriteCount case final count?)
+        VodStatPill(icon: DsIcons.star, label: t.vod.favorites, value: AudienceFormat.format(count)),
+      VodStatPill(
+        icon: DsIcons.heart,
+        label: saved ? t.vod.savedVideo : t.vod.saveVideo,
+        value: saved ? t.vod.savedVideo : t.vod.saveVideo,
+        active: saved,
+        // The turn in flight is a disabled pill, not a second toggle: two
+        // overlapping asks would unsave what the first saved and toast
+        // twice (the like pill's gate).
+        onPressed: _savingFavourite ? null : () => unawaited(_toggleFavourite()),
+      ),
+      VodStatPill(icon: DsIcons.share, label: t.vod.share, value: t.vod.share, onPressed: () => unawaited(_share())),
+      VodStatPill(
+        icon: DsIcons.download,
+        label: t.player.download,
+        value: t.player.download,
+        onPressed: _part == null ? null : () => unawaited(_startDownload()),
+      ),
+    ];
     // The archive's own cover frosted behind its details: the page's
     // words sit on the picture they belong to, the season head's way.
     final cover = detail.coverUrl;
@@ -4979,9 +5085,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         padding: const EdgeInsets.all(DsSpace.s20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: DsSpace.s20,
+          spacing: DsSpace.s16,
           children: [
-            if (!wide) _headlineBlock(context, detail, t),
+            // The headline opens the card at every width: the picture
+            // leads, the name and its figures answer under it (the
+            // station's own watch page's order).
+            _headlineBlock(context, detail, t),
             if (_error != null)
               _RetryAlert(
                 title: t.vod.openFailed,
@@ -4997,116 +5106,13 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             // page says why before it does.
             if (_inPreview) VodPreviewAlert(length: _previewLength),
             ?maker,
-            // Actions on one line, the crowd's numbers on the next: the buttons
-            // are things the viewer does, the stats are things that happened,
-            // and one Wrap mixed them into a single unordered strip.
-            // The season page's three voices: the thing a viewer keeps, the
-            // thing a viewer takes, the thing a viewer passes on.
-            // One row of capsules where there used to be two rows of
-            // dialects: the counts wear the capsule shape, the verbs are
-            // the presses, and the saved video's answer is the accent's
-            // tint. 点赞 answers when the cookie can speak it, and reads
-            // as a fact the rest of the time; the coin costs its spender,
-            // so it stays a fact; 收藏 remains the local shelf's verb;
-            // 分享 and the download keep theirs — the download at the
-            // row's far end, where a viewer's eye lands last.
-            LayoutBuilder(
-              builder: (context, constraints) {
-                int displayedLikeCount(int count) {
-                  final baseline = _likeBaseline;
-                  if (liked == null || baseline?.aid != detail.aid) return count;
-                  final total = count + (liked ? 1 : 0) - (baseline!.liked ? 1 : 0);
-                  return total < 0 ? 0 : total;
-                }
-
-                final actionPills = <Widget>[
-                  if (detail.likeCount case final count?)
-                    VodStatPill(
-                      icon: DsIcons.thumbsUp,
-                      label: t.vod.likes,
-                      value: AudienceFormat.format(displayedLikeCount(count)),
-                      active: writable && liked == true,
-                      onPressed: writable && detail.aid > 0 && liked != null && !likeLoading
-                          ? () => unawaited(_toggleLike())
-                          : null,
-                    ),
-                  if (writable && detail.aid > 0 && liked == null && !likeLoading)
-                    DsTooltip(
-                      message: t.common.retry,
-                      excludeFromSemantics: true,
-                      child: DsButton.icon(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        semanticLabel: t.common.retry,
-                        onPressed: () => unawaited(ref.read(vodLikeProvider(detail.aid).notifier).reload()),
-                        icon: const DsIcon(DsIcons.refreshCw, size: 16),
-                      ),
-                    ),
-                  if (detail.coinCount case final count?)
-                    VodStatPill(icon: DsIcons.coins, label: t.vod.coins, value: AudienceFormat.format(count)),
-                  if (detail.favoriteCount case final count?)
-                    VodStatPill(icon: DsIcons.star, label: t.vod.favorites, value: AudienceFormat.format(count)),
-                  VodStatPill(
-                    icon: DsIcons.heart,
-                    label: saved ? t.vod.savedVideo : t.vod.saveVideo,
-                    value: saved ? t.vod.savedVideo : t.vod.saveVideo,
-                    active: saved,
-                    // The turn in flight is a disabled pill, not a second
-                    // toggle: two overlapping asks would unsave what the
-                    // first saved and toast twice (the like pill's gate).
-                    onPressed: _savingFavourite ? null : () => unawaited(_toggleFavourite()),
-                  ),
-                  VodStatPill(
-                    icon: DsIcons.share,
-                    label: t.vod.share,
-                    value: t.vod.share,
-                    onPressed: () => unawaited(_share()),
-                  ),
-                ];
-                final downloadButton = DsButton(
-                  variant: DsButtonVariant.secondary,
-                  size: DsSize.sm,
-                  onPressed: _part == null ? null : () => unawaited(_startDownload()),
-                  leading: const DsIcon(DsIcons.download, size: 14),
-                  child: Text(t.player.download),
-                );
-                final roomy =
-                    constraints.maxWidth >= LiveWindow.toolbar &&
-                    AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
-                if (roomy) {
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: Wrap(
-                          spacing: DsSpace.s8,
-                          runSpacing: DsSpace.s8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: actionPills,
-                        ),
-                      ),
-                      const SizedBox(width: DsSpace.s8),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.45),
-                        child: downloadButton,
-                      ),
-                    ],
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Wrap(
-                      spacing: DsSpace.s8,
-                      runSpacing: DsSpace.s8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: actionPills,
-                    ),
-                    const SizedBox(height: DsSpace.s8),
-                    Align(alignment: AlignmentDirectional.centerEnd, child: downloadButton),
-                  ],
-                );
-              },
+            Wrap(
+              spacing: DsSpace.s8,
+              runSpacing: DsSpace.s8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: actions,
             ),
+            if (showDetails) _aboutPanel(context, detail, t),
             const DsDivider(),
             if (showParts && detail.parts.length > 1)
               _PartsSection(
@@ -5114,7 +5120,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 current: _part,
                 onOpen: (part) => unawaited(_openPart(part, resume: _resumeFor(part))),
               ),
-            if (showDetails) _description(context, detail, t),
             if (detail.aid > 0) _CommentsSection(aid: detail.aid),
           ],
         ),
@@ -5547,7 +5552,7 @@ final class _CommentRow extends StatelessWidget {
                     comment.author,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.typography.caption.copyWith(color: colors.text, fontWeight: FontWeight.w600),
+                    style: theme.typography.bodyStrong.copyWith(color: colors.text),
                   ),
                 ),
                 Text(comment.message, style: theme.typography.body.copyWith(color: colors.text)),
@@ -5580,23 +5585,21 @@ final class _CommentRow extends StatelessWidget {
                         ),
                       ),
                     if ((comment.replyCount ?? 0) > 0)
-                      Semantics(
-                        label: t.vod.commentsReplies(count: comment.replyCount ?? 0),
-                        child: ExcludeSemantics(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: DsSpace.s4,
-                            children: [
-                              DsIcon(DsIcons.messageCircle, size: theme.sizes.iconXs, color: colors.textSubtle),
-                              Text(
-                                AudienceFormat.format(comment.replyCount ?? 0),
-                                style: theme.typography.numeric(
-                                  theme.typography.caption.copyWith(color: colors.textSubtle),
-                                ),
-                              ),
-                            ],
+                      // The floor's own words: the replies' count spoken, not
+                      // a bare figure beside a bubble (the station's own
+                      // 「共 N 条回复」 voice).
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: DsSpace.s4,
+                        children: [
+                          DsIcon(DsIcons.messageCircle, size: theme.sizes.iconXs, color: colors.textSubtle),
+                          Text(
+                            t.vod.commentsReplies(count: comment.replyCount ?? 0),
+                            style: theme.typography.numeric(
+                              theme.typography.caption.copyWith(color: colors.textSubtle),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                   ],
                 ),

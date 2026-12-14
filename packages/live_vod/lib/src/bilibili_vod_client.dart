@@ -346,6 +346,10 @@ final class BilibiliVodClient {
       title: '${data['title'] ?? ''}',
       coverUrl: _coverOf(data['pic']),
       description: '${data['desc'] ?? ''}'.trim(),
+      tags: [
+        for (final tag in (data['tags'] as List<Object?>?) ?? const <Object?>[])
+          if (tag is Map) '${tag['name'] ?? ''}',
+      ].where((name) => name.isNotEmpty).toList(),
       uploader: owner is Map ? '${owner['name'] ?? ''}' : null,
       uploaderMid: owner is Map ? _intOf(owner['mid']) : null,
       uploaderAvatar: owner is Map ? _coverOf(owner['face']) : null,

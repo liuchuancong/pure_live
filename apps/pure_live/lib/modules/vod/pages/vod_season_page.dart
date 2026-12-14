@@ -4003,7 +4003,18 @@ final class _SeasonHead extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (showDetails && season.evaluate.isNotEmpty) VodFoldedText(text: season.evaluate, maxLines: 2),
+                  // The 简介 in the video detail's own quiet block: one
+                  // bordered panel the words sit in, not a paragraph
+                  // floating under the verbs (the watch page's about panel).
+                  if (showDetails && season.evaluate.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(DsSpace.s12),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(theme.radii.card),
+                        border: Border.all(color: colors.borderControl),
+                      ),
+                      child: VodFoldedText(text: season.evaluate, maxLines: 3),
+                    ),
                 ],
               ),
             ),
