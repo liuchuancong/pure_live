@@ -21,7 +21,8 @@ import 'package:pure_live/modules/bilimusic/views/bilimusic_video_actions.dart';
 import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
 import 'package:pure_live/shared/network/failure_text.dart' show vodFailureText;
 import 'package:pure_live/shared/shared.dart' show MusicHeroBanner, MusicSectionHead, browseSettingsExtentForWidth;
-import 'package:pure_live/shared/widgets/app_dialog.dart';
+import 'package:pure_live/shared/widgets/search_condition_menu.dart' show SearchConditionMenu;
+import 'package:pure_live/shared/widgets/search_history_wall.dart' show SearchHistoryWall;
 import 'package:pure_live/shared/widgets/skeletons.dart' show SkeletonRows;
 
 const int _kBiliMusicRegionTid = 1003;
@@ -178,21 +179,6 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     setState(() => _asked = next);
   }
 
-  /// Asks before the whole wall goes: a full clear cannot be undone.
-  Future<void> _clearSearchHistory(BuildContext context) async {
-    final t = context.t;
-    final confirmed = await showAppConfirm(
-      context: context,
-      title: t.common.clearSearchHistoryTitle,
-      description: t.common.clearSearchHistoryBody,
-      confirmLabel: t.bilimusic.searchHistoryClear,
-      cancelLabel: t.common.cancel,
-      destructive: true,
-    );
-    if (!confirmed || !context.mounted) return;
-    await ref.read(biliMusicSearchHistoryProvider.notifier).clear();
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -345,42 +331,21 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
           ),
         ),
         // The words this device searched before: a chip wall the viewer can
-        // leave or clear whole — the hongguo shelf's wall, one pattern per
-        // app. A word lands here the moment its ask went out.
+        // leave or clear whole — one pattern per app. A word lands here the
+        // moment its ask went out.
         if (history.isNotEmpty) ...[
           const SizedBox(height: DsSpace.s16),
-          Row(
-            spacing: DsSpace.s8,
-            children: [
-              Expanded(
-                child: Text(
-                  t.bilimusic.searchHistory,
-                  style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
-                ),
-              ),
-              DsButton(
-                size: DsSize.sm,
-                variant: DsButtonVariant.ghost,
-                onPressed: () => unawaited(_clearSearchHistory(context)),
-                child: Text(t.bilimusic.searchHistoryClear),
-              ),
-            ],
-          ),
-          const SizedBox(height: DsSpace.s8),
-          Wrap(
-            spacing: DsSpace.s6,
-            runSpacing: DsSpace.s6,
-            children: [
-              for (final word in history)
-                DsChip(
-                  label: Text(word),
-                  selected: false,
-                  onChanged: (_) {
-                    _query.text = word;
-                    unawaited(ref.read(biliMusicSearchProvider.notifier).search(word));
-                  },
-                ),
-            ],
+          SearchHistoryWall(
+            title: t.bilimusic.searchHistory,
+            clearLabel: t.bilimusic.searchHistoryClear,
+            removeLabel: (word) => t.bilimusic.searchHistoryRemove(word: word),
+            words: history,
+            onPick: (word) {
+              _query.text = word;
+              unawaited(ref.read(biliMusicSearchProvider.notifier).search(word));
+            },
+            onRemove: (word) => unawaited(ref.read(biliMusicSearchHistoryProvider.notifier).remove(word)),
+            onClear: () => unawaited(ref.read(biliMusicSearchHistoryProvider.notifier).clear()),
           ),
         ],
         const SizedBox(height: DsSpace.s20),
@@ -502,77 +467,40 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
 
   // -- The search body --
 
-  /// The ranking as its own dropdown, the vod search's menu shape: the
-  /// choice's words in the toolbar's quiet voice, a chevron naming it.
+  /// The ranking as its own dropdown: the station's four orders inside, a
+  /// pick asking the station again at once (the vod search page's same
+  /// menus, one widget for both).
   Widget _orderMenu(BiliMusicSearchState search) {
     final t = context.t;
-    final options = <(String, String)>[
-      ('totalrank', t.bilimusic.orderDefault),
-      ('click', t.bilimusic.orderHot),
-      ('pubdate', t.bilimusic.orderNew),
-      ('stow', t.bilimusic.orderFav),
-    ];
-    return DsMenuAnchor(
+    return SearchConditionMenu<String>(
       semanticLabel: t.bilimusic.searchFilterTitle,
-      items: [
-        for (final (value, label) in options)
-          DsMenuItem(
-            label: Text(label),
-            trailing: search.order == value ? const DsIcon(DsIcons.check, size: 16) : null,
-            onPressed: () => unawaited(ref.read(biliMusicSearchProvider.notifier).setOrder(value)),
-          ),
+      options: [
+        ('totalrank', t.bilimusic.orderDefault),
+        ('click', t.bilimusic.orderHot),
+        ('pubdate', t.bilimusic.orderNew),
+        ('stow', t.bilimusic.orderFav),
       ],
-      builder: (context, controller, _) =>
-          _conditionTrigger(search.order != 'totalrank', _labelOf(options, search.order), controller.toggle),
+      value: search.order,
+      filtered: search.order != 'totalrank',
+      onSelected: (order) => unawaited(ref.read(biliMusicSearchProvider.notifier).setOrder(order)),
     );
   }
 
   /// The length band's own dropdown, the sort's same shape.
   Widget _durationMenu(BiliMusicSearchState search) {
     final t = context.t;
-    final options = <(int, String)>[
-      (0, t.bilimusic.durAll),
-      (1, t.bilimusic.durShort),
-      (2, t.bilimusic.durMid),
-      (3, t.bilimusic.durLong),
-      (4, t.bilimusic.durExtra),
-    ];
-    return DsMenuAnchor(
+    return SearchConditionMenu<int>(
       semanticLabel: t.bilimusic.searchFilterTitle,
-      items: [
-        for (final (value, label) in options)
-          DsMenuItem(
-            label: Text(label),
-            trailing: search.duration == value ? const DsIcon(DsIcons.check, size: 16) : null,
-            onPressed: () => unawaited(ref.read(biliMusicSearchProvider.notifier).setDuration(value)),
-          ),
+      options: [
+        (0, t.bilimusic.durAll),
+        (1, t.bilimusic.durShort),
+        (2, t.bilimusic.durMid),
+        (3, t.bilimusic.durLong),
+        (4, t.bilimusic.durExtra),
       ],
-      builder: (context, controller, _) =>
-          _conditionTrigger(search.duration != 0, _labelOf(options, search.duration), controller.toggle),
-    );
-  }
-
-  String _labelOf<L>(List<(L, String)> options, L value) =>
-      options.firstWhere((option) => option.$1 == value, orElse: () => options.first).$2;
-
-  /// One condition's trigger: the current choice's words in the toolbar's
-  /// own quiet voice, a chevron naming the dropdown, the accent wearing on
-  /// both once the conditions stand away from their defaults (the vod
-  /// search page's own trigger).
-  Widget _conditionTrigger(bool filtered, String label, VoidCallback onTap) {
-    final colors = DsTheme.colorsOf(context);
-    final ink = filtered ? colors.accentText : colors.textMuted;
-    return DsButton(
-      variant: DsButtonVariant.ghost,
-      size: DsSize.sm,
-      onPressed: onTap,
-      trailing: DsIcon(DsIcons.chevronDown, size: 14, color: ink),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: ink),
-      ),
+      value: search.duration,
+      filtered: search.duration != 0,
+      onSelected: (duration) => unawaited(ref.read(biliMusicSearchProvider.notifier).setDuration(duration)),
     );
   }
 

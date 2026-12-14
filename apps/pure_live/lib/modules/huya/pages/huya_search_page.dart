@@ -13,6 +13,7 @@ import 'package:pure_live/modules/huya/video/huya_video.dart';
 import 'package:pure_live/modules/huya/widgets/huya_widgets.dart';
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
+import 'package:pure_live/shared/widgets/search_history_wall.dart' show SearchHistoryWall;
 
 /// The station's search: its own field over the index, the result grid, and
 /// the station's own completions — they follow the typing and stay on offer
@@ -283,22 +284,6 @@ final class _HuyaSearchIdle extends ConsumerWidget {
 
   final ValueChanged<String> onPick;
 
-  /// Asks before the whole wall goes: a full clear cannot be undone, and
-  /// the button sits beside chips a slip of the finger can reach.
-  Future<void> _clearHistory(BuildContext context, WidgetRef ref) async {
-    final t = context.t;
-    final confirmed = await showAppConfirm(
-      context: context,
-      title: t.common.clearSearchHistoryTitle,
-      description: t.common.clearSearchHistoryBody,
-      confirmLabel: t.huya.searchHistoryClear,
-      cancelLabel: t.common.cancel,
-      destructive: true,
-    );
-    if (!confirmed || !context.mounted) return;
-    unawaited(ref.read(huyaSearchHistoryProvider.notifier).clear());
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
@@ -313,8 +298,6 @@ final class _HuyaSearchIdle extends ConsumerWidget {
         ),
       );
     }
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
     return ListView(
       // The results grid beside this view keeps its own bucket, so the idle
       // wall keeps one too: picking a word unmounts this list, and clearing
@@ -324,62 +307,15 @@ final class _HuyaSearchIdle extends ConsumerWidget {
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: LiveWindow.content),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(t.huya.searchHistory, style: theme.typography.caption.copyWith(color: colors.textMuted)),
-                const SizedBox(height: DsSpace.s8),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final itemWidth = constraints.maxWidth.clamp(0.0, 320.0);
-                    return Wrap(
-                      spacing: DsSpace.s8,
-                      runSpacing: DsSpace.s8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        for (final word in history)
-                          ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: itemWidth),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: DsSpace.s4,
-                              children: [
-                                Flexible(
-                                  child: DsChip(
-                                    label: Text(word, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                    selected: false,
-                                    onChanged: (_) => onPick(word),
-                                  ),
-                                ),
-                                DsTooltip(
-                                  message: t.huya.searchHistoryRemove(word: word),
-                                  excludeFromSemantics: true,
-                                  child: DsButton.icon(
-                                    variant: DsButtonVariant.ghost,
-                                    size: DsSize.sm,
-                                    semanticLabel: t.huya.searchHistoryRemove(word: word),
-                                    onPressed: () => ref.read(huyaSearchHistoryProvider.notifier).remove(word),
-                                    icon: const DsIcon(DsIcons.x, size: 14),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        DsButton(
-                          size: DsSize.sm,
-                          variant: DsButtonVariant.ghost,
-                          onPressed: () => unawaited(_clearHistory(context, ref)),
-                          child: Text(t.huya.searchHistoryClear),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ],
-            ),
+          child: SearchHistoryWall(
+            title: t.huya.searchHistory,
+            clearLabel: t.huya.searchHistoryClear,
+            removeLabel: (word) => t.huya.searchHistoryRemove(word: word),
+            words: history,
+            maxWidth: LiveWindow.content,
+            onPick: onPick,
+            onRemove: (word) => ref.read(huyaSearchHistoryProvider.notifier).remove(word),
+            onClear: () => ref.read(huyaSearchHistoryProvider.notifier).clear(),
           ),
         ),
       ],

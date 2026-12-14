@@ -133,6 +133,7 @@
   "suggestOff": "联想暂不可用，可直接按搜索",
   "searchHistory": "最近搜索",
   "searchHistoryClear": "清空历史",
+  "searchHistoryRemove": "删除「{word}」",
   "filter": "筛选",
   "filterPanelTitle": "筛选条件",
   "filterDone": "完成",

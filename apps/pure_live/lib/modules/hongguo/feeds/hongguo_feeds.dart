@@ -503,6 +503,17 @@ final class HongguoSearchController extends _$HongguoSearchController {
     }
   }
 
+  /// Forgets one word of the wall, its chip's own ✕ — the same way out the
+  /// other stations' walls carry inside their chips.
+  void removeHistory(String word) {
+    final history = [
+      for (final held in state.history)
+        if (held != word) held,
+    ];
+    state = _copy(history: history);
+    _persistHistory(history);
+  }
+
   Future<void> _suggest(String word) async {
     final generation = ++_suggestGeneration;
     state = _copy(suggesting: true);
@@ -654,12 +665,16 @@ final class HongguoSearchController extends _$HongguoSearchController {
       query,
       ...state.history.where((word) => word.toLowerCase() != lowered),
     ].take(kHongguoHistoryCount).toList();
+    _persistHistory(history);
+    return history;
+  }
+
+  static void _persistHistory(List<String> history) {
     try {
       unawaited(StoragePrefs.setString(_kHistoryKey, jsonEncode(history)).catchError((Object _) => false));
     } on Object {
       // A closed store keeps the history for this run only.
     }
-    return history;
   }
 
   static List<String> _readHistory() {

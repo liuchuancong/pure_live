@@ -25,6 +25,8 @@ import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
         vodUserRowExtent;
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
+import 'package:pure_live/shared/widgets/search_condition_menu.dart' show SearchConditionMenu;
+import 'package:pure_live/shared/widgets/search_history_wall.dart' show SearchHistoryWall;
 
 /// The kind's tab words, the four search kinds this module carries.
 String vodSearchKindLabel(Translations t, VodSearchKind kind) => switch (kind) {
@@ -208,68 +210,35 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
   /// then wears the accent, the way the reference marks a filtered search.
   bool get _filtered => _order != kVodSearchSorts.first || _duration != 0;
 
-  /// The sort as its own dropdown: the current choice's words on the
-  /// trigger, the station's five sorts inside, and a pick asking the
-  /// station again at once — the panel's waits-for-confirm flow is the
-  /// narrow window's, where these entries do not stand.
+  /// The sort as its own dropdown: the station's five sorts inside, a pick
+  /// asking the station again at once — the panel's waits-for-confirm flow
+  /// is the narrow window's, where these entries do not stand.
   Widget _sortMenu() {
     final t = context.t;
-    return DsMenuAnchor(
+    return SearchConditionMenu<String>(
       semanticLabel: t.vod.searchFilterTitle,
-      items: [
-        for (final sort in kVodSearchSorts)
-          DsMenuItem(
-            label: Text(vodSearchSortLabel(t, sort)),
-            trailing: _order == sort ? const DsIcon(DsIcons.check, size: 16) : null,
-            onPressed: () {
-              if (sort == _order) return;
-              setState(() => _order = sort);
-              unawaited(_rerun());
-            },
-          ),
-      ],
-      builder: (context, controller, _) => _conditionTrigger(vodSearchSortLabel(t, _order), controller.toggle),
+      options: [for (final sort in kVodSearchSorts) (sort, vodSearchSortLabel(t, sort))],
+      value: _order,
+      filtered: _filtered,
+      onSelected: (sort) {
+        setState(() => _order = sort);
+        unawaited(_rerun());
+      },
     );
   }
 
   /// The length band as its own dropdown, the sort's same shape.
   Widget _durationMenu() {
     final t = context.t;
-    return DsMenuAnchor(
+    return SearchConditionMenu<int>(
       semanticLabel: t.vod.searchFilterTitle,
-      items: [
-        for (final duration in kVodSearchDurations)
-          DsMenuItem(
-            label: Text(vodSearchDurationLabel(t, duration)),
-            trailing: _duration == duration ? const DsIcon(DsIcons.check, size: 16) : null,
-            onPressed: () {
-              if (duration == _duration) return;
-              setState(() => _duration = duration);
-              unawaited(_rerun());
-            },
-          ),
-      ],
-      builder: (context, controller, _) => _conditionTrigger(vodSearchDurationLabel(t, _duration), controller.toggle),
-    );
-  }
-
-  /// One condition's trigger: the current choice's words in the toolbar's
-  /// own quiet voice, a chevron naming the dropdown, the accent wearing on
-  /// both once the conditions stand away from their defaults.
-  Widget _conditionTrigger(String label, VoidCallback onTap) {
-    final colors = DsTheme.colorsOf(context);
-    final ink = _filtered ? colors.accentText : colors.textMuted;
-    return DsButton(
-      variant: DsButtonVariant.ghost,
-      size: DsSize.sm,
-      onPressed: onTap,
-      trailing: DsIcon(DsIcons.chevronDown, size: 14, color: ink),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: ink),
-      ),
+      options: [for (final duration in kVodSearchDurations) (duration, vodSearchDurationLabel(t, duration))],
+      value: _duration,
+      filtered: _filtered,
+      onSelected: (duration) {
+        setState(() => _duration = duration);
+        unawaited(_rerun());
+      },
     );
   }
 
@@ -573,22 +542,6 @@ final class _SearchIdleHistory extends ConsumerWidget {
 
   final ValueChanged<String> onPick;
 
-  /// Asks before the whole wall goes: a full clear cannot be undone, and
-  /// the button sits beside chips a slip of the finger can reach.
-  Future<void> _clearHistory(BuildContext context, WidgetRef ref) async {
-    final t = context.t;
-    final confirmed = await showAppConfirm(
-      context: context,
-      title: t.common.clearSearchHistoryTitle,
-      description: t.common.clearSearchHistoryBody,
-      confirmLabel: t.vod.searchHistoryClear,
-      cancelLabel: t.common.cancel,
-      destructive: true,
-    );
-    if (!confirmed || !context.mounted) return;
-    unawaited(ref.read(vodSearchHistoryProvider.notifier).clear());
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
@@ -603,20 +556,6 @@ final class _SearchIdleHistory extends ConsumerWidget {
         ),
       );
     }
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    final title = Text(
-      t.vod.searchHistory,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: theme.typography.caption.copyWith(color: colors.textMuted),
-    );
-    final clear = DsButton(
-      size: DsSize.sm,
-      variant: DsButtonVariant.ghost,
-      onPressed: () => unawaited(_clearHistory(context, ref)),
-      child: Text(t.vod.searchHistoryClear, maxLines: 1, overflow: TextOverflow.ellipsis),
-    );
     return ListView(
       // The results grid beside this view keeps its own bucket, so the idle
       // wall keeps one too: picking a word unmounts this list, and clearing
@@ -628,121 +567,18 @@ final class _SearchIdleHistory extends ConsumerWidget {
         // The wall reads as one column on a wide window — the clear verb
         // stays beside the words it clears, not at the window's far edge.
         Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: _kSearchHeadMaxWidth),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final roomy =
-                        constraints.maxWidth >= 520 && AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
-                    if (roomy) {
-                      return Row(
-                        spacing: DsSpace.s8,
-                        children: [
-                          Expanded(child: title),
-                          clear,
-                        ],
-                      );
-                    }
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: DsSpace.s4,
-                      children: [
-                        title,
-                        Align(alignment: AlignmentDirectional.centerEnd, child: clear),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: DsSpace.s8),
-                Wrap(
-                  spacing: DsSpace.s8,
-                  runSpacing: DsSpace.s8,
-                  children: [
-                    for (final word in history)
-                      _SearchHistoryChip(
-                        word: word,
-                        onPick: () => onPick(word),
-                        onRemove: () => ref.read(vodSearchHistoryProvider.notifier).remove(word),
-                      ),
-                  ],
-                ),
-              ],
-            ),
+          child: SearchHistoryWall(
+            title: t.vod.searchHistory,
+            clearLabel: t.vod.searchHistoryClear,
+            removeLabel: (word) => t.vod.searchHistoryRemove(word: word),
+            words: history,
+            maxWidth: _kSearchHeadMaxWidth,
+            onPick: onPick,
+            onRemove: (word) => unawaited(ref.read(vodSearchHistoryProvider.notifier).remove(word)),
+            onClear: () => unawaited(ref.read(vodSearchHistoryProvider.notifier).clear()),
           ),
         ),
       ],
-    );
-  }
-}
-
-/// One searched word as its own mark: the chip presses into asking again,
-/// and its remove glyph rides inside it, revealed while the pointer or the
-/// focus rests — two verbs in one mark instead of a delete button drifting
-/// beside every chip (the live cover corners' reveal idiom).
-final class _SearchHistoryChip extends StatelessWidget {
-  const _SearchHistoryChip({required this.word, required this.onPick, required this.onRemove});
-
-  final String word;
-  final VoidCallback onPick;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = DsTheme.of(context);
-    final colors = theme.colors;
-    final t = context.t;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 320),
-      child: DsPressable(
-        semanticLabel: word,
-        onPressed: onPick,
-        builder: (context, states, _) {
-          final rested = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-          return Container(
-            height: theme.sizes.sm,
-            padding: const EdgeInsetsDirectional.only(start: DsSpace.s12, end: DsSpace.s4),
-            decoration: BoxDecoration(
-              color: rested ? colors.hover : const Color(0x00000000),
-              borderRadius: BorderRadius.circular(theme.sizes.sm / 2),
-              border: Border.all(color: colors.borderChip),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: DsSpace.s4,
-              children: [
-                Flexible(
-                  child: Text(
-                    word,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typography.labelStrong.copyWith(color: rested ? colors.text : colors.textMuted),
-                  ),
-                ),
-                AnimatedOpacity(
-                  opacity: rested ? 1 : 0.6,
-                  duration: theme.motion.toneDuration,
-                  curve: theme.motion.toneCurve,
-                  child: DsTooltip(
-                    message: t.vod.searchHistoryRemove(word: word),
-                    excludeFromSemantics: true,
-                    child: DsButton.icon(
-                      variant: DsButtonVariant.ghost,
-                      size: DsSize.xs,
-                      semanticLabel: t.vod.searchHistoryRemove(word: word),
-                      onPressed: onRemove,
-                      icon: const DsIcon(DsIcons.x, size: 14),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
     );
   }
 }

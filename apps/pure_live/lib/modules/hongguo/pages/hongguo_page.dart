@@ -36,6 +36,7 @@ import 'package:pure_live/shared/shared.dart'
         inlineFilterProvider;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/app_panel.dart';
+import 'package:pure_live/shared/widgets/search_history_wall.dart' show SearchHistoryWall;
 
 /// The page's own left and right margin, shared with the shell so a folded
 /// sidebar does not leave this module on a different gutter.
@@ -2386,21 +2387,6 @@ final class _SearchViewState extends ConsumerState<_SearchView> {
     }
   }
 
-  /// Asks before the whole wall goes: a full clear cannot be undone.
-  Future<void> _clearSearchHistory(BuildContext context) async {
-    final t = context.t;
-    final confirmed = await showAppConfirm(
-      context: context,
-      title: t.common.clearSearchHistoryTitle,
-      description: t.common.clearSearchHistoryBody,
-      confirmLabel: t.hongguo.searchHistoryClear,
-      cancelLabel: t.common.cancel,
-      destructive: true,
-    );
-    if (!confirmed || !context.mounted) return;
-    ref.read(hongguoSearchProvider.notifier).clearHistory();
-  }
-
   @override
   void dispose() {
     _query.dispose();
@@ -2513,43 +2499,21 @@ final class _SearchViewState extends ConsumerState<_SearchView> {
                         style: DsTheme.of(context).typography.caption
                             .copyWith(color: DsTheme.colorsOf(context).textMuted),
                       ),
-                    if (state.query.isEmpty && state.history.isNotEmpty) ...[
-                      Text(
-                        t.hongguo.searchHistory,
-                        style: DsTheme.of(context).typography.caption
-                            .copyWith(color: DsTheme.colorsOf(context).textMuted),
+                    if (state.query.isEmpty && state.history.isNotEmpty)
+                      SearchHistoryWall(
+                        title: t.hongguo.searchHistory,
+                        clearLabel: t.hongguo.searchHistoryClear,
+                        removeLabel: (word) => t.hongguo.searchHistoryRemove(word: word),
+                        words: state.history,
+                        onPick: (word) {
+                          _query.text = word;
+                          // The shelf this view names, not the last ask's:
+                          // the tab may have moved since.
+                          unawaited(controller.search(word, genre: _genre));
+                        },
+                        onRemove: controller.removeHistory,
+                        onClear: controller.clearHistory,
                       ),
-                      Row(
-                        spacing: DsSpace.s8,
-                        children: [
-                          Expanded(
-                            child: Wrap(
-                              spacing: DsSpace.s8,
-                              runSpacing: DsSpace.s8,
-                              children: [
-                                for (final word in state.history)
-                                  DsChip(
-                                    label: Text(word),
-                                    selected: false,
-                                    onChanged: (_) {
-                                      _query.text = word;
-                                      // The shelf this view names, not the last
-                                      // ask's: the tab may have moved since.
-                                      unawaited(controller.search(word, genre: _genre));
-                                    },
-                                  ),
-                              ],
-                            ),
-                          ),
-                          DsButton(
-                            size: DsSize.sm,
-                            variant: DsButtonVariant.ghost,
-                            onPressed: () => unawaited(_clearSearchHistory(context)),
-                            child: Text(t.hongguo.searchHistoryClear),
-                          ),
-                        ],
-                      ),
-                    ],
                   ],
                 ),
               ),

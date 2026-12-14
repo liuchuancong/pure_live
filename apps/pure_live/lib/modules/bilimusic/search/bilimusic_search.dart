@@ -217,8 +217,9 @@ final class BiliMusicSearchController extends _$BiliMusicSearchController {
 /// behind the search view's chip wall.
 @Riverpod(name: 'biliMusicSearchHistoryProvider')
 final class BiliMusicSearchHistoryController extends _$BiliMusicSearchHistoryController {
-  /// The wall's own depth: enough to be useful, few enough to stay a wall.
-  static const int _kHistoryMax = 12;
+  /// The wall's own depth: enough to be useful, few enough to stay a wall —
+  /// the other stations' same twenty.
+  static const int _kHistoryMax = 20;
 
   static const String _kHistoryKey = 'bilimusic.searchHistory';
 

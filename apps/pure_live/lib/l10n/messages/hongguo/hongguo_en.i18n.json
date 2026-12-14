@@ -133,6 +133,7 @@
   "suggestOff": "Suggestions are unavailable — search directly",
   "searchHistory": "Recent",
   "searchHistoryClear": "Clear",
+  "searchHistoryRemove": "Remove \"{word}\"",
   "filter": "Filter",
   "filterPanelTitle": "Filter",
   "filterDone": "Done",

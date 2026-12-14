@@ -9,6 +9,7 @@
   "searchHint": "Search Bilibili songs, artists, collections or BV IDs",
   "searchHistory": "Search history",
   "searchHistoryClear": "Clear",
+  "searchHistoryRemove": "Remove \"{word}\"",
   "searchFilterTitle": "Search filters",
   "searchEmpty": "Search to start listening",
   "searchEmptyDescription": "Find Bilibili videos, music compilations and multi-part uploads with audio-priority playback.",
