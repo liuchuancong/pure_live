@@ -1910,6 +1910,9 @@ class Translations$common$zh_CN {
 	/// zh-CN: '收起列表'
 	String get previewCollapseList => '收起列表';
 
+	/// zh-CN: '展开列表'
+	String get previewExpandList => '展开列表';
+
 	/// zh-CN: '文件信息'
 	String get previewInfoPane => '文件信息';
 
@@ -14438,6 +14441,18 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '关注失败'
 	String get followFailed => '关注失败';
 
+	/// zh-CN: '不再关注'
+	String get followUpConfirmTitle => '不再关注';
+
+	/// zh-CN: '不再关注 {name}？'
+	String followUpConfirmDesc({required Object name}) => '不再关注 ${name}？';
+
+	/// zh-CN: '视频详情'
+	String get detailsTitle => '视频详情';
+
+	/// zh-CN: 'TA 的视频'
+	String get anchorVideosRow => 'TA 的视频';
+
 	/// zh-CN: '追番'
 	String get seasonFollow => '追番';
 
@@ -16427,6 +16442,7 @@ extension on Translations {
 			'common.previewLoop' => '循环播放',
 			'common.previewDrawerLabel' => '文件列表',
 			'common.previewCollapseList' => '收起列表',
+			'common.previewExpandList' => '展开列表',
 			'common.previewInfoPane' => '文件信息',
 			'common.previewInfoKind' => '类型',
 			'common.previewInfoSize' => '大小',
@@ -16705,9 +16721,9 @@ extension on Translations {
 			'hongguo.share' => '分享',
 			'hongguo.shareCopied' => '链接已复制',
 			'hongguo.accountReading' => '正在读取…',
-			'hongguo.accountNotRead' => '尚未读取',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.accountNotRead' => '尚未读取',
 			'hongguo.accountReadCount' => ({required Object count}) => '已读取 ${count} 部',
 			'hongguo.historyFilterWatched' => '已看完',
 			'hongguo.historyFilterUnwatched' => '未看完',
@@ -17219,9 +17235,9 @@ extension on Translations {
 			'iptv.previewIdleBody' => '选择来源后点“预览”，会先列出将要导入的频道、分组和问题；确认后才写入频道库。',
 			'iptv.previewReading' => '正在读取来源…',
 			'iptv.previewWriting' => '正在导入…',
-			'iptv.previewName' => '名称',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.previewName' => '名称',
 			'iptv.previewLinesCount' => ({required int count}) => '${count} 条线路',
 			'iptv.previewMore' => ({required int count}) => '另有 ${count} 个频道',
 			'iptv.nameClashReplace' => ({required Object name}) => '替换已有的“${name}”',
@@ -17733,9 +17749,9 @@ extension on Translations {
 			'music.lyricStyleAppleMusic' => '果味流光',
 			'music.lyricStyleAurora' => '极光流韵',
 			'music.lyricStyleCascade' => '灵动层叠',
-			'music.lyricStyleMoss' => '经典素雅',
 			_ => null,
 		} ?? switch (path) {
+			'music.lyricStyleMoss' => '经典素雅',
 			'music.lyricStyleCinema' => '影院字幕',
 			'music.lyricBlur' => '歌词景深模糊',
 			'music.lyricBlurDesc' => '开启时非当前行按距离柔和虚化；关闭时改为淡出渐隐，每行都保持锐利。',
@@ -18247,9 +18263,9 @@ extension on Translations {
 			'recorder.settingsTitle' => '录制',
 			'recorder.saveDirTitle' => '保存目录',
 			'recorder.saveDirResetTitle' => '恢复默认目录',
-			'recorder.saveDirResetDesc' => '恢复默认位置，已有录像不动。',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.saveDirResetDesc' => '恢复默认位置，已有录像不动。',
 			'recorder.saveDirDefaultInUse' => '当前就是默认目录。',
 			'recorder.folderInUseTitle' => '有录制正在进行',
 			'recorder.folderInUseBody' => ({required int count}) => '正在录制的 ${count} 个任务会继续写入原目录，完成后文件也留在原目录；新录制才使用新目录，已有文件不会移动。',
@@ -18761,9 +18777,9 @@ extension on Translations {
 			'search.sortFollowers' => '粉丝优先',
 			'search.includeOffline' => '包含未开播',
 			'search.filterTitle' => '筛选',
-			'search.filterReset' => '重置',
 			_ => null,
 		} ?? switch (path) {
+			'search.filterReset' => '重置',
 			'search.linkDetected' => '检测到直播间链接',
 			'search.linkOpen' => '打开直播间',
 			'search.linkFailed' => '没有解析到直播间',
@@ -19275,9 +19291,9 @@ extension on Translations {
 			'settings.fontCategoryHandwriting' => '手绘体',
 			'settings.fontCategoryEnglish' => '英文',
 			'settings.fontCategorySerif' => '衬线',
-			'settings.fontCategorySansSerif' => '无衬线',
 			_ => null,
 		} ?? switch (path) {
+			'settings.fontCategorySansSerif' => '无衬线',
 			'settings.fontCategoryDisplay' => '展示',
 			'settings.fontCategoryMonospace' => '等宽',
 			'settings.fontCategoryOther' => '其他',
@@ -19789,9 +19805,9 @@ extension on Translations {
 			'settings.downloadStatusFailed' => '下载失败',
 			'settings.downloadRemove' => '移除记录',
 			'settings.downloadDelete' => '删除',
-			'settings.downloadRemoveBody' => '只移除这条记录，不会删除已保存的文件。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadRemoveBody' => '只移除这条记录，不会删除已保存的文件。',
 			'settings.downloadClearFinished' => '清除已完成',
 			'settings.downloadDuplicateRunning' => '这个文件正在下载',
 			'settings.downloadDuplicateDone' => '这个文件已经下载过了',
@@ -20303,9 +20319,9 @@ extension on Translations {
 			'settings.downloadDeleteFile' => '删除文件',
 			'settings.downloadPlay' => '播放',
 			'settings.downloadMaxConcurrent' => '同时下载数',
-			'settings.downloadMaxConcurrentDesc' => '同时进行的下载任务数量，改动即时生效。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadMaxConcurrentDesc' => '同时进行的下载任务数量，改动即时生效。',
 			'settings.downloadDirectoryDefaultDesc' => '回到应用默认的视频目录。',
 			'settings.downloadDirectoryDefault' => '恢复默认目录',
 			'settings.downloadDirectoryUpdated' => '保存目录已更新',
@@ -20562,6 +20578,10 @@ extension on Translations {
 			'vod.followUp' => '关注',
 			'vod.followedUp' => '已关注',
 			'vod.followFailed' => '关注失败',
+			'vod.followUpConfirmTitle' => '不再关注',
+			'vod.followUpConfirmDesc' => ({required Object name}) => '不再关注 ${name}？',
+			'vod.detailsTitle' => '视频详情',
+			'vod.anchorVideosRow' => 'TA 的视频',
 			'vod.seasonFollow' => '追番',
 			'vod.seasonFollowOn' => '追番成功',
 			'vod.seasonFollowOff' => '已取消追番',
@@ -20813,6 +20833,8 @@ extension on Translations {
 			'wallpaper.sourceSexyGirlKuaishou' => '随机小姐姐·快手',
 			'wallpaper.sourceSexyCosNonebot' => '随机Cos·Nonebot',
 			'wallpaper.sourceSexyBeautyCzl' => '随机美女·CZL',
+			_ => null,
+		} ?? switch (path) {
 			'wallpaper.sourceSexyBeautyMioical' => '随机美女·Mioical',
 			_ => null,
 		};

@@ -92,6 +92,7 @@
   "previewLoop": "Loop",
   "previewDrawerLabel": "Files",
   "previewCollapseList": "Collapse list",
+  "previewExpandList": "Expand list",
   "previewInfoPane": "Info",
   "previewInfoKind": "Type",
   "previewInfoSize": "Size",

@@ -38,7 +38,6 @@ final class PlayerTitleStrip extends StatelessWidget {
     this.onTitleTap,
     this.trailing,
     this.clusterKey,
-    this.chromeVisible,
     super.key,
   });
 
@@ -79,14 +78,6 @@ final class PlayerTitleStrip extends StatelessWidget {
   /// cluster they hang from — a picker anchored to the verbs it was opened
   /// from, not to a width the host guesses at.
   final GlobalKey? clusterKey;
-
-  /// Whether the strip's chrome (the name, the verbs) is on the picture —
-  /// given only by an immersive host that mounts the strip through the
-  /// chrome's whole hide. The exit pill then stands whatever the answer: a
-  /// fullscreen whose way out folds under the idle timer strands the viewer
-  /// behind it. Null rides the caller's own mounting, the strip hiding as
-  /// one layer.
-  final bool? chromeVisible;
 
   @override
   Widget build(BuildContext context) {
@@ -186,28 +177,10 @@ final class PlayerTitleStrip extends StatelessWidget {
           );
         }
 
-        final visible = chromeVisible;
-        if (visible == null || pill == null) return body(withPill: true);
-        // Split mode: the way out never folds — the pill stands over the
-        // strip's own fade, the name and the verbs leaving with the bar.
-        final motion = DsTheme.of(context).motion;
-        return Stack(
-          children: [
-            AnimatedOpacity(
-              opacity: visible ? 1 : 0,
-              duration: motion.toneDuration,
-              curve: motion.toneCurve,
-              child: IgnorePointer(
-                ignoring: !visible,
-                child: ExcludeSemantics(
-                  excluding: !visible,
-                  child: ExcludeFocus(excluding: !visible, child: body(withPill: false)),
-                ),
-              ),
-            ),
-            PositionedDirectional(top: DsSpace.s8, start: DsSpace.s8, child: pill),
-          ],
-        );
+        // The strip hides as one layer with its host's chrome — the live
+        // room's top band's own rule: the way out folds with everything
+        // else, and the wake (a moved pointer, a tap) brings it all back.
+        return body(withPill: true);
       },
     );
   }

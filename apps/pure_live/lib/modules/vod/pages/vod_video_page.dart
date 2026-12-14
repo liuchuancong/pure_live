@@ -43,6 +43,7 @@ import 'package:pure_live/modules/vod/playback/vod_playback_settings.dart';
 import 'package:pure_live/modules/vod/settings/vod_settings.dart' show vodQualityProvider;
 import 'package:pure_live/modules/vod/social/vod_social.dart'
     show VodCommentsController, vodCommentsProvider, vodFollowUpProvider, vodLikeProvider, vodWriteReadyProvider;
+import 'package:pure_live/modules/vod/widgets/vod_details_panel.dart' show showVodDetails, toggleUploaderFollow;
 import 'package:pure_live/modules/vod/widgets/vod_jump_dialog.dart' show showVodJumpDialog;
 import 'package:pure_live/modules/vod/widgets/vod_media_source.dart'
     show
@@ -60,7 +61,6 @@ import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show
         VodFoldedText,
         VodPreviewAlert,
-        VodRailDoor,
         VodStatPill,
         VodStatePane,
         VodVideoRow,
@@ -318,8 +318,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// picture's right edge is the only thing left to press.
   bool _locked = false;
 
-  /// The wide window's rail (the parts shelf and the related videos): open
-  /// or folded to its door, and the width the seam's drag left it at.
+  /// The wide window's rail (the parts shelf, the track's list and the
+  /// related videos): open or folded to the strip's toggle, and the width
+  /// the seam's drag left it at.
   bool _railOpen = true;
   double _railWidth = _railDefault;
   final FocusNode _railDoorFocus = FocusNode(debugLabel: 'vod-video-rail-door');
@@ -334,6 +335,20 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) (open ? _railCloseFocus : _railDoorFocus).requestFocus();
     });
+  }
+
+  /// Whether the wide window's rail would carry anything — the strip's
+  /// toggle reads it, a column with nothing to show offering no pill. The
+  /// conditions mirror [_body]'s own rail-null verdict: the parts shelf, the
+  /// related window, the maker's card and the track's list are the rail's
+  /// whole cargo.
+  bool get _railHasContent {
+    final detail = _detail;
+    if (detail == null) return false;
+    if (detail.parts.length > 1) return true;
+    if (_relatedWindow.isNotEmpty) return true;
+    if (_danmakuLines.isNotEmpty) return true;
+    return ref.read(vodPlaybackSettingsProvider).showDetails && (detail.uploader ?? '').isNotEmpty;
   }
 
   /// The least width the stage keeps beside the rail.
@@ -2542,17 +2557,13 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     }
   }
 
-  /// Flips the viewer's follow of the uploader; a refusal puts the chip
-  /// back and says so.
+  /// Flips the viewer's follow of the uploader — the panel file's shared
+  /// verb, so the rail card, the strip's chip and the details panel's hero
+  /// all guard an un-follow the same way.
   Future<void> _toggleFollowUp() async {
-    final mid = _detail?.uploaderMid ?? 0;
-    if (mid <= 0) return;
-    try {
-      await ref.read(vodFollowUpProvider(mid).notifier).toggle();
-    } on Object {
-      if (!mounted) return;
-      showDsToast(context: context, title: context.t.vod.followFailed, status: DsStatus.danger);
-    }
+    final detail = _detail;
+    if (detail == null) return;
+    await toggleUploaderFollow(context, ref, detail: detail);
   }
 
   ({int cid, double seconds})? _readProgress() => _historyNotifier.resumePoint(widget.bvid);
@@ -3066,8 +3077,23 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                   children: [headline, player, danmakuBar, info],
                 ),
               ),
-              if (rail != null && !_railOpen)
-                VodRailDoor(label: railTitle, focusNode: _railDoorFocus, onOpen: () => _setRailOpen(true)),
+              // The folded rail's door, the live room's TV theater's own: a
+              // floating button on the picture's right edge, so a remote
+              // always has a way back in while the strip — the pointer's
+              // toggle — sleeps with the chrome.
+              if (rail != null && !_railOpen && PlayerBarTier.tvOf(context))
+                PositionedDirectional(
+                  top: 64,
+                  end: DsSpace.s8,
+                  child: DsButton.icon(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    focusNode: _railDoorFocus,
+                    onPressed: () => _setRailOpen(true),
+                    icon: const DsIcon(DsIcons.panelRightOpen),
+                    semanticLabel: t.common.previewExpandList,
+                  ),
+                ),
             ],
           ),
         ),
@@ -3348,11 +3374,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 // and fades in place (the visibility layer), so chrome
                 // leaving the picture reads as chrome, not as a frame
                 // dropped — the vanish-and-replay cycle was the flicker's
-                // other half. Immersive, the strip splits itself: its exit
-                // pill stands whatever the chrome does, the name and the
-                // verbs riding the bar — a fullscreen's door never folds
-                // under the idle timer.
-                if (!smallWindow && !immersive)
+                // other half. Immersive rides the same layer: the strip —
+                // the way back included — hides with the chrome and the wake
+                // brings it all back, the live room's top band's own rule.
+                if (!smallWindow)
                   PositionedDirectional(
                     top: 0,
                     start: 0,
@@ -3360,15 +3385,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                     child: PlayerOverlayVisibility(
                       visible: barUp,
                       slideFrom: const Offset(0, -0.08),
-                      child: _vodTopStrip(t, detail, immersive: false),
+                      child: _vodTopStrip(t, detail, immersive: immersive),
                     ),
-                  )
-                else if (!smallWindow)
-                  PositionedDirectional(
-                    top: 0,
-                    start: 0,
-                    end: 0,
-                    child: _vodTopStrip(t, detail, immersive: true, chromeVisible: barUp),
                   ),
                 // The picture's right edge is the room column's shape: the
                 // frame's copy floats at the middle of the edge, the lock
@@ -3696,14 +3714,42 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// verbs at its right. Same rule as the live room's strip. The desktop's
   /// small window is the one owned mode that wears none of this: the shared
   /// chrome is its way back, its name and its close.
-  Widget _vodTopStrip(Translations t, VodDetail? detail, {required bool immersive, bool? chromeVisible}) {
+  Widget _vodTopStrip(Translations t, VodDetail? detail, {required bool immersive}) {
     final presentation = ref.watch(roomPresentationProvider);
     final pipAvailable = _playableHandle != null && ref.read(roomPresentationProvider.notifier).pipAvailable();
+    // The wide page's rail rides the strip as its own pill, the live room's
+    // cinema drawer's toggle: the pair of panel icons naming the rail's next
+    // state, selected while the column stands. Only the page's own wide
+    // layout carries a rail, so the pill rides only there — the same shape
+    // verdict [_body] lays the column out by.
+    final wide =
+        PlaybackLayout.fromFacts(
+          facts: AdaptiveLayoutScope.of(context),
+          device: ref.watch(adaptiveDeviceProvider),
+          containerSize: MediaQuery.sizeOf(context),
+          mediaAspectRatio: _aspectRatio,
+        ).containerClass ==
+        PlaybackWindowClass.wide;
+    final railToggle = !immersive && wide && _railHasContent
+        ? PlayerGlassPill(
+            child: PlayerBarButton(
+              icon: _railOpen ? DsIcons.panelRightClose : DsIcons.panelRightOpen,
+              label: _railOpen ? t.common.previewCollapseList : t.common.previewExpandList,
+              selected: _railOpen,
+              onPressed: () {
+                _wake();
+                _setRailOpen(!_railOpen);
+              },
+            ),
+          )
+        : null;
     return PlayerTitleStrip(
       title: _partOf(_openedIdentity)?.title ?? detail?.title ?? '',
       immersive: immersive,
       presentation: presentation,
-      chromeVisible: chromeVisible,
+      // The caption answers like the live room's: a tap opens the details
+      // panel — the video's own facts and the maker's card in one sheet.
+      onTitleTap: detail == null ? null : () => unawaited(showVodDetails(context, detail)),
       onBack: () {
         _wake();
         // A cold deep link leaves nothing to pop; the feed is the way
@@ -3780,21 +3826,24 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           ),
         ];
       },
-      // The page's own bookmark, reachable from the fullscreen picture: the
-      // action row under the player is page chrome, and an immersive
-      // surface has none of it — an action that vanished with the chrome is
-      // one the viewer has to leave fullscreen to reach. One verb, so it is
-      // a button rather than a menu of one row.
-      trailing: immersive && detail != null
-          ? PlayerGlassPill(
-              child: PlayerBarButton(
-                icon: DsIcons.heart,
-                label: savedOf(detail.bvid) ? t.vod.savedVideo : t.vod.saveVideo,
-                selected: savedOf(detail.bvid),
-                onPressed: () => unawaited(_toggleFavourite()),
-              ),
-            )
-          : null,
+      // One pill slot, two tenants that never meet: the fullscreen picture
+      // carries the page's own bookmark (the action row under the player is
+      // page chrome, and an immersive surface has none of it — an action
+      // that vanished with the chrome is one the viewer has to leave
+      // fullscreen to reach; one verb, so a button rather than a menu of
+      // one row), and the page's own strip carries the rail's toggle.
+      trailing: immersive
+          ? detail == null
+                ? null
+                : PlayerGlassPill(
+                    child: PlayerBarButton(
+                      icon: DsIcons.heart,
+                      label: savedOf(detail.bvid) ? t.vod.savedVideo : t.vod.saveVideo,
+                      selected: savedOf(detail.bvid),
+                      onPressed: () => unawaited(_toggleFavourite()),
+                    ),
+                  )
+          : railToggle,
     );
   }
 
@@ -5081,23 +5130,40 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       if (uploaderCard?.videoCount case final count?) t.vod.uploaderVideos(count: count),
     ].join(' · ');
     final uploaderSign = uploaderCard?.sign ?? '';
+    // The identity reads like the live room's: the body opens the details
+    // panel (the name, the figures and the sign in one sheet), the avatar
+    // keeps the direct door to the space page — the identity bar's own
+    // split between the two doors.
     final uploaderIdentity = Expanded(
       child: DsPressable(
         semanticLabel: uploader,
-        onPressed: (detail.uploaderMid ?? 0) <= 0
-            ? null
-            : () => unawaited(context.push('/vod/u/${detail.uploaderMid}')),
+        onPressed: () => unawaited(showVodDetails(context, detail)),
         builder: (context, states, _) {
           final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
           return Row(
             spacing: DsSpace.s8,
             children: [
-              DsAvatar(
-                initials: avatarInitials(uploader),
-                image: avatar == null || avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
-                size: DsSize.md,
-                toneIndex: DsAvatar.toneFor(uploader),
+              DsPressable(
                 semanticLabel: uploader,
+                onPressed: (detail.uploaderMid ?? 0) <= 0
+                    ? null
+                    : () => unawaited(context.push('/vod/u/${detail.uploaderMid}')),
+                builder: (context, states, _) {
+                  final ring = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                  return Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: ring ? colors.hover : null),
+                    child: DsAvatar(
+                      initials: avatarInitials(uploader),
+                      image: avatar == null || avatar.isEmpty
+                          ? null
+                          : cachedImage(avatar, policy: ImageCachePolicies.avatar),
+                      size: DsSize.md,
+                      toneIndex: DsAvatar.toneFor(uploader),
+                      semanticLabel: uploader,
+                    ),
+                  );
+                },
               ),
               Expanded(
                 child: Column(
@@ -5134,11 +5200,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         },
       ),
     );
+    // The follow verb wears the live room's shape: the heart that asks
+    // (heartPlus) on the primary turn, the heart that rests on the
+    // secondary one — the icon saying which way the button goes before its
+    // word is read.
     final followButton = !writable || (detail.uploaderMid ?? 0) <= 0
         ? null
         : DsButton(
             variant: followed == true ? DsButtonVariant.secondary : DsButtonVariant.primary,
             size: DsSize.sm,
+            leading: DsIcon(followed == true ? DsIcons.heart : DsIcons.heartPlus, size: theme.sizes.iconSm),
             onPressed: followState?.loading ?? false
                 ? null
                 : () => unawaited(

@@ -92,6 +92,7 @@
   "previewLoop": "循环播放",
   "previewDrawerLabel": "文件列表",
   "previewCollapseList": "收起列表",
+  "previewExpandList": "展开列表",
   "previewInfoPane": "文件信息",
   "previewInfoKind": "类型",
   "previewInfoSize": "大小",
