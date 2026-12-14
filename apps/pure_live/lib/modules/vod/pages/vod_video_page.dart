@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flame_barrage/flame_barrage.dart' show BarrageController, EmojiAtlas, FlameBarrageWidget;
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -31,6 +31,7 @@ import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/modules/live/room/page/layout/chat_splitter.dart' show ChatSplitter;
+import 'package:pure_live/modules/live/room/page/shortcuts/room_shortcuts.dart' show NotWhileEditingActivator;
 import 'package:pure_live/modules/live/room/player/sleep_timer/sleep_timer.dart'
     show SleepTimerController, sleepTimerProvider;
 import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider, vodUploaderCardProvider;
@@ -144,6 +145,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// rebuilds on every position tick; re-projecting thousands of comments
   /// each tick is jank the panel never asked for.
   List<PlayerDanmakuLine> _danmakuLines = const [];
+
+  /// The composer under the picture: its field, its focus and the post in
+  /// flight — the bar [_danmakuBar] draws and [_sendDanmaku] answers.
+  final TextEditingController _danmakuInput = TextEditingController();
+  final FocusNode _danmakuFieldFocus = FocusNode();
+  bool _danmakuSending = false;
   int _qn = _defaultQn;
 
   /// The definition actually opened, which the source may answer below what
@@ -769,6 +776,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       // ([_clearTransportSubscriptions]); a dispose after it would always
       // see null, so the binding's own teardown is the detach.
       _barrage.dispose();
+      _danmakuInput.dispose();
+      _danmakuFieldFocus.dispose();
       _playFocus.dispose();
       _railDoorFocus.dispose();
       _railCloseFocus.dispose();
@@ -2758,26 +2767,32 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // keyboard could still drive would not be one (the room's rule): only
     // the way out of the page stays.
     final locked = _locked;
+    // Every activator wears the room's editing guard: the composer under the
+    // picture sits inside this table's subtree, and a bare letter the bindings
+    // match would otherwise never reach the field — a matched shortcut marks
+    // the key handled. The activator refuses while a text field owns the
+    // focus, so the words fall through to the field and the picture's verbs
+    // wait their turn.
     final shortcuts = <ShortcutActivator, VoidCallback>{
       // A remote cannot tap the picture to raise the bar, so its transport
       // keys wake the chrome they drive.
       if (!locked)
-        const SingleActivator(LogicalKeyboardKey.space): () {
+        const NotWhileEditingActivator(SingleActivator(LogicalKeyboardKey.space)): () {
           _wake();
           unawaited(_togglePlay());
         },
       if (!locked)
-        const SingleActivator(LogicalKeyboardKey.keyF): () {
+        const NotWhileEditingActivator(SingleActivator(LogicalKeyboardKey.keyF)): () {
           _wake();
           unawaited(_toggleFullscreen());
         },
       // The window variant of the same verb, on the desktop's own chord.
       if (!locked)
-        const SingleActivator(LogicalKeyboardKey.f11): () {
+        const NotWhileEditingActivator(SingleActivator(LogicalKeyboardKey.f11)): () {
           _wake();
           unawaited(_toggleWindowFullscreen());
         },
-      const SingleActivator(LogicalKeyboardKey.escape): () {
+      const NotWhileEditingActivator(SingleActivator(LogicalKeyboardKey.escape)): () {
         // Escape's first work is the open catalogue: the fullscreen leaves
         // on the next press, the reading the station's own player keeps.
         if (_openPanel != null) {
@@ -2789,39 +2804,41 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       // While the bar is down a TV's arrows and OK have nothing to move
       // through, so they raise it; while it is up they stay with focus.
       if (tv && !locked && !_controlsVisible) ...{
-        const SingleActivator(LogicalKeyboardKey.arrowUp): _wake,
-        const SingleActivator(LogicalKeyboardKey.arrowDown): _wake,
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): _wake,
-        const SingleActivator(LogicalKeyboardKey.arrowRight): _wake,
-        const SingleActivator(LogicalKeyboardKey.select): _wake,
+        const NotWhileEditingActivator(SingleActivator(LogicalKeyboardKey.arrowUp)): _wake,
+        const NotWhileEditingActivator(SingleActivator(LogicalKeyboardKey.arrowDown)): _wake,
+        const NotWhileEditingActivator(SingleActivator(LogicalKeyboardKey.arrowLeft)): _wake,
+        const NotWhileEditingActivator(SingleActivator(LogicalKeyboardKey.arrowRight)): _wake,
+        const NotWhileEditingActivator(SingleActivator(LogicalKeyboardKey.select)): _wake,
       },
-      if (!tv && !locked) const SingleActivator(LogicalKeyboardKey.arrowUp): () => nudgeVolume(volumeStep),
-      if (!tv && !locked) const SingleActivator(LogicalKeyboardKey.arrowDown): () => nudgeVolume(-volumeStep),
+      if (!tv && !locked)
+        const NotWhileEditingActivator(SingleActivator(LogicalKeyboardKey.arrowUp)): () => nudgeVolume(volumeStep),
+      if (!tv && !locked)
+        const NotWhileEditingActivator(SingleActivator(LogicalKeyboardKey.arrowDown)): () => nudgeVolume(-volumeStep),
       // A held arrow keeps stepping, and each step in a row is bigger:
       // five seconds, then ten, then twenty, so reaching the middle of an
       // hour is one key rather than a hundred taps.
       if (!tv && !locked)
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
+        const NotWhileEditingActivator(SingleActivator(LogicalKeyboardKey.arrowLeft)): () {
           _wake();
           _keySeek(-1);
         },
       if (!tv && !locked)
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () {
+        const NotWhileEditingActivator(SingleActivator(LogicalKeyboardKey.arrowRight)): () {
           _wake();
           _keySeek(1);
         },
       if (!tv && !locked)
-        const SingleActivator(LogicalKeyboardKey.comma): () {
+        const NotWhileEditingActivator(SingleActivator(LogicalKeyboardKey.comma)): () {
           _wake();
           unawaited(_stepSpeed(-1));
         },
       if (!tv && !locked)
-        const SingleActivator(LogicalKeyboardKey.period): () {
+        const NotWhileEditingActivator(SingleActivator(LogicalKeyboardKey.period)): () {
           _wake();
           unawaited(_stepSpeed(1));
         },
       if (!tv && !locked)
-        const SingleActivator(LogicalKeyboardKey.keyM): () {
+        const NotWhileEditingActivator(SingleActivator(LogicalKeyboardKey.keyM)): () {
           _wake();
           unawaited(_setMuted(muted: !_effectivelyMuted));
         },
@@ -2970,14 +2987,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         : null;
     final railRelated = related(compact: true);
     // The maker heads the rail — the station's own page puts the uploader
-    // card at the column's top, the collection and the wanderings under it.
+    // card at the column's top, the track's comments and the wanderings
+    // under it.
     final uploaderBlock = _uploaderBlock(context, detail, t);
-    final rail = parts == null && window.isEmpty && uploaderBlock == null
+    final danmakuRail = _danmakuRailSection(context, t);
+    final rail = parts == null && window.isEmpty && uploaderBlock == null && danmakuRail == null
         ? null
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: DsSpace.s16,
-            children: [?uploaderBlock, ?parts, railRelated],
+            children: [?uploaderBlock, ?danmakuRail, ?parts, railRelated],
           );
     final railTitle = parts == null ? t.vod.related : t.vod.parts;
     final pageSize = MediaQuery.sizeOf(context);
@@ -2988,6 +3007,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       mediaAspectRatio: _aspectRatio,
     );
     final wide = localLayout.containerClass == PlaybackWindowClass.wide;
+    // The headline leads the column at every width — the name and its
+    // figures over the picture, the station's own watch page's order — and
+    // the composer rides the picture's bottom edge.
+    final headline = _headlineBlock(context, detail, t);
+    final danmakuBar = _danmakuBar(context, t);
     final info = _info(context, detail, t, showParts: parts == null || !wide, wide: wide);
     if (!wide) {
       if (compact) {
@@ -3004,7 +3028,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: DsSpace.s20,
             children: [
+              Padding(padding: gutter, child: headline),
               player,
+              Padding(padding: gutter, child: danmakuBar),
               Padding(padding: gutter, child: info),
               Padding(padding: gutter, child: related(compact: false)),
             ],
@@ -3018,7 +3044,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s20,
-          children: [player, info, related(compact: false)],
+          children: [headline, player, danmakuBar, info, related(compact: false)],
         ),
       );
     }
@@ -3041,11 +3067,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: DsSpace.s16,
-                  // The picture leads and the card under it carries the name,
-                  // the figures and the verbs — the station's own watch
-                  // page's order: one headline home under the player, not
-                  // one over it and another under it.
-                  children: [player, info],
+                  // The station's own watch page's order: the name and its
+                  // figures over the picture, the composer under it, the
+                  // verbs and the details closing the column.
+                  children: [headline, player, danmakuBar, info],
                 ),
               ),
               if (rail != null && !_railOpen)
@@ -4821,9 +4846,157 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     );
   }
 
+  /// Posts the composer's words as the part's next comment, at the moment
+  /// the transport holds — the bar under the picture's own verb. A refused
+  /// post keeps its words in the field, so a retry edits rather than
+  /// retypes, and both landings are said on the surface.
+  Future<void> _sendDanmaku() async {
+    final text = _danmakuInput.text.trim();
+    final part = _partOf(_openedIdentity);
+    final detail = _detail;
+    if (text.isEmpty || _danmakuSending || part == null || detail == null || detail.aid <= 0) return;
+    setState(() => _danmakuSending = true);
+    try {
+      await ref
+          .read(vodClientProvider)
+          .sendDanmaku(
+            cid: part.cid,
+            aid: detail.aid,
+            bvid: detail.bvid,
+            text: text,
+            progress: _transport?.position ?? Duration.zero,
+          );
+      if (!mounted || _disposed) return;
+      _danmakuInput.clear();
+      showDsToast(context: context, title: context.t.vod.danmakuSent, status: DsStatus.success);
+    } on Object catch (error) {
+      if (!mounted || _disposed) return;
+      vodLog.warning('danmaku send failed', fields: {'bvid': widget.bvid, 'error': '$error'});
+      showDsToast(context: context, title: context.t.vod.danmakuSendFailed, status: DsStatus.danger);
+    } finally {
+      if (mounted && !_disposed) setState(() => _danmakuSending = false);
+    }
+  }
+
+  /// The composer bar under the picture: the etiquette's mark, the one field
+  /// the part's comments are typed into, and the send verb — the station's
+  /// own watch page's row, the same shape at every width. A guest's bar
+  /// stands read-only with the sign-in's way named on the send; the
+  /// picture's shortcuts stand down while the field owns the focus (the
+  /// room's activator guard, worn by the whole shortcut table).
+  Widget _danmakuBar(BuildContext context, Translations t) {
+    final colors = DsTheme.colorsOf(context);
+    final theme = DsTheme.of(context);
+    // The write verb the cookie can speak here: the comment's. A guest
+    // reads a read-only bar — the field asleep, the send naming the way in.
+    final writable = ref.watch(vodWriteReadyProvider);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s8),
+      decoration: BoxDecoration(
+        color: colors.control,
+        borderRadius: BorderRadius.circular(theme.radii.control(40)),
+        border: Border.all(color: colors.borderControl),
+      ),
+      child: Row(
+        spacing: DsSpace.s8,
+        children: [
+          DsTooltip(
+            message: t.vod.danmakuEtiquette,
+            child: DsIcon(DsIcons.shieldCheck, size: 16, color: colors.textMuted),
+          ),
+          Expanded(
+            child: DsTextField(
+              controller: _danmakuInput,
+              focusNode: _danmakuFieldFocus,
+              placeholder: t.vod.danmakuInputHint,
+              enabled: writable,
+              textInputAction: TextInputAction.send,
+              onSubmitted: writable ? (_) => unawaited(_sendDanmaku()) : null,
+            ),
+          ),
+          DsTooltip(
+            message: writable ? t.vod.danmakuSend : t.vod.signIn,
+            child: DsButton(
+              variant: DsButtonVariant.primary,
+              size: DsSize.sm,
+              loading: _danmakuSending,
+              onPressed: writable ? () => unawaited(_sendDanmaku()) : null,
+              child: Text(t.vod.danmakuSend),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The rail's window on the track: the comments in the file's own order —
+  /// each row says where it lands and what it says, and a tap seeks there —
+  /// in the page's own palette, the card the parts shelf wears. Null while
+  /// the track carries nothing, the section then not existing at all.
+  Widget? _danmakuRailSection(BuildContext context, Translations t) {
+    final lines = _danmakuLines;
+    if (lines.isEmpty) return null;
+    final colors = DsTheme.colorsOf(context);
+    final theme = DsTheme.of(context);
+    final numeric = theme.typography.numeric(theme.typography.caption);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s8,
+      children: [
+        SectionHeader(title: t.room.danmakuListTitle, count: lines.length),
+        Container(
+          constraints: const BoxConstraints(maxHeight: 320),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(theme.radii.card),
+            border: Border.all(color: colors.borderChip),
+          ),
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
+            itemCount: lines.length,
+            itemExtent: 40,
+            itemBuilder: (context, index) {
+              final line = lines[index];
+              final time = playerDanmakuClock(line.at);
+              return DsPressable(
+                semanticLabel: '${t.player.danmakuSeekTo(time: time)} · ${line.text}',
+                onPressed: () => unawaited(_seekTo(line.at.inMilliseconds / 1000)),
+                builder: (context, states, _) {
+                  final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                  return Container(
+                    color: lit ? colors.hover : null,
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
+                    child: Row(
+                      spacing: DsSpace.s8,
+                      children: [
+                        SizedBox(
+                          width: 48,
+                          child: Text(time, style: numeric.copyWith(color: colors.textMuted)),
+                        ),
+                        Expanded(
+                          child: Text(
+                            line.text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.body.copyWith(color: colors.text),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
   /// The archive's headline: the name the page answers to, and the figures
-  /// and the rendition's marks on one line — the info card's opening block
-  /// at every width.
+  /// and the rendition's marks on one line — the column's opening block,
+  /// over the picture at every width.
   Widget _headlineBlock(BuildContext context, VodDetail detail, Translations t) {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
@@ -5108,10 +5281,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s16,
           children: [
-            // The headline opens the card at every width: the picture
-            // leads, the name and its figures answer under it (the
-            // station's own watch page's order).
-            _headlineBlock(context, detail, t),
             if (_error != null)
               _RetryAlert(
                 title: t.vod.openFailed,
@@ -5127,9 +5296,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             // page says why before it does.
             if (_inPreview) VodPreviewAlert(length: _previewLength),
             ?maker,
+            // The large pairs the station's own page draws — a count and its
+            // glyph, a verb and its word — with room to breathe between.
             Wrap(
-              spacing: DsSpace.s8,
-              runSpacing: DsSpace.s8,
+              spacing: DsSpace.s12,
+              runSpacing: DsSpace.s12,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: actions,
             ),

@@ -14402,6 +14402,21 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '弹幕'
 	String get danmaku => '弹幕';
 
+	/// zh-CN: '发个友爱的弹幕见证当下'
+	String get danmakuInputHint => '发个友爱的弹幕见证当下';
+
+	/// zh-CN: '发送'
+	String get danmakuSend => '发送';
+
+	/// zh-CN: '弹幕发送成功'
+	String get danmakuSent => '弹幕发送成功';
+
+	/// zh-CN: '弹幕发送失败'
+	String get danmakuSendFailed => '弹幕发送失败';
+
+	/// zh-CN: '弹幕礼仪'
+	String get danmakuEtiquette => '弹幕礼仪';
+
 	/// zh-CN: '点赞'
 	String get likes => '点赞';
 
@@ -20535,6 +20550,11 @@ extension on Translations {
 			'vod.tags' => '标签',
 			'vod.score' => '评分',
 			'vod.danmaku' => '弹幕',
+			'vod.danmakuInputHint' => '发个友爱的弹幕见证当下',
+			'vod.danmakuSend' => '发送',
+			'vod.danmakuSent' => '弹幕发送成功',
+			'vod.danmakuSendFailed' => '弹幕发送失败',
+			'vod.danmakuEtiquette' => '弹幕礼仪',
 			'vod.likes' => '点赞',
 			'vod.coins' => '投币',
 			'vod.favorites' => '收藏',

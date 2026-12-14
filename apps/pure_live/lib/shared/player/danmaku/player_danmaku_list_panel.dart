@@ -10,6 +10,16 @@ import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 /// without a shared model between modules.
 typedef PlayerDanmakuLine = ({Duration at, String text, int color});
 
+/// A danmaku row's own clock: minutes and seconds, hours prefixed when the
+/// recording runs past one — a list column reads narrower than the bar's.
+String playerDanmakuClock(Duration at) {
+  String two(int value) => value.toString().padLeft(2, '0');
+  final hours = at.inHours;
+  final minutes = at.inMinutes % 60;
+  final seconds = at.inSeconds % 60;
+  return hours > 0 ? '$hours:${two(minutes)}:${two(seconds)}' : '$minutes:${two(seconds)}';
+}
+
 /// A recording's danmaku list: the comments in the recording's own order,
 /// each with its position — a row's tap seeks there.
 ///
@@ -78,7 +88,7 @@ final class PlayerDanmakuListPanel extends StatelessWidget {
                 itemCount: lines.length,
                 itemBuilder: (context, index) {
                   final line = lines[lines.length - 1 - index];
-                  final time = _clock(line.at);
+                  final time = playerDanmakuClock(line.at);
                   return DsPressable(
                     semanticLabel: '${t.player.danmakuSeekTo(time: time)} · ${line.text}',
                     onPressed: () => onSeek(line.at),
@@ -115,15 +125,5 @@ final class PlayerDanmakuListPanel extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  /// The row's own clock: minutes and seconds, hours prefixed when the
-  /// recording runs past one — a list column reads narrower than the bar's.
-  static String _clock(Duration at) {
-    String two(int value) => value.toString().padLeft(2, '0');
-    final hours = at.inHours;
-    final minutes = at.inMinutes % 60;
-    final seconds = at.inSeconds % 60;
-    return hours > 0 ? '$hours:${two(minutes)}:${two(seconds)}' : '$minutes:${two(seconds)}';
   }
 }

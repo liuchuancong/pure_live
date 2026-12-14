@@ -4988,6 +4988,11 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get tags => 'Tags';
 	@override String get score => 'Rating';
 	@override String get danmaku => 'Danmaku';
+	@override String get danmakuInputHint => 'Send a kind comment to this moment';
+	@override String get danmakuSend => 'Send';
+	@override String get danmakuSent => 'Danmaku sent';
+	@override String get danmakuSendFailed => 'The danmaku was not sent';
+	@override String get danmakuEtiquette => 'Danmaku etiquette';
 	@override String get likes => 'Likes';
 	@override String get coins => 'Coins';
 	@override String get favorites => 'Favourites';
@@ -10310,6 +10315,11 @@ extension on TranslationsEn {
 			'vod.tags' => 'Tags',
 			'vod.score' => 'Rating',
 			'vod.danmaku' => 'Danmaku',
+			'vod.danmakuInputHint' => 'Send a kind comment to this moment',
+			'vod.danmakuSend' => 'Send',
+			'vod.danmakuSent' => 'Danmaku sent',
+			'vod.danmakuSendFailed' => 'The danmaku was not sent',
+			'vod.danmakuEtiquette' => 'Danmaku etiquette',
 			'vod.likes' => 'Likes',
 			'vod.coins' => 'Coins',
 			'vod.favorites' => 'Favourites',

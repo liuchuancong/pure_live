@@ -1930,6 +1930,32 @@ final class BilibiliVodClient {
     await _postForm('/x/relation/modify', {'fid': '$mid', 'act': follow ? '1' : '2', 're_src': '11'});
   }
 
+  /// Posts one scrolling comment to an archive's track
+  /// (`x/v2/dm/web/post`) — [progress] the moment of the part the comment
+  /// rides, [cid] the track's oid. The web shape's fixed answers (white
+  /// ink, the mid font, the scrolling pool) are what the station's own
+  /// editor opens with.
+  Future<void> sendDanmaku({
+    required int cid,
+    required int aid,
+    required String bvid,
+    required String text,
+    required Duration progress,
+  }) async {
+    await _postForm('/x/v2/dm/web/post', {
+      'type': '1',
+      'oid': '$cid',
+      'msg': text,
+      'aid': '$aid',
+      'bvid': bvid,
+      'progress': '${progress.inMilliseconds}',
+      'color': '16777215',
+      'fontsize': '25',
+      'pool': '0',
+      'mode': '1',
+    });
+  }
+
   /// Whether the signed-in viewer follows a viewer
   /// (`x/space/wbi/acc/relation`, wbi-signed — the plain `x/relation` ask
   /// answers code -400; the reference client reads this endpoint's

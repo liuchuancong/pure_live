@@ -1643,15 +1643,16 @@ final class VodVideoRow extends ConsumerWidget {
   }
 }
 
-/// One capsule of the action row under a video: the glyph, the count in its
-/// quiet numeric voice, and — where the page has a verb behind it — the
-/// pressed answer. The three states speak the same shape: a capsule at rest
-/// reads the app surface's muted ink, a hover lights the control's own
-/// ground, and an active choice (a saved video) wears the accent's tint with
-/// the accent's word. A capsule without [onPressed] is a fact, not a button:
-/// it keeps the muted ink and never lights.
+/// One large pair of the action row under a video: the glyph and its figure
+/// in flat ink — the station's own watch page's row, no capsule behind them
+/// until the pointer asks. A rest pair is transparent; a hover lights the
+/// control's own ground; an active choice (a saved video) wears the
+/// accent's tint with the accent's word. A pair without [onPressed] is a
+/// fact, not a button: it keeps the muted ink and never lights. The figure
+/// is already formatted — a count in the numeric voice, or the verb's own
+/// word where the pair acts (收藏, 分享, 下载).
 final class VodStatPill extends StatelessWidget {
-  /// Draws the capsule; [value] is the count, already formatted.
+  /// Draws the pair; [value] is the count or the verb's word.
   const VodStatPill({
     required this.icon,
     required this.label,
@@ -1676,33 +1677,30 @@ final class VodStatPill extends StatelessWidget {
         : onPressed == null
         ? colors.textMuted
         : colors.text;
-    Widget capsule(Set<WidgetState> states) {
+    Widget pair(Set<WidgetState> states) {
       final lit = onPressed != null && (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused));
       return Container(
-        constraints: const BoxConstraints(minHeight: 32),
-        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s6),
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
         decoration: BoxDecoration(
           color: active
               ? colors.accentTint
               : lit
               ? colors.control
               : null,
-          borderRadius: BorderRadius.circular(theme.radii.control(32)),
-          border: active ? null : Border.all(color: colors.borderControl),
+          borderRadius: BorderRadius.circular(theme.radii.control(40)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          spacing: DsSpace.s4,
+          spacing: DsSpace.s6,
           children: [
-            DsIcon(icon, size: theme.sizes.iconSm, color: tone),
+            DsIcon(icon, size: 20, color: tone),
             Flexible(
               child: Text(
                 value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.typography
-                    .numeric(theme.typography.caption)
-                    .copyWith(color: tone, fontWeight: FontWeight.w600),
+                style: theme.typography.numeric(theme.typography.body).copyWith(color: tone),
               ),
             ),
           ],
@@ -1712,13 +1710,13 @@ final class VodStatPill extends StatelessWidget {
 
     final semanticLabel = label == value ? label : '$label $value';
     if (onPressed == null) {
-      return Semantics(label: semanticLabel, excludeSemantics: true, child: capsule(const <WidgetState>{}));
+      return Semantics(label: semanticLabel, excludeSemantics: true, child: pair(const <WidgetState>{}));
     }
     return DsPressable(
       semanticLabel: semanticLabel,
       selected: active ? true : null,
       onPressed: onPressed,
-      builder: (context, states, _) => capsule(states),
+      builder: (context, states, _) => pair(states),
     );
   }
 }
