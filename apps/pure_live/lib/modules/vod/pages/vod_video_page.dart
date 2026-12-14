@@ -4760,6 +4760,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     return Container(
       padding: const EdgeInsets.all(DsSpace.s12),
       decoration: BoxDecoration(
+        color: colors.control,
         borderRadius: BorderRadius.circular(theme.radii.card),
         border: Border.all(color: colors.borderControl),
       ),
@@ -4782,7 +4783,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s3),
                         decoration: BoxDecoration(
-                          color: lit ? colors.hover : const Color(0x00000000),
+                          // A filled chip at rest, lit on hover — the search
+                          // history wall's own anatomy: hollow chips read as
+                          // unfinished next to the filled ones around them.
+                          color: lit ? colors.hover : colors.control,
                           borderRadius: BorderRadius.circular(theme.sizes.sm / 2),
                           border: Border.all(color: colors.borderChip),
                         ),
@@ -4964,41 +4968,47 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                   : t.vod.followUp,
             ),
           );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final roomy =
-            constraints.maxWidth >= LiveWindow.pair && AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
-        if (!roomy) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    // The maker's card — the one surface the rail head and the narrow flow
+    // share: a bare row floated between the frosted card and the rail's
+    // cards read as a loose thread (the space page's own head wears a card
+    // for the same reason).
+    return DsCard(
+      style: const DsCardStyle(padding: EdgeInsets.all(DsSpace.s12)),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final roomy =
+              constraints.maxWidth >= LiveWindow.pair && AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
+          if (!roomy) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s8,
+              children: [
+                Row(spacing: DsSpace.s8, children: [uploaderIdentity]),
+                if (followButton != null) Align(alignment: AlignmentDirectional.centerEnd, child: followButton),
+              ],
+            );
+          }
+          return Row(
             spacing: DsSpace.s8,
             children: [
-              Row(spacing: DsSpace.s8, children: [uploaderIdentity]),
-              if (followButton != null) Align(alignment: AlignmentDirectional.centerEnd, child: followButton),
+              uploaderIdentity,
+              if (followButton != null)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.45),
+                  child: followButton,
+                ),
             ],
           );
-        }
-        return Row(
-          spacing: DsSpace.s8,
-          children: [
-            uploaderIdentity,
-            if (followButton != null)
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.45),
-                child: followButton,
-              ),
-          ],
-        );
-      },
+        },
+      ),
     );
   }
 
   /// The archive's details under the picture. [showParts] leaves the parts
   /// shelf out where the rail beside the picture draws it instead (the wide
   /// layout), so the page never names the same list twice; [wide] also
-  /// leaves the headline and the maker out — the headline stands over the
-  /// picture and the maker heads the rail there, the station's own page's
-  /// arrangement.
+  /// leaves the maker out — the maker heads the rail there, the station's
+  /// own page's arrangement.
   Widget _info(BuildContext context, VodDetail detail, Translations t, {required bool showParts, required bool wide}) {
     final silent = _play?.silent ?? _silent;
     // The station's own switch: the archive's details under the picture are
@@ -5069,11 +5079,14 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         onPressed: _part == null ? null : () => unawaited(_startDownload()),
       ),
     ];
-    // The archive's own cover frosted behind its details: the page's
-    // words sit on the picture they belong to, the season head's way.
+    // The archive's own cover frosted behind its details — with a lighter
+    // scrim than the season head's: this card's frost is the point (the
+    // archive's picture is the page), the words carry on the lighter wash.
     final cover = detail.coverUrl;
     return DetailHeroBackdrop(
       coverImage: cover == null || cover.isEmpty ? null : cachedImage(cover, policy: ImageCachePolicies.videoCover),
+      scrimTop: 0.60,
+      scrimBottom: 0.40,
       child: Padding(
         padding: const EdgeInsets.all(DsSpace.s20),
         child: Column(

@@ -17,7 +17,14 @@ import 'package:pure_live/app/background/glass/live_glass.dart' show kLiveGlassC
 /// reading.
 final class DetailHeroBackdrop extends StatelessWidget {
   /// Draws the backdrop behind [child].
-  const DetailHeroBackdrop({required this.child, this.coverImage, this.coverOpacity = 0.55, super.key});
+  const DetailHeroBackdrop({
+    required this.child,
+    this.coverImage,
+    this.coverOpacity = 0.55,
+    this.scrimTop = 0.86,
+    this.scrimBottom = 0.64,
+    super.key,
+  });
 
   /// The head's content, drawn over the backdrop.
   final Widget child;
@@ -27,6 +34,12 @@ final class DetailHeroBackdrop extends StatelessWidget {
 
   /// How strongly the frosted cover shows through.
   final double coverOpacity;
+
+  /// The canvas scrim's two stops, top then bottom. The defaults keep every
+  /// word readable on any cover; a head whose frosted cover is the point
+  /// passes lighter stops and lets the picture show through.
+  final double scrimTop;
+  final double scrimBottom;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +85,10 @@ final class DetailHeroBackdrop extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: AlignmentDirectional.topCenter,
                   end: AlignmentDirectional.bottomCenter,
-                  colors: [colors.canvas.withValues(alpha: 0.86), colors.canvas.withValues(alpha: 0.64)],
+                  colors: [
+                    colors.canvas.withValues(alpha: scrimTop),
+                    colors.canvas.withValues(alpha: scrimBottom),
+                  ],
                 ),
               ),
             ),
