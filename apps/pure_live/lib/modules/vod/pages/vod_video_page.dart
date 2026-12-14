@@ -318,6 +318,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// picture's right edge is the only thing left to press.
   bool _locked = false;
 
+  /// Whether the bar's width made it send its catalogues to the ⋮ menu —
+  /// the verdict the bar's own ladder reads, kept so the menu the strip
+  /// opens carries what the bar dropped. Derived layout state, written by
+  /// the bar's build and read by a menu opened over it.
+  bool _barCataloguesFolded = false;
+
   /// The wide window's rail (the parts shelf, the track's list and the
   /// related videos): open or folded to the strip's toggle, and the width
   /// the seam's drag left it at.
@@ -4016,10 +4022,164 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         final downloadActive =
             download != null &&
             (download.phase == VodDownloadPhase.running || download.phase == VodDownloadPhase.queued);
+        // The catalogues a folded bar dropped: the rows its ladder sent away
+        // wait here in the menu's own voice — the switches and lists the wide
+        // bar carries as buttons. The gear has no bar button to hang its
+        // quick card from on a folded bar, so its row opens the full danmaku
+        // settings instead.
+        final danmakuVisible = ref.read(playbackSettingsProvider).danmakuVisible;
+        final qualities = _play?.qualities ?? const <VodQuality>[];
+        final qualityLabel = _openedLabel ?? t.player.quality;
+        final speedLabel = VodSpeedChoice.nearest(_speed).label;
+        final subtitleLabel = vodSubtitleTrackLabel(_subtitleTrack, t.vod.subtitles);
+        final hasSubtitles = _extra.subtitles.isNotEmpty;
+        final hasParts = (_detail?.parts.length ?? 0) > 1;
+        final parts = _detail?.parts ?? const <VodPart>[];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s12,
           children: [
+            if (_barCataloguesFolded)
+              DsListSection(
+                children: [
+                  PlayerMoreRow(
+                    label: danmakuVisible ? t.common.danmakuOff : t.common.danmakuOn,
+                    leading: DsIcons.messageSquare,
+                    value: null,
+                    onTap: () {
+                      unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuVisible(value: !danmakuVisible));
+                      setPanel(() {});
+                    },
+                    trailing: DsSwitch(
+                      value: danmakuVisible,
+                      semanticLabel: t.common.danmakuOn,
+                      onChanged: (value) {
+                        unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuVisible(value: value));
+                        setPanel(() {});
+                      },
+                    ),
+                  ),
+                  if (_danmakuLines.isNotEmpty)
+                    PlayerMoreRow(
+                      label: t.room.danmakuListTitle,
+                      leading: DsIcons.listVideo,
+                      value: null,
+                      // A track can run to thousands of comments; the menu's
+                      // list carries the head of the file — where a lookup
+                      // starts — and stops at two hundred rows.
+                      onTap: () => unawaited(
+                        showPlayerChoicePanel(
+                          context,
+                          title: t.room.danmakuListTitle,
+                          options: [
+                            for (final line in _danmakuLines.take(200))
+                              PlayerChoiceOption(
+                                label: '${playerDanmakuClock(line.at)} ${line.text}',
+                                selected: false,
+                                onPick: () => unawaited(_seekTo(line.at.inMilliseconds / 1000)),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (qualities.isNotEmpty)
+                    PlayerMoreRow(
+                      label: t.player.quality,
+                      leading: DsIcons.gauge,
+                      value: qualityLabel,
+                      onTap: () => unawaited(
+                        showPlayerChoicePanel(
+                          context,
+                          title: t.player.quality,
+                          options: [
+                            for (final quality in qualities)
+                              PlayerChoiceOption(
+                                label: quality.label,
+                                selected: quality.qn == _openedQn,
+                                onPick: () => _pickQuality(quality),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  PlayerMoreRow(
+                    label: t.player.speed,
+                    leading: DsIcons.timer,
+                    value: speedLabel,
+                    onTap: handle == null
+                        ? null
+                        : () => unawaited(
+                            showPlayerChoicePanel(
+                              context,
+                              title: t.player.speed,
+                              options: [
+                                for (final choice in VodSpeedChoice.values)
+                                  PlayerChoiceOption(
+                                    label: choice.label,
+                                    selected: choice.value == _speed,
+                                    onPick: () => unawaited(_setSpeed(choice.value)),
+                                  ),
+                              ],
+                            ),
+                          ),
+                  ),
+                  if (hasSubtitles)
+                    PlayerMoreRow(
+                      label: t.vod.subtitles,
+                      leading: DsIcons.captions,
+                      value: subtitleLabel,
+                      onTap: () => unawaited(
+                        showPlayerChoicePanel(
+                          context,
+                          title: t.vod.subtitles,
+                          options: [
+                            PlayerChoiceOption(
+                              label: t.vod.subtitleOff,
+                              selected: _subtitleTrack == null,
+                              onPick: () => unawaited(_selectSubtitle(null)),
+                            ),
+                            for (final track in _extra.subtitles)
+                              PlayerChoiceOption(
+                                label: vodSubtitleTrackLabel(track, t.vod.subtitles),
+                                detail: track.auto ? t.vod.subtitleAuto : null,
+                                selected: _subtitleTrack?.id == track.id,
+                                onPick: () => unawaited(_selectSubtitle(track)),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  PlayerMoreRow(
+                    label: t.settings.navDanmaku,
+                    leading: DsIcons.settings,
+                    value: null,
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      openSettingsSectionStandalone(context, ref, SettingsSection.danmaku);
+                    },
+                  ),
+                  if (hasParts)
+                    PlayerMoreRow(
+                      label: t.vod.parts,
+                      leading: DsIcons.listVideo,
+                      value: null,
+                      onTap: () => unawaited(
+                        showPlayerChoicePanel(
+                          context,
+                          title: t.vod.parts,
+                          options: [
+                            for (final candidate in parts)
+                              PlayerChoiceOption(
+                                label: 'P${candidate.page} ${candidate.title}',
+                                selected: candidate.cid == _part?.cid,
+                                onPick: () => unawaited(_openPart(candidate, resume: _resumeFor(candidate))),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             if (compactPictureActions && pictureActions.isNotEmpty) DsListSection(children: pictureActions),
             PlayerMoreTiles(
               tiles: [
@@ -4210,13 +4370,17 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// The bar under the picture, in the two layers every player's bar wears:
   /// the seek line, then the control line. The line reads left to right — the
   /// part's steps around play (a serial is walked both ways: the part before,
-  /// play, the part after), the sound, the catalogues, and at the end the two
+  /// play, the part after), the sound, the danmaku's switch — a transport
+  /// verb, it rides with the sound at every width — and at the end the two
   /// ways out of the box, the picture's bottom-right corner at every width.
-  /// The catalogues are the danmaku's trio first — the switch, the comments
-  /// as a list, the gear — then the rendition, the speed, the station's
-  /// words and, where the page runs nothing under the picture, the parts; a
-  /// line that cannot carry them gives them the line above, so play stays
-  /// the first control of the bottom line. Where the page does run under the
+  /// The catalogues — the comments as a list, the gear, the rendition, the
+  /// speed, the station's words and, where the page runs nothing under the
+  /// picture, the parts — ride the transport's line while the width carries
+  /// them. A line that cannot gives them **no row of their own**: three
+  /// stacked strips under a small window read as a control panel bolted onto
+  /// a video, so the folded catalogues go to the strip's ⋮ menu instead (the
+  /// menu reads the same verdict, `_barCataloguesFolded`), and the bar keeps
+  /// its seek line and one line under it. Where the page does run under the
   /// picture, the shelf that jumps to any part lives there, or in the rail
   /// beside it. What acts on the picture (capture, cast, the small window)
   /// and the errands live on the strip above and its ⋮ menu.
@@ -4272,11 +4436,13 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
               if (next) control,
               control,
               ?volumeWidth,
+              // The danmaku's switch: the sound's neighbour on the transport's
+              // line at every width, not a catalogue the narrow bar sends away.
+              control,
               if (_desktop && !pip) control,
               if (!pip) control,
             ],
             worded: [
-              control,
               if (hasList) control,
               control,
               if (qualities.isNotEmpty) picker(qualityLabel, words: true),
@@ -4285,7 +4451,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
               if (hasParts) picker(t.vod.parts, words: true),
             ],
             glyphs: [
-              control,
               if (hasList) control,
               control,
               if (qualities.isNotEmpty) picker(qualityLabel, words: false),
@@ -4294,6 +4459,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
               if (hasParts) picker(t.vod.parts, words: false),
             ],
           );
+          // The narrow verdict the menu reads too: the catalogues the bar
+          // drops are the rows it carries.
+          _barCataloguesFolded = !line.inline;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: DsSpace.s4,
@@ -4301,9 +4469,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
               // The bar's first layer: the clocks at the line's ends at every
               // width, the archive's own seek line between them.
               seekLayer,
+              // One line at every width: a narrow bar drops its catalogues
+              // whole (to the ⋮ menu) instead of folding them to a second
+              // strip — two stacked control rows read as a control panel,
+              // not a video.
               PlayerBarRows(
-                foldWidth: line.inline ? 0 : double.infinity,
-                foldAbove: true,
+                foldWidth: 0,
                 gap: gap,
                 start: Row(
                   spacing: gap,
@@ -4379,116 +4550,124 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                           semanticLabel: t.player.volume,
                         ),
                       ),
+                    // The danmaku's switch rides the transport, after the
+                    // sound: the one catalogue a narrow bar keeps, the verb
+                    // a viewer flips mid-watch more than any setting.
+                    PlayerBarButton(
+                      iconAsset: danmakuVisible ? 'assets/icons/danmaku-on.svg' : 'assets/icons/danmaku-off.svg',
+                      label: danmakuVisible ? t.common.danmakuOff : t.common.danmakuOn,
+                      onPressed: handle == null
+                          ? null
+                          : () {
+                              _wake();
+                              unawaited(
+                                ref.read(playbackSettingsProvider.notifier).setDanmakuVisible(value: !danmakuVisible),
+                              );
+                            },
+                    ),
                   ],
                 ),
-                // The catalogues on the line the width can give them: beside
-                // the transport, or the line above it; a line narrower than
-                // the row itself scrolls rather than clips.
-                middle: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    spacing: gap,
-                    children: [
-                      // The danmaku's trio leads the catalogues, the room
-                      // bar's order: the switch, the comments as a list
-                      // against the clock, and the gear whose quick sliders
-                      // stay beside the picture — the full settings wait
-                      // behind the advanced row, never a jump out of the
-                      // player.
-                      PlayerBarButton(
-                        iconAsset: danmakuVisible ? 'assets/icons/danmaku-on.svg' : 'assets/icons/danmaku-off.svg',
-                        label: danmakuVisible ? t.common.danmakuOff : t.common.danmakuOn,
-                        onPressed: handle == null
-                            ? null
-                            : () {
-                                _wake();
-                                unawaited(
-                                  ref.read(playbackSettingsProvider.notifier).setDanmakuVisible(value: !danmakuVisible),
-                                );
-                              },
+                // The catalogues on the transport's line while the width
+                // carries them; a narrower bar drops the row whole — its
+                // catalogues wait in the ⋮ menu — rather than stacking a
+                // second strip under the seek line.
+                middle: _barCataloguesFolded
+                    ? null
+                    : SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          spacing: gap,
+                          children: [
+                            // The danmaku's pair leads the catalogues, the
+                            // room bar's order: the comments as a list
+                            // against the clock, and the gear whose quick
+                            // sliders stay beside the picture — the full
+                            // settings wait behind the advanced row, never a
+                            // jump out of the player.
+                            if (hasList)
+                              PlayerBarButton(
+                                key: _panelAnchors[_VodPanel.danmakuList],
+                                focusNode: _panelFocus[_VodPanel.danmakuList],
+                                iconAsset: 'assets/icons/danmaku.svg',
+                                label: t.room.danmakuListTitle,
+                                selected: _openPanel == _VodPanel.danmakuList,
+                                onPressed: handle == null
+                                    ? null
+                                    : () {
+                                        _wake();
+                                        if (_openPanel == _VodPanel.danmakuList) {
+                                          _closePanel();
+                                        } else {
+                                          _showPanel(_VodPanel.danmakuList);
+                                        }
+                                      },
+                              ),
+                            PlayerBarButton(
+                              key: _panelAnchors[_VodPanel.danmaku],
+                              focusNode: _panelFocus[_VodPanel.danmaku],
+                              iconAsset: 'assets/icons/danmaku-settings.svg',
+                              label: t.settings.navDanmaku,
+                              selected: _openPanel == _VodPanel.danmaku,
+                              onPressed: handle == null
+                                  ? null
+                                  : () {
+                                      _wake();
+                                      if (_openPanel == _VodPanel.danmaku) {
+                                        _closePanel();
+                                      } else {
+                                        _showPanel(_VodPanel.danmaku);
+                                      }
+                                    },
+                            ),
+                            // The bar's three other catalogues: the rendition,
+                            // the pace and the station's words — the
+                            // high-frequency reads a viewer tunes without
+                            // opening a menu. The parts live under the picture
+                            // in the page's own layout, and in the immersive
+                            // shell, where no page runs beneath the picture,
+                            // the more menu keeps the one entry (the card
+                            // hangs off the bar).
+                            if (qualities.isNotEmpty)
+                              _vodPickerButton(
+                                panel: _VodPanel.quality,
+                                icon: DsIcons.gauge,
+                                label: qualityLabel,
+                                semanticLabel: t.player.quality,
+                                compact: !line.words,
+                              ),
+                            _vodPickerButton(
+                              panel: _VodPanel.speed,
+                              icon: DsIcons.timer,
+                              label: speedLabel,
+                              semanticLabel: t.player.speed,
+                              compact: !line.words,
+                              enabled: _playableHandle != null,
+                            ),
+                            // The station's words for this part. Guests keep
+                            // the door so the panel can explain the login
+                            // requirement.
+                            if (hasSubtitles || _extra.needsLoginForSubtitles)
+                              _vodPickerButton(
+                                panel: _VodPanel.subtitle,
+                                icon: DsIcons.captions,
+                                label: subtitleLabel,
+                                semanticLabel: t.vod.subtitles,
+                                compact: !line.words,
+                              ),
+                            // The parts catalogue, the bar's own: where the
+                            // page runs nothing under the picture it is the
+                            // only way to a part that is not a step away.
+                            if (hasParts)
+                              _vodPickerButton(
+                                panel: _VodPanel.parts,
+                                icon: DsIcons.listVideo,
+                                label: t.vod.parts,
+                                semanticLabel: t.vod.parts,
+                                compact: !line.words,
+                              ),
+                          ],
+                        ),
                       ),
-                      if (hasList)
-                        PlayerBarButton(
-                          key: _panelAnchors[_VodPanel.danmakuList],
-                          focusNode: _panelFocus[_VodPanel.danmakuList],
-                          iconAsset: 'assets/icons/danmaku.svg',
-                          label: t.room.danmakuListTitle,
-                          selected: _openPanel == _VodPanel.danmakuList,
-                          onPressed: handle == null
-                              ? null
-                              : () {
-                                  _wake();
-                                  if (_openPanel == _VodPanel.danmakuList) {
-                                    _closePanel();
-                                  } else {
-                                    _showPanel(_VodPanel.danmakuList);
-                                  }
-                                },
-                        ),
-                      PlayerBarButton(
-                        key: _panelAnchors[_VodPanel.danmaku],
-                        focusNode: _panelFocus[_VodPanel.danmaku],
-                        iconAsset: 'assets/icons/danmaku-settings.svg',
-                        label: t.settings.navDanmaku,
-                        selected: _openPanel == _VodPanel.danmaku,
-                        onPressed: handle == null
-                            ? null
-                            : () {
-                                _wake();
-                                if (_openPanel == _VodPanel.danmaku) {
-                                  _closePanel();
-                                } else {
-                                  _showPanel(_VodPanel.danmaku);
-                                }
-                              },
-                      ),
-                      // The bar's three other catalogues: the rendition, the
-                      // pace and the station's words — the high-frequency
-                      // reads a viewer tunes without opening a menu. The
-                      // parts live under the picture in the page's own
-                      // layout, and in the immersive shell, where no page
-                      // runs beneath, the more menu keeps the one entry (the
-                      // card hangs off the bar).
-                      if (qualities.isNotEmpty)
-                        _vodPickerButton(
-                          panel: _VodPanel.quality,
-                          icon: DsIcons.gauge,
-                          label: qualityLabel,
-                          semanticLabel: t.player.quality,
-                          compact: !line.words,
-                        ),
-                      _vodPickerButton(
-                        panel: _VodPanel.speed,
-                        icon: DsIcons.timer,
-                        label: speedLabel,
-                        semanticLabel: t.player.speed,
-                        compact: !line.words,
-                        enabled: _playableHandle != null,
-                      ),
-                      // The station's words for this part. Guests keep the
-                      // door so the panel can explain the login requirement.
-                      if (hasSubtitles || _extra.needsLoginForSubtitles)
-                        _vodPickerButton(
-                          panel: _VodPanel.subtitle,
-                          icon: DsIcons.captions,
-                          label: subtitleLabel,
-                          semanticLabel: t.vod.subtitles,
-                          compact: !line.words,
-                        ),
-                      // The parts catalogue, the bar's own: where the page
-                      // runs nothing under the picture it is the only way to
-                      // a part that is not a step away.
-                      if (hasParts)
-                        _vodPickerButton(
-                          panel: _VodPanel.parts,
-                          icon: DsIcons.listVideo,
-                          label: t.vod.parts,
-                          semanticLabel: t.vod.parts,
-                          compact: !line.words,
-                        ),
-                    ],
-                  ),
-                ),
                 end: Row(
                   spacing: gap,
                   children: [
@@ -4621,6 +4800,25 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     _VodPanel.danmakuList => 300,
   };
 
+  /// Reopens the playing part at [quality], keeping the viewer's own clock —
+  /// the quality panel's pick and the folded bar's ⋮ menu row share the one
+  /// verb, so the two doors cannot drift.
+  void _pickQuality(VodQuality quality) {
+    final current = _partOf(_openedIdentity);
+    if (current == null) return;
+    final resume = _transport?.position.inMilliseconds;
+    unawaited(
+      _openPart(
+        current,
+        qn: quality.qn,
+        resume: resume == null ? null : resume / 1000,
+        // The viewer's own clock, not a history lookup: it lands even inside
+        // the fresh-watch window.
+        resumeExplicit: true,
+      ),
+    );
+  }
+
   /// The open picker's catalogue.
   Widget _vodPanel(Translations t, _VodPanel panel) {
     switch (panel) {
@@ -4636,19 +4834,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 selected: quality.qn == _openedQn,
                 onPressed: () {
                   _closePanel();
-                  final current = _partOf(_openedIdentity);
-                  if (current == null) return;
-                  final resume = _transport?.position.inMilliseconds;
-                  unawaited(
-                    _openPart(
-                      current,
-                      qn: quality.qn,
-                      resume: resume == null ? null : resume / 1000,
-                      // The viewer's own clock, not a history lookup: it
-                      // lands even inside the fresh-watch window.
-                      resumeExplicit: true,
-                    ),
-                  );
+                  _pickQuality(quality);
                 },
               ),
           ],
