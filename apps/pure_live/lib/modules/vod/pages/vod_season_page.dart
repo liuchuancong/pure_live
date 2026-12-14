@@ -3576,12 +3576,12 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     child: DsSlider(
       value: ((_playableHandle?.volume ?? _volume) * 100).clamp(0.0, 100.0),
       max: 100,
-      style: DsSliderStyle(
+      style: const DsSliderStyle(
         height: 24,
         trackHeight: 4,
         trackColor: OnVideoColors.track,
-        fillColor: DsTheme.colorsOf(context).accent,
-        thumbColor: DsTheme.colorsOf(context).accent,
+        fillColor: OnVideoColors.foreground,
+        thumbColor: OnVideoColors.foreground,
         thumbSize: 12,
       ),
       onChanged: _playableHandle == null

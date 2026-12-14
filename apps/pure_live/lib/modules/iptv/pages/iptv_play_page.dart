@@ -2519,12 +2519,12 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                                     child: DsSlider(
                                       value: (_effectivelyMuted ? 0.0 : _volume * 100).clamp(0.0, 100.0),
                                       max: 100,
-                                      style: DsSliderStyle(
+                                      style: const DsSliderStyle(
                                         height: 24,
                                         trackHeight: 4,
                                         trackColor: OnVideoColors.track,
-                                        fillColor: DsTheme.colorsOf(context).accent,
-                                        thumbColor: DsTheme.colorsOf(context).accent,
+                                        fillColor: OnVideoColors.foreground,
+                                        thumbColor: OnVideoColors.foreground,
                                         thumbSize: 12,
                                       ),
                                       onChanged: (value) => unawaited(_setVolume(value / 100)),
@@ -2998,12 +2998,12 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                                                               value: (muted ? 0.0 : (handle?.volume ?? _volume) * 100)
                                                                   .clamp(0.0, 100.0),
                                                               max: 100,
-                                                              style: DsSliderStyle(
+                                                              style: const DsSliderStyle(
                                                                 height: 24,
                                                                 trackHeight: 4,
                                                                 trackColor: OnVideoColors.track,
-                                                                fillColor: DsTheme.colorsOf(context).accent,
-                                                                thumbColor: DsTheme.colorsOf(context).accent,
+                                                                fillColor: OnVideoColors.foreground,
+                                                                thumbColor: OnVideoColors.foreground,
                                                                 thumbSize: 12,
                                                               ),
                                                               onChanged: handle == null
@@ -4088,9 +4088,12 @@ final class _IptvCapsule extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s4),
                           decoration: BoxDecoration(
                             // The room's follow language: an open invitation
-                            // wears the accent with the heart-plus; a kept one
-                            // steps back onto the glass under a hairline.
-                            color: favourite ? OnVideoColors.inkHover : theme.colors.accent,
+                            // wears a faint white wash with the heart-plus; a
+                            // kept one steps back onto the glass under a
+                            // hairline.
+                            color: favourite
+                                ? OnVideoColors.inkHover
+                                : OnVideoColors.foreground.withValues(alpha: 0.24),
                             borderRadius: BorderRadius.circular(DsRadii.pill),
                             border: Border.all(
                               color: lit

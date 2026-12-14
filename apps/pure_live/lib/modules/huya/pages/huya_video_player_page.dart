@@ -2310,12 +2310,12 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                   width: volumeWidth,
                   child: DsSlider(
                     value: _effectivelyMuted ? 0 : handle.volume,
-                    style: DsSliderStyle(
+                    style: const DsSliderStyle(
                       height: 24,
                       trackHeight: 4,
                       trackColor: OnVideoColors.track,
-                      fillColor: DsTheme.colorsOf(context).accent,
-                      thumbColor: DsTheme.colorsOf(context).accent,
+                      fillColor: OnVideoColors.foreground,
+                      thumbColor: OnVideoColors.foreground,
                       thumbSize: 12,
                     ),
                     onChanged: (value) {

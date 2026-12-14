@@ -100,22 +100,23 @@ final class MediaBarButton extends StatelessWidget {
         final corners = theme.radii.controlCorners(null, side);
         final glyphSide = iconSize ?? theme.sizes.iconLg;
         final stateColor = selected ? selectedColor : null;
-        // A control the viewer turned on reads in the theme's own ink: the
-        // accent glyph over its faint accent fill says "this is latched"
+        // A control the viewer turned on reads in the video's own ink: the
+        // white glyph over its faint white fill says "this is latched"
         // instead of the pressed-white that momentary and latched states
-        // used to share. A caller that names its own ink (the followed
-        // room's red heart) keeps the old white answer.
-        final accentSelected = selected && onDark && selectedColor == null;
+        // used to share. The chrome speaks white on the picture — the
+        // theme's accent stays on the panels — and a caller that names its
+        // own ink (the followed room's red heart) keeps that answer.
+        final latched = selected && onDark && selectedColor == null;
         final glyphColor = onDark
             ? !enabled
                   ? OnVideoColors.iconDim
-                  : stateColor ?? (accentSelected ? colors.accent : OnVideoColors.foreground)
+                  : stateColor ?? OnVideoColors.foreground
             : !enabled
             ? colors.textSubtle
             : stateColor ?? (selected ? colors.text : colors.textMuted);
         final Color? fill;
-        if (accentSelected) {
-          fill = colors.accent.withValues(alpha: lit ? 0.32 : 0.24);
+        if (latched) {
+          fill = OnVideoColors.foreground.withValues(alpha: lit ? 0.36 : 0.26);
         } else if (lit && enabled) {
           fill = onDark ? OnVideoColors.inkHover : colors.hover;
         } else if (selected && onDark) {

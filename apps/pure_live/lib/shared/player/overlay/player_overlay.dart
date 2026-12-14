@@ -240,7 +240,7 @@ final class _PlayerIdleProgressState extends State<PlayerIdleProgress> {
     final on = _handOn;
     final height = on ? 6.0 : 3.0;
     final track = Container(height: height, color: OnVideoColors.track);
-    final fill = Container(height: height, color: DsTheme.colorsOf(context).accent);
+    final fill = Container(height: height, color: OnVideoColors.foreground);
     return ExcludeSemantics(
       // A wake strip is a pointer's door, not a control.
       child: MouseRegion(
@@ -682,7 +682,6 @@ final class PlayerPanelSlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s4,
@@ -715,12 +714,12 @@ final class PlayerPanelSlider extends StatelessWidget {
           divisions: divisions,
           semanticLabel: label,
           semanticFormatter: formatter,
-          style: DsSliderStyle(
+          style: const DsSliderStyle(
             trackColor: OnVideoColors.inkHover,
-            fillColor: colors.accent,
-            thumbColor: colors.accent,
+            fillColor: OnVideoColors.foreground,
+            thumbColor: OnVideoColors.foreground,
             tickColor: OnVideoColors.inkMuted,
-            tickFilledColor: colors.accent,
+            tickFilledColor: OnVideoColors.foreground,
           ),
           onChanged: onChanged,
         ),

@@ -264,7 +264,6 @@ final class _AnchorFollowChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
     final detail = room.room;
     if (detail == null) return const SizedBox.shrink();
     final anchor = (detail.anchor?.name ?? '').trim();
@@ -355,10 +354,11 @@ final class _AnchorFollowChip extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s4),
                   decoration: BoxDecoration(
                     // The shared follow language: an open invitation wears
-                    // the accent with the heart-plus; a kept one steps back
+                    // a faint white wash with the heart-plus; a kept one steps
+                    // back
                     // onto the glass, a hairline holding its shape on a
                     // bright frame.
-                    color: followed ? OnVideoColors.inkHover : colors.accent,
+                    color: followed ? OnVideoColors.inkHover : OnVideoColors.foreground.withValues(alpha: 0.24),
                     borderRadius: BorderRadius.circular(DsRadii.pill),
                     border: Border.all(
                       color: lit
@@ -691,7 +691,6 @@ final class _ImmersiveCapsuleState extends ConsumerState<_ImmersiveCapsule> {
   Widget build(BuildContext context) {
     final t = context.t;
     final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
     final detail = widget.room.room;
     if (detail == null) return const SizedBox.shrink();
     final anchor = (detail.anchor?.name ?? '').trim();
@@ -784,10 +783,10 @@ final class _ImmersiveCapsuleState extends ConsumerState<_ImmersiveCapsule> {
                         return Container(
                           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s4),
                           decoration: BoxDecoration(
-                            // The shared follow language: accent and the
-                            // heart-plus for the invitation, glass and a
-                            // hairline once kept.
-                            color: followed ? OnVideoColors.inkHover : colors.accent,
+                            // The shared follow language: a faint white wash
+                            // and the heart-plus for the invitation, glass and
+                            // a hairline once kept.
+                            color: followed ? OnVideoColors.inkHover : OnVideoColors.foreground.withValues(alpha: 0.24),
                             borderRadius: BorderRadius.circular(DsRadii.pill),
                             border: Border.all(
                               color: lit

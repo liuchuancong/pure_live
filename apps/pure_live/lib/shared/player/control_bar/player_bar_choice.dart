@@ -103,16 +103,11 @@ final class PlayerBarChoice extends StatelessWidget {
             final focused = states.contains(WidgetState.focused);
             final lit = states.contains(WidgetState.hovered) || focused;
             final pressed = states.contains(WidgetState.pressed);
-            // The open pick wears the theme's ink over its faint fill, the
-            // bar button's own latched read: the anchor that holds the card
-            // is the one lit control on the line.
-            final colors = DsTheme.colorsOf(context);
+            // The open pick wears the video's own ink over its faint white
+            // fill, the bar button's own latched read: the anchor that holds
+            // the card is the one lit control on the line.
             final open = selected;
-            final ink = onPressed == null
-                ? OnVideoColors.inkMuted
-                : open
-                ? colors.accent
-                : OnVideoColors.foreground;
+            final ink = onPressed == null ? OnVideoColors.inkMuted : OnVideoColors.foreground;
             return AnimatedScale(
               scale: pressed && onPressed != null ? 0.94 : 1.0,
               duration: theme.motion.toneDuration,
@@ -122,7 +117,7 @@ final class PlayerBarChoice extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: compact ? DsSpace.s6 : DsSpace.s8),
                 decoration: BoxDecoration(
                   color: open
-                      ? colors.accent.withValues(alpha: lit ? 0.32 : 0.24)
+                      ? OnVideoColors.foreground.withValues(alpha: lit ? 0.32 : 0.24)
                       : lit
                       ? OnVideoColors.inkHover
                       : null,

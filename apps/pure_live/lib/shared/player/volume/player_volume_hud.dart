@@ -32,7 +32,6 @@ final class PlayerVolumeHud extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
     return IgnorePointer(
       child: Center(
         child: Container(
@@ -53,7 +52,7 @@ final class PlayerVolumeHud extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     CustomPaint(
-                      painter: _HudRing(progress: value, accent: colors.accent),
+                      painter: _HudRing(progress: value, color: OnVideoColors.foreground),
                     ),
                     Center(
                       child: DsIcon(
@@ -80,13 +79,13 @@ final class PlayerVolumeHud extends StatelessWidget {
 /// The ring around the HUD's glyph: the amount's own track and fill, drawn
 /// from the top clockwise — the bar slider's shape stood up on its end.
 final class _HudRing extends CustomPainter {
-  const _HudRing({required this.progress, required this.accent});
+  const _HudRing({required this.progress, required this.color});
 
   /// The amount, 0–1.
   final double progress;
 
   /// The fill's colour.
-  final Color accent;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -103,10 +102,10 @@ final class _HudRing extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round
-      ..color = accent;
+      ..color = color;
     canvas.drawArc(Rect.fromCircle(center: center, radius: radius), -math.pi / 2, 2 * math.pi * progress, false, fill);
   }
 
   @override
-  bool shouldRepaint(_HudRing old) => old.progress != progress || old.accent != accent;
+  bool shouldRepaint(_HudRing old) => old.progress != progress || old.color != color;
 }
