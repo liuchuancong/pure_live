@@ -3055,7 +3055,14 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     final rail = railSections.isEmpty
         ? null
         : Container(
-            decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(theme.radii.card)),
+            // The sheet must exist to hold the sections: light theme's
+            // surface is the canvas's white, so the hairline page edge —
+            // not the fill — is what draws the rail's boundary here.
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(theme.radii.card),
+              border: Border.all(color: colors.border),
+            ),
             clipBehavior: Clip.antiAlias,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4916,18 +4923,20 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// source with neither says so in the plain fold instead.
   /// The archive's own sheet: the description folded to three lines until
   /// the viewer asks for more, and the tags as the search doors they are —
-  /// one surface, no card inside a card. Null while the source serves
-  /// neither, the sheet then not existing at all (no orphaned panel, no
-  /// divider kept alive for it).
+  /// one raised card, the app's own card language (a hairline ring over the
+  /// canvas), which the bare `surface` box the old sheet drew never read
+  /// as: light theme's surface is the canvas's white, and a white box on a
+  /// white page is no box at all. Null while the source serves neither,
+  /// the sheet then not existing at all (no orphaned panel, no divider
+  /// kept alive for it).
   Widget? _descriptionSheet(BuildContext context, VodDetail detail, Translations t) {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final tags = detail.tags;
     final text = detail.description.trim();
     if (text.isEmpty && tags.isEmpty) return null;
-    return Container(
-      padding: const EdgeInsets.all(DsSpace.s16),
-      decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(theme.radii.card)),
+    return DsCard(
+      style: const DsCardStyle(padding: EdgeInsets.all(DsSpace.s16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: DsSpace.s12,
@@ -4947,10 +4956,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s3),
                         decoration: BoxDecoration(
-                          // The sheet's surface is behind these: the control
-                          // fill reads as a chip on it, the hover answers in
-                          // kind — a chip must always contrast its container,
-                          // which the old frosted backdrop never gave them.
+                          // A chip must always contrast its container: on
+                          // the card's white the fill alone would vanish
+                          // (light theme's control is white too), so the
+                          // chip's own hairline carries it, the hover
+                          // answering in kind.
                           color: lit ? colors.hover : colors.control,
                           borderRadius: BorderRadius.circular(theme.radii.control(theme.sizes.sm)),
                           border: Border.all(color: colors.borderChip),
@@ -5026,10 +5036,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     return Row(
       spacing: DsSpace.s8,
       children: [
-        DsTooltip(
-          message: t.vod.danmakuEtiquette,
-          child: DsIcon(DsIcons.shieldCheck, size: 16, color: colors.textMuted),
-        ),
         Expanded(
           child: DsTextField(
             controller: _danmakuInput,
@@ -5038,6 +5044,13 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             enabled: writable,
             textInputAction: TextInputAction.send,
             onSubmitted: writable ? (_) => unawaited(_sendDanmaku()) : null,
+            // The etiquette's mark rides inside the well: a badge floating
+            // off the row's left edge read as a stray icon, not a part of
+            // the composer.
+            leading: DsTooltip(
+              message: t.vod.danmakuEtiquette,
+              child: DsIcon(DsIcons.shieldCheck, size: 16, color: colors.textMuted),
+            ),
           ),
         ),
         DsTooltip(
@@ -5339,7 +5352,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                                 image: avatar == null || avatar.isEmpty
                                     ? null
                                     : cachedImage(avatar, policy: ImageCachePolicies.avatar),
-                                size: DsSize.md,
+                                size: DsSize.lg,
                                 toneIndex: DsAvatar.toneFor(uploader),
                                 semanticLabel: uploader,
                               ),

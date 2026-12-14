@@ -1708,12 +1708,18 @@ final class VodStatPill extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 36),
         padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
         decoration: BoxDecoration(
+          // A pill that exists at rest: white on the faintly gray canvas,
+          // edged with the raised control's hairline — the secondary
+          // button's own language, which the bare run the old pill drew
+          // never had (a transparent container reads as a text footnote).
+          // The active turn wears the accent's tint and no edge.
           color: active
               ? colors.accentTint
               : lit
               ? colors.hover
-              : null,
+              : colors.surface,
           borderRadius: BorderRadius.circular(theme.radii.control(36)),
+          border: active ? null : Border.all(color: colors.borderControl),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
