@@ -1436,10 +1436,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       // and a track that lands while the picture is paused gets no tick to
       // rebuild from — the write goes through [setState] like [_loadExtra]'s.
       setState(() {
-        _barrage
-          ..clear()
-          ..loadTimeline(items)
-          ..seekTo(_transport?.position ?? Duration.zero);
         _danmakuEntries = entries;
         _danmakuLines = [
           for (final entry in entries)
@@ -1450,6 +1446,19 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             ),
         ];
         _danmakuCid = cid;
+      });
+      // The flying layer mounts on [_danmakuCid]'s first non-zero — the very
+      // state this write opened. Feeding inside the same write handed the
+      // timeline to a controller with no engine attached yet (every call a
+      // silent no-op), and the layer mounted over an empty sky forever
+      // after. The post-frame feed lands on the engine the layer attached
+      // this frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _disposed || _danmakuCid != cid) return;
+        _barrage
+          ..clear()
+          ..loadTimeline(items)
+          ..seekTo(_transport?.position ?? Duration.zero);
       });
     } on Object catch (error) {
       // The picture never depends on a comment track — the failure stays
@@ -3192,7 +3201,13 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 // The part's danmaku, on a clock the player's binding keeps
                 // equal to the picture's; hidden while the layer is switched
                 // off or no track loaded yet.
-                if (handle != null && _danmakuCid > 0 && playback.danmakuVisible)
+                // The layer mounts ahead of the part's track: an engine has
+                // to exist for [_loadDanmaku]'s timeline to land in — a gate
+                // on the loaded cid once ordered the mount after the feed,
+                // and every call reached a controller with no engine (the
+                // empty sky's bug). The engine ticks over no timeline until
+                // one lands, which is invisible; the reverse is fatal.
+                if (handle != null && playback.danmakuVisible)
                   Positioned.fill(
                     child: IgnorePointer(
                       child: FlameBarrageWidget(
