@@ -4,8 +4,10 @@ import 'dart:math' as math;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/music/browse/search/music_search.dart';
 import 'package:pure_live/modules/music/library/library/music_library.dart' show musicFavouritesProvider, musicTrackKey;
 import 'package:pure_live/modules/music/library/online_playlists/music_online_playlists.dart'
@@ -600,6 +602,15 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
       );
     }
 
+    // The submit commits at once: the pending debounce ask drops and the
+    // overlay closes because the word is the query now. _runSearch is the
+    // one commit path, so the ask also lands on a fresh first page like the
+    // history/hot-word entries.
+    void submit(String value) {
+      _suggestDebounce?.cancel();
+      _runSearch(value, controller);
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -610,21 +621,27 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 960),
-              child: DsSearchField(
-                controller: search,
-                autofocus: true,
-                focusNode: _focus,
-                placeholder: t.music.searchHint,
-                onChanged: _onTyped,
-                onSubmitted: (value) {
-                  // The submit commits at once: the pending debounce ask drops
-                  // and the overlay closes because the word is the query now.
-                  // _runSearch is the one commit path, so the ask also lands
-                  // on a fresh first page like the history/hot-word entries.
-                  _suggestDebounce?.cancel();
-                  _runSearch(value, controller);
-                },
-              ),
+              // A TV build reads the field as text until OK: a live search
+              // field would eat the remote's arrows for caret moves. The
+              // other form factors keep the search field's own shape — its
+              // clear button and search glyph.
+              child: ref.watch(adaptiveDeviceProvider).isTv
+                  ? TvInputField(
+                      controller: search,
+                      autofocus: true,
+                      focusNode: _focus,
+                      placeholder: t.music.searchHint,
+                      onChanged: _onTyped,
+                      onSubmitted: submit,
+                    )
+                  : DsSearchField(
+                      controller: search,
+                      autofocus: true,
+                      focusNode: _focus,
+                      placeholder: t.music.searchHint,
+                      onChanged: _onTyped,
+                      onSubmitted: submit,
+                    ),
             ),
           ),
         ),
@@ -675,14 +692,17 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
         Expanded(
           child: showTips && (ref.watch(musicSearchSuggestionsProvider(word)).value ?? const <String>[]).isNotEmpty
               ? _tips(word)
-              : _songlist
-              ? _SonglistResults(
+              // The idle home is the songs' body whatever the type tab says:
+              // the tabs are the results page's chrome, and a cleared field
+              // lands on the home, not on a second idle state.
+              : state.query.isEmpty || !_songlist
+              ? body
+              : _SonglistResults(
                   query: state.query,
                   page: _songlistPage,
                   onLoadMore: () => setState(() => _songlistPage += 1),
                   onOpen: widget.onOpenSonglist,
-                )
-              : body,
+                ),
         ),
       ],
     );
@@ -768,15 +788,9 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
         ),
       );
     }
-    if (widget.query.isEmpty) {
-      return Center(
-        child: DsEmptyState(
-          icon: const DsIcon(DsIcons.search),
-          title: Text(t.music.searchIdleTitle),
-          description: Text(t.music.searchIdleDescription),
-        ),
-      );
-    }
+    // The view mounts only behind a committed word — the parent shows the
+    // songs' home while the field is empty — so an idle state here would be
+    // a second empty state for the same screen.
     final pages = <AsyncValue<MusicPlaylistPage>>[
       for (var page = 1; page <= widget.page; page++)
         ref.watch(musicSonglistSearchProvider((keyword: widget.query, page: page))),

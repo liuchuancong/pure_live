@@ -127,6 +127,11 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
   String _query = '';
   bool _liveOnly = false;
   String? _popularSiteId;
+
+  /// The partial-failure banner's dismissal, keyed on the failing set:
+  /// closed means "read", and the next global search re-arms the sentence
+  /// (the search page's banner keeps the same rule).
+  String? _dismissedFailures;
   bool _refreshingFollows = false;
   int _refreshDone = 0;
   int _refreshTotal = 0;
@@ -176,8 +181,12 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
   void _runGlobalSearch(String word) {
     final query = word.trim();
     if (query.isEmpty) return;
-    if (_tab != _PickerSourceTab.search) {
-      setState(() => _tab = _PickerSourceTab.search);
+    if (_tab != _PickerSourceTab.search || _dismissedFailures != null) {
+      setState(() {
+        _tab = _PickerSourceTab.search;
+        // A closed banner speaks again on a fresh ask.
+        _dismissedFailures = null;
+      });
     }
     // Transient, and rooms-pinned, like the room search picker's: a picker
     // passing by must not write the viewer's persisted scope over, and the
@@ -284,33 +293,19 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
             onChanged: (value) => setState(() => _query = value),
             onSubmitted: _runGlobalSearch,
           )
-        : Row(
-            spacing: DsSpace.s6,
-            children: [
-              Expanded(
-                child: DsSearchField(
-                  controller: _queryController,
-                  placeholder: t.multiview.pickerSearchPrompt,
-                  semanticLabel: t.multiview.pickerSearchPrompt,
-                  onChanged: (value) => setState(() => _query = value),
-                  onSubmitted: (value) {
-                    final direct = _parseDirectTarget(value, sites);
-                    if (direct != null) {
-                      _pickDirect(direct, sites);
-                      return;
-                    }
-                    _runGlobalSearch(value);
-                  },
-                ),
-              ),
-              if (needle.isNotEmpty && directTarget == null)
-                DsButton(
-                  variant: DsButtonVariant.secondary,
-                  size: DsSize.sm,
-                  onPressed: () => _runGlobalSearch(_query),
-                  child: Text(t.multiview.pickerSearchAll),
-                ),
-            ],
+        : DsSearchField(
+            controller: _queryController,
+            placeholder: t.multiview.pickerSearchPrompt,
+            semanticLabel: t.multiview.pickerSearchPrompt,
+            onChanged: (value) => setState(() => _query = value),
+            onSubmitted: (value) {
+              final direct = _parseDirectTarget(value, sites);
+              if (direct != null) {
+                _pickDirect(direct, sites);
+                return;
+              }
+              _runGlobalSearch(value);
+            },
           );
 
     return Column(
@@ -517,15 +512,6 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
                       icon: const DsIcon(DsIcons.heart),
                       title: Text(needle.isEmpty ? t.multiview.pickerEmptyTitle : t.multiview.pickerNoMatch),
                       description: needle.isEmpty ? Text(t.multiview.pickerEmptyHint) : null,
-                      actions: [
-                        if (needle.isNotEmpty)
-                          DsButton(
-                            variant: DsButtonVariant.primary,
-                            size: DsSize.sm,
-                            onPressed: () => _runGlobalSearch(_query),
-                            child: Text(t.multiview.pickerSearchAll),
-                          ),
-                      ],
                     ),
                   ),
                 )
@@ -652,6 +638,9 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
     // search picker shows the same banner over its results, and a picker
     // that silently drops those platforms' hits reads as the full answer.
     final failed = ref.watch(searchFailuresProvider);
+    // The dismissal keys on the failing set: a platform that fails again
+    // names itself again unless the viewer closed that same verdict.
+    final failureKey = ([...failed]..sort()).join('|');
     if (search.loading && search.rooms.isEmpty) {
       return const SkeletonRows();
     }
@@ -707,25 +696,44 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
       }
       return Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, 0),
-            child: DsAlert(
-              title: Text(t.search.partialFailureTitle),
-              description: Text(
-                t.search.partialFailureDescription(
-                  platforms: [for (final id in failed) _siteShort(sites, id)].join(localeListJoiner),
+          if (_dismissedFailures != failureKey)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, 0),
+              child: DsAlert(
+                title: Text(t.search.partialFailureTitle),
+                description: Text(
+                  t.search.partialFailureDescription(
+                    platforms: [for (final id in failed) _siteShort(sites, id)].join(localeListJoiner),
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              action: DsButton(
-                variant: DsButtonVariant.secondary,
-                size: DsSize.sm,
-                onPressed: () => unawaited(ref.read(searchProvider.notifier).retry(target: LiveSearchTarget.rooms)),
-                child: Text(t.search.partialFailureRetry),
+                action: Wrap(
+                  spacing: DsSpace.s4,
+                  runSpacing: DsSpace.s4,
+                  children: [
+                    DsButton(
+                      variant: DsButtonVariant.secondary,
+                      size: DsSize.sm,
+                      onPressed: () =>
+                          unawaited(ref.read(searchProvider.notifier).retry(target: LiveSearchTarget.rooms)),
+                      child: Text(t.search.partialFailureRetry),
+                    ),
+                    DsTooltip(
+                      excludeFromSemantics: true,
+                      message: t.common.close,
+                      child: DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        semanticLabel: t.common.close,
+                        onPressed: () => setState(() => _dismissedFailures = failureKey),
+                        icon: const DsIcon(DsIcons.x, size: 16),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
           Expanded(
             child: Center(
               child: Padding(
@@ -741,25 +749,43 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
     if (failed.isEmpty) return results;
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, 0),
-          child: DsAlert(
-            title: Text(t.search.partialFailureTitle),
-            description: Text(
-              t.search.partialFailureDescription(
-                platforms: [for (final id in failed) _siteShort(sites, id)].join(localeListJoiner),
+        if (_dismissedFailures != failureKey)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, 0),
+            child: DsAlert(
+              title: Text(t.search.partialFailureTitle),
+              description: Text(
+                t.search.partialFailureDescription(
+                  platforms: [for (final id in failed) _siteShort(sites, id)].join(localeListJoiner),
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            action: DsButton(
-              variant: DsButtonVariant.secondary,
-              size: DsSize.sm,
-              onPressed: () => unawaited(ref.read(searchProvider.notifier).retry(target: LiveSearchTarget.rooms)),
-              child: Text(t.search.partialFailureRetry),
+              action: Wrap(
+                spacing: DsSpace.s4,
+                runSpacing: DsSpace.s4,
+                children: [
+                  DsButton(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    onPressed: () => unawaited(ref.read(searchProvider.notifier).retry(target: LiveSearchTarget.rooms)),
+                    child: Text(t.search.partialFailureRetry),
+                  ),
+                  DsTooltip(
+                    excludeFromSemantics: true,
+                    message: t.common.close,
+                    child: DsButton.icon(
+                      variant: DsButtonVariant.ghost,
+                      size: DsSize.sm,
+                      semanticLabel: t.common.close,
+                      onPressed: () => setState(() => _dismissedFailures = failureKey),
+                      icon: const DsIcon(DsIcons.x, size: 16),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
         Expanded(child: results),
       ],
     );

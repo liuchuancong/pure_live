@@ -321,7 +321,6 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     final failed = ref.watch(searchFailuresProvider);
     final failureNames = [for (final id in failed) _platformName(id)].join(localeListJoiner);
     final failureKey = ([...failed]..sort()).join('|');
-    final excluded = ref.watch(searchExcludedProvider);
     // The audience lens joins the build's watches: the room cards' figures
     // refresh live with it, and the order ranking by it must follow suit.
     final metric = ref.watch(audienceMetricProvider);
@@ -488,18 +487,6 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                       );
                     },
                   ),
-              if (scope == kSearchAllPlatforms)
-                DsTooltip(
-                  excludeFromSemantics: true,
-                  message: context.t.search.scopeTitle,
-                  child: DsButton.icon(
-                    variant: DsButtonVariant.secondary,
-                    size: DsSize.sm,
-                    semanticLabel: context.t.search.scopeTitle,
-                    onPressed: () => unawaited(_openScope()),
-                    icon: const DsIcon(DsIcons.listChecks, size: 16),
-                  ),
-                ),
               DsTooltip(
                 excludeFromSemantics: true,
                 message: context.t.search.webSearch,
@@ -533,14 +520,6 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
           Padding(
             padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s8),
             child: _TargetSegments(targets: targets, selected: search.target, onChanged: switchTarget),
-          ),
-        if (scope != kSearchAllPlatforms && targets.isNotEmpty)
-          Padding(
-            padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-            child: Text(
-              searchCoverageText(context.t, SearchCapabilities.of(scope), _platformName(scope)),
-              style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
-            ),
           ),
         // The banner rides above the empty state too: a zero-hit answer with
         // platforms still unanswered is exactly the one that would misread
@@ -640,48 +619,6 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                   ],
                 ),
               ),
-            ),
-          ),
-        // The scope's sentence (the reference's scope line): "all" counts the
-        // platforms it asks — in the anchors' target, the ones that can
-        // answer it. A single platform's own line already sits under the
-        // target segments. It opens the scope panel, where the excluded
-        // platforms and every platform's words live.
-        if (scope == kSearchAllPlatforms)
-          Padding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s4),
-            child: DsPressable(
-              onPressed: () => unawaited(_openScope()),
-              // The label carries the sentence itself: a DsPressable label
-              // replaces the row's text for the reader, and this line's
-              // whole point is the words it holds — how many platforms
-              // still answer, who stays out.
-              semanticLabel: _scopeSentence(
-                context,
-                search,
-                scope: scope,
-                platformIds: allPlatformIds,
-                excluded: excluded,
-              ),
-              builder: (context, states, _) {
-                final colors = DsTheme.colorsOf(context);
-                final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-                return Row(
-                  children: [
-                    DsIcon(DsIcons.info, size: 14, color: colors.accent),
-                    const SizedBox(width: DsSpace.s3),
-                    Expanded(
-                      child: Text(
-                        _scopeSentence(context, search, scope: scope, platformIds: allPlatformIds, excluded: excluded),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: DsTheme.of(context).typography.caption
-                            .copyWith(color: lit ? colors.text : colors.textMuted),
-                      ),
-                    ),
-                  ],
-                );
-              },
             ),
           ),
         Expanded(
@@ -1017,57 +954,6 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
   }
 
   static String? _linkIn(String text) => RegExp(r'https?://[^\s，。；;“”‘’<>]+').firstMatch(text)?.group(0);
-
-  /// The scope's sentence (the reference's scope line): a single platform
-  /// names what it finds, "all" counts the platforms it asks — in the
-  /// anchors' target, the platforms that can answer it at all.
-  String _scopeSentence(
-    BuildContext context,
-    SearchState search, {
-    required String scope,
-    required List<String> platformIds,
-    required Set<String> excluded,
-  }) {
-    final t = context.t;
-    if (scope != kSearchAllPlatforms) {
-      final capability = SearchCapabilities.of(scope);
-      if (search.target == LiveSearchTarget.anchors && !capability.anchors) {
-        return t.search.anchorUnsupported(site: _platformName(scope));
-      }
-      return searchCoverageText(t, capability, _platformName(scope));
-    }
-    if (search.target == LiveSearchTarget.anchors) {
-      final names = [
-        for (final id in platformIds)
-          if (!excluded.contains(id) && SearchCapabilities.of(id).anchors) _platformName(id),
-      ];
-      // Every platform that could answer the anchors target is hidden or
-      // excluded: the named sentence would carry an empty list ("anchors:
-      // ."), so the count summary stands in — it reads true at zero.
-      if (names.isEmpty) return t.search.scopeSummary(count: '0');
-      return t.search.anchorPlatforms(sites: names.join(localeListJoiner));
-    }
-    // The sentence's world is the platforms that can answer this target at
-    // all, as the anchors' line above already reads: a platform the adapter
-    // cannot carry is not "excluded" — that word names the viewer's own
-    // choice, and counting unsupported platforms into it would claim
-    // exclusions the scope panel never had.
-    final capable = [
-      for (final id in platformIds)
-        if (search.target == LiveSearchTarget.anchors
-            ? SearchCapabilities.of(id).anchors
-            : ref.read(searchProvider.notifier).supportedTargetsOf(id).contains(search.target))
-          id,
-    ];
-    final chosen = [
-      for (final id in capable)
-        if (!excluded.contains(id)) id,
-    ];
-    final left = capable.length - chosen.length;
-    return left > 0
-        ? t.search.scopeSummaryExcluded(count: '${chosen.length}', total: '${capable.length}', excluded: '$left')
-        : t.search.scopeSummary(count: '${chosen.length}');
-  }
 
   String _sortLabel(BuildContext context, _SearchSort sort) => switch (sort) {
     _SearchSort.smart => context.t.search.sortSmart,

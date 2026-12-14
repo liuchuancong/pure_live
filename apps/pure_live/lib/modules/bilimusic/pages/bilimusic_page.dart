@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 
-import 'package:pure_live/app/app.dart' show RouteNames;
+import 'package:pure_live/app/app.dart' show RouteNames, selectedNavItemProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/bilimusic/downloads/bilimusic_downloads.dart';
@@ -23,7 +23,7 @@ import 'package:pure_live/modules/bilimusic/views/bilimusic_songlists_view.dart'
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/views/music_local_view.dart';
 import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart';
-import 'package:pure_live/shared/shared.dart' show MusicNowCard, cachedImage;
+import 'package:pure_live/shared/shared.dart' show MusicNowCard, NavigationItem, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/module_page_head.dart';
 
@@ -59,13 +59,36 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
     ref.listenManual<String?>(biliMusicSearchHandoffProvider, (_, _) => _arriveAtSearch());
     WidgetsBinding.instance.addPostFrameCallback((_) => _arriveAtSearch());
     _handDeepLink(widget.initialSearch);
+    _syncNavigation();
+  }
+
+  /// The rail's own answer to the view being shown: the tabs' choice is the
+  /// page's local state, and the shell's toolbar reads the rail — so a view
+  /// with its own search field (the home's) hides the toolbar's on its item,
+  /// the music module's sync rule. A stale rail would leave the toolbar's
+  /// field standing over the view that carries the same box.
+  NavigationItem get _navigationItem => switch (_view) {
+    BiliMusicView.search => NavigationItem.biliMusicHome,
+    BiliMusicView.charts => NavigationItem.biliMusicCharts,
+    BiliMusicView.radio => NavigationItem.biliMusicRadio,
+    BiliMusicView.songlists => NavigationItem.biliMusicSonglists,
+    BiliMusicView.recent => NavigationItem.biliMusicRecent,
+    BiliMusicView.downloads => NavigationItem.biliMusicDownloads,
+    BiliMusicView.local => NavigationItem.biliMusicLocal,
+  };
+
+  void _syncNavigation() {
+    ref.read(selectedNavItemProvider.notifier).select(_navigationItem);
   }
 
   void _arriveAtSearch() {
     if (!mounted) return;
     final word = ref.read(biliMusicSearchHandoffProvider);
     if (word == null || word.isEmpty) return;
-    if (_view != BiliMusicView.search) setState(() => _view = BiliMusicView.search);
+    if (_view != BiliMusicView.search) {
+      setState(() => _view = BiliMusicView.search);
+      _syncNavigation();
+    }
   }
 
   /// The launch deep link rides the same one-shot hand the toolbar's inline
@@ -87,6 +110,7 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.view != widget.view) {
       _view = widget.view;
+      _syncNavigation();
     }
     final deepLink = widget.initialSearch.trim();
     if (deepLink.isNotEmpty && oldWidget.initialSearch.trim() != deepLink) {
@@ -150,7 +174,10 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
             padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
             child: DsTabs<BiliMusicView>(
               value: _view,
-              onChanged: (view) => setState(() => _view = view),
+              onChanged: (view) {
+                setState(() => _view = view);
+                _syncNavigation();
+              },
               semanticLabel: t.bilimusic.title,
               tabs: [
                 DsTab(value: BiliMusicView.search, label: Text(t.bilimusic.navSearch)),

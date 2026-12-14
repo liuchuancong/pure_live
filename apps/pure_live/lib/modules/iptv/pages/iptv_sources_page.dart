@@ -385,11 +385,11 @@ final class _IptvSourcesPageState extends ConsumerState<IptvSourcesPage> {
         onChanged: (value) => setState(() => _query = value),
       );
     }
-    return DsTextField(
+    // The kit's own search field: the magnifier and the clear are its shape
+    // — the hand-rolled text field read as a filter box, not a search.
+    return DsSearchField(
       controller: _searchController,
-      clearable: true,
       placeholder: t.iptv.sourcesSearch,
-      leading: const DsIcon(DsIcons.search, size: 16),
       semanticLabel: t.iptv.sourcesSearch,
       onChanged: (value) => setState(() => _query = value),
     );

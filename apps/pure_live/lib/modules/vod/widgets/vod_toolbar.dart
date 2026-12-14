@@ -43,14 +43,15 @@ final class VodFeedAction {
 /// own actions — behind one labelled 更多 that opens a panel, never a glyph
 /// drop-down.
 final class VodFeedToolbar extends ConsumerWidget {
-  /// The toolbar over [tabs]; [onRefresh] reloads the feed shown and is null
-  /// on a page that has nothing to reload yet, [showLayout] is false on a grid
+  /// The toolbar over [tabs]; [onRefresh] reloads the feed shown — a page
+  /// with nothing of its own to reload (the search page's answers stand
+  /// under their field) omits it, [showLayout] is false on a grid
   /// that has no second form, and [actions] are the page's own head-end
   /// actions — its condition entry, its cleanup — which sit before the reload.
   const VodFeedToolbar({
     required this.owner,
     required this.tabs,
-    required this.onRefresh,
+    this.onRefresh,
     this.showLayout = true,
     this.actions = const <VodFeedAction>[],
     this.localActions = false,

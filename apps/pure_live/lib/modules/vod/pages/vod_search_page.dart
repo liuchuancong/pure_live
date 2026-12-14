@@ -11,7 +11,7 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/vod/browse/vod_controller.dart';
-import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedAction, VodFeedToolbar, kVodFeedTabsStyle;
+import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show
         VodSeasonCard,
@@ -273,24 +273,6 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
     );
   }
 
-  /// The two conditions in the panel the field row's entry opens: the picks
-  /// wait in the panel until the panel confirms them, so walking the five
-  /// sorts is one search rather than five.
-  Future<void> _openFilters() => showAppPanel<void>(
-    context: context,
-    builder: (context) => _SearchFilterPanel(
-      order: _order,
-      duration: _duration,
-      onApply: (order, duration) {
-        setState(() {
-          _order = order;
-          _duration = duration;
-        });
-        unawaited(_rerun());
-      },
-    ),
-  );
-
   void _openVideo(VodVideo video) {
     final bvid = video.bvid ?? video.id;
     if (bvid.isEmpty) return;
@@ -318,8 +300,8 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The head's first row: the field and its search verb at every width;
-        // the archive tab's condition entry follows on a window that holds it.
+        // The head's first row: the field alone at every width — Enter
+        // submits, the field's own glyph and clear carry the rest.
         Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
           child: Center(
@@ -327,7 +309,6 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
               constraints: const BoxConstraints(maxWidth: _kSearchHeadMaxWidth),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final compact = constraints.maxWidth < LiveWindow.toolbar;
                   return Row(
                     children: [
                       Expanded(
@@ -335,7 +316,8 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
                         // search field would eat the remote's arrows for
                         // caret moves. The other form factors keep the search
                         // field's own shape (its clear button and search
-                        // glyph).
+                        // glyph). Enter submits — a button beside the field
+                        // was one more door for the same verb.
                         child: ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv
                             ? TvInputField(
                                 controller: _search,
@@ -352,45 +334,6 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
                                 onSubmitted: (_) => _run(),
                               ),
                       ),
-                      const SizedBox(width: DsSpace.s8),
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: _search,
-                        builder: (context, value, _) {
-                          final enabled = value.text.trim().isNotEmpty;
-                          return compact
-                              ? DsTooltip(
-                                  message: t.vod.search,
-                                  excludeFromSemantics: true,
-                                  child: DsButton.icon(
-                                    variant: DsButtonVariant.secondary,
-                                    size: DsSize.sm,
-                                    semanticLabel: t.vod.search,
-                                    onPressed: enabled ? _run : null,
-                                    icon: const DsIcon(DsIcons.search, size: 16),
-                                  ),
-                                )
-                              : DsButton(
-                                  variant: DsButtonVariant.ghost,
-                                  size: DsSize.sm,
-                                  onPressed: enabled ? _run : null,
-                                  child: Text(t.vod.search),
-                                );
-                        },
-                      ),
-                      if (filterable && !narrow) ...[
-                        const SizedBox(width: DsSpace.s8),
-                        DsTooltip(
-                          message: t.vod.searchFilterTitle,
-                          excludeFromSemantics: true,
-                          child: DsButton.icon(
-                            variant: _filtered ? DsButtonVariant.tinted : DsButtonVariant.ghost,
-                            size: DsSize.sm,
-                            semanticLabel: t.vod.searchFilterTitle,
-                            onPressed: () => unawaited(_openFilters()),
-                            icon: const DsIcon(DsIcons.listFilter, size: 16),
-                          ),
-                        ),
-                      ],
                     ],
                   );
                 },
@@ -408,52 +351,60 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
             // The head's second row, the same 44 as the three browse pages:
             // the result kinds at its start, and on a wide window the
             // conditions the results stand under at its end — a narrow page
-            // keeps the kinds alone. The toolbar's reload rides at its end
-            // while a query is on the screen. The page draws its narrow verbs
-            // below this bar rather than publishing them to the shell's head
-            // line: it also opens as a standalone route, where no shell head
-            // exists to host them, and one rendering keeps the two hosts
+            // carries the same conditions on their own line below. The page
+            // draws its verbs below this bar rather than publishing them to
+            // the shell's head line: it also opens as a standalone route,
+            // where no shell head exists to host them, and one rendering
+            // keeps the two hosts
             // looking the same.
-            child: VodFeedToolbar(
-              owner: NavigationItem.vodSearch,
-              tabs: Row(
-                children: [
-                  Expanded(
-                    child: DsTabs<VodSearchKind>(
-                      semanticLabel: t.vod.search,
-                      value: _kind,
-                      onChanged: _selectKind,
-                      style: kVodFeedTabsStyle,
-                      tabs: [
-                        for (final kind in VodSearchKind.values)
-                          DsTab(value: kind, label: Text(vodSearchKindLabel(t, kind))),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s8,
+              children: [
+                VodFeedToolbar(
+                  owner: NavigationItem.vodSearch,
+                  tabs: Row(
+                    children: [
+                      Expanded(
+                        child: DsTabs<VodSearchKind>(
+                          semanticLabel: t.vod.search,
+                          value: _kind,
+                          onChanged: _selectKind,
+                          style: kVodFeedTabsStyle,
+                          tabs: [
+                            for (final kind in VodSearchKind.values)
+                              DsTab(value: kind, label: Text(vodSearchKindLabel(t, kind))),
+                          ],
+                        ),
+                      ),
+                      // The conditions as their own dropdowns on a window
+                      // that holds them beside the kinds: the pick asks the
+                      // station again at once, the way the reference's two
+                      // selectors answer — one entrance, no confirm panel
+                      // behind it.
+                      if (filterable && !narrow) ...[
+                        const SizedBox(width: DsSpace.s8),
+                        Flexible(child: _sortMenu()),
+                        const SizedBox(width: DsSpace.s8),
+                        Flexible(child: _durationMenu()),
                       ],
-                    ),
+                    ],
                   ),
-                  // The conditions as their own dropdowns: the pick asks the
-                  // station again at once, the way the reference's two
-                  // selectors answer. The entries ride the kinds row, not
-                  // the query: conditions set before the first word still
-                  // say themselves here.
-                  if (filterable && !narrow) ...[
-                    const SizedBox(width: DsSpace.s8),
-                    Flexible(child: _sortMenu()),
-                    const SizedBox(width: DsSpace.s8),
-                    Flexible(child: _durationMenu()),
-                  ],
-                ],
-              ),
-              showLayout: false,
-              localActions: true,
-              actions: [
-                if (narrow && filterable)
-                  VodFeedAction(
-                    icon: DsIcons.listFilter,
-                    label: t.vod.searchFilterTitle,
-                    onPressed: () => unawaited(_openFilters()),
+                  showLayout: false,
+                  localActions: true,
+                ),
+                // The narrow window's same two conditions on their own line:
+                // the kinds row has no room for them there, and the panel
+                // they used to hide behind is gone.
+                if (filterable && narrow)
+                  Row(
+                    children: [
+                      Flexible(child: _sortMenu()),
+                      const SizedBox(width: DsSpace.s8),
+                      Flexible(child: _durationMenu()),
+                    ],
                   ),
               ],
-              onRefresh: searched ? _rerun : null,
             ),
           ),
         Expanded(
@@ -476,98 +427,6 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
               : _SearchIdleHistory(onPick: _pickHistory),
         ),
       ],
-    );
-  }
-}
-
-/// The archive tab's conditions in one panel over the results: the sort and
-/// the length, each as its own chip row — the head-entry shape the boards and
-/// the plaza use. The picks stay in the panel until [onApply] asks the station
-/// once, so walking the five sorts is one search rather than five.
-final class _SearchFilterPanel extends StatefulWidget {
-  const _SearchFilterPanel({required this.order, required this.duration, required this.onApply});
-
-  /// The sort the results are under.
-  final String order;
-
-  /// The length band the results are under.
-  final int duration;
-
-  /// Runs the search the picks describe.
-  final void Function(String order, int duration) onApply;
-
-  @override
-  State<_SearchFilterPanel> createState() => _SearchFilterPanelState();
-}
-
-final class _SearchFilterPanelState extends State<_SearchFilterPanel> {
-  late String _order = widget.order;
-  late int _duration = widget.duration;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-
-    Widget row(String label, List<Widget> chips) => Padding(
-      padding: const EdgeInsets.only(bottom: DsSpace.s12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: DsSpace.s6,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
-          ),
-          Wrap(spacing: DsSpace.s8, runSpacing: DsSpace.s8, children: chips),
-        ],
-      ),
-    );
-
-    return AppPanel(
-      title: Text(t.vod.searchFilterTitle),
-      footer: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          DsButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              widget.onApply(_order, _duration);
-            },
-            child: Text(t.common.confirm),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          row(t.vod.sort, [
-            for (final sort in kVodSearchSorts)
-              DsChip(
-                label: Text(vodSearchSortLabel(t, sort)),
-                selected: sort == _order,
-                onChanged: (on) {
-                  if (!on) return;
-                  setState(() => _order = sort);
-                },
-              ),
-          ]),
-          row(t.vod.duration, [
-            for (final duration in kVodSearchDurations)
-              DsChip(
-                label: Text(vodSearchDurationLabel(t, duration)),
-                selected: duration == _duration,
-                onChanged: (on) {
-                  if (!on) return;
-                  setState(() => _duration = duration);
-                },
-              ),
-          ]),
-        ],
-      ),
     );
   }
 }
@@ -614,15 +473,6 @@ final class _SearchResults extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    if (state.query.isEmpty) {
-      return VodStatePane(
-        child: DsEmptyState(
-          icon: const DsIcon(DsIcons.search),
-          title: Text(t.vod.idleTitle),
-          description: Text(t.vod.idleDescription),
-        ),
-      );
-    }
     void retry() => unawaited(controller.retry());
     // The kind tabs swap the whole grid out, so its scroll and page ride a
     // PageStorageKey on the grid itself; every discriminator of the outer

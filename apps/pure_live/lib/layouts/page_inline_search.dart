@@ -95,22 +95,29 @@ PageInlineSearch? pageInlineSearch(
         take: (word) => ref.read(inlineFilterProvider(NavigationItem.huyaHome).notifier).search(word),
       );
     case AppModule.music:
-      // The library is the module's search surface: the word lands in its
-      // own field and is answered there — the view switch is the page's
-      // own, no route, no second field.
+      // The search surface carries its own field — the discover page's
+      // embedded bar, the library's field under its own — so the toolbar's
+      // field there is the same box twice. The item is the surface's alone
+      // (the page keeps the rail honest about the view it shows), so it
+      // stands down; the other pages keep the handoff: their word walks
+      // to the search view.
+      if (page == NavigationItem.music) return null;
       return (
         hint: t.music.searchHint,
         take: (word) {
           ref.read(musicSearchHandoffProvider.notifier).hand(word);
-          if (page != NavigationItem.music) openPage(NavigationItem.music);
+          openPage(NavigationItem.music);
         },
       );
     case AppModule.biliMusic:
+      // The same rule: the search view is the home item's own field, and
+      // the page's tabs keep the rail honest about the view they show.
+      if (page == NavigationItem.biliMusicHome) return null;
       return (
         hint: t.bilimusic.searchHint,
         take: (word) {
           ref.read(biliMusicSearchHandoffProvider.notifier).hand(word);
-          if (page != NavigationItem.biliMusicHome) openPage(NavigationItem.biliMusicHome);
+          openPage(NavigationItem.biliMusicHome);
         },
       );
     case AppModule.hongguo:

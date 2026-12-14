@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:live_iptv/live_iptv.dart';
+import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:media_core/media_core.dart' show PresentationMode;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
@@ -474,13 +475,26 @@ final class _ChannelsToolbar extends ConsumerWidget {
         child: Text(order == IptvChannelOrder.name ? t.iptv.sortByName : t.iptv.sortDefault),
       ),
     );
-    final field = TvInputField(
-      controller: search,
-      focusNode: searchFocus,
-      placeholder: t.iptv.searchChannels,
-      semanticLabel: t.iptv.searchChannels,
-      onChanged: (value) => ref.read(iptvChannelsProvider.notifier).setQuery(value),
-    );
+    // A TV build reads the field as text until OK: a live search field would
+    // eat the remote's arrows for caret moves. The other form factors keep
+    // the search field's own shape — its magnifier and clear — the sources
+    // page's same swap; the bare text field read as a filter box, not a
+    // search.
+    final field = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv
+        ? TvInputField(
+            controller: search,
+            focusNode: searchFocus,
+            placeholder: t.iptv.searchChannels,
+            semanticLabel: t.iptv.searchChannels,
+            onChanged: (value) => ref.read(iptvChannelsProvider.notifier).setQuery(value),
+          )
+        : DsSearchField(
+            controller: search,
+            focusNode: searchFocus,
+            placeholder: t.iptv.searchChannels,
+            semanticLabel: t.iptv.searchChannels,
+            onChanged: (value) => ref.read(iptvChannelsProvider.notifier).setQuery(value),
+          );
     return LayoutBuilder(
       builder: (context, constraints) {
         // Large accessibility text makes the three intrinsic segments exceed
