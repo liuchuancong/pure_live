@@ -1438,6 +1438,7 @@ final class VodVideoRow extends ConsumerWidget {
     this.stamp,
     this.trailing,
     this.compact = false,
+    this.flat = false,
     super.key,
   });
 
@@ -1467,6 +1468,13 @@ final class VodVideoRow extends ConsumerWidget {
   /// shape a 280–380px side column needs to keep its words readable. The
   /// page-width row keeps [trailing] intact; the rail cut drops it.
   final bool compact;
+
+  /// Draws without its own card — a transparent row that lights the hover
+  /// ground in place, the shape a continuous surface sheet needs: rows of a
+  /// bordered card per line would stutter the sheet into a stack of plaques.
+  /// The row keeps its padding and its hover answer; only the card's border
+  /// and shadow stand down.
+  final bool flat;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1500,145 +1508,162 @@ final class VodVideoRow extends ConsumerWidget {
       ),
       _ => null,
     };
-    return DsCard(
-      onPressed: onOpen,
-      semanticLabel: rowTrailing == null
-          ? [
-              video.title,
-              if (note.isNotEmpty) note,
-              if (plays.isNotEmpty) '${t.vod.views} $plays',
-              if (danmaku.isNotEmpty) '${t.vod.danmaku} $danmaku',
-              if (length != null) '${t.vod.duration} ${vodDurationText(length)}',
-              if (stamp?.isNotEmpty ?? false) stamp,
-            ].join(', ')
-          : null,
-      style: DsCardStyle(
-        padding: const EdgeInsets.all(DsSpace.s8),
-        hovered: DsCardStyle(background: colors.hover),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final coverWidth = constraints.maxWidth < 360
-              // The card-width wall's own anchor: a cover that fills its
-              // row's height, not the side-rail's sliver (the compact rail
-              // keeps its narrow cut).
-              ? compact
-                    ? 88.0
-                    : 120.0
-              : constraints.maxWidth < 520
-              ? 112.0
-              : compact
-              ? 104.0
-              : 148.0;
-          final stackStamp = !compact && constraints.maxWidth < 520;
-          return Row(
-            // The tile's height is the row's budget, not its content's: a
-            // short title must not leave the words pinned at the top with
-            // the card's tail empty — the row rides the middle (the flex
-            // default this way; the old rows pinned themselves to start).
-            spacing: compact ? DsSpace.s8 : DsSpace.s12,
-            children: [
-              SizedBox(
-                width: coverWidth,
-                child: ClipRRect(
-                  // The row's own card is the container: the cover's corners
-                  // stay concentric with it and follow the theme's corner
-                  // style, instead of taking a height-proportional radius that
-                  // turns into a capsule on a rounded theme.
-                  borderRadius: BorderRadius.circular(theme.radii.nested(theme.radii.card, DsSpace.s8)),
-                  child: AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        vodCover(video, context),
-                        const Positioned.fill(
-                          child: IgnorePointer(
-                            child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
+    final rowLabel = rowTrailing == null
+        ? [
+            video.title,
+            if (note.isNotEmpty) note,
+            if (plays.isNotEmpty) '${t.vod.views} $plays',
+            if (danmaku.isNotEmpty) '${t.vod.danmaku} $danmaku',
+            if (length != null) '${t.vod.duration} ${vodDurationText(length)}',
+            if (stamp?.isNotEmpty ?? false) stamp,
+          ].join(', ')
+        : null;
+    final content = LayoutBuilder(
+      builder: (context, constraints) {
+        final coverWidth = constraints.maxWidth < 360
+            // The card-width wall's own anchor: a cover that fills its
+            // row's height, not the side-rail's sliver (the compact rail
+            // keeps its narrow cut).
+            ? compact
+                  ? 88.0
+                  : 120.0
+            : constraints.maxWidth < 520
+            ? 112.0
+            : compact
+            ? 104.0
+            : 148.0;
+        final stackStamp = !compact && constraints.maxWidth < 520;
+        return Row(
+          // The tile's height is the row's budget, not its content's: a
+          // short title must not leave the words pinned at the top with
+          // the card's tail empty — the row rides the middle (the flex
+          // default this way; the old rows pinned themselves to start).
+          spacing: compact ? DsSpace.s8 : DsSpace.s12,
+          children: [
+            SizedBox(
+              width: coverWidth,
+              child: ClipRRect(
+                // The row's own card is the container: the cover's corners
+                // stay concentric with it and follow the theme's corner
+                // style, instead of taking a height-proportional radius that
+                // turns into a capsule on a rounded theme.
+                borderRadius: BorderRadius.circular(theme.radii.nested(theme.radii.card, DsSpace.s8)),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      vodCover(video, context),
+                      const Positioned.fill(
+                        child: IgnorePointer(
+                          child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
+                        ),
+                      ),
+                      // An archive the player stopped on carries its position at
+                      // the cover's foot; the length then stays out of the ink,
+                      // since the line under the title already gives it.
+                      if (progress case final value?)
+                        PositionedDirectional(
+                          bottom: 0,
+                          start: 0,
+                          end: 0,
+                          child: DsProgressBar(
+                            value: value,
+                            animate: false,
+                            style: const DsProgressBarStyle(height: 3),
+                          ),
+                        )
+                      else if (length case final value?)
+                        PositionedDirectional(
+                          bottom: DsSpace.s4,
+                          end: DsSpace.s4,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: coverWidth - DsSpace.s8),
+                            child: _VodDurationBadge(duration: value),
                           ),
                         ),
-                        // An archive the player stopped on carries its position at
-                        // the cover's foot; the length then stays out of the ink,
-                        // since the line under the title already gives it.
-                        if (progress case final value?)
-                          PositionedDirectional(
-                            bottom: 0,
-                            start: 0,
-                            end: 0,
-                            child: DsProgressBar(
-                              value: value,
-                              animate: false,
-                              style: const DsProgressBarStyle(height: 3),
-                            ),
-                          )
-                        else if (length case final value?)
-                          PositionedDirectional(
-                            bottom: DsSpace.s4,
-                            end: DsSpace.s4,
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(maxWidth: coverWidth - DsSpace.s8),
-                              child: _VodDurationBadge(duration: value),
-                            ),
-                          ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
               ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: DsSpace.s4,
-                  children: [
-                    // The rail cut keeps the words to one line — a 300px column
-                    // cannot afford two-line titles fighting the stamp's digits.
-                    if (compact)
-                      Text(
-                        video.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
-                      )
-                    else if (stackStamp)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: DsSpace.s4,
-                        children: [
-                          Text(
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: DsSpace.s4,
+                children: [
+                  // The rail cut keeps the words to one line — a 300px column
+                  // cannot afford two-line titles fighting the stamp's digits.
+                  if (compact)
+                    Text(
+                      video.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
+                    )
+                  else if (stackStamp)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: DsSpace.s4,
+                      children: [
+                        Text(
+                          video.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
+                        ),
+                        ?stampLabel,
+                      ],
+                    )
+                  else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: DsSpace.s8,
+                      children: [
+                        Expanded(
+                          child: Text(
                             video.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
                           ),
-                          ?stampLabel,
-                        ],
-                      )
-                    else
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: DsSpace.s8,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              video.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
-                            ),
-                          ),
-                          if (stampLabel case final label?) Flexible(child: label),
-                        ],
-                      ),
-                    if (note.isNotEmpty || plays.isNotEmpty || danmaku.isNotEmpty)
-                      _VodRowMeta(note: note, plays: plays, danmaku: danmaku),
-                  ],
-                ),
+                        ),
+                        if (stampLabel case final label?) Flexible(child: label),
+                      ],
+                    ),
+                  if (note.isNotEmpty || plays.isNotEmpty || danmaku.isNotEmpty)
+                    _VodRowMeta(note: note, plays: plays, danmaku: danmaku),
+                ],
               ),
-              ?rowTrailing,
-            ],
-          );
-        },
+            ),
+            ?rowTrailing,
+          ],
+        );
+      },
+    );
+    if (flat) {
+      return DsPressable(
+        onPressed: onOpen,
+        semanticLabel: rowLabel,
+        builder: (context, states, child) => Container(
+          padding: const EdgeInsets.all(DsSpace.s8),
+          decoration: BoxDecoration(
+            color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused) ? colors.hover : null,
+            borderRadius: BorderRadius.circular(theme.radii.control(theme.sizes.md)),
+          ),
+          child: child,
+        ),
+        child: content,
+      );
+    }
+    return DsCard(
+      onPressed: onOpen,
+      semanticLabel: rowLabel,
+      style: DsCardStyle(
+        padding: const EdgeInsets.all(DsSpace.s8),
+        hovered: DsCardStyle(background: colors.hover),
       ),
+      child: content,
     );
   }
 }
@@ -1646,11 +1671,11 @@ final class VodVideoRow extends ConsumerWidget {
 /// One large pair of the action row under a video: the glyph and its figure
 /// in flat ink — the station's own watch page's row, no capsule behind them
 /// until the pointer asks. A rest pair is transparent; a hover lights the
-/// control's own ground; an active choice (a saved video) wears the
-/// accent's tint with the accent's word. A pair without [onPressed] is a
-/// fact, not a button: it keeps the muted ink and never lights. The figure
-/// is already formatted — a count in the numeric voice, or the verb's own
-/// word where the pair acts (收藏, 分享, 下载).
+/// hover ground; an active choice (a saved video) wears the accent's tint
+/// with the accent's word. A pair without [onPressed] is a fact, not a
+/// button: it keeps the muted ink, never lights and never grows a focus
+/// ring. The figure is already formatted — a count in the numeric voice, or
+/// the verb's own word where the pair acts (收藏, 分享, 下载).
 final class VodStatPill extends StatelessWidget {
   /// Draws the pair; [value] is the count or the verb's word.
   const VodStatPill({
@@ -1680,15 +1705,15 @@ final class VodStatPill extends StatelessWidget {
     Widget pair(Set<WidgetState> states) {
       final lit = onPressed != null && (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused));
       return Container(
-        constraints: const BoxConstraints(minHeight: 40),
+        constraints: const BoxConstraints(minHeight: 36),
         padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
         decoration: BoxDecoration(
           color: active
               ? colors.accentTint
               : lit
-              ? colors.control
+              ? colors.hover
               : null,
-          borderRadius: BorderRadius.circular(theme.radii.control(40)),
+          borderRadius: BorderRadius.circular(theme.radii.control(36)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1716,7 +1741,11 @@ final class VodStatPill extends StatelessWidget {
       semanticLabel: semanticLabel,
       selected: active ? true : null,
       onPressed: onPressed,
-      builder: (context, states, _) => pair(states),
+      builder: (context, states, _) => DsFocusRing(
+        focused: states.contains(WidgetState.focused),
+        borderRadius: BorderRadius.circular(theme.radii.control(36)),
+        child: pair(states),
+      ),
     );
   }
 }
