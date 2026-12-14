@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The adaptive launcher icon's background layer: the television sits
+         on white, as it does in the iOS and desktop icons. -->
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>

@@ -138,26 +138,56 @@ final class AppMark extends StatelessWidget {
   }
 }
 
-/// A content type's tinted icon tile, as the popover and the collapsed
-/// rail show it.
+/// A content type's mark, as the popover and the collapsed rail show it:
+/// the brand's own icon, the way a launcher draws it. The mark carries its
+/// shape and its margins in the asset (a television with its aerials, a
+/// tiger's head, a disc), so it takes no tile and no frame of its own.
 final class ModuleTile extends StatelessWidget {
-  /// [module]'s tile at [size].
+  /// [module]'s mark at [size].
   const ModuleTile({required this.module, required this.size, super.key});
 
   /// The content type to picture.
   final AppModule module;
 
-  /// The tile's edge.
+  /// The mark's edge.
   final double size;
 
   @override
   Widget build(BuildContext context) {
+    // The marks are stored well above the size they are ever painted at, and
+    // an image is decoded whole by default: decode at the painted size so the
+    // cache holds a few kilobytes per mark, not megabytes.
+    final pixels = (size * MediaQuery.devicePixelRatioOf(context)).ceil();
+    return Image.asset(
+      module.iconAsset,
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      cacheWidth: pixels,
+      cacheHeight: pixels,
+      errorBuilder: (_, _, _) => _ModuleGlyphTile(module: module, size: size),
+    );
+  }
+}
+
+/// The mark a content type falls back to when its icon cannot be read: the
+/// tinted tile with the type's glyph, the shape every module wore before the
+/// brands did.
+final class _ModuleGlyphTile extends StatelessWidget {
+  const _ModuleGlyphTile({required this.module, required this.size});
+
+  final AppModule module;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(size * 0.3);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         color: module.tile,
-        borderRadius: BorderRadius.circular(size * 0.3),
+        borderRadius: radius,
         boxShadow: [
           BoxShadow(
             color: module.tile.withValues(alpha: 0.30),
