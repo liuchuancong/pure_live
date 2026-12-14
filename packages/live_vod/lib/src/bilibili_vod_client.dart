@@ -1883,8 +1883,9 @@ final class BilibiliVodClient {
   /// POSTs [fields] (+ the csrf pair) url-encoded — the shape every
   /// state-changing web endpoint takes — and reads the shared verdict, whose
   /// business-error and risk-control checks a write wants exactly as a read
-  /// does.
-  Future<void> _postForm(String path, Map<String, String> fields) async {
+  /// does. [referer] overrides the site-root one for endpoints that check
+  /// the page the write was made from.
+  Future<void> _postForm(String path, Map<String, String> fields, {String? referer}) async {
     if (_csrf.isEmpty) {
       throw const VodFailure('the write needs a signed-in cookie with bili_jct');
     }
@@ -1892,7 +1893,7 @@ final class BilibiliVodClient {
       LiveRequest.form(
         Uri.https('api.bilibili.com', path),
         fields: {...fields, 'csrf': _csrf, 'csrf_token': _csrf},
-        headers: _headers,
+        headers: referer == null ? _headers : {..._headers, 'referer': referer},
       ),
     );
     _body(response);
@@ -1935,6 +1936,12 @@ final class BilibiliVodClient {
   /// rides, [cid] the track's oid. The web shape's fixed answers (white
   /// ink, the mid font, the scrolling pool) are what the station's own
   /// editor opens with.
+  ///
+  /// The post is the station's most guarded write: an unsigned form is
+  /// refused by risk control (-352) before the cookie is even considered,
+  /// so the business fields — `rnd` included, as the web editor's own — go
+  /// through the wbi signer like every guarded read, and the request names
+  /// the archive's page as its referer.
   Future<void> sendDanmaku({
     required int cid,
     required int aid,
@@ -1942,7 +1949,7 @@ final class BilibiliVodClient {
     required String text,
     required Duration progress,
   }) async {
-    await _postForm('/x/v2/dm/web/post', {
+    final signed = await _signed({
       'type': '1',
       'oid': '$cid',
       'msg': text,
@@ -1953,7 +1960,9 @@ final class BilibiliVodClient {
       'fontsize': '25',
       'pool': '0',
       'mode': '1',
+      'rnd': '${DateTime.now().millisecondsSinceEpoch ~/ 1000}',
     });
+    await _postForm('/x/v2/dm/web/post', signed, referer: 'https://www.bilibili.com/video/$bvid/');
   }
 
   /// Whether the signed-in viewer follows a viewer

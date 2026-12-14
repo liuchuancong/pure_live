@@ -2,7 +2,8 @@ import 'dart:async' show StreamSubscription, Timer, scheduleMicrotask, unawaited
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flame_barrage/flame_barrage.dart' show BarrageController, EmojiAtlas, FlameBarrageWidget;
+import 'package:flame_barrage/flame_barrage.dart'
+    show BarrageConfig, BarrageController, BarrageItem, EmojiAtlas, FlameBarrageWidget;
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
 import 'package:flutter/widgets.dart';
@@ -131,11 +132,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   int _openGeneration = 0;
   int _openedGeneration = 0;
 
-  /// The flying danmaku engine this page owns, the bridge that keeps its
-  /// clock on the part's own, and the cid the loaded timeline belongs to.
+  /// The flying danmaku engine this page owns, and the bridge that keeps
+  /// its clock on the part's own.
   final BarrageController _barrage = BarrageController();
   DanmakuPlayerBinding? _danmakuBinding;
-  int _danmakuCid = 0;
 
   /// The part's danmaku track, kept whole: the list panel reads the
   /// recording's full timeline, not just what has flown past the clock.
@@ -145,6 +145,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// rebuilds on every position tick; re-projecting thousands of comments
   /// each tick is jank the panel never asked for.
   List<PlayerDanmakuLine> _danmakuLines = const [];
+
+  /// The track's timeline, projected beside [_danmakuLines] — the flying
+  /// layer ([_VodDanmakuSky]) feeds itself from it on every mount and every
+  /// new list, the page never feeding the engine directly.
+  List<BarrageItem> _danmakuTimeline = const [];
 
   /// The composer under the picture: its field, its focus and the post in
   /// flight — the bar [_danmakuBar] draws and [_sendDanmaku] answers.
@@ -967,9 +972,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       if (previous != null) _releaseHandle(previous);
       // The part being left loses its timeline and all part-scoped extras.
       _barrage.clear();
-      _danmakuCid = 0;
       _danmakuEntries = const [];
       _danmakuLines = const [];
+      _danmakuTimeline = const [];
       _subtitleTrack = null;
       _subtitleLines = const [];
       _subtitleText = null;
@@ -1428,8 +1433,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     );
   }
 
-  /// Reads [cid]'s danmaku track and puts it on the engine's timeline; a part
-  /// with no readable track plays without one.
+  /// Reads [cid]'s danmaku track and hands it to the page state; a part
+  /// with no readable track plays without one. The flying layer feeds
+  /// itself — see [_VodDanmakuSky] for why the feed never fires from here.
   Future<void> _loadDanmaku(int cid) async {
     if (cid <= 0) return;
     try {
@@ -1439,11 +1445,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       final xml = await ref.read(vodClientProvider).danmakuXml(cid).timeout(_kFetchTimeout);
       if (!mounted || _disposed || _partOf(_openedIdentity)?.cid != cid) return;
       final entries = BilibiliDanmakuXml.decode(xml);
-      final items = [for (final entry in entries) BarrageItemMapper.toItem(entry.toMessage(), at: entry.time)];
-      // The answers feed the chrome, not only the engine: the list button
-      // gates on [_danmakuEntries] and the flying layer on [_danmakuCid],
-      // and a track that lands while the picture is paused gets no tick to
-      // rebuild from — the write goes through [setState] like [_loadExtra]'s.
+      // The answers feed the chrome, not only the sky: the list button
+      // gates on [_danmakuEntries], and a track that lands while the
+      // picture is paused gets no tick to rebuild from — the write goes
+      // through [setState] like [_loadExtra]'s. The timeline rides along
+      // as its own list instance, so the sky reads the change and re-feeds.
       setState(() {
         _danmakuEntries = entries;
         _danmakuLines = [
@@ -1454,20 +1460,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
               color: 0xFF000000 | (entry.color.r << 16) | (entry.color.g << 8) | entry.color.b,
             ),
         ];
-        _danmakuCid = cid;
-      });
-      // The flying layer mounts on [_danmakuCid]'s first non-zero — the very
-      // state this write opened. Feeding inside the same write handed the
-      // timeline to a controller with no engine attached yet (every call a
-      // silent no-op), and the layer mounted over an empty sky forever
-      // after. The post-frame feed lands on the engine the layer attached
-      // this frame.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _disposed || _danmakuCid != cid) return;
-        _barrage
-          ..clear()
-          ..loadTimeline(items)
-          ..seekTo(_transport?.position ?? Duration.zero);
+        _danmakuTimeline = [for (final entry in entries) BarrageItemMapper.toItem(entry.toMessage(), at: entry.time)];
       });
     } on Object catch (error) {
       // The picture never depends on a comment track — the failure stays
@@ -3225,25 +3218,22 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                   const ColoredBox(color: OnVideoColors.ground),
                 // The part's danmaku, on a clock the player's binding keeps
                 // equal to the picture's; hidden while the layer is switched
-                // off or no track loaded yet.
-                // The layer mounts ahead of the part's track: an engine has
-                // to exist for [_loadDanmaku]'s timeline to land in — a gate
-                // on the loaded cid once ordered the mount after the feed,
-                // and every call reached a controller with no engine (the
-                // empty sky's bug). The engine ticks over no timeline until
-                // one lands, which is invisible; the reverse is fatal.
+                // off. The sky feeds itself — mount, re-mount and every new
+                // track each land on a live engine (see [_VodDanmakuSky]) —
+                // and the source stream rides along, a recovery swap's clear
+                // answered by the feed that follows it.
                 if (handle != null && playback.danmakuVisible)
                   Positioned.fill(
-                    child: IgnorePointer(
-                      child: FlameBarrageWidget(
-                        config: playerBarrageConfig(
-                          danmakuStyle,
-                          danmakuFps,
-                          family: resolvedFontFamily(danmakuStyle.fontFamily),
-                        ),
-                        emojiAtlas: EmojiAtlas.instance,
-                        controller: _barrage,
+                    child: _VodDanmakuSky(
+                      config: playerBarrageConfig(
+                        danmakuStyle,
+                        danmakuFps,
+                        family: resolvedFontFamily(danmakuStyle.fontFamily),
                       ),
+                      controller: _barrage,
+                      items: _danmakuTimeline,
+                      resync: handle.sourceChanges,
+                      positionOf: () => _transport?.position ?? Duration.zero,
                     ),
                   ),
                 // 音频模式 covers the frame rather than replacing the surface:
@@ -4872,7 +4862,15 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     } on Object catch (error) {
       if (!mounted || _disposed) return;
       vodLog.warning('danmaku send failed', fields: {'bvid': widget.bvid, 'error': '$error'});
-      showDsToast(context: context, title: context.t.vod.danmakuSendFailed, status: DsStatus.danger);
+      // The refusal's own word rides the toast: a risk-control rejection
+      // and a csrf refusal read differently, and the next diagnosis starts
+      // from what the station actually answered.
+      showDsToast(
+        context: context,
+        title: context.t.vod.danmakuSendFailed,
+        description: vodFailureText(error),
+        status: DsStatus.danger,
+      );
     } finally {
       if (mounted && !_disposed) setState(() => _danmakuSending = false);
     }
@@ -5351,6 +5349,93 @@ final class _PictureBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => immersive ? child : AspectRatio(aspectRatio: 16 / 9, child: child);
+}
+
+/// The part's flying danmaku: the layer that owns its own timeline feed.
+///
+/// The engine attaches in [FlameBarrageWidget]'s own initState — one build
+/// behind its parent — and a [BarrageController] keeps no data of its own:
+/// every call before an engine exists is a silent no-op. A feed the page
+/// fired while the layer was away (the switch off at fetch time, a surface
+/// mid-rebuild) was lost for good, and the sky stayed empty whatever was
+/// loaded after. So the feed waits for this state's first painted frame —
+/// the engine is attached by then — and every later mount and every new
+/// track list re-feeds: the switch flipped back on, a part change, a
+/// recovery swap each land on a live engine holding the part's own
+/// comments. [resync] rides the source stream one listener behind the
+/// binding (subscribers answer in order, and the binding's clear is first):
+/// its wipe is answered by the feed that follows it.
+final class _VodDanmakuSky extends StatefulWidget {
+  const _VodDanmakuSky({
+    required this.config,
+    required this.controller,
+    required this.items,
+    required this.resync,
+    required this.positionOf,
+  });
+
+  final BarrageConfig config;
+  final BarrageController controller;
+
+  /// The track to fly; a new list instance is a new track to feed.
+  final List<BarrageItem> items;
+
+  /// The handle's source stream — the recovery swaps that clear the
+  /// timeline under this layer.
+  final Stream<PlayerSource?> resync;
+
+  /// Where the transport holds when the feed lands.
+  final Duration Function() positionOf;
+
+  @override
+  State<_VodDanmakuSky> createState() => _VodDanmakuSkyState();
+}
+
+final class _VodDanmakuSkyState extends State<_VodDanmakuSky> {
+  StreamSubscription<PlayerSource?>? _resyncSub;
+
+  @override
+  void initState() {
+    super.initState();
+    // The child widget attaches its engine during this build; the first
+    // painted frame is the earliest moment the feed cannot miss it.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _feed());
+    _subscribeResync();
+  }
+
+  @override
+  void didUpdateWidget(_VodDanmakuSky oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A new list is a new track (part switch, fresh fetch): the engine is
+    // already attached here, so the feed lands directly.
+    if (!identical(oldWidget.items, widget.items)) _feed();
+    if (!identical(oldWidget.resync, widget.resync)) _subscribeResync();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_resyncSub?.cancel());
+    super.dispose();
+  }
+
+  void _subscribeResync() {
+    unawaited(_resyncSub?.cancel());
+    _resyncSub = widget.resync.listen((_) => _feed());
+  }
+
+  void _feed() {
+    widget.controller
+      ..clear()
+      ..loadTimeline(widget.items)
+      ..seekTo(widget.positionOf());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: FlameBarrageWidget(config: widget.config, emojiAtlas: EmojiAtlas.instance, controller: widget.controller),
+    );
+  }
 }
 
 /// One count in the archive's action row: the station's own reading — a
