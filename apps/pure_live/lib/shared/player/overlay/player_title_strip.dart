@@ -107,17 +107,16 @@ final class PlayerTitleStrip extends StatelessWidget {
                   children: verbWidgets,
                 ),
               );
-        // The leading pill is the shape's own way out: it names the shape it
-        // sits in and leaves that one. It takes the focus when the strip
-        // first builds — a remote's first press has a door to press.
+        // The leading pill is the shape's own way out, wearing the back
+        // arrow every surface's way back wears — it points out of the shape
+        // it sits in, and the tooltip says which fullscreen that is. It
+        // takes the focus when the strip first builds — a remote's first
+        // press has a door to press.
         final t = context.t;
         final pill = immersive
             ? PlayerGlassPill(
                 child: PlayerBarButton(
-                  icon: switch (presentation) {
-                    PresentationMode.windowFullscreen => DsIcons.squareShrinkUpLeftDownRight,
-                    _ => DsIcons.minimize,
-                  },
+                  icon: DsIcons.arrowLeft,
                   label: switch (presentation) {
                     PresentationMode.windowFullscreen => t.player.windowFullscreenOff,
                     _ => t.player.fullscreenOff,
