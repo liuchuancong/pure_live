@@ -38,6 +38,7 @@ final class PlayerTitleStrip extends StatelessWidget {
     this.onTitleTap,
     this.trailing,
     this.clusterKey,
+    this.chromeVisible,
     super.key,
   });
 
@@ -79,6 +80,14 @@ final class PlayerTitleStrip extends StatelessWidget {
   /// from, not to a width the host guesses at.
   final GlobalKey? clusterKey;
 
+  /// Whether the strip's chrome (the name, the verbs) is on the picture —
+  /// given only by an immersive host that mounts the strip through the
+  /// chrome's whole hide. The exit pill then stands whatever the answer: a
+  /// fullscreen whose way out folds under the idle timer strands the viewer
+  /// behind it. Null rides the caller's own mounting, the strip hiding as
+  /// one layer.
+  final bool? chromeVisible;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -98,50 +107,74 @@ final class PlayerTitleStrip extends StatelessWidget {
                   children: verbWidgets,
                 ),
               );
-        final Widget head;
+        // The leading pill is the shape's own way out: it names the shape it
+        // sits in and leaves that one. It takes the focus when the strip
+        // first builds — a remote's first press has a door to press.
+        final t = context.t;
+        final pill = immersive
+            ? PlayerGlassPill(
+                child: PlayerBarButton(
+                  icon: switch (presentation) {
+                    PresentationMode.windowFullscreen => DsIcons.squareShrinkUpLeftDownRight,
+                    _ => DsIcons.minimize,
+                  },
+                  label: switch (presentation) {
+                    PresentationMode.windowFullscreen => t.player.windowFullscreenOff,
+                    _ => t.player.fullscreenOff,
+                  },
+                  autofocus: true,
+                  onPressed: onExit,
+                ),
+              )
+            : null;
+        // The fullscreen name is a label, not a door (the room capsule's own
+        // rule), in the type the room's identity wears; the inline shape's
+        // head is the capsule with the back.
+        final Widget name;
         if (immersive) {
-          final t = context.t;
-          // The leading pill is the shape's own way out: it names the shape it
-          // sits in and leaves that one. It takes the focus when the strip
-          // first builds — a remote's first press has a door to press.
-          head = PlayerGlassPill(
-            child: PlayerBarButton(
-              icon: switch (presentation) {
-                PresentationMode.windowFullscreen => DsIcons.squareShrinkUpLeftDownRight,
-                _ => DsIcons.minimize,
-              },
-              label: switch (presentation) {
-                PresentationMode.windowFullscreen => t.player.windowFullscreenOff,
-                _ => t.player.fullscreenOff,
-              },
-              autofocus: true,
-              onPressed: onExit,
+          name = Expanded(
+            // No opaque gesture wall around the title: one would eat the
+            // taps this stretch owes the picture — the same wake/toggle
+            // the rest of the surface answers.
+            child: Text(
+              title ?? '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: DsTheme.of(context).typography.bodyStrong.copyWith(color: OnVideoColors.foreground),
             ),
           );
         } else {
-          head = Expanded(
+          name = Expanded(
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: PlayerCapsuleHead(title: title, onBack: onBack, onTitleTap: onTitleTap),
             ),
           );
         }
-        // The fullscreen name is a label, not a door (the room capsule's own
-        // rule), in the type the room's identity wears.
-        final name = immersive
-            ? Expanded(
-                // No opaque gesture wall around the title: one would eat the
-                // taps this stretch owes the picture — the same wake/toggle
-                // the rest of the surface answers.
-                child: Text(
-                  title ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: DsTheme.of(context).typography.bodyStrong.copyWith(color: OnVideoColors.foreground),
+        // The strip's one body, built with the exit pill leading or not:
+        // split mode builds it twice — the pill's own always-on layer, and
+        // the chrome fading behind it.
+        Widget body({required bool withPill}) {
+          if (compact) {
+            return Container(
+              padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
+              decoration: BoxDecoration(
+                gradient: OnVideoColors.shade(
+                  edge: VerticalDirection.up,
+                  mid: OnVideoColors.scrim.withValues(alpha: 0.5),
                 ),
-              )
-            : head;
-        if (compact) {
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                spacing: DsSpace.s4,
+                children: [
+                  Row(spacing: DsSpace.s8, children: [if (withPill && pill != null) pill, name, ?trailing]),
+                  if (cluster case final cluster?) Align(alignment: AlignmentDirectional.centerEnd, child: cluster),
+                ],
+              ),
+            );
+          }
           return Container(
             padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
             decoration: BoxDecoration(
@@ -150,23 +183,31 @@ final class PlayerTitleStrip extends StatelessWidget {
                 mid: OnVideoColors.scrim.withValues(alpha: 0.5),
               ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              spacing: DsSpace.s4,
-              children: [
-                Row(spacing: DsSpace.s8, children: [name, ?trailing]),
-                if (cluster case final cluster?) Align(alignment: AlignmentDirectional.centerEnd, child: cluster),
-              ],
-            ),
+            child: Row(spacing: DsSpace.s8, children: [if (withPill && pill != null) pill, name, ?trailing, ?cluster]),
           );
         }
-        return Container(
-          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
-          decoration: BoxDecoration(
-            gradient: OnVideoColors.shade(edge: VerticalDirection.up, mid: OnVideoColors.scrim.withValues(alpha: 0.5)),
-          ),
-          child: Row(spacing: DsSpace.s8, children: [name, ?trailing, ?cluster]),
+
+        final visible = chromeVisible;
+        if (visible == null || pill == null) return body(withPill: true);
+        // Split mode: the way out never folds — the pill stands over the
+        // strip's own fade, the name and the verbs leaving with the bar.
+        final motion = DsTheme.of(context).motion;
+        return Stack(
+          children: [
+            AnimatedOpacity(
+              opacity: visible ? 1 : 0,
+              duration: motion.toneDuration,
+              curve: motion.toneCurve,
+              child: IgnorePointer(
+                ignoring: !visible,
+                child: ExcludeSemantics(
+                  excluding: !visible,
+                  child: ExcludeFocus(excluding: !visible, child: body(withPill: false)),
+                ),
+              ),
+            ),
+            PositionedDirectional(top: DsSpace.s8, start: DsSpace.s8, child: pill),
+          ],
         );
       },
     );

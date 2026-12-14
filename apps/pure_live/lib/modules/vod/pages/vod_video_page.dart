@@ -349,8 +349,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
 
   /// The picker whose catalogue hangs over the picture, if any.
   _VodPanel? _openPanel;
-  Timer? _hoverTimer;
-  Timer? _leaveTimer;
 
   /// The bar and each picker's box: the open catalogue hangs over the button
   /// that raised it rather than at the picture's end edge.
@@ -747,8 +745,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     try {
       _volumeHudTimer?.cancel();
       _hideTimer?.cancel();
-      _hoverTimer?.cancel();
-      _leaveTimer?.cancel();
       _gestureTimer?.cancel();
       _countdownTimer?.cancel();
       _resumedTimer?.cancel();
@@ -2772,7 +2768,15 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           _wake();
           unawaited(_toggleWindowFullscreen());
         },
-      const SingleActivator(LogicalKeyboardKey.escape): _leave,
+      const SingleActivator(LogicalKeyboardKey.escape): () {
+        // Escape's first work is the open catalogue: the fullscreen leaves
+        // on the next press, the reading the station's own player keeps.
+        if (_openPanel != null) {
+          _closePanel();
+          return;
+        }
+        _leave();
+      },
       // While the bar is down a TV's arrows and OK have nothing to move
       // through, so they raise it; while it is up they stay with focus.
       if (tv && !locked && !_controlsVisible) ...{
@@ -3297,12 +3301,44 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                       ),
                     ),
                   ),
-                if (barUp)
+                // A catalogue standing, one tap anywhere else puts it away:
+                // the scrim rides UNDER the bar's own layer, so the picker
+                // beside the open one answers on the first click — a scrim
+                // above the bar once swallowed every bar click, and
+                // switching the speed for the quality cost two.
+                if (barUp && _openPanel != null)
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _closePanel,
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                // The strip stays mounted through its hide: the layer sinks
+                // and fades in place (the visibility layer), so chrome
+                // leaving the picture reads as chrome, not as a frame
+                // dropped — the vanish-and-replay cycle was the flicker's
+                // other half. Immersive, the strip splits itself: its exit
+                // pill stands whatever the chrome does, the name and the
+                // verbs riding the bar — a fullscreen's door never folds
+                // under the idle timer.
+                if (!smallWindow && !immersive)
                   PositionedDirectional(
                     top: 0,
                     start: 0,
                     end: 0,
-                    child: PlayerChromeReveal(shift: -12, child: _vodTopStrip(t, detail, immersive: immersive)),
+                    child: PlayerOverlayVisibility(
+                      visible: barUp,
+                      slideFrom: const Offset(0, -0.08),
+                      child: _vodTopStrip(t, detail, immersive: false),
+                    ),
+                  )
+                else if (!smallWindow)
+                  PositionedDirectional(
+                    top: 0,
+                    start: 0,
+                    end: 0,
+                    child: _vodTopStrip(t, detail, immersive: true, chromeVisible: barUp),
                   ),
                 // The picture's right edge is the room column's shape: the
                 // frame's copy floats at the middle of the edge, the lock
@@ -3323,19 +3359,26 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                           }
                         : null,
                   ),
-                if (showBar && !smallWindow)
+                if (!smallWindow)
                   PositionedDirectional(
                     bottom: 0,
                     start: 0,
                     end: 0,
-                    // Resting on the bar keeps it; leaving it settles the bar
-                    // the way an idle pointer does. The small window draws none
-                    // of this column: its chrome carries the download's pill and
-                    // the part's offers over its own seek line.
-                    child: PlayerChromeReveal(
-                      shift: 12,
+                    // The bar stays mounted through its hide, sinking and
+                    // fading in place — and the pointer resting on it holds
+                    // the hide timer cancelled, hover after hover: the outer
+                    // hover kept re-arming what this region's edge event had
+                    // cancelled once, and the bar folded under a hand that
+                    // had stopped moving (the flicker's engine). The small
+                    // window draws none of this column: its chrome carries
+                    // the download's pill and the part's offers over its own
+                    // seek line.
+                    child: PlayerOverlayVisibility(
+                      visible: showBar,
+                      slideFrom: const Offset(0, 0.08),
                       child: MouseRegion(
                         onEnter: (_) => _hideTimer?.cancel(),
+                        onHover: (_) => _hideTimer?.cancel(),
                         onExit: (_) => _scheduleHide(),
                         child: Column(
                           key: _bottomChromeKey,
@@ -3365,14 +3408,14 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                         ),
                       ),
                     ),
-                  )
+                  ),
                 // The bar away, the picture keeps one line at its bottom
                 // edge: how far it played, and the strip that brings the bar
                 // back under the pointer. Locked, the line stands down too —
                 // nothing reads as chrome but the unlock pill — and the small
                 // window draws none: the pointer over its picture, or a tap
                 // on it, is what brings its chrome back.
-                else if (!smallWindow && playing && handle != null && !_locked)
+                if (!smallWindow && !showBar && playing && handle != null && !_locked)
                   PositionedDirectional(
                     bottom: 0,
                     start: 0,
@@ -3462,22 +3505,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                       );
                     },
                   ),
-                // The bar's pickers hang their cards over the picture: a tap
-                // anywhere else closes whichever one stands — the siblings'
-                // scrim, so a catalogue never needs its own door to leave.
-                if (barUp && _openPanel != null)
-                  Positioned.fill(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _closePanel,
-                      child: const SizedBox.expand(),
-                    ),
-                  ),
                 // The catalogue floats over the bar and its pill, so a menu
-                // never hides behind the download status — each one over the
-                // picker that raised it, the parts among them now that their
-                // chip stands on the bar. The small window has no bar to hang
-                // from and draws none.
+                // never hides behind the download status — each one hung on
+                // the picker that raised it, the card reading as that
+                // button's own menu. Click-only now: the hover pipeline
+                // opened a card under a resting cursor, and the click that
+                // meant to press the picker closed it again.
                 if (barUp)
                   if (_openPanel case final panel?)
                     Positioned.fill(
@@ -3485,16 +3518,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                         anchorKey: _panelAnchors[panel]!,
                         barKey: _barAnchor,
                         width: _panelWidth(panel),
-                        // Hung on the button rather than the bar's top: the
-                        // seek row sits above the transport row, and the card
-                        // reads as the speed button's own menu (the siblings'
-                        // hug).
-                        hugTrigger: panel == _VodPanel.speed,
-                        child: MouseRegion(
-                          onEnter: (_) => _leaveTimer?.cancel(),
-                          onExit: (_) => _leavePanelSoon(),
-                          child: _vodPanel(t, panel),
-                        ),
+                        hugTrigger: true,
+                        child: _vodPanel(t, panel),
                       ),
                     ),
               ],
@@ -3641,13 +3666,14 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// verbs at its right. Same rule as the live room's strip. The desktop's
   /// small window is the one owned mode that wears none of this: the shared
   /// chrome is its way back, its name and its close.
-  Widget _vodTopStrip(Translations t, VodDetail? detail, {required bool immersive}) {
+  Widget _vodTopStrip(Translations t, VodDetail? detail, {required bool immersive, bool? chromeVisible}) {
     final presentation = ref.watch(roomPresentationProvider);
     final pipAvailable = _playableHandle != null && ref.read(roomPresentationProvider.notifier).pipAvailable();
     return PlayerTitleStrip(
       title: _partOf(_openedIdentity)?.title ?? detail?.title ?? '',
       immersive: immersive,
       presentation: presentation,
+      chromeVisible: chromeVisible,
       onBack: () {
         _wake();
         // A cold deep link leaves nothing to pop; the feed is the way
@@ -4376,10 +4402,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   }
 
   /// One picker on the bar: the shared choice control — the glyph, the
-  /// choice in force, the chevron — with this page's hover wiring and focus
-  /// restore kept around it, the page's own behaviour on the shared drawing
-  /// (the hongguo and huya bars' control, one picker language across the
-  /// players).
+  /// choice in force, the chevron — with this page's click wiring and focus
+  /// restore around it (the hongguo and huya bars' control, one picker
+  /// language across the players). Click-only: a press opens the card,
+  /// presses it closed, or switches to the picker pressed beside it.
   Widget _vodPickerButton({
     required _VodPanel panel,
     required DsIconData icon,
@@ -4389,30 +4415,26 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     bool enabled = true,
   }) {
     final open = _openPanel == panel;
-    return MouseRegion(
-      onEnter: enabled ? (_) => _hoverPanel(panel) : null,
-      onExit: (_) => _leavePanelSoon(),
-      child: PlayerBarChoice(
-        anchorKey: _panelAnchors[panel]!,
-        // The word the control draws is the choice in force; the name a
-        // reader hears leads it.
-        label: semanticLabel,
-        value: label,
-        icon: icon,
-        selected: open,
-        compact: compact,
-        focusNode: _panelFocus[panel],
-        onPressed: enabled
-            ? () {
-                _wake();
-                if (_openPanel == panel) {
-                  _closePanel();
-                } else {
-                  _showPanel(panel);
-                }
+    return PlayerBarChoice(
+      anchorKey: _panelAnchors[panel]!,
+      // The word the control draws is the choice in force; the name a
+      // reader hears leads it.
+      label: semanticLabel,
+      value: label,
+      icon: icon,
+      selected: open,
+      compact: compact,
+      focusNode: _panelFocus[panel],
+      onPressed: enabled
+          ? () {
+              _wake();
+              if (_openPanel == panel) {
+                _closePanel();
+              } else {
+                _showPanel(panel);
               }
-            : null,
-      ),
+            }
+          : null,
     );
   }
 
@@ -4606,12 +4628,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   void _toggleControls() {
     if (_controlsVisible) {
       _hideTimer?.cancel();
-      // A hover pipeline in flight must not open a panel over a hidden bar:
-      // the panel would stand invisible and hold the auto-hide clock still
-      // (_scheduleHide refuses while a panel stands) — the dispose path
-      // cancels the same pair.
-      _hoverTimer?.cancel();
-      _leaveTimer?.cancel();
       setState(() {
         _controlsVisible = false;
         _openPanel = null;
@@ -4676,8 +4692,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   }
 
   void _showPanel(_VodPanel panel) {
-    _hoverTimer?.cancel();
-    _leaveTimer?.cancel();
     if (_openPanel == panel) return;
     if (panel == _VodPanel.speed && _playableHandle == null) return;
     setState(() => _openPanel = panel);
@@ -4695,8 +4709,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   }
 
   void _closePanel({bool restoreFocus = true}) {
-    _hoverTimer?.cancel();
-    _leaveTimer?.cancel();
     final panel = _openPanel;
     if (panel == null) return;
     setState(() => _openPanel = null);
@@ -4710,25 +4722,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       } else if (_playFocus.context != null) {
         _playFocus.requestFocus();
       }
-    });
-  }
-
-  /// Resting the pointer on a picker opens it after a breath, so crossing the
-  /// bar on the way somewhere else does not flash every catalogue.
-  void _hoverPanel(_VodPanel panel) {
-    _leaveTimer?.cancel();
-    _hoverTimer?.cancel();
-    _hoverTimer = Timer(const Duration(milliseconds: 160), () {
-      if (mounted) _showPanel(panel);
-    });
-  }
-
-  /// The pointer leaving a picker gets a moment to reach the panel above it.
-  void _leavePanelSoon() {
-    _hoverTimer?.cancel();
-    _leaveTimer?.cancel();
-    _leaveTimer = Timer(const Duration(milliseconds: 260), () {
-      if (mounted) _closePanel(restoreFocus: false);
     });
   }
 
