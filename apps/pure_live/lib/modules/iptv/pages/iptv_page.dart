@@ -752,19 +752,34 @@ final class _ChannelsList extends ConsumerWidget {
         // press plays another channel, the current channel opens its guide,
         // the heart sits in its trailing slot, and the row names its group
         // only when the list spans several.
-        return IptvChannelHoverPreview(
-          channel: channel,
-          child: IptvChannelTile(
-            channel: channel,
-            slot: browse.showProgrammeLine ? channels.slots[channel.id] : null,
-            selected: selected == channel.id,
-            showNumber: browse.showChannelNumber,
-            groupLine: channels.selectedGroup != null ? null : _groupOf(t, channel),
-            onPlay: () => selected == channel.id ? onOpenGuide(channel) : onOpen(channel),
-            onOpenGuide: () => onOpenGuide(channel),
-            onToggleFavourite: () => unawaited(ref.read(iptvChannelsProvider.notifier).toggleFavorite(channel.id)),
-          ),
-        );
+        // The glance rides the rows the module is not already playing — the
+        // rule the three-pane's column keeps: the on-air channel's stream
+        // runs in the play page, and a second window of it says nothing.
+        return selected == channel.id
+            ? IptvChannelTile(
+                channel: channel,
+                slot: browse.showProgrammeLine ? channels.slots[channel.id] : null,
+                selected: selected == channel.id,
+                showNumber: browse.showChannelNumber,
+                groupLine: channels.selectedGroup != null ? null : _groupOf(t, channel),
+                onPlay: () => selected == channel.id ? onOpenGuide(channel) : onOpen(channel),
+                onOpenGuide: () => onOpenGuide(channel),
+                onToggleFavourite: () => unawaited(ref.read(iptvChannelsProvider.notifier).toggleFavorite(channel.id)),
+              )
+            : IptvChannelHoverPreview(
+                channel: channel,
+                child: IptvChannelTile(
+                  channel: channel,
+                  slot: browse.showProgrammeLine ? channels.slots[channel.id] : null,
+                  selected: selected == channel.id,
+                  showNumber: browse.showChannelNumber,
+                  groupLine: channels.selectedGroup != null ? null : _groupOf(t, channel),
+                  onPlay: () => selected == channel.id ? onOpenGuide(channel) : onOpen(channel),
+                  onOpenGuide: () => onOpenGuide(channel),
+                  onToggleFavourite: () =>
+                      unawaited(ref.read(iptvChannelsProvider.notifier).toggleFavorite(channel.id)),
+                ),
+              );
       },
     );
   }

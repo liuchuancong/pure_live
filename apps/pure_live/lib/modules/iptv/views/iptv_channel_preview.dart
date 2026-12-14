@@ -17,7 +17,7 @@ import 'package:pure_live/shared/player/teardown/player_teardown.dart' show sile
 /// small window beside it playing the channel itself, muted, and leaving the
 /// row takes it back. The browser is a table of names — there is no cover to
 /// play on — so the glance hangs off the row instead.
-final class IptvChannelHoverPreview extends StatefulWidget {
+final class IptvChannelHoverPreview extends ConsumerStatefulWidget {
   /// Floats [channel]'s stream beside [child] while the pointer rests.
   const IptvChannelHoverPreview({required this.channel, required this.child, super.key});
 
@@ -28,18 +28,46 @@ final class IptvChannelHoverPreview extends StatefulWidget {
   final Widget child;
 
   @override
-  State<IptvChannelHoverPreview> createState() => _IptvChannelHoverPreviewState();
+  ConsumerState<IptvChannelHoverPreview> createState() => _IptvChannelHoverPreviewState();
 }
 
-class _IptvChannelHoverPreviewState extends State<IptvChannelHoverPreview> {
+class _IptvChannelHoverPreviewState extends ConsumerState<IptvChannelHoverPreview> with RouteAware {
   final DsOverlayController _controller = DsOverlayController();
 
   /// The dwell between arriving and floating: a walk down the table must not
   /// open a stream under every row the pointer crosses.
   static const Duration _dwellBefore = Duration(milliseconds: 500);
 
+  /// The window's route observer, read once and kept so [dispose] can detach
+  /// without reaching for the already-dead ref.
+  RouteObserver<ModalRoute<void>>? _routeObserver;
+
   Timer? _dwell;
   bool _pointerInside = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The glance lives under its row's route. A page pushed over the list —
+    // the play page a press on this very row opens — covers it, and a stream
+    // the viewer cannot see is a connection the channel's relay is paying
+    // for twice: the play page dials the same address a moment later, and
+    // single-upstream relays answer the pair by cutting both. Ending the
+    // glance the moment its route is covered keeps the duplicate from ever
+    // standing.
+    _routeObserver ??= ref.read(routeObserverProvider);
+    final route = ModalRoute.of(context);
+    if (route != null) _routeObserver!.subscribe(this, route);
+  }
+
+  @override
+  void didPushNext() {
+    // A route arrived above this row's page: the glance is invisible, end it.
+    _dwell?.cancel();
+    _dwell = null;
+    _pointerInside = false;
+    if (_controller.isOpen) _controller.close();
+  }
 
   void _enter() {
     _pointerInside = true;
@@ -61,6 +89,7 @@ class _IptvChannelHoverPreviewState extends State<IptvChannelHoverPreview> {
 
   @override
   void dispose() {
+    _routeObserver?.unsubscribe(this);
     _dwell?.cancel();
     _controller.dispose();
     super.dispose();
