@@ -32,6 +32,7 @@ final class PlayerTitleStrip extends StatelessWidget {
     required this.title,
     required this.verbs,
     this.immersive = false,
+    this.showBack = true,
     this.presentation = PresentationMode.normal,
     this.onBack,
     this.onExit,
@@ -52,6 +53,12 @@ final class PlayerTitleStrip extends StatelessWidget {
   /// Whether this strip rides a shape that owns the window: the back pill
   /// becomes the shape's own way out.
   final bool immersive;
+
+  /// Whether the strip draws its own way back: the inline head's back pill,
+  /// or the immersive exit pill. A host whose back already lives elsewhere —
+  /// the page's header bar above the picture, the window-fullscreen caption
+  /// band's own back — passes false, so no surface wears two backs.
+  final bool showBack;
 
   /// The mode the way out names — the window fullscreen hands the window
   /// back, the system fullscreen the screen — and never falls into the other
@@ -104,7 +111,7 @@ final class PlayerTitleStrip extends StatelessWidget {
         // takes the focus when the strip first builds — a remote's first
         // press has a door to press.
         final t = context.t;
-        final pill = immersive
+        final pill = immersive && showBack
             ? PlayerGlassPill(
                 child: PlayerBarButton(
                   icon: DsIcons.arrowLeft,
@@ -133,6 +140,10 @@ final class PlayerTitleStrip extends StatelessWidget {
               style: DsTheme.of(context).typography.bodyStrong.copyWith(color: OnVideoColors.foreground),
             ),
           );
+        } else if (!showBack) {
+          // The host's own header carries the way back — the strip keeps
+          // only its verbs, the head's seat left to the picture's taps.
+          name = const Expanded(child: SizedBox.shrink());
         } else {
           name = Expanded(
             child: Align(

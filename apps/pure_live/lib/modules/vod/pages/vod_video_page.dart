@@ -3485,7 +3485,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                     child: PlayerOverlayVisibility(
                       visible: barUp,
                       slideFrom: const Offset(0, -0.08),
-                      child: _vodTopStrip(t, detail, immersive: immersive),
+                      child: _vodTopStrip(t, detail, immersive: immersive, fills: fills),
                     ),
                   ),
                 // The picture's right edge is the room column's shape: the
@@ -3839,21 +3839,25 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     );
   }
 
-  /// The strip over the picture's top edge: the way back and what plays
-  /// naming itself in one capsule at the left, the verbs that act on the
-  /// picture in one cluster at the right — the shared strip every replay
-  /// page draws. The page's own header bar now carries the identity and the
-  /// rail's switch (the room theater bar's seats), so the strip is the
-  /// picture's own again: its verbs and, on the fullscreen shape, the
+  /// The strip over the picture's top edge: what plays naming itself in one
+  /// capsule at the left, the verbs that act on the picture in one cluster
+  /// at the right — the shared strip every replay page draws. The way back
+  /// rides the strip only where nothing else carries it: the page's header
+  /// bar owns it inline ([fills] marks the one inline shape with no header —
+  /// the landscape fill), and the window-fullscreen caption band owns it on
+  /// the owned shapes. The page's own header bar now carries the identity
+  /// and the rail's switch (the room theater bar's seats), so the strip is
+  /// the picture's own again: its verbs and, on the fullscreen shape, the
   /// archive's bookmark. Same rule as the live room's strip. The desktop's
   /// small window is the one owned mode that wears none of this: the shared
   /// chrome is its way back, its name and its close.
-  Widget _vodTopStrip(Translations t, VodDetail? detail, {required bool immersive}) {
+  Widget _vodTopStrip(Translations t, VodDetail? detail, {required bool immersive, bool fills = false}) {
     final presentation = ref.watch(roomPresentationProvider);
     final pipAvailable = _playableHandle != null && ref.read(roomPresentationProvider.notifier).pipAvailable();
     return PlayerTitleStrip(
       title: _partOf(_openedIdentity)?.title ?? detail?.title ?? '',
       immersive: immersive,
+      showBack: immersive ? presentation != PresentationMode.windowFullscreen : fills,
       presentation: presentation,
       // The caption answers like the live room's: a tap opens the details
       // panel — the video's own facts and the maker's card in one sheet.
@@ -4445,9 +4449,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
               if (next) control,
               control,
               ?volumeWidth,
-              // The danmaku's switch: the sound's neighbour on the transport's
-              // line at every width, not a catalogue the narrow bar sends away.
-              control,
               if (_desktop && !pip) control,
               if (!pip) control,
             ],
@@ -4559,21 +4560,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                           semanticLabel: t.player.volume,
                         ),
                       ),
-                    // The danmaku's switch rides the transport, after the
-                    // sound: the one catalogue a narrow bar keeps, the verb
-                    // a viewer flips mid-watch more than any setting.
-                    PlayerBarButton(
-                      iconAsset: danmakuVisible ? 'assets/icons/danmaku-on.svg' : 'assets/icons/danmaku-off.svg',
-                      label: danmakuVisible ? t.common.danmakuOff : t.common.danmakuOn,
-                      onPressed: handle == null
-                          ? null
-                          : () {
-                              _wake();
-                              unawaited(
-                                ref.read(playbackSettingsProvider.notifier).setDanmakuVisible(value: !danmakuVisible),
-                              );
-                            },
-                    ),
                   ],
                 ),
                 // The catalogues on the transport's line while the width
@@ -4587,12 +4573,30 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                         child: Row(
                           spacing: gap,
                           children: [
-                            // The danmaku's pair leads the catalogues, the
-                            // room bar's order: the comments as a list
-                            // against the clock, and the gear whose quick
-                            // sliders stay beside the picture — the full
-                            // settings wait behind the advanced row, never a
-                            // jump out of the player.
+                            // The danmaku's own group leads the catalogues,
+                            // the official bar's order: the switch, the list
+                            // against the clock and the gear stand together
+                            // — the verb a viewer flips mid-watch never
+                            // leaves its settings. The gear's quick sliders
+                            // stay beside the picture; the full settings wait
+                            // behind the advanced row, never a jump out of
+                            // the player.
+                            PlayerBarButton(
+                              iconAsset: danmakuVisible
+                                  ? 'assets/icons/danmaku-on.svg'
+                                  : 'assets/icons/danmaku-off.svg',
+                              label: danmakuVisible ? t.common.danmakuOff : t.common.danmakuOn,
+                              onPressed: handle == null
+                                  ? null
+                                  : () {
+                                      _wake();
+                                      unawaited(
+                                        ref
+                                            .read(playbackSettingsProvider.notifier)
+                                            .setDanmakuVisible(value: !danmakuVisible),
+                                      );
+                                    },
+                            ),
                             if (hasList)
                               PlayerBarButton(
                                 key: _panelAnchors[_VodPanel.danmakuList],
@@ -5488,7 +5492,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           ? null
           : () =>
                 unawaited(followed == null ? ref.read(vodFollowUpProvider(mid).notifier).reload() : _toggleFollowUp()),
-      leading: icon,
+      // The official site's verb: the ask is a bare plus, and the followed
+      // state rests without any mark at all — the heart belongs to the
+      // icon pill, not to this wide button.
+      leading: followed == true ? null : const DsIcon(DsIcons.plus, size: 14),
       child: Text(
         followed == null && !loading
             ? t.common.retry
@@ -5552,7 +5559,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                     image: avatar == null || avatar.isEmpty
                         ? null
                         : cachedImage(avatar, policy: ImageCachePolicies.avatar),
-                    size: DsSize.md,
+                    // The official rail's own weight: the maker's face is
+                    // the section's anchor, a md ring reads as a list row.
+                    size: DsSize.lg,
                     toneIndex: DsAvatar.toneFor(uploader),
                     semanticLabel: uploader,
                   ),
