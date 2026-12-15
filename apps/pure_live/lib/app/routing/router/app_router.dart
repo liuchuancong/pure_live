@@ -670,7 +670,13 @@ GoRouter buildAppRouter({
       ),
       GoRoute(
         path: RouteNames.vodVideo,
-        builder: (context, state) => _PlayerWindowChrome(child: VodVideoPage(bvid: state.pathParameters['bvid']!)),
+        builder: (context, state) => _PlayerWindowChrome(
+          // The video page draws its own header bar (the room theater bar's
+          // arrangement: identity, follow, tools and the window's buttons in
+          // one strip), so the generic caption strip would be a second bar.
+          drawsOwnChrome: true,
+          child: VodVideoPage(bvid: state.pathParameters['bvid']!),
+        ),
       ),
       // The Huya site's own pages: one video (the picture, its gestures and
       // the station's rail beside it) and one uploader's list.
@@ -792,8 +798,6 @@ GoRouter buildAppRouter({
 /// The primary window's default router, used by the mobile/TV roots and by
 /// tests that build the app without an OS window.
 @Riverpod(keepAlive: true)
-
-
 GoRouter appRouter(Ref ref) {
   final router = buildAppRouter(
     initialLocation: ref.watch(windowInitialRouteProvider),
@@ -812,8 +816,9 @@ GoRouter appRouter(Ref ref) {
 /// The room page is an exception in the other direction: on a desktop where
 /// the app draws its own caption it puts the three window buttons and the drag
 /// band in its own header, so the strip would be a second title bar.
-/// [drawsOwnChrome] names that arrangement; a page that does not offer the
-/// buttons (VOD, IPTV) keeps the strip everywhere.
+/// [drawsOwnChrome] names that arrangement; the video page rides it too (its
+/// header bar carries the window's buttons the same way), and a page that
+/// does not offer the buttons (IPTV) keeps the strip everywhere.
 final class _PlayerWindowChrome extends ConsumerWidget {
   const _PlayerWindowChrome({required this.child, this.drawsOwnChrome = false});
 

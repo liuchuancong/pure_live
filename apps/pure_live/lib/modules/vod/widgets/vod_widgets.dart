@@ -1520,17 +1520,15 @@ final class VodVideoRow extends ConsumerWidget {
         : null;
     final content = LayoutBuilder(
       builder: (context, constraints) {
-        final coverWidth = constraints.maxWidth < 360
-            // The card-width wall's own anchor: a cover that fills its
-            // row's height, not the side-rail's sliver (the compact rail
-            // keeps its narrow cut).
-            ? compact
-                  ? 88.0
-                  : 120.0
+        final coverWidth = compact
+            // The rail cut: the cover takes the rail's share — a sliver
+            // cover starves the row's words of a partner, and the rail is
+            // where a viewer picks the next thing by its thumbnail.
+            ? (constraints.maxWidth < 360 ? 104.0 : 120.0)
+            : constraints.maxWidth < 360
+            ? 120.0
             : constraints.maxWidth < 520
             ? 112.0
-            : compact
-            ? 104.0
             : 148.0;
         final stackStamp = !compact && constraints.maxWidth < 520;
         return Row(
@@ -1592,12 +1590,13 @@ final class VodVideoRow extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: DsSpace.s4,
                 children: [
-                  // The rail cut keeps the words to one line — a 300px column
-                  // cannot afford two-line titles fighting the stamp's digits.
+                  // The rail cut keeps the words to two lines — one line
+                  // turned every rail row into a truncated whisper, the
+                  // title's tail the part the viewer needed most.
                   if (compact)
                     Text(
                       video.title,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
                     )
@@ -1649,7 +1648,10 @@ final class VodVideoRow extends ConsumerWidget {
           padding: const EdgeInsets.all(DsSpace.s8),
           decoration: BoxDecoration(
             color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused) ? colors.hover : null,
-            borderRadius: BorderRadius.circular(theme.radii.control(theme.sizes.md)),
+            // The hover ground keeps the row's own corners — concentric with
+            // the cover's nested radius, not a capsule that cut the sheet's
+            // rows into plaques.
+            borderRadius: BorderRadius.circular(theme.radii.nested(theme.radii.card, DsSpace.s8)),
           ),
           child: child,
         ),
