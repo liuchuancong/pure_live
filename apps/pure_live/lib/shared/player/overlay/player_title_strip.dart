@@ -38,6 +38,7 @@ final class PlayerTitleStrip extends StatelessWidget {
     this.onExit,
     this.onTitleTap,
     this.trailing,
+    this.identity,
     this.clusterKey,
     super.key,
   });
@@ -80,6 +81,13 @@ final class PlayerTitleStrip extends StatelessWidget {
   /// One more pill between the name and the cluster — an action the
   /// fullscreen picture has no other surface for (the archive's bookmark).
   final Widget? trailing;
+
+  /// The immersive name's own block: a host whose fullscreen carries the
+  /// maker's identity capsule — the live room's avatar, title, follow verb
+  /// and facts' door in one glass pill — passes it here, and it stands where
+  /// the plain name would. The inline shapes ignore it: their head is the
+  /// capsule head. Null keeps the plain name.
+  final Widget? identity;
 
   /// The cluster pill's key, for a host whose anchored panels measure the
   /// cluster they hang from — a picker anchored to the verbs it was opened
@@ -130,14 +138,20 @@ final class PlayerTitleStrip extends StatelessWidget {
         final Widget name;
         if (immersive) {
           name = Expanded(
-            // No opaque gesture wall around the title: one would eat the
-            // taps this stretch owes the picture — the same wake/toggle
-            // the rest of the surface answers.
-            child: Text(
-              title ?? '',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: DsTheme.of(context).typography.bodyStrong.copyWith(color: OnVideoColors.foreground),
+            // No opaque gesture wall around the name: one would eat the taps
+            // this stretch owes the picture — the same wake/toggle the rest
+            // of the surface answers. The host's identity capsule (the room
+            // identity's own seat) stands here when given.
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child:
+                  identity ??
+                  Text(
+                    title ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: DsTheme.of(context).typography.bodyStrong.copyWith(color: OnVideoColors.foreground),
+                  ),
             ),
           );
         } else if (!showBack) {

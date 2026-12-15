@@ -3859,6 +3859,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       immersive: immersive,
       showBack: immersive ? presentation != PresentationMode.windowFullscreen : fills,
       presentation: presentation,
+      // The fullscreen shapes carry the maker's identity capsule — the room
+      // immersive capsule's own seat — where the plain name would stand.
+      identity: immersive ? _vodImmersiveCapsule(t, detail) : null,
       // The caption answers like the live room's: a tap opens the details
       // panel — the video's own facts and the maker's card in one sheet.
       onTitleTap: detail == null ? null : () => unawaited(showVodDetails(context, detail)),
@@ -3956,6 +3959,173 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                     ),
                   )
           : null,
+    );
+  }
+
+  /// The fullscreen identity capsule — the live room's immersive capsule
+  /// carried to the replay: the archive's title over the maker and the date
+  /// in one glass pill, the follow verb and the details door riding it. The
+  /// window fullscreen's caption above owns the way back; the system
+  /// fullscreen keeps the exit pill leading. Null while no archive stands,
+  /// the plain name keeping its seat.
+  Widget? _vodImmersiveCapsule(Translations t, VodDetail? detail) {
+    final archive = detail;
+    if (archive == null) return null;
+    final theme = DsTheme.of(context);
+    final title = archive.title.trim();
+    if (title.isEmpty) return null;
+    final uploader = (archive.uploader ?? '').trim();
+    final where = [
+      uploader,
+      if (archive.publishedAt case final uploaded?) vodDateText(uploaded),
+    ].where((part) => part.isNotEmpty).join(' · ');
+    final mid = archive.uploaderMid ?? 0;
+    final writable = ref.watch(vodWriteReadyProvider);
+    final followState = writable && mid > 0 ? ref.watch(vodFollowUpProvider(mid)) : null;
+    final followed = followState?.followed;
+    final loading = followState?.loading ?? false;
+    final followedNow = followed == true;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 420),
+      child: PlayerGlassPill(
+        // A moderate corner, not the capsule: the room capsule's own radius —
+        // the pill's full arc used to cut its first and last words.
+        radius: 10,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, DsSpace.s3, DsSpace.s4, DsSpace.s3),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: DsSpace.s6,
+            children: [
+              // The identity half is a label, not a door: the details sheet
+              // has its own seat at the pill's end.
+              Flexible(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.s4, vertical: DsSpace.s3),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: DsSpace.s6,
+                    children: [
+                      DsAvatar(
+                        initials: avatarInitials(uploader.isEmpty ? title : uploader),
+                        image: archive.uploaderAvatar == null || archive.uploaderAvatar!.isEmpty
+                            ? null
+                            : cachedImage(archive.uploaderAvatar!, policy: ImageCachePolicies.avatar),
+                        size: DsSize.sm,
+                        semanticLabel: uploader.isEmpty ? null : uploader,
+                      ),
+                      Flexible(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.bodyStrong.copyWith(color: OnVideoColors.foreground),
+                            ),
+                            if (where.isNotEmpty)
+                              Text(
+                                where,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              // The follow verb rides the capsule — the room's own language:
+              // a faint white wash and the heart-plus for the invitation,
+              // glass and a hairline once kept.
+              if (followState != null)
+                DsTooltip(
+                  message: followedNow ? t.vod.followedUp : t.vod.followUp,
+                  excludeFromSemantics: true,
+                  child: DsPressable(
+                    semanticLabel: followedNow ? t.vod.followedUp : t.vod.followUp,
+                    onPressed: loading
+                        ? null
+                        : () {
+                            _wake();
+                            unawaited(
+                              followed == null
+                                  ? ref.read(vodFollowUpProvider(mid).notifier).reload()
+                                  : _toggleFollowUp(),
+                            );
+                          },
+                    builder: (context, states, _) {
+                      final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                      const ink = OnVideoColors.foreground;
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s4),
+                        decoration: BoxDecoration(
+                          color: followedNow
+                              ? OnVideoColors.inkHover
+                              : OnVideoColors.foreground.withValues(alpha: 0.24),
+                          borderRadius: BorderRadius.circular(DsRadii.pill),
+                          border: Border.all(
+                            color: lit
+                                ? OnVideoColors.foreground.withValues(alpha: 0.6)
+                                : followedNow
+                                ? OnVideoColors.edge
+                                : OnVideoColors.clear,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: DsSpace.s4,
+                          children: [
+                            DsIcon(
+                              followedNow ? DsIcons.heart : DsIcons.heartPlus,
+                              size: theme.sizes.iconXs,
+                              color: ink,
+                            ),
+                            Text(
+                              followedNow ? t.vod.followedUp : t.vod.followUp,
+                              style: theme.typography.caption.copyWith(color: ink, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              // The facts' door: one press opens the details sheet outright —
+              // the viewer asked for the video, not for a second layer.
+              DsTooltip(
+                message: t.vod.detailsTitle,
+                excludeFromSemantics: true,
+                child: DsPressable(
+                  semanticLabel: t.vod.detailsTitle,
+                  onPressed: () {
+                    _wake();
+                    unawaited(showVodDetails(context, archive));
+                  },
+                  builder: (context, states, _) {
+                    final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                    return Container(
+                      width: theme.sizes.sm,
+                      height: theme.sizes.sm,
+                      alignment: Alignment.center,
+                      decoration: DsBoxDecoration(
+                        color: lit ? OnVideoColors.inkHover : null,
+                        borderRadius: theme.radii.controlCorners(null, theme.sizes.sm),
+                      ),
+                      child: const DsIcon(DsIcons.info, size: 14, color: OnVideoColors.inkSubtle),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
