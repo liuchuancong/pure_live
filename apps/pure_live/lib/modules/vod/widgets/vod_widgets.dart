@@ -1645,7 +1645,7 @@ final class VodVideoRow extends ConsumerWidget {
         onPressed: onOpen,
         semanticLabel: rowLabel,
         builder: (context, states, child) => Container(
-          padding: const EdgeInsets.all(DsSpace.s8),
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
           decoration: BoxDecoration(
             color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused) ? colors.hover : null,
             // The hover ground keeps the row's own corners — concentric with

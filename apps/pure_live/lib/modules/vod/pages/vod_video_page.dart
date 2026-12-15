@@ -324,6 +324,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// the bar's build and read by a menu opened over it.
   bool _barCataloguesFolded = false;
 
+  /// The narrow column's section in front — the tab bar's selection. Null
+  /// rides the default: the playlist when the archive carries one, the
+  /// comments otherwise.
+  _VodLowerTab? _lowerTab;
+
   /// The wide window's rail (the parts shelf, the track's list and the
   /// related videos): open or folded to the header bar's switch, and the
   /// width the seam's drag left it at.
@@ -2848,6 +2853,18 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     };
     Widget page;
     if (immersive) {
+      // The window fullscreen keeps the window's own strip: a dark caption
+      // band above the picture — the drag band, the way back and the
+      // minimize / maximize / close, the room's window-fullscreen caption
+      // carried over. A shape that owns the window must still offer the
+      // window's buttons, and the small window wears the shared chrome's
+      // own instead.
+      final presentationNow = ref.watch(roomPresentationProvider);
+      final caption =
+          presentationNow == PresentationMode.windowFullscreen &&
+              !(presentationNow == PresentationMode.pip && _presentationNotifier.pipOwnsWindow())
+          ? _windowFullscreenCaption(context, t)
+          : null;
       page = PlayerBarTier(
         tv: tv,
         child: Scaffold(
@@ -2859,7 +2876,18 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             bottom: false,
             child: CallbackShortcuts(
               bindings: shortcuts,
-              child: Focus(autofocus: true, child: _playerSurface(context, immersive: true)),
+              child: Focus(
+                autofocus: true,
+                child: caption == null
+                    ? _playerSurface(context, immersive: true)
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          caption,
+                          Expanded(child: _playerSurface(context, immersive: true)),
+                        ],
+                      ),
+              ),
             ),
           ),
         ),
@@ -2952,11 +2980,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       spacing: DsSpace.s6,
       children: [
         for (final video in window)
-          VodVideoRow(
-            video: video,
-            compact: compact,
-            flat: compact,
-            onOpen: () => unawaited(context.push('/vod/${video.bvid ?? video.id}')),
+          Padding(
+            // The rail rows keep the shelf's own margin: hover and card read
+            // as inset islands, not bands touching the sheet's sides.
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8),
+            child: VodVideoRow(
+              video: video,
+              compact: compact,
+              flat: compact,
+              onOpen: () => unawaited(context.push('/vod/${video.bvid ?? video.id}')),
+            ),
           ),
       ],
     );
@@ -3029,6 +3062,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     final hasParts = parts != null;
     final hasRelated = window.isNotEmpty || _relatedFailed;
     final railSections = <Widget>[
+      // The maker opens the sheet: the identity and the follow pill, where
+      // the viewer deciding what to watch next reads the name first.
+      ?_railUploaderSection(context, detail, t),
       if (hasDanmaku) _danmakuRailSection(context, t)!,
       if (hasParts)
         _PartsSection(
@@ -3080,7 +3116,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // picture's bottom edge, and the maker, the verbs and the details close
     // it.
     final danmakuBar = _danmakuBar(context, t);
-    final meta = _playMeta(context, detail, t);
     final description = _descriptionSheet(context, detail, t);
     final comments = detail.aid > 0 ? _CommentsSection(aid: detail.aid) : null;
     // The picture and its composer read as one group — the composer rides
@@ -3094,26 +3129,38 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       ],
     );
     // Everything the picture's group leaves below it, in the column's own
-    // block rhythm.
-    Widget lowerColumn({required bool narrowParts}) => Column(
+    // block rhythm. The maker's row rides here only where no rail sheet
+    // carries it — on a wide window with the rail out, the sheet's opening
+    // section is the maker's place. A narrow window shows one section at a
+    // time under its tab bar, not the stacked everything.
+    Widget lowerColumn({required bool narrowParts, required bool showIdentity}) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s20,
       children: [
         ...alerts,
-        meta,
+        _playMeta(context, detail, t, showIdentity: showIdentity),
         ?description,
-        // The parts shelf reads under the picture on a narrow window, where
-        // no rail exists to carry it.
-        if (narrowParts && parts != null)
-          _PartsSection(
-            parts: detail.parts,
-            current: _part,
-            onOpen: (part) => unawaited(_openPart(part, resume: _resumeFor(part))),
-          ),
-        ?comments,
-        // Related closes the narrow column: choose the next part first,
-        // then wander off.
-        if (narrowParts) related(compact: false),
+        if (narrowParts)
+          _narrowSections(
+            context,
+            detail,
+            t,
+            commentsSection: comments,
+            partsSection: parts != null
+                ? _PartsSection(
+                    parts: detail.parts,
+                    current: _part,
+                    onOpen: (part) => unawaited(_openPart(part, resume: _resumeFor(part))),
+                  )
+                : null,
+            relatedSection: related(compact: false),
+          )
+        else ...[
+          ?comments,
+          // Related closes the wide column: wander off after everything
+          // else has been read.
+          related(compact: false),
+        ],
       ],
     );
     if (!wide) {
@@ -3132,7 +3179,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             spacing: DsSpace.s20,
             children: [
               playerGroup(composerPadding: gutter),
-              Padding(padding: gutter, child: lowerColumn(narrowParts: true)),
+              Padding(padding: gutter, child: lowerColumn(narrowParts: true, showIdentity: true)),
             ],
           ),
         );
@@ -3146,7 +3193,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           spacing: DsSpace.s20,
           children: [
             playerGroup(composerPadding: EdgeInsets.zero),
-            lowerColumn(narrowParts: true),
+            lowerColumn(narrowParts: true, showIdentity: true),
           ],
         ),
       );
@@ -3178,7 +3225,13 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                       spacing: DsSpace.s20,
                       children: [
                         playerGroup(composerPadding: EdgeInsets.zero),
-                        lowerColumn(narrowParts: false),
+                        lowerColumn(
+                          // The rail sheet carries the maker's section while
+                          // it stands; folded, the column takes the row
+                          // back.
+                          narrowParts: false,
+                          showIdentity: rail == null || !_railOpen,
+                        ),
                       ],
                     ),
                   ),
@@ -3764,6 +3817,39 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           onAction: _cancelCountdown,
         ),
     ];
+  }
+
+  /// The window fullscreen's own caption, the room's band carried over: a
+  /// dark drag strip above the picture — the way back and the window's
+  /// minimize / maximize / close — so a shape that owns the window still
+  /// offers the window's buttons where the app's own chrome stands down.
+  Widget _windowFullscreenCaption(BuildContext context, Translations t) {
+    const ink = OnVideoColors.foreground;
+    return ColoredBox(
+      color: OnVideoColors.ground,
+      child: SizedBox(
+        height: 40,
+        child: WindowDragArea(
+          child: Row(
+            children: [
+              WindowCaptionButton(
+                semanticLabel: t.common.back,
+                icon: DsIcons.arrowLeft,
+                size: 40,
+                ink: ink,
+                onPressed: () {
+                  _wake();
+                  _leave();
+                },
+              ),
+              const Expanded(child: SizedBox.expand()),
+              const WindowCaptionControls(height: 40, ink: ink),
+              const SizedBox(width: DsSpace.s4),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   /// The strip over the picture's top edge: the way back and what plays
@@ -5213,7 +5299,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         SizedBox(
           height: math.min(lines.length * 40 + DsSpace.s8, 320),
           child: ListView.builder(
-            padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
+            // The rows keep the parts shelf's margin from the sheet's edge,
+            // their hover an inset island with the row's own corners.
+            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s4, DsSpace.s8, DsSpace.s4),
             itemCount: lines.length,
             itemExtent: 40,
             itemBuilder: (context, index) {
@@ -5225,9 +5313,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 builder: (context, states, _) {
                   final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
                   return Container(
-                    color: lit ? colors.hover : null,
                     height: 40,
                     padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
+                    decoration: BoxDecoration(
+                      color: lit ? colors.hover : null,
+                      borderRadius: BorderRadius.circular(theme.radii.nested(theme.radii.card, DsSpace.s8)),
+                    ),
                     child: Row(
                       spacing: DsSpace.s8,
                       children: [
@@ -5325,7 +5416,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           ? WindowDragArea(child: _vodIdentity(context, detail, t))
           : _vodIdentity(context, detail, t),
       actions: [
-        if (detail != null) ?_followPill(context, detail, t, iconOnly: narrow),
+        // The follow verb does not live here — the maker's own section
+        // carries it, beside the name it follows (the room's identity's own
+        // seat for the verb, not the bar's far corner).
         if (wide && _railHasContent)
           ChromeIconButton(
             icon: _railOpen ? DsIcons.panelRightClose : DsIcons.panelRightOpen,
@@ -5410,6 +5503,85 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             : followed == true
             ? t.vod.followedUp
             : t.vod.followUp,
+      ),
+    );
+  }
+
+  /// The rail's opening section: the maker's identity and the follow pill —
+  /// the room identity bar carried to the sheet's head, where a viewer
+  /// picking what to watch next reads the maker's name first. The avatar
+  /// keeps the space page's door; the verb sits beside the name it follows,
+  /// not in the header bar's far corner.
+  Widget? _railUploaderSection(BuildContext context, VodDetail detail, Translations t) {
+    final colors = DsTheme.colorsOf(context);
+    final theme = DsTheme.of(context);
+    // The details-off switch stands this section down with the rest of the
+    // maker's surfaces.
+    if (!ref.watch(vodPlaybackSettingsProvider).showDetails) return null;
+    final uploader = detail.uploader ?? '';
+    if (uploader.isEmpty) return null;
+    final avatar = detail.uploaderAvatar;
+    final uploaderCard = (detail.uploaderMid ?? 0) > 0
+        ? ref.watch(vodUploaderCardProvider(detail.uploaderMid!)).value
+        : null;
+    final uploaderFigures = [
+      if (uploaderCard?.fans case final fans?) '${AudienceFormat.format(fans)} ${t.vod.fans}',
+      if (uploaderCard?.videoCount case final count?) t.vod.uploaderVideos(count: count),
+    ].join(' · ');
+    final uploaderSign = uploaderCard?.sign ?? '';
+    final uploaderLine = [
+      uploaderFigures,
+      if (uploaderSign.isNotEmpty) uploaderSign,
+    ].where((part) => part.isNotEmpty).join(' · ');
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s12, DsSpace.s12, DsSpace.s4),
+      child: Row(
+        spacing: DsSpace.s8,
+        children: [
+          DsPressable(
+            semanticLabel: t.vod.anchorVideosRow,
+            onPressed: (detail.uploaderMid ?? 0) <= 0
+                ? null
+                : () => unawaited(context.push('/vod/u/${detail.uploaderMid}')),
+            builder: (context, states, _) => Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+                    ? colors.hover
+                    : colors.border,
+              ),
+              child: DsAvatar(
+                initials: avatarInitials(uploader),
+                image: avatar == null || avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
+                size: DsSize.md,
+                toneIndex: DsAvatar.toneFor(uploader),
+                semanticLabel: uploader,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 1,
+              children: [
+                Text(
+                  uploader,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.bodyStrong.copyWith(color: colors.text),
+                ),
+                Text(
+                  uploaderLine.isEmpty ? t.vod.up : uploaderLine,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+                ),
+              ],
+            ),
+          ),
+          ?_followPill(context, detail, t, iconOnly: false),
+        ],
       ),
     );
   }
@@ -5535,19 +5707,17 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     ];
     return [
       if (detail.playCount case final plays?) '${AudienceFormat.format(plays)} ${t.vod.views}',
-      if (detail.danmakuCount case final danmaku?) '${AudienceFormat.format(danmaku)} ${t.vod.danmaku}',
       if (uploaded != null) vodDateText(uploaded),
       ...specs,
     ].join(' · ');
   }
 
-  /// The maker and the verbs, under the composer — the station's own page
-  /// puts the identity and the action row here at every width, the rail
-  /// keeping only the lists. The maker wears the picture's glass; the follow
-  /// verb lives in the header bar (the room's seat for it). The details-off
-  /// switch stands the glass row down (the viewer keeping the page on the
-  /// parts); the verbs always stand.
-  Widget _playMeta(BuildContext context, VodDetail detail, Translations t) {
+  /// The maker and the verbs, under the composer — on the windows no rail
+  /// sheet serves, the maker wears the picture's glass and the follow verb
+  /// sits in its row, beside the name it follows. [showIdentity] stands the
+  /// glass row down where the rail's opening section already carries it.
+  /// The verbs always stand.
+  Widget _playMeta(BuildContext context, VodDetail detail, Translations t, {required bool showIdentity}) {
     final theme = DsTheme.of(context);
     // The station's own switch: the archive's details under the picture are
     // what a viewer hides to keep the page on the parts and the rail.
@@ -5632,25 +5802,26 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // carried below the composer: a dark translucent bar with the glass
     // hairline and the light-catching wash, the maker readable on it in the
     // on-video ink. A bare row on the canvas read as a document's byline;
-    // the follow verb lives in the header bar (the room's seat for it), so
-    // the row is identity only, and its whole body opens the maker's space
-    // page.
-    final glassUploader = showDetails && uploader.isNotEmpty
+    // the row rides only where no rail sheet carries the maker's section,
+    // and its whole body opens the maker's space page. The follow verb
+    // sits beside the name it follows, the room pill's own shape — not the
+    // header bar's far corner.
+    final glassUploader = showIdentity && showDetails && uploader.isNotEmpty
         ? PlayerGlassPill(
             radius: theme.radii.card,
-            child: DsPressable(
-              semanticLabel: t.vod.anchorVideosRow,
-              onPressed: (detail.uploaderMid ?? 0) <= 0
-                  ? null
-                  : () => unawaited(context.push('/vod/u/${detail.uploaderMid}')),
-              builder: (context, states, _) {
-                final ring = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-                return Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
-                  child: Row(
-                    spacing: DsSpace.s8,
-                    children: [
-                      Container(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
+              child: Row(
+                spacing: DsSpace.s8,
+                children: [
+                  DsPressable(
+                    semanticLabel: t.vod.anchorVideosRow,
+                    onPressed: (detail.uploaderMid ?? 0) <= 0
+                        ? null
+                        : () => unawaited(context.push('/vod/u/${detail.uploaderMid}')),
+                    builder: (context, states, _) {
+                      final ring = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                      return Container(
                         padding: const EdgeInsets.all(2),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
@@ -5665,31 +5836,32 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                           toneIndex: DsAvatar.toneFor(uploader),
                           semanticLabel: uploader,
                         ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 1,
-                          children: [
-                            Text(
-                              uploader,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.typography.bodyStrong.copyWith(color: OnVideoColors.foreground),
-                            ),
-                            Text(
-                              uploaderLine.isEmpty ? t.vod.up : uploaderLine,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                      );
+                    },
                   ),
-                );
-              },
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 1,
+                      children: [
+                        Text(
+                          uploader,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.bodyStrong.copyWith(color: OnVideoColors.foreground),
+                        ),
+                        Text(
+                          uploaderLine.isEmpty ? t.vod.up : uploaderLine,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle),
+                        ),
+                      ],
+                    ),
+                  ),
+                  ?_followPill(context, detail, t, iconOnly: false),
+                ],
+              ),
             ),
           )
         : null;
@@ -5704,6 +5876,53 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           crossAxisAlignment: WrapCrossAlignment.center,
           children: actions,
         ),
+      ],
+    );
+  }
+
+  /// The narrow column's section switch: the tab bar names the floors the
+  /// wide window keeps side by side — the comments, the playlist, the
+  /// related shelf — and the floor in front is the only one drawn, the
+  /// stacked everything the old narrow column ran having read as one
+  /// endless page. The playlist leads when the archive carries one, the
+  /// comments otherwise.
+  Widget _narrowSections(
+    BuildContext context,
+    VodDetail detail,
+    Translations t, {
+    required Widget? commentsSection,
+    required Widget? partsSection,
+    required Widget relatedSection,
+  }) {
+    final hasParts = partsSection != null;
+    final hasComments = commentsSection != null;
+    final total = hasComments ? ref.watch(vodCommentsProvider.select((state) => state[detail.aid]?.total)) : null;
+    final active =
+        _lowerTab ??
+        (hasParts
+            ? _VodLowerTab.parts
+            : hasComments
+            ? _VodLowerTab.comments
+            : _VodLowerTab.related);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s12,
+      children: [
+        DsTabs<_VodLowerTab>(
+          value: active,
+          onChanged: (tab) => setState(() => _lowerTab = tab),
+          tabs: [
+            if (hasComments) DsTab(value: _VodLowerTab.comments, label: Text(t.vod.comments), count: total),
+            if (hasParts)
+              DsTab(value: _VodLowerTab.parts, label: Text(t.vod.partsPlaylist), count: detail.parts.length),
+            DsTab(value: _VodLowerTab.related, label: Text(t.vod.related)),
+          ],
+        ),
+        switch (active) {
+          _VodLowerTab.comments => commentsSection ?? const SizedBox.shrink(),
+          _VodLowerTab.parts => partsSection ?? const SizedBox.shrink(),
+          _VodLowerTab.related => relatedSection,
+        },
       ],
     );
   }
@@ -5722,6 +5941,10 @@ bool get _desktop =>
 /// not one of them any more: it reads from the strip's ⋮ menu, where a choice
 /// made once belongs.
 enum _VodPanel { quality, parts, speed, subtitle, danmaku, danmakuList }
+
+/// The narrow column's section switch: the floors the wide window keeps
+/// side by side take turns on a phone-wide one.
+enum _VodLowerTab { comments, parts, related }
 
 /// The picture's box: a fixed 16:9 card inline, the container's own shape in
 /// the immersive modes.
@@ -5972,9 +6195,12 @@ final class _PartsSectionState extends State<_PartsSection> {
           },
         ),
         // No card around the list — the sheet's own ground carries it, rows
-        // hover directly on it (the rail's one surface language). The
-        // ceiling matches the row math: one row at a grown text scale
-        // clears the ceiling rather than clipping inside it.
+        // hover directly on it (the rail's one surface language). Each row
+        // keeps a margin from the sheet's edge, its hover and its playing
+        // tint reading as an inset island with the row's own corners, not a
+        // band touching the sheet's sides. The ceiling matches the row
+        // math: one row at a grown text scale clears the ceiling rather
+        // than clipping inside it.
         SizedBox(
           height: math.min(parts.length * rowHeight + DsSpace.s8, math.max(_listMaxHeight, rowHeight + DsSpace.s8)),
           child: ListView.builder(
@@ -5985,65 +6211,72 @@ final class _PartsSectionState extends State<_PartsSection> {
             itemBuilder: (context, index) {
               final part = parts[index];
               final playing = index == current;
-              return DsPressable(
-                semanticLabel: 'P${part.page} ${part.title}',
-                selected: playing ? true : null,
-                onPressed: () => widget.onOpen(part),
-                builder: (context, states, child) => Container(
-                  // Null keeps the sheet's own ground under the row; the
-                  // playing row wears the accent's tint.
-                  color: playing
-                      ? colors.accentTint
-                      : states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
-                      ? colors.hover
-                      : null,
-                  child: child,
-                ),
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: AdaptiveLayoutScope.textScalerOf(context).scale(36),
-                        child: Text(
-                          'P${part.page}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.typography.numeric(
-                            theme.typography.caption.copyWith(
-                              color: playing ? colors.accentText : colors.textSubtle,
+              return Padding(
+                padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8),
+                child: DsPressable(
+                  semanticLabel: 'P${part.page} ${part.title}',
+                  selected: playing ? true : null,
+                  onPressed: () => widget.onOpen(part),
+                  builder: (context, states, child) => Container(
+                    // Null keeps the sheet's own ground under the row; the
+                    // playing row wears the accent's tint — both as inset
+                    // islands with the theme's nested corners.
+                    decoration: BoxDecoration(
+                      color: playing
+                          ? colors.accentTint
+                          : states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+                          ? colors.hover
+                          : null,
+                      borderRadius: BorderRadius.circular(theme.radii.nested(theme.radii.card, DsSpace.s8)),
+                    ),
+                    child: child,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: AdaptiveLayoutScope.textScalerOf(context).scale(36),
+                          child: Text(
+                            'P${part.page}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.numeric(
+                              theme.typography.caption.copyWith(
+                                color: playing ? colors.accentText : colors.textSubtle,
+                                fontWeight: playing ? FontWeight.w600 : null,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            part.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.body.copyWith(
+                              color: playing ? colors.accentText : colors.text,
                               fontWeight: playing ? FontWeight.w600 : null,
                             ),
                           ),
                         ),
-                      ),
-                      Expanded(
-                        child: Text(
-                          part.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.typography.body.copyWith(
-                            color: playing ? colors.accentText : colors.text,
-                            fontWeight: playing ? FontWeight.w600 : null,
+                        const SizedBox(width: DsSpace.s8),
+                        if (part.duration case final duration?)
+                          Flexible(
+                            child: Text(
+                              vodDurationText(duration),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: theme.typography.numeric(muted),
+                            ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: DsSpace.s8),
-                      if (part.duration case final duration?)
-                        Flexible(
-                          child: Text(
-                            vodDurationText(duration),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.end,
-                            style: theme.typography.numeric(muted),
-                          ),
-                        ),
-                      if (playing) ...[
-                        const SizedBox(width: DsSpace.s6),
-                        DsIcon(DsIcons.play, size: 12, color: colors.accentText),
+                        if (playing) ...[
+                          const SizedBox(width: DsSpace.s6),
+                          DsIcon(DsIcons.play, size: 12, color: colors.accentText),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               );
