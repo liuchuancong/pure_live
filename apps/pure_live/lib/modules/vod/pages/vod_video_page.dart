@@ -5336,14 +5336,19 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           ),
         // No outer tooltip rule: the button carries its own on the same
         // side, and a second wrapper would pop two overlays for one word.
-        ChromeIconButton(
-          icon: DsIcons.badgeInfo,
-          semanticLabel: t.vod.showDetails,
-          tooltip: t.vod.showDetails,
-          size: 36,
-          onPressed: detail == null ? null : () => unawaited(showVodDetails(context, detail)),
-        ),
-        const ThemeModeToggle(size: 36),
+        // The narrow window spends its width on the name instead: the
+        // details door stays with the identity (its tap opens the panel)
+        // and the theme toggle waits in the settings — below the compact
+        // width the bar keeps back, name, follow and the window's buttons.
+        if (!narrow)
+          ChromeIconButton(
+            icon: DsIcons.badgeInfo,
+            semanticLabel: t.vod.showDetails,
+            tooltip: t.vod.showDetails,
+            size: 36,
+            onPressed: detail == null ? null : () => unawaited(showVodDetails(context, detail)),
+          ),
+        if (!narrow) const ThemeModeToggle(size: 36),
         if (ownChrome) ...[
           const SizedBox(width: DsSpace.s4),
           const SizedBox(height: 16, child: DsDivider.vertical()),
