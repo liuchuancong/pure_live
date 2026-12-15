@@ -2982,8 +2982,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         for (final video in window)
           Padding(
             // The rail rows keep the shelf's own margin: hover and card read
-            // as inset islands, not bands touching the sheet's sides.
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8),
+            // as inset islands, not bands touching the sheet's sides — and
+            // the rows' edge is the section's one left edge.
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
             child: VodVideoRow(
               video: video,
               compact: compact,
@@ -3031,7 +3032,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: DsSpace.s8,
             children: [
-              SectionHeader(title: t.vod.related, trailing: inline ? [?change, ...headerTrailing] : headerTrailing),
+              // One left edge for the whole sheet: the header, the rows and
+              // the maker's section above all start at the same inset, not
+              // at three different ones.
+              Padding(
+                padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
+                child: SectionHeader(
+                  title: t.vod.related,
+                  trailing: inline ? [?change, ...headerTrailing] : headerTrailing,
+                ),
+              ),
               if (!inline && change != null) Align(alignment: AlignmentDirectional.centerEnd, child: change),
               relatedList(compact: compact),
             ],
@@ -3145,7 +3155,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             context,
             detail,
             t,
-            commentsSection: comments,
+            // The tab bar names this floor: the section keeps its sort and
+            // its floors, and does not say 评论 a second time.
+            commentsSection: detail.aid > 0 ? _CommentsSection(aid: detail.aid, showHeader: false) : null,
             partsSection: parts != null
                 ? _PartsSection(
                     parts: detail.parts,
@@ -3157,9 +3169,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           )
         else ...[
           ?comments,
-          // Related closes the wide column: wander off after everything
-          // else has been read.
-          related(compact: false),
+          // Related closes the wide column only where no rail sheet is
+          // already carrying it — the same list in two places is the page
+          // answering itself twice. Folded, the column takes the shelf
+          // back.
+          if (rail == null || !_railOpen) related(compact: false),
         ],
       ],
     );
@@ -5295,13 +5309,18 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s8,
       children: [
-        SectionHeader(title: t.room.danmakuListTitle, count: lines.length),
+        // One left edge for the whole sheet: the header sits at the
+        // sections' inset, its rows' islands directly under it.
+        Padding(
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
+          child: SectionHeader(title: t.room.danmakuListTitle, count: lines.length),
+        ),
         SizedBox(
           height: math.min(lines.length * 40 + DsSpace.s8, 320),
           child: ListView.builder(
-            // The rows keep the parts shelf's margin from the sheet's edge,
+            // The rows keep the sections' margin from the sheet's edge,
             // their hover an inset island with the row's own corners.
-            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s4, DsSpace.s8, DsSpace.s4),
+            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s4, DsSpace.s12, DsSpace.s4),
             itemCount: lines.length,
             itemExtent: 40,
             itemBuilder: (context, index) {
@@ -6181,13 +6200,16 @@ final class _PartsSectionState extends State<_PartsSection> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: roomy ? 0 : DsSpace.s8,
               children: [
-                // The head reads the station's own collection way: playing,
-                // 「分P 3/48」; nothing picked yet, the bare count.
-                SectionHeader(
-                  title: t.vod.partsPlaylist,
-                  count: current >= 0 ? null : parts.length,
-                  hint: current >= 0 ? '${current + 1}/${parts.length}' : null,
-                  trailing: roomy ? [jump] : const <Widget>[],
+                // One left edge for the whole sheet: the header sits at the
+                // sections' inset, its rows' islands directly under it.
+                Padding(
+                  padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
+                  child: SectionHeader(
+                    title: t.vod.partsPlaylist,
+                    count: current >= 0 ? null : parts.length,
+                    hint: current >= 0 ? '${current + 1}/${parts.length}' : null,
+                    trailing: roomy ? [jump] : const <Widget>[],
+                  ),
                 ),
                 if (!roomy) Align(alignment: AlignmentDirectional.centerEnd, child: jump),
               ],
@@ -6212,7 +6234,7 @@ final class _PartsSectionState extends State<_PartsSection> {
               final part = parts[index];
               final playing = index == current;
               return Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8),
+                padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
                 child: DsPressable(
                   semanticLabel: 'P${part.page} ${part.title}',
                   selected: playing ? true : null,
@@ -6328,9 +6350,13 @@ final class _RetryAlert extends StatelessWidget {
 }
 
 final class _CommentsSection extends ConsumerStatefulWidget {
-  const _CommentsSection({required this.aid});
+  const _CommentsSection({required this.aid, this.showHeader = true});
 
   final int aid;
+
+  /// Whether the section names itself: the narrow column's tab bar already
+  /// says 评论, and a header saying it again reads the page twice.
+  final bool showHeader;
 
   @override
   ConsumerState<_CommentsSection> createState() => _CommentsSectionState();
@@ -6372,6 +6398,9 @@ final class _CommentsSectionState extends ConsumerState<_CommentsSection> {
                 DsSegment(value: VodCommentsController.sortNewest, label: Text(t.vod.commentsNew)),
               ],
             );
+            // The tab bar already names the section: the sort rides its own
+            // row's end, no title saying 评论 a second time.
+            if (!widget.showHeader) return Align(alignment: AlignmentDirectional.centerEnd, child: sort);
             // The mid window's column falls under the toolbar width, so the
             // old fold pushed the sort onto its own line every time there —
             // the compact width is what a sort control actually needs.
