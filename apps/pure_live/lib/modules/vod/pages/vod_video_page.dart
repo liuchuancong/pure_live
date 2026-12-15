@@ -5455,11 +5455,14 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     );
   }
 
-  /// The follow verb, the room's own pill — the heart that asks on the
-  /// primary turn, the heart that rests on the secondary one — carried in
-  /// the header bar, the seat the room's theater bar gives it. [iconOnly]
-  /// is the narrow window's cut: the heart already speaks the word.
-  Widget? _followPill(BuildContext context, VodDetail detail, Translations t, {required bool iconOnly}) {
+  /// The rail's follow verb: the same bare ring the glass row wears, in the
+  /// page's own ink — a hairline ring over the canvas, the heart and the
+  /// word, nothing filled behind it — the reference identity bar's own
+  /// button. The raised theme button read as a white plaque; the state
+  /// changes only the heart (outline when asking, filled when resting, the
+  /// accent on the filled one), the word with it.
+  Widget? _railFollowPill(BuildContext context, VodDetail detail, Translations t) {
+    final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
     final writable = ref.watch(vodWriteReadyProvider);
     final mid = detail.uploaderMid ?? 0;
@@ -5467,41 +5470,46 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     final followState = ref.watch(vodFollowUpProvider(mid));
     final followed = followState.followed;
     final loading = followState.loading;
-    final icon = DsIcon(followed == true ? DsIcons.heart : DsIcons.heartPlus, size: theme.sizes.iconSm);
-    if (iconOnly) {
-      return DsTooltip(
-        excludeFromSemantics: true,
-        message: followed == true ? t.vod.followedUp : t.vod.followUp,
-        child: DsButton.icon(
-          variant: followed == true ? DsButtonVariant.secondary : DsButtonVariant.primary,
-          size: DsSize.sm,
-          semanticLabel: followed == true ? t.vod.followedUp : t.vod.followUp,
-          onPressed: loading
-              ? null
-              : () => unawaited(
-                  followed == null ? ref.read(vodFollowUpProvider(mid).notifier).reload() : _toggleFollowUp(),
-                ),
-          icon: icon,
-        ),
-      );
-    }
-    return DsButton(
-      variant: followed == true ? DsButtonVariant.secondary : DsButtonVariant.primary,
-      size: DsSize.sm,
+    final followedNow = followed == true;
+    return DsPressable(
+      semanticLabel: followedNow ? t.vod.followedUp : t.vod.followUp,
       onPressed: loading
           ? null
           : () =>
                 unawaited(followed == null ? ref.read(vodFollowUpProvider(mid).notifier).reload() : _toggleFollowUp()),
-      // The official site's verb: the ask is a bare plus, and the followed
-      // state rests without any mark at all — the heart belongs to the
-      // icon pill, not to this wide button.
-      leading: followed == true ? null : const DsIcon(DsIcons.plus, size: 14),
-      child: Text(
-        followed == null && !loading
-            ? t.common.retry
-            : followed == true
-            ? t.vod.followedUp
-            : t.vod.followUp,
+      builder: (context, states, child) {
+        final lit = !loading && (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused));
+        return Container(
+          height: 32,
+          alignment: AlignmentDirectional.center,
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, 0, DsSpace.s12, 0),
+          decoration: BoxDecoration(
+            color: lit ? colors.hover : null,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: colors.borderControl),
+          ),
+          child: child,
+        );
+      },
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: DsSpace.s4,
+        children: [
+          DsIcon(
+            DsIcons.heart,
+            size: 14,
+            color: loading ? colors.textSubtle : (followedNow ? colors.accent : colors.text),
+            fill: followedNow ? true : null,
+          ),
+          Text(
+            followed == null && !loading
+                ? t.common.retry
+                : followedNow
+                ? t.vod.followedUp
+                : t.vod.followUp,
+            style: theme.typography.labelStrong.copyWith(color: colors.text),
+          ),
+        ],
       ),
     );
   }
@@ -5641,8 +5649,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
               ),
             ],
           ),
-          if (_followPill(context, detail, t, iconOnly: false) case final follow?)
-            SizedBox(width: double.infinity, child: follow),
+          if (_railFollowPill(context, detail, t) case final follow?) SizedBox(width: double.infinity, child: follow),
         ],
       ),
     );
