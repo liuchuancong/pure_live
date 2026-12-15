@@ -5506,6 +5506,57 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     );
   }
 
+  /// The follow verb the glass row wears: the on-video pill — the heart and
+  /// the word in the picture's own ink over a hairline ring — the identity
+  /// capsule's own button. The theme's raised button read as a white plaque
+  /// nailed to the dark glass; the followed heart keeps the strip's signal
+  /// red.
+  Widget? _onVideoFollowPill(BuildContext context, VodDetail detail, Translations t) {
+    final writable = ref.watch(vodWriteReadyProvider);
+    final mid = detail.uploaderMid ?? 0;
+    if (!writable || mid <= 0) return null;
+    final followState = ref.watch(vodFollowUpProvider(mid));
+    final followed = followState.followed;
+    final loading = followState.loading;
+    final followedNow = followed == true;
+    return DsPressable(
+      semanticLabel: followedNow ? t.vod.followedUp : t.vod.followUp,
+      onPressed: loading
+          ? null
+          : () =>
+                unawaited(followed == null ? ref.read(vodFollowUpProvider(mid).notifier).reload() : _toggleFollowUp()),
+      builder: (context, states, child) {
+        final lit = !loading && (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused));
+        return Container(
+          height: 32,
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, 0, DsSpace.s8, 0),
+          decoration: BoxDecoration(
+            color: lit ? OnVideoColors.inkHover : OnVideoColors.foreground.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: OnVideoColors.foreground.withValues(alpha: 0.28)),
+          ),
+          child: child,
+        );
+      },
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: DsSpace.s4,
+        children: [
+          DsIcon(
+            followedNow ? DsIcons.heart : DsIcons.heartPlus,
+            size: 14,
+            color: loading ? OnVideoColors.iconDim : (followedNow ? OnVideoColors.signal : OnVideoColors.foreground),
+            fill: followedNow ? true : null,
+          ),
+          Text(
+            followedNow ? t.vod.followedUp : t.vod.followUp,
+            style: DsTheme.of(context).typography.labelStrong.copyWith(color: OnVideoColors.foreground),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// The rail's opening section: the maker's identity, and the follow
   /// state as the rail's own full-width pill under it — the official site's
   /// own shape, where a viewer picking what to watch next reads the maker's
@@ -5869,7 +5920,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                       ],
                     ),
                   ),
-                  ?_followPill(context, detail, t, iconOnly: false),
+                  ?_onVideoFollowPill(context, detail, t),
                 ],
               ),
             ),
