@@ -1523,8 +1523,9 @@ final class VodVideoRow extends ConsumerWidget {
         final coverWidth = compact
             // The rail cut: the cover takes the rail's share — a sliver
             // cover starves the row's words of a partner, and the rail is
-            // where a viewer picks the next thing by its thumbnail.
-            ? (constraints.maxWidth < 360 ? 104.0 : 120.0)
+            // where a viewer picks the next thing by its thumbnail. The
+            // official rail's own ratio: the cover near half the row.
+            ? (constraints.maxWidth < 360 ? 116.0 : 132.0)
             : constraints.maxWidth < 360
             ? 120.0
             : constraints.maxWidth < 520
@@ -1592,13 +1593,15 @@ final class VodVideoRow extends ConsumerWidget {
                 children: [
                   // The rail cut keeps the words to two lines — one line
                   // turned every rail row into a truncated whisper, the
-                  // title's tail the part the viewer needed most.
+                  // title's tail the part the viewer needed most. The
+                  // official rail's titles stand at the body's own weight —
+                  // the card rows keep theirs bold.
                   if (compact)
                     Text(
                       video.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
+                      style: theme.typography.body.copyWith(color: colors.text),
                     )
                   else if (stackStamp)
                     Column(

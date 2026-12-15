@@ -2946,8 +2946,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     if (playbackLayout.landscapeImmersive) {
       return _playerSurface(context, immersive: false, fills: true);
     }
-    final colors = DsTheme.colorsOf(context);
-    final theme = DsTheme.of(context);
     final compact = playbackLayout.windowClass == PlaybackWindowClass.compact;
     final player = _playerSurface(context, immersive: false, flush: compact);
     final window = _relatedWindow;
@@ -2973,16 +2971,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     ];
     // The rail's cut of the same list reads in a 280–520px column, where
     // the page-width cover of 148 would leave the words sixty points of
-    // room. Flat rows ride the sheet's surface: a bordered card per line
-    // would stutter the sheet into a stack of plaques.
+    // room. Flat rows ride the page's ground: a bordered card per line
+    // would stutter the rail into a stack of plaques.
     Widget relatedList({required bool compact}) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s6,
       children: [
         for (final video in window)
           Padding(
-            // The rail rows keep the shelf's own margin: hover and card read
-            // as inset islands, not bands touching the sheet's sides — and
+            // The rail rows keep the rail's own margin: hover and card read
+            // as inset islands, not bands touching the window's sides — and
             // the rows' edge is the section's one left edge.
             padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
             child: VodVideoRow(
@@ -3032,7 +3030,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: DsSpace.s8,
             children: [
-              // One left edge for the whole sheet: the header, the rows and
+              // One left edge for the whole rail: the header, the rows and
               // the maker's section above all start at the same inset, not
               // at three different ones.
               Padding(
@@ -3063,16 +3061,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           )
         : null;
     final danmakuRail = _danmakuRailSection(context, t);
-    // The rail reads as ONE surface — the playlist page's own sheet: a
-    // rounded block carrying every section, inset lines between them, no
-    // card-per-section noise. Its head rows are the sections' own headers;
-    // the rail's way out of the page lives in the header bar's switch, the
-    // room's chat-toggle seat — not a close per section.
+    // The rail reads as the official site's own: the page's ground carries
+    // the sections, each catalogue a quiet gray card of its own, the maker's
+    // identity bare between them. No outer sheet and no inset lines — the
+    // cards' own fills do the separating, and the rail's way out of the page
+    // lives in the header bar's switch, the room's chat-toggle seat.
     final hasDanmaku = danmakuRail != null;
     final hasParts = parts != null;
     final hasRelated = window.isNotEmpty || _relatedFailed;
     final railSections = <Widget>[
-      // The maker opens the sheet: the identity and the follow pill, where
+      // The maker opens the rail: the identity and the follow pill, where
       // the viewer deciding what to watch next reads the name first.
       ?_railUploaderSection(context, detail, t),
       if (hasDanmaku) _danmakuRailSection(context, t)!,
@@ -3087,31 +3085,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     ];
     final rail = railSections.isEmpty
         ? null
-        : Container(
-            // The sheet must exist to hold the sections: light theme's
-            // surface is the canvas's white, so the hairline page edge —
-            // not the fill — is what draws the rail's boundary here.
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(theme.radii.card),
-              border: Border.all(color: colors.border),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (index, section) in railSections.indexed) ...[
-                  if (index > 0)
-                    const Padding(
-                      padding: EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
-                      child: DsDivider(),
-                    ),
-                  section,
-                ],
-                const SizedBox(height: DsSpace.s8),
-              ],
-            ),
-          );
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: DsSpace.s12, children: railSections);
     final railTitle = hasParts ? t.vod.parts : t.vod.related;
     final pageSize = MediaQuery.sizeOf(context);
     final localLayout = PlaybackLayout.fromFacts(
@@ -3139,10 +3113,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       ],
     );
     // Everything the picture's group leaves below it, in the column's own
-    // block rhythm. The maker's row rides here only where no rail sheet
-    // carries it — on a wide window with the rail out, the sheet's opening
-    // section is the maker's place. A narrow window shows one section at a
-    // time under its tab bar, not the stacked everything.
+    // block rhythm. The maker's row rides here only where no rail carries
+    // it — on a wide window with the rail out, the rail's opening section
+    // is the maker's place. A narrow window shows one section at a time
+    // under its tab bar, not the stacked everything.
     Widget lowerColumn({required bool narrowParts, required bool showIdentity}) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s20,
@@ -3165,12 +3139,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                     onOpen: (part) => unawaited(_openPart(part, resume: _resumeFor(part))),
                   )
                 : null,
-            relatedSection: related(compact: false),
+            relatedSection: related(compact: true),
           )
         else ...[
           ?comments,
-          // Related closes the wide column only where no rail sheet is
-          // already carrying it — the same list in two places is the page
+          // Related closes the wide column only where no rail is already
+          // carrying it — the same list in two places is the page
           // answering itself twice. Folded, the column takes the shelf
           // back.
           if (rail == null || !_railOpen) related(compact: false),
@@ -3240,9 +3214,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                       children: [
                         playerGroup(composerPadding: EdgeInsets.zero),
                         lowerColumn(
-                          // The rail sheet carries the maker's section while
-                          // it stands; folded, the column takes the row
-                          // back.
+                          // The rail carries the maker's section while it
+                          // stands; folded, the column takes the row back.
                           narrowParts: false,
                           showIdentity: rail == null || !_railOpen,
                         ),
@@ -5139,10 +5112,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     return saved != null && saved.cid == part.cid ? saved.seconds : null;
   }
 
-  /// The about panel: the archive's own words folded to three lines, the
-  /// tags it carries under them — the station's watch page keeps the two in
-  /// one quiet block, not as a loose paragraph the verbs scatter around. A
-  /// source with neither says so in the plain fold instead.
   /// The archive's own sheet: the description folded to three lines until
   /// the viewer asks for more, and the tags as the search doors they are —
   /// one raised card, the app's own card language (a hairline ring over the
@@ -5291,11 +5260,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
 
   /// The rail's window on the track: the comments in the file's own order —
   /// each row says where it lands and what it says, and a tap seeks there —
-  /// in the page's own palette. The section rides the rail's sheet, drawing
-  /// no surface of its own: rows hover on the sheet's ground, and the list
-  /// keeps its ceiling so a long track scrolls inside the sheet rather than
-  /// stretching it. Null while the track carries nothing, the section then
-  /// not existing at all.
+  /// in the page's own palette. The section draws the official rail's own
+  /// gray card: the header and the rows live inside its one padding, and
+  /// the list keeps its ceiling so a long track scrolls inside the card
+  /// rather than stretching it. Null while the track carries nothing, the
+  /// section then not existing at all.
   Widget? _danmakuRailSection(BuildContext context, Translations t) {
     final lines = _danmakuLines;
     if (lines.isEmpty) return null;
@@ -5305,63 +5274,67 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // The row's own clock column, scaled with the text like the parts rows'
     // index: a fixed width would clip the time at a grown text scale.
     final timeWidth = AdaptiveLayoutScope.textScalerOf(context).scale(48);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DsSpace.s8,
-      children: [
-        // One left edge for the whole sheet: the header sits at the
-        // sections' inset, its rows' islands directly under it.
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
-          child: SectionHeader(title: t.room.danmakuListTitle, count: lines.length),
-        ),
-        SizedBox(
-          height: math.min(lines.length * 40 + DsSpace.s8, 320),
-          child: ListView.builder(
-            // The rows keep the sections' margin from the sheet's edge,
-            // their hover an inset island with the row's own corners.
-            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s4, DsSpace.s12, DsSpace.s4),
-            itemCount: lines.length,
-            itemExtent: 40,
-            itemBuilder: (context, index) {
-              final line = lines[index];
-              final time = playerDanmakuClock(line.at);
-              return DsPressable(
-                semanticLabel: '${t.player.danmakuSeekTo(time: time)} · ${line.text}',
-                onPressed: () => unawaited(_seekTo(line.at.inMilliseconds / 1000)),
-                builder: (context, states, _) {
-                  final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-                  return Container(
-                    height: 40,
-                    padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
-                    decoration: BoxDecoration(
-                      color: lit ? colors.hover : null,
-                      borderRadius: BorderRadius.circular(theme.radii.nested(theme.radii.card, DsSpace.s8)),
-                    ),
-                    child: Row(
-                      spacing: DsSpace.s8,
-                      children: [
-                        SizedBox(
-                          width: timeWidth,
-                          child: Text(time, style: numeric.copyWith(color: colors.textMuted)),
-                        ),
-                        Expanded(
-                          child: Text(
-                            line.text,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.typography.body.copyWith(color: colors.text),
+    // The official site's own block: a quiet gray card on the page's ground,
+    // the header and the rows living inside its one padding — the card's
+    // fill is the whole section's surface, no sheet behind it. The list
+    // keeps its ceiling so a long track scrolls inside the card rather
+    // than stretching it.
+    return Container(
+      padding: const EdgeInsets.all(DsSpace.s12),
+      decoration: BoxDecoration(color: colors.channel, borderRadius: BorderRadius.circular(theme.radii.card)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: DsSpace.s8,
+        children: [
+          SectionHeader(title: t.room.danmakuListTitle, count: lines.length),
+          SizedBox(
+            height: math.min(lines.length * 40 + DsSpace.s8, 320),
+            child: ListView.builder(
+              // The rows hover on the card's own ground, their hover an
+              // inset island with the row's own corners.
+              padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
+              itemCount: lines.length,
+              itemExtent: 40,
+              itemBuilder: (context, index) {
+                final line = lines[index];
+                final time = playerDanmakuClock(line.at);
+                return DsPressable(
+                  semanticLabel: '${t.player.danmakuSeekTo(time: time)} · ${line.text}',
+                  onPressed: () => unawaited(_seekTo(line.at.inMilliseconds / 1000)),
+                  builder: (context, states, _) {
+                    final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                    return Container(
+                      height: 40,
+                      padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
+                      decoration: BoxDecoration(
+                        color: lit ? colors.hover : null,
+                        borderRadius: BorderRadius.circular(theme.radii.nested(theme.radii.card, DsSpace.s8)),
+                      ),
+                      child: Row(
+                        spacing: DsSpace.s8,
+                        children: [
+                          SizedBox(
+                            width: timeWidth,
+                            child: Text(time, style: numeric.copyWith(color: colors.textMuted)),
                           ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              );
-            },
+                          Expanded(
+                            child: Text(
+                              line.text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.body.copyWith(color: colors.text),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -5526,11 +5499,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     );
   }
 
-  /// The rail's opening section: the maker's identity and the follow pill —
-  /// the room identity bar carried to the sheet's head, where a viewer
-  /// picking what to watch next reads the maker's name first. The avatar
-  /// keeps the space page's door; the verb sits beside the name it follows,
-  /// not in the header bar's far corner.
+  /// The rail's opening section: the maker's identity, and the follow
+  /// state as the rail's own full-width pill under it — the official site's
+  /// own shape, where a viewer picking what to watch next reads the maker's
+  /// name first and the verb answers the whole block, not the name's side.
+  /// The avatar keeps the space page's door.
   Widget? _railUploaderSection(BuildContext context, VodDetail detail, Translations t) {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
@@ -5553,53 +5526,62 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       if (uploaderSign.isNotEmpty) uploaderSign,
     ].where((part) => part.isNotEmpty).join(' · ');
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s12, DsSpace.s12, DsSpace.s4),
-      child: Row(
+      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s4, DsSpace.s12, DsSpace.s4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: DsSpace.s8,
         children: [
-          DsPressable(
-            semanticLabel: t.vod.anchorVideosRow,
-            onPressed: (detail.uploaderMid ?? 0) <= 0
-                ? null
-                : () => unawaited(context.push('/vod/u/${detail.uploaderMid}')),
-            builder: (context, states, _) => Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
-                    ? colors.hover
-                    : colors.border,
-              ),
-              child: DsAvatar(
-                initials: avatarInitials(uploader),
-                image: avatar == null || avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
-                size: DsSize.md,
-                toneIndex: DsAvatar.toneFor(uploader),
-                semanticLabel: uploader,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 1,
-              children: [
-                Text(
-                  uploader,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typography.bodyStrong.copyWith(color: colors.text),
+          Row(
+            spacing: DsSpace.s8,
+            children: [
+              DsPressable(
+                semanticLabel: t.vod.anchorVideosRow,
+                onPressed: (detail.uploaderMid ?? 0) <= 0
+                    ? null
+                    : () => unawaited(context.push('/vod/u/${detail.uploaderMid}')),
+                builder: (context, states, _) => Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+                        ? colors.hover
+                        : colors.border,
+                  ),
+                  child: DsAvatar(
+                    initials: avatarInitials(uploader),
+                    image: avatar == null || avatar.isEmpty
+                        ? null
+                        : cachedImage(avatar, policy: ImageCachePolicies.avatar),
+                    size: DsSize.md,
+                    toneIndex: DsAvatar.toneFor(uploader),
+                    semanticLabel: uploader,
+                  ),
                 ),
-                Text(
-                  uploaderLine.isEmpty ? t.vod.up : uploaderLine,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 1,
+                  children: [
+                    Text(
+                      uploader,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.bodyStrong.copyWith(color: colors.text),
+                    ),
+                    Text(
+                      uploaderLine.isEmpty ? t.vod.up : uploaderLine,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.caption.copyWith(color: colors.textMuted),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          ?_followPill(context, detail, t, iconOnly: false),
+          if (_followPill(context, detail, t, iconOnly: false) case final follow?)
+            SizedBox(width: double.infinity, child: follow),
         ],
       ),
     );
@@ -5732,7 +5714,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   }
 
   /// The maker and the verbs, under the composer — on the windows no rail
-  /// sheet serves, the maker wears the picture's glass and the follow verb
+  /// serves, the maker wears the picture's glass and the follow verb
   /// sits in its row, beside the name it follows. [showIdentity] stands the
   /// glass row down where the rail's opening section already carries it.
   /// The verbs always stand.
@@ -5821,7 +5803,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // carried below the composer: a dark translucent bar with the glass
     // hairline and the light-catching wash, the maker readable on it in the
     // on-video ink. A bare row on the canvas read as a document's byline;
-    // the row rides only where no rail sheet carries the maker's section,
+    // the row rides only where no rail carries the maker's section,
     // and its whole body opens the maker's space page. The follow verb
     // sits beside the name it follows, the room pill's own shape — not the
     // header bar's far corner.
@@ -6177,70 +6159,66 @@ final class _PartsSectionState extends State<_PartsSection> {
     final current = _indexOf(widget.current);
     final rowHeight = _rowHeight;
     final muted = theme.typography.caption.copyWith(color: colors.textMuted);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DsSpace.s8,
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final jump = DsButton(
-              variant: DsButtonVariant.secondary,
-              size: DsSize.sm,
-              leading: const DsIcon(DsIcons.listOrdered, size: 16),
-              onPressed: () => unawaited(_jump()),
-              child: Text(t.vod.partsJump),
-            );
-            // The rail's own verdict counts: a rail never reaches the fold
-            // width on its own, so a dense section takes the roomy head
-            // whatever its measured width — one rule, no second fold.
-            final roomy =
-                (widget.dense || constraints.maxWidth >= kPlaybackCompactBreakpoint) &&
-                AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: roomy ? 0 : DsSpace.s8,
-              children: [
-                // One left edge for the whole sheet: the header sits at the
-                // sections' inset, its rows' islands directly under it.
-                Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
-                  child: SectionHeader(
+    // The official site's own block: a quiet gray card on the page's
+    // ground, the header and the rows living inside its one padding — the
+    // card's fill is the whole section's surface, no sheet behind it.
+    return Container(
+      padding: const EdgeInsets.all(DsSpace.s12),
+      decoration: BoxDecoration(color: colors.channel, borderRadius: BorderRadius.circular(theme.radii.card)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: DsSpace.s8,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final jump = DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                leading: const DsIcon(DsIcons.listOrdered, size: 16),
+                onPressed: () => unawaited(_jump()),
+                child: Text(t.vod.partsJump),
+              );
+              // The rail's own verdict counts: a rail never reaches the fold
+              // width on its own, so a dense section takes the roomy head
+              // whatever its measured width — one rule, no second fold.
+              final roomy =
+                  (widget.dense || constraints.maxWidth >= kPlaybackCompactBreakpoint) &&
+                  AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: roomy ? 0 : DsSpace.s8,
+                children: [
+                  SectionHeader(
                     title: t.vod.partsPlaylist,
                     count: current >= 0 ? null : parts.length,
                     hint: current >= 0 ? '${current + 1}/${parts.length}' : null,
                     trailing: roomy ? [jump] : const <Widget>[],
                   ),
-                ),
-                if (!roomy) Align(alignment: AlignmentDirectional.centerEnd, child: jump),
-              ],
-            );
-          },
-        ),
-        // No card around the list — the sheet's own ground carries it, rows
-        // hover directly on it (the rail's one surface language). Each row
-        // keeps a margin from the sheet's edge, its hover and its playing
-        // tint reading as an inset island with the row's own corners, not a
-        // band touching the sheet's sides. The ceiling matches the row
-        // math: one row at a grown text scale clears the ceiling rather
-        // than clipping inside it.
-        SizedBox(
-          height: math.min(parts.length * rowHeight + DsSpace.s8, math.max(_listMaxHeight, rowHeight + DsSpace.s8)),
-          child: ListView.builder(
-            controller: _scroll,
-            itemExtent: rowHeight,
-            padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
-            itemCount: parts.length,
-            itemBuilder: (context, index) {
-              final part = parts[index];
-              final playing = index == current;
-              return Padding(
-                padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
-                child: DsPressable(
+                  if (!roomy) Align(alignment: AlignmentDirectional.centerEnd, child: jump),
+                ],
+              );
+            },
+          ),
+          // Rows hover on the card's own ground, their hover and their
+          // playing tint reading as inset islands with the row's own
+          // corners. The ceiling matches the row math: one row at a grown
+          // text scale clears the ceiling rather than clipping inside it.
+          SizedBox(
+            height: math.min(parts.length * rowHeight + DsSpace.s8, math.max(_listMaxHeight, rowHeight + DsSpace.s8)),
+            child: ListView.builder(
+              controller: _scroll,
+              itemExtent: rowHeight,
+              padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
+              itemCount: parts.length,
+              itemBuilder: (context, index) {
+                final part = parts[index];
+                final playing = index == current;
+                return DsPressable(
                   semanticLabel: 'P${part.page} ${part.title}',
                   selected: playing ? true : null,
                   onPressed: () => widget.onOpen(part),
                   builder: (context, states, child) => Container(
-                    // Null keeps the sheet's own ground under the row; the
+                    // Null keeps the card's own ground under the row; the
                     // playing row wears the accent's tint — both as inset
                     // islands with the theme's nested corners.
                     decoration: BoxDecoration(
@@ -6257,20 +6235,6 @@ final class _PartsSectionState extends State<_PartsSection> {
                     padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
                     child: Row(
                       children: [
-                        SizedBox(
-                          width: AdaptiveLayoutScope.textScalerOf(context).scale(36),
-                          child: Text(
-                            'P${part.page}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.typography.numeric(
-                              theme.typography.caption.copyWith(
-                                color: playing ? colors.accentText : colors.textSubtle,
-                                fontWeight: playing ? FontWeight.w600 : null,
-                              ),
-                            ),
-                          ),
-                        ),
                         Expanded(
                           child: Text(
                             part.title,
@@ -6300,12 +6264,12 @@ final class _PartsSectionState extends State<_PartsSection> {
                       ],
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -6727,23 +6691,47 @@ final class _VideoSkeleton extends ConsumerWidget {
               ),
             ),
           ),
-          // The rail's sheet, where the loaded one stands: the same
-          // padding, a head bar and the rows under it.
+          // The rail, where the loaded one stands: the same padding, the
+          // maker's identity bare, the catalogues as the official rail's
+          // own gray cards.
           SizedBox(
             width: 340, // The rail's default width; the loaded rail takes the viewer's own.
             child: SingleChildScrollView(
               padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s12, DsSpace.s12, DsSpace.s24),
-              child: Container(
-                padding: const EdgeInsets.all(DsSpace.s12),
-                decoration: BoxDecoration(color: colors.surface, borderRadius: BorderRadius.circular(theme.radii.card)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: DsSpace.s12,
-                  children: [
-                    const DsSkeleton(width: 96, height: 14),
-                    for (var i = 0; i < 5; i++) const DsSkeleton(width: double.infinity, height: 14),
-                  ],
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: DsSpace.s12,
+                children: [
+                  const Row(
+                    spacing: DsSpace.s8,
+                    children: [
+                      DsSkeleton.circle(size: 40),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: DsSpace.s6,
+                          children: [DsSkeleton(width: 120, height: 14), DsSkeleton(width: 88, height: 12)],
+                        ),
+                      ),
+                    ],
+                  ),
+                  for (var i = 0; i < 2; i++)
+                    Container(
+                      padding: const EdgeInsets.all(DsSpace.s12),
+                      decoration: BoxDecoration(
+                        color: colors.channel,
+                        borderRadius: BorderRadius.circular(theme.radii.card),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: DsSpace.s12,
+                        children: [
+                          const DsSkeleton(width: 96, height: 14),
+                          for (var j = 0; j < 5; j++) const DsSkeleton(width: double.infinity, height: 14),
+                        ],
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
