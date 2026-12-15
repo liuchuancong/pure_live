@@ -5507,10 +5507,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   }
 
   /// The follow verb the glass row wears: the on-video pill — the heart and
-  /// the word in the picture's own ink over a hairline ring — the identity
-  /// capsule's own button. The theme's raised button read as a white plaque
-  /// nailed to the dark glass; the followed heart keeps the strip's signal
-  /// red.
+  /// the word in the picture's own ink over a bare hairline ring, nothing
+  /// filled behind it — the reference identity bar's own button. The theme's
+  /// raised button read as a plaque nailed to the dark glass, and any wash
+  /// louder than the ring reads as a second accent; the state changes only
+  /// the heart (outline when asking, filled when resting), the word with it.
   Widget? _onVideoFollowPill(BuildContext context, VodDetail detail, Translations t) {
     final writable = ref.watch(vodWriteReadyProvider);
     final mid = detail.uploaderMid ?? 0;
@@ -5529,11 +5530,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         final lit = !loading && (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused));
         return Container(
           height: 32,
-          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, 0, DsSpace.s8, 0),
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, 0, DsSpace.s12, 0),
           decoration: BoxDecoration(
-            color: lit ? OnVideoColors.inkHover : OnVideoColors.foreground.withValues(alpha: 0.08),
+            color: lit ? OnVideoColors.inkHover : null,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: OnVideoColors.foreground.withValues(alpha: 0.28)),
+            border: Border.all(color: OnVideoColors.foreground.withValues(alpha: 0.24)),
           ),
           child: child,
         );
@@ -5543,9 +5544,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         spacing: DsSpace.s4,
         children: [
           DsIcon(
-            followedNow ? DsIcons.heart : DsIcons.heartPlus,
+            DsIcons.heart,
             size: 14,
-            color: loading ? OnVideoColors.iconDim : (followedNow ? OnVideoColors.signal : OnVideoColors.foreground),
+            color: loading ? OnVideoColors.iconDim : OnVideoColors.foreground,
             fill: followedNow ? true : null,
           ),
           Text(
