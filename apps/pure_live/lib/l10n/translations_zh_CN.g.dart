@@ -8423,6 +8423,15 @@ class Translations$room$zh_CN {
 	/// zh-CN: '直播间详情'
 	String get details => '直播间详情';
 
+	/// zh-CN: '直播间'
+	String get moreGroupRoom => '直播间';
+
+	/// zh-CN: '播放与显示'
+	String get moreGroupPlayback => '播放与显示';
+
+	/// zh-CN: '其他'
+	String get moreGroupOther => '其他';
+
 	/// zh-CN: '查看直播间详情'
 	String get detailsHint => '查看直播间详情';
 
@@ -18582,6 +18591,9 @@ extension on Translations {
 			'room.autoRecordRemoved' => '已取消开播自动录制',
 			'room.autoRecordFailed' => '无法加入开播检测，请稍后重试',
 			'room.details' => '直播间详情',
+			'room.moreGroupRoom' => '直播间',
+			'room.moreGroupPlayback' => '播放与显示',
+			'room.moreGroupOther' => '其他',
 			'room.detailsHint' => '查看直播间详情',
 			'room.notice' => '公告',
 			'room.introduction' => '简介',
@@ -18774,11 +18786,11 @@ extension on Translations {
 			'search.sortSmart' => '综合：直播→观众→粉丝',
 			'search.sortPlatform' => '平台优先：按主页顺序',
 			'search.sortAudience' => '观众优先',
+			_ => null,
+		} ?? switch (path) {
 			'search.sortFollowers' => '粉丝优先',
 			'search.includeOffline' => '包含未开播',
 			'search.filterTitle' => '筛选',
-			_ => null,
-		} ?? switch (path) {
 			'search.filterReset' => '重置',
 			'search.linkDetected' => '检测到直播间链接',
 			'search.linkOpen' => '打开直播间',
@@ -19288,11 +19300,11 @@ extension on Translations {
 			'settings.fontCategorySongti' => '宋体',
 			'settings.fontCategoryKaiti' => '楷体',
 			'settings.fontCategoryArt' => '艺术体',
+			_ => null,
+		} ?? switch (path) {
 			'settings.fontCategoryHandwriting' => '手绘体',
 			'settings.fontCategoryEnglish' => '英文',
 			'settings.fontCategorySerif' => '衬线',
-			_ => null,
-		} ?? switch (path) {
 			'settings.fontCategorySansSerif' => '无衬线',
 			'settings.fontCategoryDisplay' => '展示',
 			'settings.fontCategoryMonospace' => '等宽',
@@ -19802,11 +19814,11 @@ extension on Translations {
 			'settings.downloadTaskCount' => ({required int count, required int active}) => '${count} 个任务 · ${active} 个进行中',
 			'settings.downloadQueueEmpty' => '还没有下载任务',
 			'settings.downloadStatusDone' => '已完成',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadStatusFailed' => '下载失败',
 			'settings.downloadRemove' => '移除记录',
 			'settings.downloadDelete' => '删除',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadRemoveBody' => '只移除这条记录，不会删除已保存的文件。',
 			'settings.downloadClearFinished' => '清除已完成',
 			'settings.downloadDuplicateRunning' => '这个文件正在下载',
@@ -20316,11 +20328,11 @@ extension on Translations {
 			'settings.downloadStatusQueued' => '排队中',
 			'settings.downloadStatusProcessing' => '整理中',
 			'settings.downloadStatusCancelled' => '已取消',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadDeleteFile' => '删除文件',
 			'settings.downloadPlay' => '播放',
 			'settings.downloadMaxConcurrent' => '同时下载数',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadMaxConcurrentDesc' => '同时进行的下载任务数量，改动即时生效。',
 			'settings.downloadDirectoryDefaultDesc' => '回到应用默认的视频目录。',
 			'settings.downloadDirectoryDefault' => '恢复默认目录',
@@ -20830,11 +20842,11 @@ extension on Translations {
 			'wallpaper.sourceSexyWhiteStockingNsuuu' => '随机白丝·Nsuuu',
 			'wallpaper.sourceSexyBeautyBtstu' => '随机美女·搏天API',
 			'wallpaper.sourceSexyAnimeBtstu' => '随机二次元·搏天API',
+			_ => null,
+		} ?? switch (path) {
 			'wallpaper.sourceSexyGirlKuaishou' => '随机小姐姐·快手',
 			'wallpaper.sourceSexyCosNonebot' => '随机Cos·Nonebot',
 			'wallpaper.sourceSexyBeautyCzl' => '随机美女·CZL',
-			_ => null,
-		} ?? switch (path) {
 			'wallpaper.sourceSexyBeautyMioical' => '随机美女·Mioical',
 			_ => null,
 		};

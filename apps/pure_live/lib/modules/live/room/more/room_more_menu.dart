@@ -187,7 +187,11 @@ final class _RoomMoreContent extends ConsumerWidget {
             ),
           ],
         ),
+        // 设计稿的三组行: the room itself, what the playback does, what
+        // remains — the tile grid above carries the destinations, the groups
+        // carry the settings in the order a viewer looks for them.
         DsListSection(
+          header: Text(t.room.moreGroupRoom),
           children: [
             if (!captureAndLockOnSurface && (room.handle?.canCaptureScreenshot ?? false))
               DsListRow(
@@ -244,6 +248,23 @@ final class _RoomMoreContent extends ConsumerWidget {
                 unawaited(showRoomRecordManager(context));
               },
             ),
+            DsListRow(
+              title: Text(t.player.sleep),
+              leading: const DsIcon(DsIcons.timer),
+              detail: Text(sleepMinutes == null ? t.player.sleepOff : asmrSleepDurationLabel(t, sleepMinutes)),
+              showChevron: true,
+              // The timer's panel takes the menu's place: the menu puts
+              // itself away first, per the sheet's own traffic.
+              onPressed: () {
+                Navigator.of(context).pop();
+                unawaited(showRoomSleepTimer(context));
+              },
+            ),
+          ],
+        ),
+        DsListSection(
+          header: Text(t.room.moreGroupPlayback),
+          children: [
             // The bars' auto-hide pace: the row opens its own choice panel —
             // 常显, then the three delays — where the pick lands like every
             // other choice in the menu.
@@ -363,18 +384,11 @@ final class _RoomMoreContent extends ConsumerWidget {
                 ),
               ),
             ),
-            DsListRow(
-              title: Text(t.player.sleep),
-              leading: const DsIcon(DsIcons.timer),
-              detail: Text(sleepMinutes == null ? t.player.sleepOff : asmrSleepDurationLabel(t, sleepMinutes)),
-              showChevron: true,
-              // The timer's panel takes the menu's place: the menu puts
-              // itself away first, per the sheet's own traffic.
-              onPressed: () {
-                Navigator.of(context).pop();
-                unawaited(showRoomSleepTimer(context));
-              },
-            ),
+          ],
+        ),
+        DsListSection(
+          header: Text(t.room.moreGroupOther),
+          children: [
             if (shortcutsHelp)
               DsListRow(
                 title: Text(t.room.shortcutsHelp),

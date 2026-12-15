@@ -181,6 +181,30 @@ final class _ChatLine extends ConsumerWidget {
         child: _ChatHover(onVideo: onVideo, child: line),
       );
     }
+    // The panel's paid moments stand as event cards - the design prototype's
+    // gold gift banner and rose super-chat card - so a gift or a paid word
+    // reads as an event, not as one more line of talk. The video overlay
+    // keeps its inline pills: the glass ground cannot carry two cards per
+    // row, and the inline price tag already says what it is.
+    if (!onVideo && gift != null) {
+      return _ChatEventCard(
+        kind: _ChatEventKind.gold,
+        words: words,
+        senderName: senderName,
+        message: message,
+        vertical: vertical,
+      );
+    }
+    if (!onVideo && superChat != null) {
+      return _ChatEventCard(
+        kind: _ChatEventKind.rose,
+        words: words,
+        senderName: senderName,
+        message: message,
+        price: _superChatPrice(superChat),
+        vertical: vertical,
+      );
+    }
     // Every line is the same row: a 2 px rail, then the identity and the
     // words. Paid lines colour the rail and lead with their gift/price mark;
     // ordinary talk keeps the rail transparent. No avatar, no bordered card,
@@ -527,6 +551,173 @@ final class _SenderTag extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
+    );
+  }
+}
+
+/// The two shapes a paid moment takes on the light panel.
+enum _ChatEventKind { gold, rose }
+
+/// The feed's event card: a gift as the gold banner, a super chat as the
+/// rose card with its price — the prototype's own two shapes, drawn in the
+/// theme's status colors so they follow the accent like every other surface.
+/// The hover, the tap sheet and the context menu are the chat line's own.
+final class _ChatEventCard extends ConsumerWidget {
+  const _ChatEventCard({
+    required this.kind,
+    required this.words,
+    required this.senderName,
+    required this.message,
+    required this.vertical,
+    this.price,
+  });
+
+  final _ChatEventKind kind;
+  final String words;
+  final String senderName;
+  final LiveMessage message;
+  final String? price;
+  final double vertical;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final colors = DsTheme.colorsOf(context);
+    final theme = DsTheme.of(context);
+    const fontSize = kChatListFontSizeFixed;
+    final fontPx = fontSize > 0 ? fontSize.toDouble() : 15.0;
+    final radius = BorderRadius.circular(theme.radii.nested(theme.radii.card, DsSpace.s8));
+    final gold = kind == _ChatEventKind.gold;
+    final card = gold
+        ? Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s6, DsSpace.s8, DsSpace.s6),
+            decoration: BoxDecoration(color: colors.warning.tint, borderRadius: radius),
+            child: Row(
+              spacing: DsSpace.s8,
+              children: [
+                Container(
+                  width: 26,
+                  height: 26,
+                  decoration: BoxDecoration(color: colors.warning.fill, borderRadius: BorderRadius.circular(7)),
+                  child: Center(child: DsIcon(DsIcons.gift, size: 14, color: colors.warning.onFill)),
+                ),
+                Expanded(
+                  child: Text(
+                    words,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(
+                      fontSize: fontPx,
+                      height: 1.4,
+                      fontWeight: FontWeight.w600,
+                      color: colors.warning.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        : Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s6, DsSpace.s8, DsSpace.s8),
+            decoration: BoxDecoration(
+              color: colors.danger.tint,
+              borderRadius: radius,
+              border: Border.all(color: colors.danger.signal.withValues(alpha: 0.35)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: DsSpace.s4,
+              children: [
+                Row(
+                  spacing: DsSpace.s6,
+                  children: [
+                    Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(color: colors.danger.fill, borderRadius: BorderRadius.circular(6)),
+                      child: Center(child: DsIcon(DsIcons.heart, size: 12, color: colors.danger.onFill)),
+                    ),
+                    Expanded(
+                      child: Text(
+                        t.room.tabSuperChats,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.caption.copyWith(
+                          fontSize: fontPx - 1.5,
+                          fontWeight: FontWeight.w700,
+                          color: colors.danger.text,
+                        ),
+                      ),
+                    ),
+                    if (price case final shown?)
+                      Text(
+                        shown,
+                        style: theme.typography.numeric(
+                          theme.typography.caption.copyWith(
+                            fontSize: fontPx - 1.5,
+                            fontWeight: FontWeight.w700,
+                            color: colors.danger.text,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      if (senderName.isNotEmpty)
+                        TextSpan(
+                          text: '$senderName：',
+                          style: theme.typography.caption.copyWith(
+                            fontSize: fontPx,
+                            height: 1.5,
+                            fontWeight: FontWeight.w700,
+                            color: colors.danger.text,
+                          ),
+                        ),
+                      TextSpan(
+                        text: words,
+                        style: theme.typography.caption.copyWith(fontSize: fontPx, height: 1.5, color: colors.text),
+                      ),
+                    ],
+                  ),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          );
+    final row = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () =>
+          unawaited(showRoomMessageActions(context, ref, text: words, userName: senderName, isLocal: message.isLocal)),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: vertical),
+        child: card,
+      ),
+    );
+    return DsContextMenuRegion(
+      semanticLabel: t.room.messageActions,
+      items: [
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.copy),
+          label: Text(t.room.copy),
+          onPressed: () => unawaited(copyRoomMessageText(context, senderName.isEmpty ? words : '$senderName: $words')),
+        ),
+        if (!message.isLocal && senderName.isNotEmpty && !DanmakuBlockList.isMaskedName(senderName))
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.ban),
+            label: Text(t.room.blockUser),
+            onPressed: () => unawaited(blockRoomMessageSender(context, ref, senderName)),
+          ),
+        if (!message.isLocal)
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.shield),
+            label: Text(t.room.blockKeyword),
+            onPressed: () => unawaited(blockRoomMessageKeyword(context, ref, message.text)),
+          ),
+      ],
+      child: _ChatHover(child: row),
     );
   }
 }
