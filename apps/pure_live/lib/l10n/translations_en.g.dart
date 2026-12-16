@@ -2959,9 +2959,6 @@ class _Translations$room$en extends Translations$room$zh_CN {
 	@override String get autoRecordRemoved => 'Stopped waiting for live';
 	@override String get autoRecordFailed => 'Could not add the room to the live check; try again';
 	@override String get details => 'Room details';
-	@override String get moreGroupRoom => 'Room';
-	@override String get moreGroupPlayback => 'Playback & display';
-	@override String get moreGroupOther => 'Other';
 	@override String get detailsHint => 'View room details';
 	@override String get notice => 'Notice';
 	@override String get introduction => 'About';
@@ -8340,9 +8337,6 @@ extension on TranslationsEn {
 			'room.autoRecordRemoved' => 'Stopped waiting for live',
 			'room.autoRecordFailed' => 'Could not add the room to the live check; try again',
 			'room.details' => 'Room details',
-			'room.moreGroupRoom' => 'Room',
-			'room.moreGroupPlayback' => 'Playback & display',
-			'room.moreGroupOther' => 'Other',
 			'room.detailsHint' => 'View room details',
 			'room.notice' => 'Notice',
 			'room.introduction' => 'About',
@@ -8535,11 +8529,11 @@ extension on TranslationsEn {
 			'search.sortSmart' => 'Smart: live → audience → followers',
 			'search.sortPlatform' => 'Platform order first',
 			'search.sortAudience' => 'Audience first',
-			_ => null,
-		} ?? switch (path) {
 			'search.sortFollowers' => 'Followers first',
 			'search.includeOffline' => 'Include offline',
 			'search.filterTitle' => 'Filters',
+			_ => null,
+		} ?? switch (path) {
 			'search.filterReset' => 'Reset',
 			'search.linkDetected' => 'Live room link detected',
 			'search.linkOpen' => 'Open room',
@@ -9049,11 +9043,11 @@ extension on TranslationsEn {
 			'settings.fontCategorySongti' => 'Songti',
 			'settings.fontCategoryKaiti' => 'Kaiti',
 			'settings.fontCategoryArt' => 'Display',
-			_ => null,
-		} ?? switch (path) {
 			'settings.fontCategoryHandwriting' => 'Handwriting',
 			'settings.fontCategoryEnglish' => 'Latin',
 			'settings.fontCategorySerif' => 'Serif',
+			_ => null,
+		} ?? switch (path) {
 			'settings.fontCategorySansSerif' => 'Sans-serif',
 			'settings.fontCategoryDisplay' => 'Display',
 			'settings.fontCategoryMonospace' => 'Monospace',
@@ -9563,11 +9557,11 @@ extension on TranslationsEn {
 			'settings.downloadTaskCount' => ({required int count, required int active}) => '${count} tasks · ${active} active',
 			'settings.downloadQueueEmpty' => 'No downloads yet',
 			'settings.downloadStatusDone' => 'Completed',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadStatusFailed' => 'Failed',
 			'settings.downloadRemove' => 'Remove record',
 			'settings.downloadDelete' => 'Delete',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadRemoveBody' => 'Removes the record only; the saved file stays.',
 			'settings.downloadClearFinished' => 'Clear finished',
 			'settings.downloadDuplicateRunning' => 'That file is already downloading',
@@ -10077,11 +10071,11 @@ extension on TranslationsEn {
 			'settings.downloadStatusQueued' => 'Queued',
 			'settings.downloadStatusProcessing' => 'Finishing',
 			'settings.downloadStatusCancelled' => 'Cancelled',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadDeleteFile' => 'Delete file',
 			'settings.downloadPlay' => 'Play',
 			'settings.downloadMaxConcurrent' => 'Simultaneous downloads',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadMaxConcurrentDesc' => 'How many tasks run at once; a change applies at once.',
 			'settings.downloadDirectoryDefaultDesc' => 'Back to the app\'s default Videos folder.',
 			'settings.downloadDirectoryDefault' => 'Restore default folder',
@@ -10591,11 +10585,11 @@ extension on TranslationsEn {
 			'wallpaper.sourceSexyWhiteStockingNsuuu' => 'White stockings · Nsuuu',
 			'wallpaper.sourceSexyBeautyBtstu' => 'Beauty · Botian',
 			'wallpaper.sourceSexyAnimeBtstu' => 'Anime · Botian',
-			_ => null,
-		} ?? switch (path) {
 			'wallpaper.sourceSexyGirlKuaishou' => 'Girls · Kuaishou',
 			'wallpaper.sourceSexyCosNonebot' => 'Cos · Nonebot',
 			'wallpaper.sourceSexyBeautyCzl' => 'Beauty · CZL',
+			_ => null,
+		} ?? switch (path) {
 			'wallpaper.sourceSexyBeautyMioical' => 'Beauty · Mioical',
 			_ => null,
 		};
