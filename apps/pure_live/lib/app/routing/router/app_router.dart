@@ -9,9 +9,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_core/media_core.dart' show PresentationMode;
 import 'package:pure_live/app/navigation/navigation.dart' show navigationOf;
 import 'package:pure_live/app/providers/providers.dart';
+import 'package:pure_live/app/routing/motion/page_transitions.dart';
 import 'package:pure_live/app/routing/navigation/root_navigator.dart' show rootNavigatorKey;
 import 'package:pure_live/app/routing/navigation/route_names.dart' show RouteNames;
-import 'package:pure_live/app/routing/navigation/route_observer.dart' show routeObserverProvider;
+import 'package:pure_live/app/routing/navigation/route_observer.dart'
+    show plFlightObserverProvider, routeObserverProvider;
 import 'package:pure_live/app/windows/chrome/window_chrome.dart' show WindowChromeState;
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
@@ -34,7 +36,17 @@ import 'package:pure_live/modules/live/room/room.dart';
 import 'package:pure_live/modules/live/search/search.dart';
 import 'package:pure_live/modules/live/toolbox/toolbox.dart';
 import 'package:pure_live/modules/music/music.dart'
-    show MusicAlbumPage, MusicArtistPage, MusicEffectsPage, MusicPage, MusicPlayerPage;
+    show
+        MusicAlbumPage,
+        MusicArtistAlbumsPage,
+        MusicArtistPage,
+        MusicCollectionPage,
+        MusicCollectionTarget,
+        MusicEffectsPage,
+        MusicPage,
+        MusicPlayerPage,
+        MusicSimilarPage,
+        MusicView;
 import 'package:pure_live/modules/vod/vod.dart';
 import 'package:pure_live/shared/shared.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -261,7 +273,7 @@ final class SettingsRoute extends GoRouteData with $SettingsRoute {
 /// navigates into submenus; on the desktop the pane switches in place and
 /// never opens this route.
 @TypedGoRoute<SettingsSectionRoute>(path: RouteNames.settingsSection)
-final class SettingsSectionRoute extends GoRouteData with $SettingsSectionRoute {
+final class SettingsSectionRoute extends GoRouteData with $SettingsSectionRoute, PlSharedAxisRoute {
   /// The route into [section].
   const SettingsSectionRoute({required this.section});
 
@@ -307,7 +319,6 @@ final class _SettingsSectionScreen extends ConsumerWidget {
       },
       child: _SettingsSubpage(
         title: section.label(context.t),
-        pageIdentity: 'settings/${section.name}',
         child: SettingsSectionPane(section: section),
       ),
     );
@@ -330,7 +341,6 @@ final class _SettingsCategoryScreen extends ConsumerWidget {
     final group = groups.where((group) => group.labelKey == category).firstOrNull ?? groups.first;
     return _SettingsSubpage(
       title: settingsGroupLabel(t, group.labelKey),
-      pageIdentity: 'settings/category/${group.labelKey}',
       child: SettingsCategoryPane(
         group: group,
         onOpen: (section) {
@@ -348,13 +358,10 @@ final class _SettingsCategoryScreen extends ConsumerWidget {
 /// The header's end is the page's top-right corner: a body that owns a page
 /// action puts it in [SettingsPageActionScope]'s slot and it lands there.
 final class _SettingsSubpage extends ConsumerStatefulWidget {
-  const _SettingsSubpage({required this.title, required this.pageIdentity, required this.child});
+  const _SettingsSubpage({required this.title, required this.child});
 
   /// The page's name in the header.
   final String title;
-
-  /// What the scroll pair watches.
-  final String pageIdentity;
 
   /// The page under the header.
   final Widget child;
@@ -443,13 +450,8 @@ final class _SettingsSubpageState extends ConsumerState<_SettingsSubpage> {
                   actions: [?action],
                 ),
               ),
-              // A pushed page is outside the shell's content area, so it
-              // carries the scroll pair itself.
               Expanded(
-                child: SettingsPageActionScope(
-                  slot: _action,
-                  child: ScrollEdgeControls(pageIdentity: widget.pageIdentity, child: widget.child),
-                ),
+                child: SettingsPageActionScope(slot: _action, child: widget.child),
               ),
             ],
           ),
@@ -462,7 +464,7 @@ final class _SettingsSubpageState extends ConsumerState<_SettingsSubpage> {
 /// The live room detail, pushed on the root navigator above the shell: one
 /// room at a time, back returns to where it was opened from.
 @TypedGoRoute<RoomRoute>(path: RouteNames.room)
-final class RoomRoute extends GoRouteData with $RoomRoute {
+final class RoomRoute extends GoRouteData with $RoomRoute, PlSharedAxisRoute {
   /// The room detail over [platform] and [roomId].
   const RoomRoute({required this.platform, required this.roomId});
 
@@ -473,20 +475,26 @@ final class RoomRoute extends GoRouteData with $RoomRoute {
   final String roomId;
 
   @override
-  Widget build(BuildContext context, GoRouterState state) => _PlayerWindowChrome(
-    drawsOwnChrome: true,
-    // The card the room was opened from rides as the route's extra; a room
-    // window (whose route is a string) leaves it null and the page takes
-    // its seed from the shared shelf instead.
-    child: RoomPage(
-      platform: platform,
-      roomId: roomId,
-      room: switch (state.extra) {
-        final LiveRoom room => room,
-        _ => null,
+  Widget build(BuildContext context, GoRouterState state) {
+    final seed = switch (state.extra) {
+      final LiveRoom room => room,
+      _ => null,
+    };
+    return Consumer(
+      builder: (context, ref, _) {
+        final liveTitle = ref.watch(roomProvider.select((value) => (value.room?.content.title ?? '').trim()));
+        final seedTitle = (seed?.content.title ?? '').trim();
+        final title = liveTitle.isNotEmpty ? liveTitle : seedTitle;
+        return _PlayerWindowChrome(
+          // The room page draws its own solid 44 px topbar under the window's
+          // caption strip, so the route keeps the strip visible for windowed
+          // rooms and carries the room's title there.
+          title: title.isEmpty ? null : title,
+          child: RoomPage(platform: platform, roomId: roomId, room: seed),
+        );
       },
-    ),
-  );
+    );
+  }
 }
 
 /// One area's rooms (the reference's `kAreaRooms`), pushed on the root
@@ -494,7 +502,7 @@ final class RoomRoute extends GoRouteData with $RoomRoute {
 /// `extra` when the route was opened in-app; a deep link without it shows
 /// the area's id.
 @TypedGoRoute<AreaRoomsRoute>(path: RouteNames.areaRooms)
-final class AreaRoomsRoute extends GoRouteData with $AreaRoomsRoute {
+final class AreaRoomsRoute extends GoRouteData with $AreaRoomsRoute, PlSharedAxisRoute {
   /// The rooms of [areaId] on [platform].
   const AreaRoomsRoute({required this.platform, required this.areaId});
 
@@ -506,26 +514,23 @@ final class AreaRoomsRoute extends GoRouteData with $AreaRoomsRoute {
 
   @override
   Widget build(BuildContext context, GoRouterState state) {
-    // Outside the shell's content area, so this page carries the scroll
-    // pair itself — and the layout scope too: the page reads its paging
-    // mode from [PageLayoutScope], and above the shell nobody else
-    // publishes it, so a missing one reads as endless at every window size
-    // (the area detail's pager died exactly that way).
+    // Outside the shell's content area, so this page publishes the layout
+    // scope itself: the page reads its paging mode from [PageLayoutScope],
+    // and above the shell nobody else does, so a missing one reads as
+    // endless at every window size (the area detail's pager died exactly
+    // that way).
     final width = MediaQuery.sizeOf(context).width;
     final layout = PageLayoutFacts.resolve(areaWidth: width, windowWidth: width);
     return WindowChromeFrame(
-      child: ScrollEdgeControls(
-        pageIdentity: 'areaRooms/$platform/$areaId',
-        child: PageLayoutScope(
-          layout: layout,
-          child: AreaRoomsPage(
-            platform: platform,
-            areaId: areaId,
-            area: switch (state.extra) {
-              final LiveArea area => area,
-              _ => null,
-            },
-          ),
+      child: PageLayoutScope(
+        layout: layout,
+        child: AreaRoomsPage(
+          platform: platform,
+          areaId: areaId,
+          area: switch (state.extra) {
+            final LiveArea area => area,
+            _ => null,
+          },
         ),
       ),
     );
@@ -553,10 +558,11 @@ GoRouter buildAppRouter({
   required String initialLocation,
   required GlobalKey<NavigatorState> navigatorKey,
   required RouteObserver<ModalRoute<void>> observer,
+  required NavigatorObserver flightObserver,
 }) {
   return GoRouter(
     navigatorKey: navigatorKey,
-    observers: [observer],
+    observers: [observer, flightObserver],
     initialLocation: initialLocation,
     // There is no route at the bare root: the shell's branches start at
     // /popular and every other page is pushed above them. A '/' can still
@@ -570,8 +576,10 @@ GoRouter buildAppRouter({
       // section pages above it.
       GoRoute(
         path: RouteNames.settingsCategory,
-        builder: (context, state) =>
-            PageSurface(child: _SettingsCategoryScreen(category: state.pathParameters['category']!)),
+        pageBuilder: (context, state) => plSharedAxisPage(
+          PageSurface(child: _SettingsCategoryScreen(category: state.pathParameters['category']!)),
+          state,
+        ),
       ),
       GoRoute(
         path: RouteNames.iptvPlay,
@@ -582,7 +590,7 @@ GoRouter buildAppRouter({
         // from the dying page, once from the fresh one) and throwing the
         // zap throttle away with the old state. The stable key keeps the
         // route and lets the props flow through didUpdateWidget.
-        pageBuilder: (context, state) => NoTransitionPage(
+        pageBuilder: (context, state) => PlStaticPage(
           key: const ValueKey('iptv-play'),
           child: _PlayerWindowChrome(
             child: IptvPlayPage(
@@ -608,24 +616,30 @@ GoRouter buildAppRouter({
       ),
       GoRoute(
         path: RouteNames.iptvImport,
-        builder: (context, state) => WindowChromeFrame(
-          child: IptvImportPage(
-            launch: switch (state.extra) {
-              final IptvImportLaunch launch => launch,
-              _ => const IptvImportLaunch(),
-            },
+        pageBuilder: (context, state) => plFadeThroughPage(
+          WindowChromeFrame(
+            child: IptvImportPage(
+              launch: switch (state.extra) {
+                final IptvImportLaunch launch => launch,
+                _ => const IptvImportLaunch(),
+              },
+            ),
           ),
+          state,
         ),
       ),
       GoRoute(
         path: RouteNames.webSearch,
-        builder: (context, state) => WindowChromeFrame(
-          child: WebSearchPage(
-            request: switch (state.extra) {
-              final WebSearchRequest request => request,
-              _ => null,
-            },
+        pageBuilder: (context, state) => plFadeThroughPage(
+          WindowChromeFrame(
+            child: WebSearchPage(
+              request: switch (state.extra) {
+                final WebSearchRequest request => request,
+                _ => null,
+              },
+            ),
           ),
+          state,
         ),
       ),
       // The four stations' search pages: a deep link lands on one already
@@ -633,91 +647,119 @@ GoRouter buildAppRouter({
       // the menu entries still swap the content area in place.
       GoRoute(
         path: RouteNames.vodSearch,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final width = MediaQuery.sizeOf(context).width;
-          final layout = PageLayoutFacts.resolve(areaWidth: width, windowWidth: width);
-          return WindowChromeFrame(
-            child: PageLayoutScope(
-              layout: layout,
-              child: VodSearchPage(initialWord: state.uri.queryParameters['q']),
+          return plSharedAxisPage(
+            WindowChromeFrame(
+              child: PageLayoutScope(
+                layout: PageLayoutFacts.resolve(areaWidth: width, windowWidth: width),
+                child: VodSearchPage(initialWord: state.uri.queryParameters['q']),
+              ),
             ),
+            state,
           );
         },
       ),
       GoRoute(
         path: RouteNames.huyaSearch,
-        builder: (context, state) =>
-            WindowChromeFrame(child: HuyaSearchPage(initialWord: state.uri.queryParameters['q'])),
+        pageBuilder: (context, state) {
+          final width = MediaQuery.sizeOf(context).width;
+          return plSharedAxisPage(
+            WindowChromeFrame(
+              child: PageLayoutScope(
+                layout: PageLayoutFacts.resolve(areaWidth: width, windowWidth: width),
+                child: HuyaSearchPage(initialWord: state.uri.queryParameters['q']),
+              ),
+            ),
+            state,
+          );
+        },
       ),
       GoRoute(
         path: RouteNames.musicSearch,
-        builder: (context, state) => WindowChromeFrame(child: MusicPage(initialSearch: state.uri.queryParameters['q'])),
+        pageBuilder: (context, state) =>
+            plSharedAxisPage(WindowChromeFrame(child: MusicPage(initialSearch: state.uri.queryParameters['q'])), state),
       ),
       GoRoute(
         path: RouteNames.hongguoSearch,
-        builder: (context, state) => WindowChromeFrame(
-          child: HongguoPage(view: HongguoView.search, initialSearch: state.uri.queryParameters['q']),
-        ),
+        pageBuilder: (context, state) {
+          final width = MediaQuery.sizeOf(context).width;
+          return plSharedAxisPage(
+            WindowChromeFrame(
+              child: PageLayoutScope(
+                layout: PageLayoutFacts.resolve(areaWidth: width, windowWidth: width),
+                child: HongguoPage(view: HongguoView.search, initialSearch: state.uri.queryParameters['q']),
+              ),
+            ),
+            state,
+          );
+        },
       ),
       // The video station's cards push one archive's page; the route is
       // written by hand rather than generated, so a cards-only change never
       // needs a build_runner pass (which would rewrite the l10n output).
       GoRoute(
         path: RouteNames.vodSeason,
-        builder: (context, state) => _PlayerWindowChrome(
-          child: VodSeasonPage(seasonId: int.tryParse(state.pathParameters['seasonId'] ?? '') ?? 0),
+        pageBuilder: (context, state) => plSharedAxisPage(
+          _PlayerWindowChrome(
+            child: VodSeasonPage(seasonId: int.tryParse(state.pathParameters['seasonId'] ?? '') ?? 0),
+          ),
+          state,
         ),
       ),
       GoRoute(
         path: RouteNames.vodVideo,
-        builder: (context, state) => _PlayerWindowChrome(
-          // The video page draws its own header bar (the room theater bar's
-          // arrangement: identity, follow, tools and the window's buttons in
-          // one strip), so the generic caption strip would be a second bar.
-          drawsOwnChrome: true,
-          child: VodVideoPage(bvid: state.pathParameters['bvid']!),
+        pageBuilder: (context, state) => plSharedAxisPage(
+          _PlayerWindowChrome(
+            // The video page draws its own header bar (the room theater bar's
+            // arrangement: identity, follow, tools and the window's buttons in
+            // one strip), so the generic caption strip would be a second bar.
+            drawsOwnChrome: true,
+            child: VodVideoPage(bvid: state.pathParameters['bvid']!),
+          ),
+          state,
         ),
       ),
       // The Huya site's own pages: one video (the picture, its gestures and
       // the station's rail beside it) and one uploader's list.
       GoRoute(
         path: RouteNames.huyaVideo,
-        builder: (context, state) => _PlayerWindowChrome(child: HuyaVideoPlayerPage(id: state.pathParameters['vid']!)),
+        pageBuilder: (context, state) =>
+            plSharedAxisPage(_PlayerWindowChrome(child: HuyaVideoPlayerPage(id: state.pathParameters['vid']!)), state),
       ),
       GoRoute(
         path: RouteNames.huyaUploader,
-        builder: (context, state) => WindowChromeFrame(child: HuyaUploaderPage(uid: state.pathParameters['uid']!)),
+        pageBuilder: (context, state) =>
+            plSharedAxisPage(WindowChromeFrame(child: HuyaUploaderPage(uid: state.pathParameters['uid']!)), state),
       ),
       // One Bilibili uploader's space: a live room's anchor door opens it,
       // the same hand-written shape the Huya uploader's route keeps.
       GoRoute(
         path: RouteNames.vodUploader,
-        builder: (context, state) => WindowChromeFrame(child: VodUploaderPage(mid: state.pathParameters['mid']!)),
+        pageBuilder: (context, state) =>
+            plSharedAxisPage(WindowChromeFrame(child: VodUploaderPage(mid: state.pathParameters['mid']!)), state),
       ),
       GoRoute(
         path: RouteNames.musicPlayer,
-        builder: (context, state) => const _PlayerWindowChrome(drawsOwnChrome: true, child: MusicPlayerPage()),
+        pageBuilder: (context, state) =>
+            plSharedAxisPage(const _PlayerWindowChrome(drawsOwnChrome: true, child: MusicPlayerPage()), state),
       ),
       GoRoute(
         path: RouteNames.biliMusicPlayer,
-        builder: (context, state) => const _PlayerWindowChrome(drawsOwnChrome: true, child: BiliMusicPlayerPage()),
+        pageBuilder: (context, state) =>
+            plSharedAxisPage(const _PlayerWindowChrome(drawsOwnChrome: true, child: BiliMusicPlayerPage()), state),
       ),
       GoRoute(
         path: RouteNames.biliMusicPlaylist,
-        builder: (context, state) => WindowChromeFrame(
-          child: ScrollEdgeControls(
-            pageIdentity: 'biliMusicPlaylist/${state.pathParameters['id']}',
-            child: BiliMusicPlaylistPage(id: state.pathParameters['id']!),
-          ),
-        ),
+        pageBuilder: (context, state) =>
+            plSharedAxisPage(WindowChromeFrame(child: BiliMusicPlaylistPage(id: state.pathParameters['id']!)), state),
       ),
       // A creator's replay catalog, opened by an offline room: the room's
       // ownership callbacks ride in as the extra and never serialize.
       GoRoute(
         path: RouteNames.archive,
-        builder: (context, state) => WindowChromeFrame(
-          child: ScrollEdgeControls(
-            pageIdentity: 'archive',
+        pageBuilder: (context, state) => plSharedAxisPage(
+          WindowChromeFrame(
             child: ArchiveCatalogPage(
               arguments: switch (state.extra) {
                 final ArchiveArguments arguments => arguments,
@@ -725,6 +767,7 @@ GoRouter buildAppRouter({
               },
             ),
           ),
+          state,
         ),
       ),
       // One recording's archive player: the parts and renditions are the
@@ -733,62 +776,120 @@ GoRouter buildAppRouter({
       // open and says so.
       GoRoute(
         path: RouteNames.archivePlayer,
-        builder: (context, state) => _PlayerWindowChrome(
-          drawsOwnChrome: true,
-          child: ArchivePlayerPage(
-            request: switch (state.extra) {
-              final ArchivePlayerRequest request => request,
-              _ => null,
-            },
+        pageBuilder: (context, state) => plSharedAxisPage(
+          _PlayerWindowChrome(
+            drawsOwnChrome: true,
+            child: ArchivePlayerPage(
+              request: switch (state.extra) {
+                final ArchivePlayerRequest request => request,
+                _ => null,
+              },
+            ),
           ),
+          state,
         ),
       ),
       // The effect centre the mini bar opens: the same page the module's rail
       // shows, under its own header so a pushed visit keeps its back.
       GoRoute(
         path: RouteNames.musicEffects,
-        builder: (context, state) => const WindowChromeFrame(child: MusicEffectsPage()),
+        pageBuilder: (context, state) => plSharedAxisPage(const WindowChromeFrame(child: MusicEffectsPage()), state),
       ),
       // The music module's album and artist pages: a song's own lines and an
       // artist's album cards open them, and each keeps its own back.
       GoRoute(
         path: RouteNames.musicAlbum,
-        builder: (context, state) => WindowChromeFrame(
-          child: ScrollEdgeControls(
-            pageIdentity: 'musicAlbum/${state.pathParameters['sourceId']}/${state.pathParameters['albumId']}',
+        pageBuilder: (context, state) => plSharedAxisPage(
+          WindowChromeFrame(
             child: MusicAlbumPage(
               sourceId: state.pathParameters['sourceId']!,
               albumId: state.pathParameters['albumId']!,
             ),
           ),
+          state,
         ),
       ),
       GoRoute(
         path: RouteNames.musicArtist,
-        builder: (context, state) => WindowChromeFrame(
-          child: ScrollEdgeControls(
-            pageIdentity: 'musicArtist/${state.pathParameters['sourceId']}/${state.pathParameters['artist']}',
+        pageBuilder: (context, state) => plSharedAxisPage(
+          WindowChromeFrame(
             child: MusicArtistPage(
               sourceId: state.pathParameters['sourceId']!,
               name: state.pathParameters['artist']!,
               artistId: state.uri.queryParameters['id'],
             ),
           ),
+          state,
         ),
+      ),
+      // One artist's 全部专辑 wall: the artist page's album rail opens it,
+      // and the visit keeps its own back.
+      GoRoute(
+        path: RouteNames.musicArtistAlbums,
+        pageBuilder: (context, state) => plSharedAxisPage(
+          WindowChromeFrame(
+            child: MusicArtistAlbumsPage(
+              sourceId: state.pathParameters['sourceId']!,
+              name: state.pathParameters['artist']!,
+              artistId: state.uri.queryParameters['id'],
+            ),
+          ),
+          state,
+        ),
+      ),
+      // The similar-songs page: the player's more menu opens it for the track
+      // on the stage, and each visit keeps its own back.
+      GoRoute(
+        path: RouteNames.musicSimilar,
+        pageBuilder: (context, state) => plSharedAxisPage(
+          WindowChromeFrame(
+            child: MusicSimilarPage(
+              sourceId: state.pathParameters['sourceId']!,
+              trackId: state.pathParameters['trackId']!,
+              title: state.uri.queryParameters['title'] ?? '',
+              artist: state.uri.queryParameters['artist'] ?? '',
+              artistId: state.uri.queryParameters['artistId'],
+            ),
+          ),
+          state,
+        ),
+      ),
+      // The library's own shelves — a local album, artist, genre or folder,
+      // or a smart list's live answer — each keeping its own back.
+      GoRoute(
+        path: RouteNames.musicCollection,
+        pageBuilder: (context, state) {
+          final target = MusicCollectionTarget.parse(state.uri.queryParameters['kind'] ?? '');
+          final key = state.uri.queryParameters['key'] ?? '';
+          final Widget page;
+          if (target == null || key.isEmpty) {
+            page = const WindowChromeFrame(child: MusicPage(view: MusicView.local));
+          } else {
+            page = WindowChromeFrame(
+              child: MusicCollectionPage(target: target, groupKey: key),
+            );
+          }
+          return plSharedAxisPage(page, state);
+        },
       ),
       GoRoute(
         path: RouteNames.hongguoSeries,
-        builder: (context, state) =>
-            _PlayerWindowChrome(child: HongguoSeriesPage(seriesId: state.pathParameters['seriesId']!)),
+        pageBuilder: (context, state) => plSharedAxisPage(
+          _PlayerWindowChrome(child: HongguoSeriesPage(seriesId: state.pathParameters['seriesId']!)),
+          state,
+        ),
       ),
       GoRoute(
         path: RouteNames.hongguoPlayer,
-        builder: (context, state) => _PlayerWindowChrome(
-          child: HongguoPlayerPage(
-            seriesId: state.pathParameters['seriesId']!,
-            episodeVid: state.uri.queryParameters['vid'],
-            resumeSeconds: double.tryParse(state.uri.queryParameters['resume'] ?? ''),
+        pageBuilder: (context, state) => plSharedAxisPage(
+          _PlayerWindowChrome(
+            child: HongguoPlayerPage(
+              seriesId: state.pathParameters['seriesId']!,
+              episodeVid: state.uri.queryParameters['vid'],
+              resumeSeconds: double.tryParse(state.uri.queryParameters['resume'] ?? ''),
+            ),
           ),
+          state,
         ),
       ),
     ],
@@ -803,6 +904,7 @@ GoRouter appRouter(Ref ref) {
     initialLocation: ref.watch(windowInitialRouteProvider),
     navigatorKey: rootNavigatorKey,
     observer: ref.watch(routeObserverProvider),
+    flightObserver: ref.watch(plFlightObserverProvider),
   );
   ref.onDispose(router.dispose);
   return router;
@@ -820,12 +922,15 @@ GoRouter appRouter(Ref ref) {
 /// header bar carries the window's buttons the same way), and a page that
 /// does not offer the buttons (IPTV) keeps the strip everywhere.
 final class _PlayerWindowChrome extends ConsumerWidget {
-  const _PlayerWindowChrome({required this.child, this.drawsOwnChrome = false});
+  const _PlayerWindowChrome({required this.child, this.drawsOwnChrome = false, this.title});
 
   final Widget child;
 
   /// Whether the page itself carries the window's drag band and buttons.
   final bool drawsOwnChrome;
+
+  /// A page title shown in the caption strip (the room's title).
+  final String? title;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -839,7 +944,7 @@ final class _PlayerWindowChrome extends ConsumerWidget {
         mode == PresentationMode.pip ||
         pageImmersive;
     final selfChrome = drawsOwnChrome && WindowChromeState.drawsCaptionControls;
-    return WindowChromeFrame(enabled: !immersive && !selfChrome, child: child);
+    return WindowChromeFrame(enabled: !immersive && !selfChrome, title: title, child: child);
   }
 }
 

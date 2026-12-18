@@ -1,5 +1,5 @@
-/// The app's shared widgets: the choice dialog, the chrome icon button, the
-/// download queue's parts and the scroll pair every page carries.
+/// The app's shared widgets: the choice dialog, the chrome icon button and the
+/// download queue's parts.
 library;
 
 export 'action_panel.dart';
@@ -25,6 +25,5 @@ export 'page_surface.dart';
 export 'pull_to_refresh.dart';
 export 'refresh_progress_bar.dart';
 export 'room_live_preview.dart';
-export 'scroll_edge_controls.dart';
 export 'section_header.dart';
 export 'skeletons.dart';

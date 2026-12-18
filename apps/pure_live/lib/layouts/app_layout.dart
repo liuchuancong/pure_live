@@ -99,6 +99,20 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
   // player must be retakable globally rather than matched as local children.
   GlobalKey _iptvContentKey = GlobalKey(debugLabel: 'iptv-content');
 
+  /// Bumped every time the visible branch changes: the content area's
+  /// activation fade ([PlActivationFade]) replays its arrival on it. A
+  /// branch switch replaces content in place — no route is pushed — so
+  /// this is the only signal the swap happened.
+  int _activation = 0;
+
+  @override
+  void didUpdateWidget(covariant AppLayout oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.shell.currentIndex != oldWidget.shell.currentIndex) {
+      _activation++;
+    }
+  }
+
   /// Moves the selection to [target] after this frame. The fallback is a
   /// microtask because a provider write during build is rejected; the build
   /// calls it when the selection is hidden by the navigation setting or
@@ -465,24 +479,15 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
           (moduleItems.contains(selected) ? kModulePages[selected] : null) ?? kModulePages[navigation.landing]!;
       moduleContent = page();
     }
-    // The scroll pair every page carries, mounted once here so the desktop,
-    // mobile and TV shells all get it from the content area — under the
-    // sidebar and the bottom bar, over the page. What is shown names it: a
-    // tab the viewer switches to is kept alive off screen and never scrolls
-    // on its own, so the pair has to be told to look again.
-    final page = ScrollEdgeControls(
-      pageIdentity: inSettings
-          ? '${module.name}/settings/${sectionOpen ? settingsSection.name : 'category/$settingsCategory'}'
-          : '${module.name}/${selected.name}/',
-      // IPTV's embedded player and the recording centre's file-manager table
-      // keep the floating edge-jump pair off so the circles never cover the
-      // channel preview, the table's trailing action column, or the status bar.
-      showControls: module != AppModule.iptv && selected != NavigationItem.record,
-      // A module switch builds a new tree; IPTV alone keeps a global key so
-      // entering fullscreen can reparent its browser without losing selection
-      // or disposing the embedded player. Leaving the module retires that key.
-      child: KeyedSubtree(key: module == AppModule.iptv ? _iptvContentKey : ValueKey(module), child: moduleContent),
-    );
+    // A module switch builds a new tree; IPTV alone keeps a global key so
+    // entering fullscreen can reparent its browser without losing selection
+    // or disposing the embedded player. Leaving the module retires that key.
+    final page = KeyedSubtree(key: module == AppModule.iptv ? _iptvContentKey : ValueKey(module), child: moduleContent);
+    // A module change is an in-place swap, not a route push, so the new
+    // module arrives on the house crossfade. The IPTV module stays
+    // unwrapped: its subtree reparents by a GlobalKey, and a key may not
+    // live in two places while an old child animates out.
+    final swapped = module == AppModule.iptv ? page : PlCrossfadeSwitcher(child: page);
     // The music module keeps its now-playing bar under every page — search,
     // the lists, the local library, downloads, the effects page — the way the
     // reference's bar follows the viewer; the bar itself is empty until a
@@ -491,18 +496,18 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
       AppModule.music => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: page),
+          Expanded(child: swapped),
           const MusicNowPlayingBar(),
         ],
       ),
       AppModule.biliMusic => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: page),
+          Expanded(child: swapped),
           const BiliMusicNowPlayingBar(),
         ],
       ),
-      _ => page,
+      _ => swapped,
     };
     // The TV's 「扫码到手机」 sits above every page: what is hard with a
     // remote — typing a cookie, reading a long log — is done on a phone that
@@ -514,7 +519,7 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
         : shownContent;
 
     final shell = AppShell(
-      content: bridged,
+      content: PlActivationFade(activation: _activation, child: bridged),
       fullscreenContent: module == AppModule.iptv && playerOwnsWindow,
       module: module,
       selected: selected,

@@ -14,7 +14,8 @@ part of 'player_stats_overlay.dart';
 final playerStatsVisibleProvider = PlayerStatsVisibleControllerProvider._();
 
 /// Owns [playerStatsVisibleProvider].
-final class PlayerStatsVisibleControllerProvider extends $NotifierProvider<PlayerStatsVisibleController, bool> {
+final class PlayerStatsVisibleControllerProvider
+    extends $NotifierProvider<PlayerStatsVisibleController, bool> {
   /// Owns [playerStatsVisibleProvider].
   PlayerStatsVisibleControllerProvider._()
     : super(
@@ -36,11 +37,15 @@ final class PlayerStatsVisibleControllerProvider extends $NotifierProvider<Playe
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(bool value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<bool>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
   }
 }
 
-String _$playerStatsVisibleControllerHash() => r'a8e417245ff510e3e4697626625d902091982ee9';
+String _$playerStatsVisibleControllerHash() =>
+    r'a8e417245ff510e3e4697626625d902091982ee9';
 
 /// Owns [playerStatsVisibleProvider].
 
@@ -50,7 +55,14 @@ abstract class _$PlayerStatsVisibleController extends $Notifier<bool> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<bool, bool>;
-    final element = ref.element as $ClassProviderElement<AnyNotifier<bool, bool>, bool, Object?, Object?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
     return element.handleCreate(ref, build);
   }
 }

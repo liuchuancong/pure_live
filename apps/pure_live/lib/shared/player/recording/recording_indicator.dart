@@ -3,6 +3,7 @@ import 'dart:async' show Timer;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:pure_live/shared/motion/pl_motion.dart';
 import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 
 /// The recording state over a player: a red dot that breathes while a capture
@@ -80,12 +81,11 @@ final class RecordingIndicator extends StatefulWidget {
 }
 
 final class _RecordingIndicatorState extends State<RecordingIndicator> with SingleTickerProviderStateMixin {
-  /// One way of the breath, so a round trip is 1.6 s: slow enough to read as a
-  /// status rather than an alarm, quick enough to catch from the corner of an
-  /// eye while the viewer is looking at the picture.
-  static const Duration _halfCycle = Duration(milliseconds: 800);
-
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: _halfCycle);
+  /// One way of the breath ([PlLoops.recordBreath], a round trip is 1.6 s):
+  /// slow enough to read as a status rather than an alarm, quick enough to
+  /// catch from the corner of an eye while the viewer is looking at the
+  /// picture.
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: PlLoops.recordBreath);
   Timer? _tick;
 
   @override
@@ -125,12 +125,13 @@ final class _RecordingIndicatorState extends State<RecordingIndicator> with Sing
     final word = widget.word;
     if (startedAt == null && word == null) return const SizedBox.shrink();
     final theme = DsTheme.of(context);
-    // The system's own "remove animations", a player whose tickers are paused
-    // (a kept-alive tab off screen) and a status with nothing to press all keep
-    // the dot lit rather than breathing — as does a take that is not writing at
-    // all: a queued or joining capture is waiting, not recording.
-    final still = startedAt == null || MediaQuery.disableAnimationsOf(context) || !TickerMode.valuesOf(context).enabled;
-    final alpha = still ? 1.0 : 0.35 + 0.65 * Curves.easeInOut.transform(_pulse.value);
+    // The theme's reduce motion (wired from the system's "remove animations"
+    // at the app root), a player whose tickers are paused (a kept-alive tab
+    // off screen) and a status with nothing to press all keep the dot lit
+    // rather than breathing — as does a take that is not writing at all: a
+    // queued or joining capture is waiting, not recording.
+    final still = startedAt == null || DsTheme.motionOf(context).reduced || !TickerMode.valuesOf(context).enabled;
+    final alpha = still ? 1.0 : 0.35 + 0.65 * PlCurves.emphasized.transform(_pulse.value);
     final dotSize = widget.tv ? 14.0 : 10.0;
     final content = Padding(
       padding: EdgeInsets.symmetric(horizontal: widget.tv ? DsSpace.s12 : DsSpace.s8, vertical: DsSpace.s3),

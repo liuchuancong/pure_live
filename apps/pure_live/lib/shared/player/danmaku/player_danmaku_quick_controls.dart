@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/features/settings/danmaku/style/danmaku_style_providers.dart'
     show DanmakuStyleRange, danmakuStyleProvider;
 import 'package:pure_live/features/settings/panes/danmaku_panes.dart' show DanmakuStyleSettings;
+import 'package:pure_live/features/settings/settings.dart' show DanmakuDisplayMode, playbackSettingsProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 import 'package:pure_live/shared/player/overlay/player_overlay.dart' show PlayerPanelSlider;
@@ -28,9 +29,9 @@ Future<void> showDanmakuAdvancedPanel(BuildContext context) {
   );
 }
 
-/// The players' compact danmaku settings: display area, font size, opacity,
-/// speed, mass-mode toggle, quick reset, and the entry to full advanced
-/// settings ([onAdvanced]).
+/// The players' compact danmaku settings: display mode, display area, font
+/// size, opacity, speed, mass-mode toggle, quick reset, and the entry to full
+/// advanced settings ([onAdvanced]).
 final class PlayerDanmakuQuickControls extends ConsumerWidget {
   /// The controls; [onAdvanced] opens the full danmaku settings.
   const PlayerDanmakuQuickControls({required this.onWake, required this.onAdvanced, super.key});
@@ -48,6 +49,8 @@ final class PlayerDanmakuQuickControls extends ConsumerWidget {
     final theme = DsTheme.of(context);
     final style = ref.watch(danmakuStyleProvider);
     final controller = ref.read(danmakuStyleProvider.notifier);
+    final playback = ref.watch(playbackSettingsProvider);
+    final playbackController = ref.read(playbackSettingsProvider.notifier);
     final labelStyle = theme.typography.caption.copyWith(color: OnVideoColors.inkMuted);
 
     PlayerPanelSlider slider({
@@ -77,6 +80,36 @@ final class PlayerDanmakuQuickControls extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s12,
       children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: DsSpace.s6,
+          children: [
+            Text(t.settings.danmakuDisplayMode, style: labelStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
+            DsSegmentedControl<DanmakuDisplayMode>(
+              value: playback.danmakuDisplayMode,
+              semanticLabel: t.settings.danmakuDisplayMode,
+              style: DsSegmentedControlStyle(
+                height: 30,
+                trackColor: OnVideoColors.inkHover,
+                thumbColor: OnVideoColors.foreground.withValues(alpha: 0.22),
+                foreground: OnVideoColors.inkMuted,
+                selected: DsSegmentedControlStyle(
+                  foreground: OnVideoColors.foreground,
+                  thumbColor: OnVideoColors.foreground.withValues(alpha: 0.34),
+                ),
+                hovered: const DsSegmentedControlStyle(foreground: OnVideoColors.foreground),
+              ),
+              segments: [
+                DsSegment(value: DanmakuDisplayMode.overlay, label: Text(t.settings.danmakuDisplayModeOverlay)),
+                DsSegment(value: DanmakuDisplayMode.bottom, label: Text(t.settings.danmakuDisplayModeBottom)),
+              ],
+              onChanged: (value) {
+                onWake();
+                unawaited(playbackController.setDanmakuDisplayMode(value));
+              },
+            ),
+          ],
+        ),
         slider(
           label: t.settings.styleArea,
           value: '${(style.area * 100).round()}%',

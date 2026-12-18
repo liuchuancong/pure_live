@@ -1697,8 +1697,8 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
                 width: drawerWidth,
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: 1),
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOutCubic,
+                  duration: PlMotion.of(context).move,
+                  curve: PlMotion.of(context).moveCurve,
                   builder: (context, entry, child) =>
                       FractionalTranslation(translation: Offset(1 - entry, 0), child: child),
                   child: DecoratedBox(

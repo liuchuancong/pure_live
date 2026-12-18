@@ -266,9 +266,11 @@ final class _AppShellState extends ConsumerState<AppShell> {
     for (final page in const [
       NavigationItem.vod,
       NavigationItem.vodRegions,
+      NavigationItem.vodRankings,
       NavigationItem.vodPgc,
       NavigationItem.vodPersonal,
       NavigationItem.vodDownloads,
+      NavigationItem.vodLocal,
       NavigationItem.huyaHome,
       NavigationItem.huyaDownloads,
       NavigationItem.hongguoHome,
@@ -354,6 +356,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
     AppModule.iptv => const [NavigationItem.channels, NavigationItem.iptvSources, NavigationItem.iptvRecent],
     AppModule.vod => const [
       NavigationItem.vod,
+      NavigationItem.vodRankings,
       NavigationItem.vodRegions,
       NavigationItem.vodPgc,
       NavigationItem.vodSearch,

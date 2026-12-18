@@ -149,7 +149,7 @@ final class WindowTitleBar extends ConsumerWidget {
 /// strip as a wide one, and the OS caption keeps its place everywhere else.
 final class WindowChromeFrame extends StatelessWidget {
   /// Wraps a route's [child] in the window strip when the app draws it.
-  const WindowChromeFrame({required this.child, this.enabled = true, super.key});
+  const WindowChromeFrame({required this.child, this.enabled = true, this.title, super.key});
 
   /// The route's screen.
   final Widget child;
@@ -157,6 +157,9 @@ final class WindowChromeFrame extends StatelessWidget {
   /// Whether this route wants the strip. Immersive player modes that fill
   /// the window hide it; every ordinary route keeps it.
   final bool enabled;
+
+  /// The page's own title beside the app name (a room's title in its caption).
+  final String? title;
 
   @override
   Widget build(BuildContext context) {
@@ -169,7 +172,7 @@ final class WindowChromeFrame extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (enabled) const WindowCaptionBar() else const SizedBox.shrink(),
+        if (enabled) WindowCaptionBar(title: title) else const SizedBox.shrink(),
         Expanded(child: PageSurface(child: child)),
       ],
     );
@@ -182,7 +185,10 @@ final class WindowChromeFrame extends StatelessWidget {
 /// does not repeat the sidebar toggle, the trail or the search.
 final class WindowCaptionBar extends ConsumerWidget {
   /// A caption strip.
-  const WindowCaptionBar({super.key});
+  const WindowCaptionBar({this.title, super.key});
+
+  /// The page's own title beside the app name; null keeps the app name alone.
+  final String? title;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -190,6 +196,8 @@ final class WindowCaptionBar extends ConsumerWidget {
     final t = context.t;
     final host = ref.watch(desktopWindowHostProvider);
     final wallpaper = BackgroundActiveScope.isActiveOf(context);
+    final pageTitle = title?.trim() ?? '';
+    final caption = pageTitle.isEmpty ? t.common.appTitle : '$pageTitle — ${t.common.appTitle}';
     return ColoredBox(
       color: wallpaper ? colors.surface.withValues(alpha: 0.86) : colors.surface,
       child: SizedBox(
@@ -206,7 +214,7 @@ final class WindowCaptionBar extends ConsumerWidget {
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
-                      t.common.appTitle,
+                      caption,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: DsTheme.of(context).typography.small

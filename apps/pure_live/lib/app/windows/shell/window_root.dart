@@ -17,7 +17,8 @@ import 'package:pure_live/app/bootstrap/pure_live_app.dart' show PureLiveApp;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/providers.dart';
 import 'package:pure_live/app/routing/navigation/root_navigator.dart' show rootNavigatorKey;
-import 'package:pure_live/app/routing/navigation/route_observer.dart' show routeObserverProvider;
+import 'package:pure_live/app/routing/navigation/route_observer.dart'
+    show plFlightCoordinatorProvider, plFlightObserverProvider, routeObserverProvider;
 import 'package:pure_live/app/routing/router/app_router.dart' show PopularRoute, appRouterProvider, buildAppRouter;
 import 'package:pure_live/app/windows/chrome/window_chrome.dart' show WindowTopResizeBand;
 import 'package:pure_live/app/windows/context/app_window_context.dart' show AppWindowContext, appWindowContextProvider;
@@ -29,6 +30,7 @@ import 'package:pure_live/modules/music/music.dart' show MusicPlayerController, 
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart';
 import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart'
     show MusicQueueOpenRequestController, musicQueueOpenRequestProvider;
+import 'package:pure_live/shared/motion/pl_shared_element.dart' show PlFlightCoordinator, PlFlightObserver;
 import 'package:pure_live/shared/player/cast/cast_dialog.dart';
 
 /// One OS window's root.
@@ -105,8 +107,15 @@ final class _AppWindowRootState extends State<AppWindowRoot> {
         isPrimaryWindowProvider.overrideWithValue(_context.isMain),
         windowIdProvider.overrideWithValue('${_context.viewId}'),
         // One observer per window: a navigator observer can belong to a single
-        // navigator, and every window has its own.
+        // navigator, and every window has its own. The shared-element flight
+        // bookkeeper and its observer ride the same rule.
         routeObserverProvider.overrideWith((ref) => RouteObserver<ModalRoute<void>>()),
+        plFlightCoordinatorProvider.overrideWith((ref) {
+          final coordinator = PlFlightCoordinator();
+          ref.onDispose(coordinator.dispose);
+          return coordinator;
+        }),
+        plFlightObserverProvider.overrideWith((ref) => PlFlightObserver(ref.watch(plFlightCoordinatorProvider))),
         selectedModuleProvider.overrideWith(SelectedModuleController.new),
         selectedNavItemProvider.overrideWith(SelectedNavItemController.new),
         appRouterProvider.overrideWith((ref) {
@@ -114,6 +123,7 @@ final class _AppWindowRootState extends State<AppWindowRoot> {
             initialLocation: _context.initialRoute,
             navigatorKey: _routerKey,
             observer: ref.watch(routeObserverProvider),
+            flightObserver: ref.watch(plFlightObserverProvider),
           );
           ref.onDispose(router.dispose);
           return router;

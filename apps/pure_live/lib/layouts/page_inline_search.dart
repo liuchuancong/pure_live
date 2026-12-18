@@ -76,9 +76,11 @@ PageInlineSearch? pageInlineSearch(
       const filterable = {
         NavigationItem.vod,
         NavigationItem.vodRegions,
+        NavigationItem.vodRankings,
         NavigationItem.vodPgc,
         NavigationItem.vodPersonal,
         NavigationItem.vodDownloads,
+        NavigationItem.vodLocal,
       };
       if (!filterable.contains(page)) return null;
       return (hint: t.vod.searchHint, take: (word) => ref.read(inlineFilterProvider(page).notifier).search(word));

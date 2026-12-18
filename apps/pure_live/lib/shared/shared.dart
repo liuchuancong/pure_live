@@ -12,6 +12,7 @@ export 'focus/focus.dart';
 export 'grids/grids.dart';
 export 'images/images.dart';
 export 'layout/layout.dart';
+export 'motion/motion.dart';
 export 'music/music.dart';
 export 'navigation/navigation.dart';
 export 'paging/paging.dart';

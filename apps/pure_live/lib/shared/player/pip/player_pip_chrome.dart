@@ -4,6 +4,7 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/motion/pl_motion.dart';
 import 'package:pure_live/shared/player/control_bar/player_bar_tier.dart';
 import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 import 'package:pure_live/shared/player/overlay/player_overlay.dart' show PlayerGlassPill;
@@ -20,6 +21,12 @@ bool get playerHasWindowHost =>
 
 /// The air between two controls on the small window's bottom bar.
 const double playerPipGap = DsSpace.s4;
+
+/// The solid flat bars a room's small window wears: the same near-black
+/// panel as the room's own Dock, with a single white hairline against the
+/// picture and no floating pills or gradients.
+const Color _pipSolidBar = Color(0xFF181B1E);
+const Color _pipSolidHairline = Color(0x1FFFFFFF);
 
 /// Extra horizontal chrome around one bottom bar verb. Controls sit directly
 /// on the soft bottom gradient (matching the main player bar) rather than in
@@ -75,6 +82,7 @@ final class PlayerPipChrome extends StatelessWidget {
     this.pinned = false,
     this.alert,
     this.windowHost,
+    this.solid = false,
     this.foot = true,
     super.key,
   });
@@ -143,6 +151,11 @@ final class PlayerPipChrome extends StatelessWidget {
   /// Whether this is a desktop window host; null reads [playerHasWindowHost].
   final bool? windowHost;
 
+  /// Draws the flat room chrome on every host: one solid dark top bar and
+  /// bottom bar with white hairlines, no floating glass pods or gradient,
+  /// and no thumb pill — the live room's own small window style.
+  final bool solid;
+
   /// Whether the chrome draws its bottom bar.
   final bool foot;
 
@@ -151,9 +164,12 @@ final class PlayerPipChrome extends StatelessWidget {
     final t = context.t;
     final host = windowHost ?? playerHasWindowHost;
     const gap = playerPipGap;
-    final topControl = host ? math.min(control, 32).toDouble() : control;
+    final topControl = (host || solid) ? math.min(control, 32).toDouble() : control;
     final restore = PlayerBarButton(
-      icon: DsIcons.pictureInPicture2,
+      // The room's small windows return with an explicit back arrow at the
+      // top-right corner; the shared PiP windows of the other players keep
+      // their exit-PiP glyph at the left.
+      icon: solid ? DsIcons.arrowLeft : DsIcons.pictureInPicture2,
       label: restoreLabel ?? (host ? t.player.pipOff : t.player.backToApp),
       size: topControl,
       onPressed: () {
@@ -193,8 +209,9 @@ final class PlayerPipChrome extends StatelessWidget {
     // The strip is one piece where the window names itself: the way back, the
     // identity, the room's mode verbs and the close on a single bar, so the
     // title gives way inside one surface instead of two pods talking past each
-    // other. A window with no identity (a phone's system PiP) keeps the pods.
-    final merged = host && identity != null;
+    // other. A window with no identity (a phone's system PiP) keeps the pods
+    // unless the solid room chrome owns every host.
+    final merged = solid || (host && identity != null);
     final lead = topPill(restore);
     // The trailing pod still carries the room's mode verbs and the close; the
     // pin lives at the bar's bottom-right end, where it names the window.
@@ -202,8 +219,11 @@ final class PlayerPipChrome extends StatelessWidget {
 
     // Budget bottom playback verbs against the bar's own width. The pin is
     // reserved first where it fits, so a running-take dot or a wide level
-    // never pushes the window's own verb off its corner.
-    final barWidth = width - 2 * DsSpace.s12;
+    // never pushes the window's own verb off its corner. A solid room window
+    // without a pin is the app's floating one: its bottom-right resize corner
+    // keeps a control's footprint clear.
+    final endReserve = solid && pinButton == null ? math.max(control, 44) : 0.0;
+    final barWidth = width - 2 * DsSpace.s12 - endReserve;
     var taken = 0.0;
     bool keep(double extent) {
       final room = taken == 0 ? extent : gap + extent;
@@ -265,25 +285,36 @@ final class PlayerPipChrome extends StatelessWidget {
               // their taps — only a drag past the slop starts the move).
               GestureDetector(
                 onPanStart: onDragStart == null ? null : (_) => onDragStart!(),
-                child: ColoredBox(
-                  color: OnVideoColors.ground,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: solid ? _pipSolidBar : OnVideoColors.ground,
+                    border: solid ? const Border(bottom: BorderSide(color: _pipSolidHairline)) : null,
+                  ),
                   child: Padding(
                     padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s6),
                     child: Row(
                       spacing: DsSpace.s3,
                       children: [
-                        restore,
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4),
-                            // The identity yields first, as a loose child: a
-                            // title longer than the bar ellipsizes, a narrower
-                            // one keeps the row's own gaps.
-                            child: Align(alignment: AlignmentDirectional.centerStart, heightFactor: 1, child: identity),
-                          ),
-                        ),
+                        if (!solid) restore,
+                        if (identity != null)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4),
+                              // The identity yields first, as a loose child: a
+                              // title longer than the bar ellipsizes, a narrower
+                              // one keeps the row's own gaps.
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                heightFactor: 1,
+                                child: identity,
+                              ),
+                            ),
+                          )
+                        else
+                          const Spacer(),
                         ...topTrailing,
                         close,
+                        if (solid) restore,
                       ],
                     ),
                   ),
@@ -317,8 +348,15 @@ final class PlayerPipChrome extends StatelessWidget {
             ),
           ),
         // A take in flight keeps its mark with the bar away: the dot at the
-        // corner is all that still says the disk is filling.
-        if (merged && alert != null) PositionedDirectional(top: DsSpace.s8, start: DsSpace.s8, child: alert!),
+        // corner is all that still says the disk is filling. The solid room
+        // window keeps it where the record verb lives — top-right.
+        if (merged && alert != null)
+          PositionedDirectional(
+            top: DsSpace.s8,
+            start: solid ? null : DsSpace.s8,
+            end: solid ? DsSpace.s8 : null,
+            child: alert!,
+          ),
         if (!host && playPause != null) Positioned.fill(child: Center(child: reveal(playPause))),
         // The frame copy floats at the picture's right-middle edge, between
         // the two rows, where neither bar crowds it.
@@ -329,9 +367,19 @@ final class PlayerPipChrome extends StatelessWidget {
             end: DsSpace.s8,
             child: Center(
               child: reveal(
-                PlayerGlassPill(
-                  child: Padding(padding: const EdgeInsets.all(DsSpace.s3), child: side),
-                ),
+                solid
+                    ? Container(
+                        padding: const EdgeInsets.all(DsSpace.s3),
+                        decoration: BoxDecoration(
+                          color: OnVideoColors.scrim,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: OnVideoColors.edge),
+                        ),
+                        child: side,
+                      )
+                    : PlayerGlassPill(
+                        child: Padding(padding: const EdgeInsets.all(DsSpace.s3), child: side),
+                      ),
               ),
             ),
           ),
@@ -342,10 +390,17 @@ final class PlayerPipChrome extends StatelessWidget {
             end: 0,
             child: reveal(
               Container(
-                padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s12, DsSpace.s12, DsSpace.s8),
-                decoration: BoxDecoration(
-                  gradient: OnVideoColors.shade(edge: VerticalDirection.down, strong: OnVideoColors.scrimDeep),
-                ),
+                padding: solid
+                    ? const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8)
+                    : const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s12, DsSpace.s12, DsSpace.s8),
+                decoration: solid
+                    ? const BoxDecoration(
+                        color: _pipSolidBar,
+                        border: Border(top: BorderSide(color: _pipSolidHairline)),
+                      )
+                    : BoxDecoration(
+                        gradient: OnVideoColors.shade(edge: VerticalDirection.down, strong: OnVideoColors.scrimDeep),
+                      ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -390,8 +445,8 @@ final class _PipReveal extends StatelessWidget {
           excluding: !visible,
           child: AnimatedOpacity(
             opacity: visible ? 1 : 0,
-            duration: const Duration(milliseconds: 150),
-            curve: Curves.easeOut,
+            duration: PlMotion.of(context).quick,
+            curve: PlMotion.of(context).fadeCurve,
             child: child,
           ),
         ),

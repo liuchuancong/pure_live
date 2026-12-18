@@ -82,11 +82,9 @@ final class LiquidGlassPane extends ConsumerWidget {
       decoration: BoxDecoration(
         borderRadius: shape,
         boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: dark ? 0.32 : 0.12),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
+          // The theme's own shade: a constant black was a light-theme answer
+          // hanging under a dark card, the vod card's fixed mistake.
+          BoxShadow(color: colors.overlay, blurRadius: 24, offset: const Offset(0, 8)),
         ],
       ),
       child: ClipRRect(

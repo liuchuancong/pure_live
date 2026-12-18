@@ -3,6 +3,24 @@ import 'package:flutter/widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/widgets/app_panel.dart';
 
+/// The player panels' list section: DsList's own border hairline and ink,
+/// moved to an inner ring so the scroll viewport cannot clip the card's outer
+/// ring at its left and right edges.
+DsListSectionStyle _playerListSectionStyle(DsThemeData theme, BuildContext context) {
+  final base = DsListSection.defaultStyle(theme);
+  final shadows = <DsShadow>[
+    for (final shadow in base.shadows ?? const <DsShadow>[])
+      if (!shadow.inset && shadow.blur == 0 && shadow.offset == Offset.zero && !shadow.isOutline)
+        DsShadow.innerRing(shadow.color, hairline: true)
+      else
+        shadow,
+  ];
+  if (shadows.isEmpty) {
+    shadows.add(DsShadow.innerRing(DsTheme.colorsOf(context).border, hairline: true));
+  }
+  return base.merge(DsListSectionStyle(shadows: shadows));
+}
+
 /// Builds the container's content: [labeled] is true where the groups need
 /// their names; the panel keeps them on.
 typedef PlayerMoreContent = Widget Function(BuildContext context, {required bool labeled});
@@ -19,13 +37,13 @@ typedef PlayerMoreContent = Widget Function(BuildContext context, {required bool
 /// setting that is on or off, the choice's current word and a chevron on the
 /// row of one that is picked — the pick itself on a panel of its own
 /// ([showPlayerChoicePanel]).
-Future<void> showPlayerMoreContainer(BuildContext context, {required PlayerMoreContent content}) {
+Future<void> showPlayerMoreContainer(BuildContext context, {required PlayerMoreContent content, String? title}) {
   return showAppPanel<void>(
     context: context,
     builder: (context) {
       final theme = DsTheme.of(context);
       return AppPanel(
-        title: Text(context.t.common.more),
+        title: Text(title ?? context.t.common.more),
         child: DsListRowTheme(
           // The player's lists run at the library's own measure — the same
           // rule the choice panel below keeps: the app's settings-sized rows
@@ -33,7 +51,7 @@ Future<void> showPlayerMoreContainer(BuildContext context, {required PlayerMoreC
           // reads as the card the library draws it as.
           data: DsListRowThemeData(style: DsListRow.defaultStyle(theme)),
           child: DsListSectionTheme(
-            data: DsListSectionThemeData(style: DsListSection.defaultStyle(theme)),
+            data: DsListSectionThemeData(style: _playerListSectionStyle(theme, context)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: DsSpace.s8,
@@ -280,10 +298,12 @@ Future<void> showPlayerChoicePanel(
   required String title,
   required List<PlayerChoiceOption> options,
   bool closeOver = true,
+  DsPanelPresentation presentation = DsPanelPresentation.auto,
 }) {
   if (closeOver) Navigator.of(context).pop();
   return showAppPanel<void>(
     context: context,
+    presentation: presentation,
     builder: (sheetContext) {
       final colors = DsTheme.colorsOf(sheetContext);
       // The player's lists run at the library's own measure: the app's
@@ -294,7 +314,7 @@ Future<void> showPlayerChoicePanel(
         child: DsListRowTheme(
           data: DsListRowThemeData(style: DsListRow.defaultStyle(theme)),
           child: DsListSectionTheme(
-            data: DsListSectionThemeData(style: DsListSection.defaultStyle(theme)),
+            data: DsListSectionThemeData(style: _playerListSectionStyle(theme, sheetContext)),
             child: DsListSection(
               children: [
                 for (final option in options)

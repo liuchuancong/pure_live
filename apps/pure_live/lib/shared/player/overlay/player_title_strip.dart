@@ -119,16 +119,44 @@ final class PlayerTitleStrip extends StatelessWidget {
         // takes the focus when the strip first builds — a remote's first
         // press has a door to press.
         final t = context.t;
+        // The immersive leading is the room's own capsule: the way out and
+        // the name in one glass piece — a video page's top-left reads as
+        // one group instead of a loose arrow beside loose words (the inline
+        // head's capsule, wearing the exit's label). A host that brings its
+        // own identity capsule — the maker's card — keeps the exit beside
+        // it, the vod page's shape.
         final pill = immersive && showBack
             ? PlayerGlassPill(
-                child: PlayerBarButton(
-                  icon: DsIcons.arrowLeft,
-                  label: switch (presentation) {
-                    PresentationMode.windowFullscreen => t.player.windowFullscreenOff,
-                    _ => t.player.fullscreenOff,
-                  },
-                  autofocus: true,
-                  onPressed: onExit,
+                radius: 10,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, DsSpace.s3, DsSpace.s4, DsSpace.s3),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: DsSpace.s4,
+                    children: [
+                      PlayerBarButton(
+                        icon: DsIcons.arrowLeft,
+                        label: switch (presentation) {
+                          PresentationMode.windowFullscreen => t.player.windowFullscreenOff,
+                          _ => t.player.fullscreenOff,
+                        },
+                        autofocus: true,
+                        onPressed: onExit,
+                      ),
+                      if (identity == null && (title ?? '').isNotEmpty)
+                        Flexible(
+                          child: Text(
+                            title!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: DsTheme.of(context).typography.caption.copyWith(
+                              color: OnVideoColors.foreground,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               )
             : null;
@@ -137,23 +165,26 @@ final class PlayerTitleStrip extends StatelessWidget {
         // head is the capsule with the back.
         final Widget name;
         if (immersive) {
-          name = Expanded(
-            // No opaque gesture wall around the name: one would eat the taps
-            // this stretch owes the picture — the same wake/toggle the rest
-            // of the surface answers. The host's identity capsule (the room
-            // identity's own seat) stands here when given.
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child:
-                  identity ??
-                  Text(
-                    title ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: DsTheme.of(context).typography.bodyStrong.copyWith(color: OnVideoColors.foreground),
-                  ),
-            ),
-          );
+          // No opaque gesture wall around the name: one would eat the taps
+          // this stretch owes the picture — the same wake/toggle the rest
+          // of the surface answers. The name rides the leading capsule (the
+          // room capsule's own rule); a host's identity capsule keeps its
+          // seat, and a strip with no back pill still states the name
+          // plainly.
+          final Widget inner;
+          if (identity != null) {
+            inner = identity!;
+          } else if (pill != null) {
+            inner = const SizedBox.shrink();
+          } else {
+            inner = Text(
+              title ?? '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: DsTheme.of(context).typography.bodyStrong.copyWith(color: OnVideoColors.foreground),
+            );
+          }
+          name = Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: inner));
         } else if (!showBack) {
           // The host's own header carries the way back — the strip keeps
           // only its verbs, the head's seat left to the picture's taps.

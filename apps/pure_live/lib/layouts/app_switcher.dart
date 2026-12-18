@@ -91,7 +91,7 @@ final class _SwitcherChevron extends StatelessWidget {
       builder: (context, _) => TweenAnimationBuilder<double>(
         tween: Tween(end: controller.isOpen ? 1.0 : 0.0),
         duration: DsTheme.of(context).motion.moveDuration,
-        curve: Curves.easeOutCubic,
+        curve: DsTheme.of(context).motion.moveCurve,
         builder: (context, turn, child) => Transform.rotate(angle: turn * 3.14159265358979, child: child),
         child: DsIcon(DsIcons.chevronDown, size: 16, color: colors.textMuted),
       ),

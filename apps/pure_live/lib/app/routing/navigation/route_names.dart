@@ -134,6 +134,55 @@ abstract final class RouteNames {
         '${query.isEmpty ? '' : '?$query'}';
   }
 
+  /// One artist's 全部专辑 page, pushed above the shell: the artist page's
+  /// album rail opens it.
+  static const String musicArtistAlbums = '/music/artist/:sourceId/:artist/albums';
+
+  /// The location of [artist]'s discography on [sourceId], carrying the
+  /// platform's artist id when the caller already knows it.
+  static String musicArtistAlbumsFor(String sourceId, String artist, {String? artistId}) {
+    final query = Uri(queryParameters: {if (artistId != null && artistId.isNotEmpty) 'id': artistId}).query;
+    return '/music/artist/${Uri.encodeComponent(sourceId)}/${Uri.encodeComponent(artist)}/albums'
+        '${query.isEmpty ? '' : '?$query'}';
+  }
+
+  /// The similar-songs page, pushed above the shell: the player's more menu
+  /// and a row's own verbs open it for one track.
+  static const String musicSimilar = '/music/similar/:sourceId/:trackId';
+
+  /// The location of the songs the platform holds close to a track the route
+  /// names by its id, with the title, artist and platform artist id riding
+  /// the query — the relation endpoints read the pair, the page reads the rest.
+  static String musicSimilarFor(
+    String sourceId, {
+    required String trackId,
+    required String title,
+    required String artist,
+    String? artistId,
+  }) {
+    final query = Uri(
+      queryParameters: {
+        'title': title,
+        'artist': artist,
+        if (artistId != null && artistId.isNotEmpty) 'artistId': artistId,
+      },
+    ).query;
+    return '/music/similar/${Uri.encodeComponent(sourceId)}/${Uri.encodeComponent(trackId)}'
+        '${query.isEmpty ? '' : '?$query'}';
+  }
+
+  /// One shelf of the music library's own catalog — an album, artist, genre
+  /// or folder of the viewer's files, or a smart list — pushed above the
+  /// shell: the library's grids and the smart rail open it.
+  static const String musicCollection = '/music/collection';
+
+  /// The location of one shelf: [kind] names the shelf (`album`/`artist`/
+  /// `genre`/`folder`/`smart`), [key] the shelf's own identity.
+  static String musicCollectionFor({required String kind, required String key}) {
+    final query = Uri(queryParameters: {'kind': kind, 'key': key}).query;
+    return '$musicCollection?$query';
+  }
+
   /// One hongguo series' page (its metadata, episodes and the way into the
   /// player), pushed on the root navigator above the shell: the station's
   /// cards open it.

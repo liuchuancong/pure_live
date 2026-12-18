@@ -30,7 +30,7 @@ final class PagedCardGrid<T> extends StatefulWidget {
     required this.itemBuilder,
     required this.hasMore,
     required this.isLoading,
-    required this.onLoadMore,
+    this.onLoadMore,
     this.itemFilter,
     this.showRefreshProgress = true,
     this.pageSize = 30,
@@ -80,8 +80,11 @@ final class PagedCardGrid<T> extends StatefulWidget {
   /// see [CardGrid.showRefreshProgress].
   final bool showRefreshProgress;
 
-  /// Fetches the source's next block.
-  final Future<void> Function() onLoadMore;
+  /// Fetches the source's next block. Required only while [hasMore] can be
+  /// true: a list whole in hand (the device shelves, the follows) passes
+  /// none and the pager counts its local pages — no dead callback to
+  /// promise a page that does not exist.
+  final Future<void> Function()? onLoadMore;
 
   /// How many items one display page (and one narrow block) holds.
   final int pageSize;
@@ -223,11 +226,11 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
   Future<void> _goToPage(int next) async {
     if (_turningPage || next < 1 || next == _page || widget.isLoading) return;
     if (next > _lastInHand) {
-      if (!widget.hasMore || next > _lastInHand + 1) return;
+      if (!widget.hasMore || widget.onLoadMore == null || next > _lastInHand + 1) return;
       setState(() => _turningPage = true);
       try {
         final before = widget.items.length;
-        await widget.onLoadMore();
+        await widget.onLoadMore?.call();
         if (!mounted) return;
         // A controller replaces its list and completes in the same microtask;
         // the parent's rebuilt widget arrives with the next frame.
@@ -266,7 +269,7 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
       // the inline bar's word must hold on a phone the same as anywhere.
       final filter = widget.itemFilter;
       final shown = filter == null ? widget.items : widget.items.where(filter).toList();
-      return _grid(items: shown, hasMore: widget.hasMore, onLoadMore: () => widget.onLoadMore(), pages: false);
+      return _grid(items: shown, hasMore: widget.hasMore, onLoadMore: widget.onLoadMore, pages: false);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -292,7 +295,7 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
   CardGrid<T> _grid({
     required List<T> items,
     required bool hasMore,
-    required Future<void> Function() onLoadMore,
+    required Future<void> Function()? onLoadMore,
     required bool pages,
   }) {
     return CardGrid<T>(

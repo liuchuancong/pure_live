@@ -23,6 +23,7 @@ import 'package:pure_live/app/bootstrap/proxy_http_overrides.dart' show appProxy
 import 'package:pure_live/app/configuration/env.dart' show Env;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/providers.dart';
+import 'package:pure_live/app/routing/navigation/route_observer.dart' show plFlightCoordinatorProvider;
 import 'package:pure_live/app/routing/router/app_router.dart' show RecorderRoute, appRouterProvider;
 import 'package:pure_live/app/theme/fonts/font_defaults.dart' show loadGoogleFont;
 import 'package:pure_live/app/theme/fonts/free/store/free_font_store.dart' show freeFontStoreProvider;
@@ -448,6 +449,14 @@ final class _PureLiveAppState extends ConsumerState<PureLiveApp> {
     // The palette the panel fill scores against: the wallpaper's own pick when
     // following, else the viewer's mode; the raise is small either way.
     final panelDark = tone?.dark ?? _settings.mode == DsThemeMode.dark;
+    // The theme pair the app boots with; the builder below re-uses it when
+    // the platform asks for reduced motion, so the override carries the
+    // glass and fill the routes were painted with.
+    final appTheme = AppComponentGlass.themeOf(
+      themeSettings.theme(),
+      glass: background.glassMode != BackgroundGlassMode.off,
+      fill: liveGlassSurfaceFill(settings: background, tone: tone, dark: panelDark),
+    );
     // The translation provider is one per process, above every window (see
     // the entry points): slang keys it with a process-wide GlobalKey, so a
     // second copy inside a second window's tree is a duplicate key.
@@ -465,11 +474,7 @@ final class _PureLiveAppState extends ConsumerState<PureLiveApp> {
       localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate],
       debugShowCheckedModeBanner: false,
       themeMode: tone == null ? _settings.mode : (tone.dark ? DsThemeMode.dark : DsThemeMode.light),
-      theme: AppComponentGlass.themeOf(
-        themeSettings.theme(),
-        glass: background.glassMode != BackgroundGlassMode.off,
-        fill: liveGlassSurfaceFill(settings: background, tone: tone, dark: panelDark),
-      ),
+      theme: appTheme,
       builder: (context, child) {
         final core = AppComponentGlass(
           child: LiveAlertWatcher(
@@ -489,7 +494,15 @@ final class _PureLiveAppState extends ConsumerState<PureLiveApp> {
                       seedColor: _customSeedColor,
                       dynamicSeedColor: activeDynamicSeed,
                       onChanged: _updateSettings,
-                      child: AppLocaleScope(localeCode: _localeCode, onChanged: _updateLocale, child: child!),
+                      child: AppLocaleScope(
+                        localeCode: _localeCode,
+                        onChanged: _updateLocale,
+                        // The shared-element flights' registry: above the
+                        // navigator, so a card's tap and the arriving page's
+                        // landing slot resolve the same per-window
+                        // coordinator the flight observer drives.
+                        child: PlSharedElementScope(coordinator: ref.watch(plFlightCoordinatorProvider), child: child!),
+                      ),
                     ),
                   ),
                 ),
@@ -525,11 +538,25 @@ final class _PureLiveAppState extends ConsumerState<PureLiveApp> {
                 ),
               )
             : app;
+        // The platform's "reduce motion" answer rides the theme: one
+        // DsTheme override above every route zeroes the move springs, so
+        // the token system's reduced behavior applies app-wide — page
+        // transitions, shell switches, loops, danmaku furniture — without
+        // each widget asking the MediaQuery itself. Fades stay, the way
+        // desen_ui's own components keep them.
+        final reduced = MediaQuery.disableAnimationsOf(context);
+        Widget themed = content;
+        if (reduced) {
+          themed = DsTheme(
+            data: appTheme.copyWith(motion: appTheme.motion.copyWith(reduced: true)),
+            child: content,
+          );
+        }
         // A TV build installs the D-pad engine over the whole app: region-
         // first traversal with per-region focus memory, a lost focus that
         // always comes back, and reveals that jump (grids drive their own
         // scrolling). The pointer builds keep Flutter's own traversal.
-        Widget routed = content;
+        var routed = themed;
         if (Env.isTv) {
           routed = Dpad.wrap(theme: const DpadThemeData(scrollDuration: Duration.zero))(context, routed);
         }
@@ -581,17 +608,19 @@ final class StartupSplash extends StatefulWidget {
 }
 
 final class _StartupSplashState extends State<StartupSplash> with SingleTickerProviderStateMixin {
-  late final AnimationController _fade = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 280),
-    value: 1,
-  );
+  /// How long the mark holds before its fade starts: the shortest read that
+  /// lets it register. Choreography rather than animation — the fade itself
+  /// stays on [PlDurations.emphasized] — but named, per the motion
+  /// standard's ban on anonymous durations.
+  static const _splashHold = Duration(milliseconds: 900);
+
+  late final AnimationController _fade = AnimationController(vsync: this, duration: PlDurations.emphasized, value: 1);
   Timer? _hold;
 
   @override
   void initState() {
     super.initState();
-    _hold = Timer(const Duration(milliseconds: 900), () async {
+    _hold = Timer(_splashHold, () async {
       await _fade.reverse();
       if (mounted) widget.onDone();
     });

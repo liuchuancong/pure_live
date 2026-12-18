@@ -4,6 +4,7 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/motion/pl_motion.dart';
 
 /// The back-to-top / back-to-bottom pair every scrolling page carries.
 ///
@@ -283,9 +284,10 @@ final class _ScrollEdgeControlsState extends State<ScrollEdgeControls> {
     if (tracked == null || !tracked.$1.mounted) return;
     final position = tracked.$2;
     if (!position.hasContentDimensions) return;
-    unawaited(
-      position.animateTo(toTop ? _min : _max, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic),
-    );
+    // The scroll itself is movement: it rides the theme's move spring and
+    // collapses to a plain jump under reduce motion (MOTION_STANDARD §3).
+    final motion = PlMotion.of(context);
+    unawaited(position.animateTo(toTop ? _min : _max, duration: motion.move, curve: motion.moveCurve));
   }
 
   @override
