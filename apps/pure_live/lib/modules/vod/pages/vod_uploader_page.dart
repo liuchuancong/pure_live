@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -14,9 +15,12 @@ import 'package:pure_live/features/account/bilibili/bilibili_web_cookies.dart' s
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/vod/browse/vod_controller.dart';
-import 'package:pure_live/modules/vod/social/vod_social.dart' show vodFollowUpProvider, vodWriteReadyProvider;
+import 'package:pure_live/modules/vod/social/vod_social.dart'
+    show vodFollowUpProvider, vodUploaderCollectionsProvider, vodWriteReadyProvider;
+import 'package:pure_live/modules/vod/widgets/vod_collection_panel.dart' show showVodCollectionPanel;
+import 'package:pure_live/modules/vod/widgets/vod_feed_wall.dart';
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodStatePane, VodVideoCard, kVodCardInfoExtent, kVodCardListDesignHeight;
+    show VodStatePane, VodVideoCard, kVodCardInfoExtent, kVodCardListDesignHeight, vodDateText;
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -117,6 +121,10 @@ final class _VodUploaderPageState extends ConsumerState<VodUploaderPage> with Ro
     final name = card?.name ?? (state.videos.isEmpty ? null : state.videos.first.uploader);
     final avatar = card?.avatar ?? (state.videos.isEmpty ? null : state.videos.first.uploaderAvatar);
     final uploadCount = card?.videoCount ?? state.total;
+    // The space's collections ride their own ask: absent until it answers,
+    // and simply not drawn when it answers empty — an empty rail would
+    // read as a promise the space never made.
+    final collections = mid > 0 ? ref.watch(vodUploaderCollectionsProvider(mid)).value : null;
     final error = state.error == null ? null : vodFailureText(state.error);
     // The space provider is one shared record: until this page's open lands
     // (its first step runs after the frame), the state is either untouched or
@@ -177,6 +185,38 @@ final class _VodUploaderPageState extends ConsumerState<VodUploaderPage> with Ro
                   onFollow: () => followed == null ? followController!.reload() : _toggleFollowUp(),
                 ),
               ),
+              if (collections case final shelves? when shelves.isNotEmpty) ...[
+                Padding(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    PageLayoutScope.insetOf(context),
+                    DsSpace.s16,
+                    PageLayoutScope.insetOf(context),
+                    DsSpace.s4,
+                  ),
+                  child: SectionHeader(title: t.vod.collections, count: shelves.length),
+                ),
+                Padding(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    PageLayoutScope.insetOf(context),
+                    0,
+                    PageLayoutScope.insetOf(context),
+                    DsSpace.s4,
+                  ),
+                  // The music station's own shelf: one row, one card width,
+                  // edges fading where the row runs off — a rail learned in
+                  // one place scrolls the same everywhere. The shelf grows
+                  // with the viewer's text, so a large-text run does not
+                  // crop the cards' captions (the local shelf's rule).
+                  child: MusicShelf(
+                    height: math.max(168, AdaptiveLayoutScope.textScalerOf(context).scale(168)),
+                    itemCount: shelves.length,
+                    itemBuilder: (context, index) => _CollectionCard(
+                      collection: shelves[index],
+                      onOpen: () => unawaited(showVodCollectionPanel(context, mid: mid, collection: shelves[index])),
+                    ),
+                  ),
+                ),
+              ],
               Padding(
                 padding: EdgeInsetsDirectional.fromSTEB(
                   PageLayoutScope.insetOf(context),
@@ -187,36 +227,29 @@ final class _VodUploaderPageState extends ConsumerState<VodUploaderPage> with Ro
                 child: SectionHeader(title: t.vod.uploads, count: uploadCount),
               ),
               Expanded(
-                child: PagedCardGrid<VodVideo>(
+                child: VodFeedWall<VodVideo>(
                   // The wall rides its own storage slot keyed by mid: this
                   // route hosts another uploader in place (didUpdateWidget
                   // reopens it), and each mid's depth must stay its own
                   // (the huya uploader's home-uid rule).
-                  key: PageStorageKey('vod-uploader-uploads-${widget.mid}'),
+                  storageKey: 'vod-uploader-uploads-${widget.mid}',
                   items: state.videos,
-                  layout: layout,
-                  // The rows take the walls' card width: switching layouts
-                  // never resizes the tiles (the live channel lists' own
-                  // rule).
-                  listMatchesGridWidth: true,
                   // The list row is the room card's: avatar-led, coverless,
-                  // its own design height.
+                  // its own design height; the rows take the walls' card
+                  // width, so switching layouts never resizes the tiles.
                   listMainAxisExtent: kVodCardListDesignHeight,
                   listItemBuilder: (context, video) =>
                       VodVideoCard(video: video, onOpen: () => _openVideo(video), listRow: true),
                   infoExtent: kVodCardInfoExtent,
-                  crossSpacing: settings.crossSpacing,
-                  mainSpacing: settings.mainSpacing,
                   isLoading: state.loading,
                   hasMore: state.hasMore,
                   onLoadMore: controller.loadMore,
-                  error: error,
+                  error: state.error,
                   onRetry: () => unawaited(controller.retry()),
                   onRefresh: controller.refresh,
-                  refreshError: error,
                   emptyIcon: DsIcons.circleUser,
                   emptyTitle: t.vod.uploaderEmptyTitle,
-                  emptyDescription: t.vod.uploaderEmptyDescription,
+                  emptyHint: t.vod.uploaderEmptyDescription,
                   itemBuilder: (context, video) =>
                       VodVideoCard(video: video, onOpen: () => _openVideo(video), preview: true),
                 ),
@@ -351,6 +384,83 @@ final class _Head extends StatelessWidget {
   }
 }
 
+/// One collection's rail card: its cover over its name and last update —
+/// the poster card's shape at the shelf's own width. Opening it asks the
+/// panel, not a route: the collection is a reading of the space, not a
+/// destination of its own.
+final class _CollectionCard extends StatelessWidget {
+  const _CollectionCard({required this.collection, required this.onOpen});
+
+  final ReplayCollection collection;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final t = context.t;
+    final cover = collection.cover.trim();
+    final updated = collection.updated > 0
+        ? t.vod.collectionUpdated(date: vodDateText(DateTime.fromMillisecondsSinceEpoch(collection.updated * 1000)))
+        : null;
+    return DsCard(
+      onPressed: onOpen,
+      semanticLabel: collection.name,
+      style: const DsCardStyle(padding: EdgeInsets.zero),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(
+            aspectRatio: 16 / 9,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (cover.isEmpty)
+                  ColoredBox(
+                    color: colors.field,
+                    child: Center(child: DsIcon(DsIcons.listMusic, size: theme.sizes.iconLg, color: colors.textSubtle)),
+                  )
+                else
+                  DsImage(
+                    image: cachedImage(cover, policy: ImageCachePolicies.topicCover),
+                    semanticLabel: collection.name,
+                  ),
+                const Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s6, DsSpace.s8, DsSpace.s8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: DsSpace.s3,
+              children: [
+                Text(
+                  collection.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.small.copyWith(color: colors.text),
+                ),
+                if (updated != null)
+                  Text(
+                    updated,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(color: colors.textMuted),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The space's loading shape: the identity head and the same paged card
 /// geometry, spacing and list mode the uploads settle into.
 final class _SpaceSkeleton extends StatelessWidget {
@@ -422,6 +532,10 @@ final class _SpaceSkeleton extends StatelessWidget {
           child: SectionHeader(title: context.t.vod.uploads),
         ),
         Expanded(
+          // The uploads wall's own loading face: an empty hand under
+          // `isLoading` draws the grid's native card-wall skeleton, the
+          // same tiles the uploads settle into — no stand-in grid of its
+          // own, and no dead load-more to promise a page that cannot come.
           child: PagedCardGrid<VodVideo>(
             items: const <VodVideo>[],
             itemBuilder: (context, video) => const SizedBox.shrink(),
@@ -433,7 +547,6 @@ final class _SpaceSkeleton extends StatelessWidget {
             mainSpacing: mainSpacing,
             isLoading: true,
             hasMore: false,
-            onLoadMore: () async {},
           ),
         ),
       ],

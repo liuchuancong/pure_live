@@ -287,7 +287,7 @@ final class VodFeedControllerProvider
   }
 }
 
-String _$vodFeedControllerHash() => r'1d2312e50dc41b207e668be588fec69ef6db86c8';
+String _$vodFeedControllerHash() => r'2b92841e1e07a2790e1995f446a2469d1f8cc825';
 
 /// The station's browse feeds, cached per key (switching tabs keeps what
 /// was loaded). Each feed loads its first page on `open`; the page asks,
@@ -372,6 +372,110 @@ abstract class _$VodUploaderController extends $Notifier<VodUploaderState> {
   }
 }
 
+/// The station's completions for a half-typed word, read once per word —
+/// the search field's own ask while the viewer types. A completion is
+/// best-effort: a station that refuses the ask answers an empty list rather
+/// than an error the field would have to carry (the huya suggest's same
+/// contract).
+
+@ProviderFor(vodSearchSuggest)
+final vodSearchSuggestProvider = VodSearchSuggestFamily._();
+
+/// The station's completions for a half-typed word, read once per word —
+/// the search field's own ask while the viewer types. A completion is
+/// best-effort: a station that refuses the ask answers an empty list rather
+/// than an error the field would have to carry (the huya suggest's same
+/// contract).
+
+final class VodSearchSuggestProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<String>>,
+          List<String>,
+          FutureOr<List<String>>
+        >
+    with $FutureModifier<List<String>>, $FutureProvider<List<String>> {
+  /// The station's completions for a half-typed word, read once per word —
+  /// the search field's own ask while the viewer types. A completion is
+  /// best-effort: a station that refuses the ask answers an empty list rather
+  /// than an error the field would have to carry (the huya suggest's same
+  /// contract).
+  VodSearchSuggestProvider._({
+    required VodSearchSuggestFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'vodSearchSuggestProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$vodSearchSuggestHash();
+
+  @override
+  String toString() {
+    return r'vodSearchSuggestProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<List<String>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<String>> create(Ref ref) {
+    final argument = this.argument as String;
+    return vodSearchSuggest(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is VodSearchSuggestProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$vodSearchSuggestHash() => r'f80ac46a112f7393c797ef81c5f750627cc91324';
+
+/// The station's completions for a half-typed word, read once per word —
+/// the search field's own ask while the viewer types. A completion is
+/// best-effort: a station that refuses the ask answers an empty list rather
+/// than an error the field would have to carry (the huya suggest's same
+/// contract).
+
+final class VodSearchSuggestFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<List<String>>, String> {
+  VodSearchSuggestFamily._()
+    : super(
+        retry: null,
+        name: r'vodSearchSuggestProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The station's completions for a half-typed word, read once per word —
+  /// the search field's own ask while the viewer types. A completion is
+  /// best-effort: a station that refuses the ask answers an empty list rather
+  /// than an error the field would have to carry (the huya suggest's same
+  /// contract).
+
+  VodSearchSuggestProvider call(String word) =>
+      VodSearchSuggestProvider._(argument: word, from: this);
+
+  @override
+  String toString() => r'vodSearchSuggestProvider';
+}
+
 /// The queries the viewer searched, newest first — the reference's
 /// 搜索历史, the same list the other stations keep about themselves.
 
@@ -412,7 +516,7 @@ final class VodSearchHistoryControllerProvider
 }
 
 String _$vodSearchHistoryControllerHash() =>
-    r'e08acc0ff1be7293fe8f80c42e643b7560791210';
+    r'cbae8626dc64bda84bb1d8c0c44c72d81cc92465';
 
 /// The queries the viewer searched, newest first — the reference's
 /// 搜索历史, the same list the other stations keep about themselves.

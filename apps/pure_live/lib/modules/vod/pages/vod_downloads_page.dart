@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 import 'dart:io' show File;
+import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:file_picker/file_picker.dart' show FilePicker;
@@ -149,15 +150,21 @@ final class _VodTaskThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
+    // The thumb keeps its 16:9 tile at the design size and grows with the
+    // viewer's text, so a large-text row's facts beside it keep their air
+    // instead of squeezing against a fixed figure.
+    final scaler = AdaptiveLayoutScope.textScalerOf(context);
+    final double width = math.max(96, scaler.scale(96));
+    final double height = math.max(54, scaler.scale(54));
     return ClipRRect(
       borderRadius: BorderRadius.circular(theme.radii.control(8)),
       child: SizedBox(
-        width: 96,
-        height: 54,
+        width: width,
+        height: height,
         child: DsImage(
           image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
-          width: 96,
-          height: 54,
+          width: width,
+          height: height,
           semanticLabel: title,
           fallback: CoverFallback(title: title, padding: const EdgeInsets.all(DsSpace.s4)),
         ),
@@ -969,6 +976,11 @@ final class _VodArchiveHead extends ConsumerWidget {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final phases = _phases();
+    // The head's cover tile grows with the viewer's text the way the task
+    // thumb does.
+    final scaler = AdaptiveLayoutScope.textScalerOf(context);
+    final double coverWidth = math.max(72, scaler.scale(72));
+    final double coverHeight = math.max(40, scaler.scale(40));
     // The row is the shared block head; the page keeps only the verbs and
     // the archive's own reading of how much it holds.
     return DownloadGroupHead(
@@ -983,12 +995,12 @@ final class _VodArchiveHead extends ConsumerWidget {
           : ClipRRect(
               borderRadius: BorderRadius.circular(theme.radii.control(8)),
               child: SizedBox(
-                width: 72,
-                height: 40,
+                width: coverWidth,
+                height: coverHeight,
                 child: DsImage(
                   image: cachedImage(group.cover, policy: ImageCachePolicies.videoCover),
-                  width: 72,
-                  height: 40,
+                  width: coverWidth,
+                  height: coverHeight,
                   semanticLabel: group.title,
                   fallback: ColoredBox(color: colors.control),
                 ),

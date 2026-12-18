@@ -57,23 +57,22 @@ final class VodAccountProvider
 
 String _$vodAccountHash() => r'9bff13b03a40564b12ec18b6b77b5887ea59d2ae';
 
-/// The signed-in viewer's 稍后再看 list.
+/// The signed-in viewer's 稍后再看 list, as a shelf the viewer edits: a row
+/// leaves the list the moment the station takes it, and the next watch
+/// re-reads the station's own answer.
 
-@ProviderFor(vodWatchLater)
-final vodWatchLaterProvider = VodWatchLaterProvider._();
+@ProviderFor(VodWatchLaterController)
+final vodWatchLaterProvider = VodWatchLaterControllerProvider._();
 
-/// The signed-in viewer's 稍后再看 list.
-
-final class VodWatchLaterProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<List<VodVideo>>,
-          List<VodVideo>,
-          FutureOr<List<VodVideo>>
-        >
-    with $FutureModifier<List<VodVideo>>, $FutureProvider<List<VodVideo>> {
-  /// The signed-in viewer's 稍后再看 list.
-  VodWatchLaterProvider._()
+/// The signed-in viewer's 稍后再看 list, as a shelf the viewer edits: a row
+/// leaves the list the moment the station takes it, and the next watch
+/// re-reads the station's own answer.
+final class VodWatchLaterControllerProvider
+    extends $AsyncNotifierProvider<VodWatchLaterController, List<VodVideo>> {
+  /// The signed-in viewer's 稍后再看 list, as a shelf the viewer edits: a row
+  /// leaves the list the moment the station takes it, and the next watch
+  /// re-reads the station's own answer.
+  VodWatchLaterControllerProvider._()
     : super(
         from: null,
         argument: null,
@@ -85,21 +84,38 @@ final class VodWatchLaterProvider
       );
 
   @override
-  String debugGetCreateSourceHash() => _$vodWatchLaterHash();
+  String debugGetCreateSourceHash() => _$vodWatchLaterControllerHash();
 
   @$internal
   @override
-  $FutureProviderElement<List<VodVideo>> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
-
-  @override
-  FutureOr<List<VodVideo>> create(Ref ref) {
-    return vodWatchLater(ref);
-  }
+  VodWatchLaterController create() => VodWatchLaterController();
 }
 
-String _$vodWatchLaterHash() => r'21e3db083f9941d6f75ef82ad6933060cb447de3';
+String _$vodWatchLaterControllerHash() =>
+    r'b2b94695c80a742946a97dc3a24789bed9fe0344';
+
+/// The signed-in viewer's 稍后再看 list, as a shelf the viewer edits: a row
+/// leaves the list the moment the station takes it, and the next watch
+/// re-reads the station's own answer.
+
+abstract class _$VodWatchLaterController
+    extends $AsyncNotifier<List<VodVideo>> {
+  FutureOr<List<VodVideo>> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<AsyncValue<List<VodVideo>>, List<VodVideo>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<List<VodVideo>>, List<VodVideo>>,
+              AsyncValue<List<VodVideo>>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
 
 /// The signed-in viewer's own favourite folders — the chips the 收藏 tab
 /// reads before a folder is opened.
@@ -149,6 +165,114 @@ final class VodFavFoldersProvider
 }
 
 String _$vodFavFoldersHash() => r'd3ee713d0597d0d50069baf5f5be1ba630e18beb';
+
+/// One uploader's collections — the seasons and series they created,
+/// newest first, the rail the space page wears over its uploads. A station
+/// that refuses the call, or a space with none to give, answers an empty
+/// list: the rail is then simply absent, the way the uploader card answers
+/// null instead of a failure.
+
+@ProviderFor(vodUploaderCollections)
+final vodUploaderCollectionsProvider = VodUploaderCollectionsFamily._();
+
+/// One uploader's collections — the seasons and series they created,
+/// newest first, the rail the space page wears over its uploads. A station
+/// that refuses the call, or a space with none to give, answers an empty
+/// list: the rail is then simply absent, the way the uploader card answers
+/// null instead of a failure.
+
+final class VodUploaderCollectionsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<ReplayCollection>>,
+          List<ReplayCollection>,
+          FutureOr<List<ReplayCollection>>
+        >
+    with
+        $FutureModifier<List<ReplayCollection>>,
+        $FutureProvider<List<ReplayCollection>> {
+  /// One uploader's collections — the seasons and series they created,
+  /// newest first, the rail the space page wears over its uploads. A station
+  /// that refuses the call, or a space with none to give, answers an empty
+  /// list: the rail is then simply absent, the way the uploader card answers
+  /// null instead of a failure.
+  VodUploaderCollectionsProvider._({
+    required VodUploaderCollectionsFamily super.from,
+    required int super.argument,
+  }) : super(
+         retry: null,
+         name: r'vodUploaderCollectionsProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$vodUploaderCollectionsHash();
+
+  @override
+  String toString() {
+    return r'vodUploaderCollectionsProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<List<ReplayCollection>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<ReplayCollection>> create(Ref ref) {
+    final argument = this.argument as int;
+    return vodUploaderCollections(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is VodUploaderCollectionsProvider &&
+        other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$vodUploaderCollectionsHash() =>
+    r'a88cd673bc2cb782326b22919206a5150140144e';
+
+/// One uploader's collections — the seasons and series they created,
+/// newest first, the rail the space page wears over its uploads. A station
+/// that refuses the call, or a space with none to give, answers an empty
+/// list: the rail is then simply absent, the way the uploader card answers
+/// null instead of a failure.
+
+final class VodUploaderCollectionsFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<List<ReplayCollection>>, int> {
+  VodUploaderCollectionsFamily._()
+    : super(
+        retry: null,
+        name: r'vodUploaderCollectionsProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// One uploader's collections — the seasons and series they created,
+  /// newest first, the rail the space page wears over its uploads. A station
+  /// that refuses the call, or a space with none to give, answers an empty
+  /// list: the rail is then simply absent, the way the uploader card answers
+  /// null instead of a failure.
+
+  VodUploaderCollectionsProvider call(int mid) =>
+      VodUploaderCollectionsProvider._(argument: mid, from: this);
+
+  @override
+  String toString() => r'vodUploaderCollectionsProvider';
+}
 
 /// The signed-in viewer's watch history, cursored like the dynamics feed:
 /// each page asks with the `view_at` cursor the last one answered, and the

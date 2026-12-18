@@ -5,14 +5,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:live_vod/live_vod.dart';
-import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/vod/browse/vod_controller.dart';
+import 'package:pure_live/modules/vod/widgets/vod_feed_wall.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show VodVideoCard, kVodCardInfoExtent, kVodCardListDesignHeight;
-import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// The regions the 分区 page offers: the channel ids (1xxx) the region feed
@@ -78,9 +77,8 @@ final class VodRegionsPage extends ConsumerStatefulWidget {
   ConsumerState<VodRegionsPage> createState() => _VodRegionsPageState();
 }
 
-final class _VodRegionsPageState extends ConsumerState<VodRegionsPage> {
+final class _VodRegionsPageState extends ConsumerState<VodRegionsPage> with VodFeedPage {
   late VodRegionChannel _channel = widget.channel;
-  final Map<String, ScrollController> _scrolls = {};
 
   String get _key => vodFeedKey(VodFeedKind.region, id: _channel.id);
 
@@ -95,17 +93,6 @@ final class _VodRegionsPageState extends ConsumerState<VodRegionsPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.channel != widget.channel) _select(widget.channel);
   }
-
-  @override
-  void dispose() {
-    for (final controller in _scrolls.values) {
-      controller.dispose();
-    }
-    _scrolls.clear();
-    super.dispose();
-  }
-
-  ScrollController _scrollOf(String key) => _scrolls.putIfAbsent(key, ScrollController.new);
 
   void _ensureFeed(String key) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -132,18 +119,7 @@ final class _VodRegionsPageState extends ConsumerState<VodRegionsPage> {
     unawaited(context.push('/vod/$bvid'));
   }
 
-  /// The head verb's reload: a replaced first page is a new reading, so the
-  /// scroll goes with it — a refused or failed ask moves nothing (the
-  /// popular head verb's own wait-and-jump).
-  Future<void> _refreshToTop() async {
-    final landed = await ref.read(vodFeedProvider.notifier).refresh(_key);
-    if (!landed || !mounted) return;
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
-    final scroller = _scrolls[_key];
-    if (scroller == null || !scroller.hasClients) return;
-    scroller.jumpTo(0);
-  }
+  Future<void> _refreshToTop() => refreshFeedToTop(_key, () => ref.read(vodFeedProvider.notifier).refresh(_key));
 
   @override
   Widget build(BuildContext context) {
@@ -172,7 +148,7 @@ final class _VodRegionsPageState extends ConsumerState<VodRegionsPage> {
         Expanded(
           child: _RegionFeedView(
             feedKey: _key,
-            scrollController: _scrollOf(_key),
+            scrollController: feedScrollOf(_key),
             onOpen: _openVideo,
             emptyHint: t.vod.regionEmptyDescription,
           ),
@@ -182,8 +158,9 @@ final class _VodRegionsPageState extends ConsumerState<VodRegionsPage> {
   }
 }
 
-/// One channel's cached feed as the shared card grid — the home page's grid,
-/// its card/list layout and its spacing the viewer's browse settings say.
+/// One channel's cached feed as the shared card wall — the home page's
+/// grid, its card/list layout and its spacing the viewer's browse settings
+/// say.
 final class _RegionFeedView extends ConsumerWidget {
   const _RegionFeedView({
     required this.feedKey,
@@ -199,59 +176,31 @@ final class _RegionFeedView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t;
-    final browse = ref.watch(browseSettingsProvider);
     final feed = ref.watch(vodFeedProvider.select((feeds) => feeds[feedKey]));
     // The first frame runs before `open`'s post-frame write lands: loading
     // here skeletons the wall instead of flashing the empty state.
     final state = feed ?? vodFeedInitial(loading: true);
     final controller = ref.read(vodFeedProvider.notifier);
-    final filter = ref.watch(inlineFilterProvider(NavigationItem.vodRegions));
-    final grid = PagedCardGrid<VodVideo>(
-      // The key both recreates the pager per channel and lets the kept
-      // scroll controller restore: keepScrollOffset writes through a
-      // PageStorageKey only (the areas page's own rule). The toolbar's
-      // word rides along: it re-slices the wall in place, so a deep offset
-      // under one word is not a position under the next (the search
-      // results' slot rule).
-      key: PageStorageKey('vod-regions-$feedKey-${filter ?? ''}'),
+    return VodFeedWall<VodVideo>(
+      owner: NavigationItem.vodRegions,
+      storageKey: 'vod-regions-$feedKey',
       scrollController: scrollController,
       items: state.videos,
-      layout: ref.watch(browseLayoutProvider),
-      // The rows take the walls' card width: switching layouts never
-      // resizes the tiles (the live channel lists' own rule).
-      listMatchesGridWidth: true,
+      isLoading: state.loading,
+      hasMore: state.hasMore,
+      error: state.error,
+      onLoadMore: () => controller.loadMore(feedKey),
+      onRetry: () => controller.retry(feedKey),
+      onRefresh: () => controller.refresh(feedKey),
+      filterFields: (video) => [video.title, ?video.uploader],
+      infoExtent: kVodCardInfoExtent,
       // The list row is the room card's: avatar-led, coverless, its own
       // design height.
       listMainAxisExtent: kVodCardListDesignHeight,
-      listItemBuilder: (context, video) => VodVideoCard(video: video, onOpen: () => onOpen(video), listRow: true),
-      infoExtent: kVodCardInfoExtent,
-      crossSpacing: browse.crossSpacing,
-      mainSpacing: browse.mainSpacing,
-      isLoading: state.loading,
-      hasMore: state.hasMore,
-      onLoadMore: () => controller.loadMore(feedKey),
-      itemFilter: (video) => inlineFilterKeeps(filter, [video.title, ?video.uploader]),
-      // The failure's viewer line: a typed transport failure reads as
-      // the network's sentence, not the diagnostic its toString wears.
-      error: state.error == null ? null : vodFailureText(state.error),
-      onRetry: () => controller.retry(feedKey),
-      onRefresh: () => controller.refresh(feedKey),
-      refreshError: state.error == null ? null : vodFailureText(state.error),
-      emptyIcon: DsIcons.film,
-      emptyTitle: t.common.empty,
-      emptyDescription: filter != null && state.videos.isNotEmpty ? t.vod.noResultsDescription : emptyHint,
       itemBuilder: (context, video) => VodVideoCard(video: video, onOpen: () => onOpen(video), preview: true),
-    );
-    return Column(
-      children: [
-        if (filter != null)
-          InlineFilterBar(
-            word: filter,
-            onClear: () => ref.read(inlineFilterProvider(NavigationItem.vodRegions).notifier).clear(),
-          ),
-        Expanded(child: grid),
-      ],
+      listItemBuilder: (context, video) => VodVideoCard(video: video, onOpen: () => onOpen(video), listRow: true),
+      emptyIcon: DsIcons.film,
+      emptyHint: emptyHint,
     );
   }
 }

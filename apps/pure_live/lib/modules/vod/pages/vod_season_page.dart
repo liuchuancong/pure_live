@@ -20,6 +20,7 @@ import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/live/room/page/layout/chat_splitter.dart' show ChatSplitter;
+import 'package:pure_live/modules/live/room/page/shortcuts/room_shortcuts.dart' show NotWhileEditingActivator;
 import 'package:pure_live/modules/live/room/player/sleep_timer/sleep_timer.dart'
     show SleepTimerController, sleepTimerProvider;
 import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
@@ -30,6 +31,8 @@ import 'package:pure_live/modules/vod/login/vod_app_login.dart' show vodAppClien
 import 'package:pure_live/modules/vod/pgc/vod_pgc.dart';
 import 'package:pure_live/modules/vod/playback/vod_playback_settings.dart'
     show VodApiType, VodFinishAction, VodSpeedChoice, vodPlaybackSettingsProvider;
+import 'package:pure_live/modules/vod/playback/vod_shortcuts.dart'
+    show showVodShortcuts, vodShortcutsHelpActivators;
 import 'package:pure_live/modules/vod/settings/vod_settings.dart' show vodQualityProvider;
 import 'package:pure_live/modules/vod/social/vod_social.dart' show vodWriteReadyProvider;
 import 'package:pure_live/modules/vod/widgets/vod_jump_dialog.dart' show showVodJumpDialog;
@@ -44,13 +47,17 @@ import 'package:pure_live/modules/vod/widgets/vod_media_source.dart'
 import 'package:pure_live/modules/vod/widgets/vod_picture_gestures.dart' show VodPictureGestures, VodTapSide;
 import 'package:pure_live/modules/vod/widgets/vod_player_chrome.dart'
     show VodGestureKind, VodGestureTip, VodPictureNotice, VodSeekBar;
+import 'package:pure_live/modules/vod/widgets/vod_watch_shell.dart';
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show VodFoldedText, VodPreviewAlert, VodRailDoor, VodStatePane, vodDurationText;
 import 'package:pure_live/shared/enums/app_module.dart' show AppModule;
+import 'package:pure_live/shared/motion/pl_motion.dart';
+import 'package:pure_live/shared/motion/pl_shared_element.dart';
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/player/control_bar/player_bar_choice.dart' show PlayerBarChoice;
 import 'package:pure_live/shared/player/control_bar/player_bar_tier.dart' show PlayerBarButton, PlayerBarTier;
 import 'package:pure_live/shared/player/control_bar/player_control_bar.dart' show PlayerBarRows, PlayerControlBar;
+import 'package:pure_live/shared/player/overlay/chrome_auto_hide.dart';
 import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 import 'package:pure_live/shared/player/overlay/player_overlay.dart'
     show PlayerOverlayPanel, PlayerPanelHost, PlayerPanelOption;
@@ -215,9 +222,18 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   String? _gestureValue;
   String? _gestureNote;
   Timer? _gestureTimer;
-  Timer? _hideTimer;
   bool _controlsVisible = true;
   bool _controlsFocused = false;
+
+  /// The bars' idle clock, the shared shape every playback surface keeps
+  /// (`ChromeAutoHide`): armed on wake, held by the states that must keep
+  /// the bars up, fired only if those states still hold at the end. The
+  /// delay is the viewer's own rest length; its zero is 常显.
+  late final ChromeAutoHide _autoHide = ChromeAutoHide(
+    holds: () => _isTv || _controlsFocused || _openPanel != null || _error != null || !(_transport?.isPlaying ?? false),
+    delay: () => Duration(seconds: ref.read(modulePlaybackSettingsProvider(PlayerModule.vod)).controlsAutoHideSeconds),
+    onHide: () => setState(() => _controlsVisible = false),
+  );
   double _volume = 1;
   double _speed = 1;
   double _dragVolume = 1;
@@ -633,6 +649,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       _sleepTimerNotifier.setOnFire(null);
     }
     scheduleMicrotask(() => _sleepTimerNotifier.start(null));
+    _autoHide.dispose();
     // 返回时悬浮播放，the video pages' share of the live room's rule: a
     // playing episode leaves into the in-app mini window instead of dying,
     // and this page's engine is torn down right behind the handoff.
@@ -1071,12 +1088,12 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   /// Brings the chrome back and starts it settling away again.
   void _wake() {
     if (mounted && !_controlsVisible) setState(() => _controlsVisible = true);
-    _scheduleHide();
+    _autoHide.schedule();
   }
 
   void _toggleControls() {
     if (_controlsVisible) {
-      _hideTimer?.cancel();
+      _autoHide.cancel();
       setState(() {
         _controlsVisible = false;
         _openPanel = null;
@@ -1091,9 +1108,9 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     if (!mounted || _controlsFocused == focused) return;
     setState(() => _controlsFocused = focused);
     if (focused) {
-      _hideTimer?.cancel();
+      _autoHide.cancel();
     } else {
-      _scheduleHide();
+      _autoHide.schedule();
     }
   }
 
@@ -1102,7 +1119,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     if (opening && panel == 'speed' && _playableHandle == null) return;
     setState(() => _openPanel = opening ? panel : null);
     if (opening) {
-      _hideTimer?.cancel();
+      _autoHide.cancel();
       if (panel == 'episodes') {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || _openPanel != 'episodes') return;
@@ -1111,20 +1128,20 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
           Scrollable.ensureVisible(
             target,
             alignment: 0.35,
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOut,
+            duration: PlMotion.of(context).move,
+            curve: PlMotion.of(context).moveCurve,
           );
         });
       }
     } else {
-      _scheduleHide();
+      _autoHide.schedule();
     }
   }
 
   void _closePanel() {
     if (_openPanel == null) return;
     setState(() => _openPanel = null);
-    _scheduleHide();
+    _autoHide.schedule();
   }
 
   /// The episodes catalogue's panel, cached across the stage's transport
@@ -1182,7 +1199,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     if (!_locked && _openPanel != null) setState(() => _openPanel = null);
     setState(() => _locked = !_locked);
     if (_locked) {
-      _hideTimer?.cancel();
+      _autoHide.cancel();
       return;
     }
     _wake();
@@ -1195,25 +1212,6 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   /// only way through the bar, and a bar that folds under a focused button
   /// strands the walk.
   bool get _isTv => ref.read(adaptiveDeviceProvider).isTv;
-
-  void _scheduleHide() {
-    // The tracker still walks the regions a leaving page owned: its exit
-    // lands here after dispose, and a dead state reads no store.
-    if (!mounted) return;
-    _hideTimer?.cancel();
-    // The TV's chrome never hides on idle (see _isTv).
-    if (_isTv || _controlsFocused || _openPanel != null || _error != null) return;
-    if (!(_transport?.isPlaying ?? false)) return;
-    // The viewer's own rest length, the setting every surface reads — its
-    // zero is 常显, the bar never hides on idle while the video plays.
-    final seconds = ref.read(modulePlaybackSettingsProvider(PlayerModule.vod)).controlsAutoHideSeconds;
-    if (seconds <= 0) return;
-    _hideTimer = Timer(Duration(seconds: seconds), () {
-      if (mounted && _error == null && !_controlsFocused && _openPanel == null && (_transport?.isPlaying ?? false)) {
-        setState(() => _controlsVisible = false);
-      }
-    });
-  }
 
   void _showGesture(VodGestureKind kind, String value, {String? note}) {
     if (!mounted) return;
@@ -1749,7 +1747,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
           if (state.isPlaying) _error = null;
         });
         if (state.isPlaying) {
-          _scheduleHide();
+          _autoHide.schedule();
           if (_routeCovered) unawaited(_pauseForRoute(handle));
         }
         if (_openedGeneration == generation && _openedIdentity != null) _savePosition();
@@ -2518,6 +2516,20 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
           if (!tv && !locked) const SingleActivator(LogicalKeyboardKey.arrowDown): _nudgeDown,
           if (!tv && !locked) const SingleActivator(LogicalKeyboardKey.comma): () => unawaited(_stepSpeed(-1)),
           if (!tv && !locked) const SingleActivator(LogicalKeyboardKey.period): () => unawaited(_stepSpeed(1)),
+          // The M every other player in the app answers to — the archive
+          // page's own mute key, the season page's table carrying it too.
+          if (!tv && !locked)
+            const SingleActivator(LogicalKeyboardKey.keyM): () {
+              _wake();
+              unawaited(_setMuted(muted: !_effectivelyMuted));
+            },
+          // The cheat sheet's own key: the sheet and this table read the same
+          // vod table, so every row the sheet shows is a key above — and the
+          // key that opened it closes it again.
+          if (!tv)
+            for (final activator in vodShortcutsHelpActivators())
+              NotWhileEditingActivator(activator): () =>
+                  unawaited(showVodShortcuts(context, tv: tv, windowFullscreen: _desktop)),
           const SingleActivator(LogicalKeyboardKey.escape): _leave,
         },
         child: Focus(
@@ -2566,7 +2578,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         spacing: DsSpace.s20,
         children: [
           if (episodes.isNotEmpty) _player(immersive: false),
-          if (openFailure case final error?) _OpenFailureAlert(message: error, onRetry: _playNow),
+          if (openFailure case final error?) VodRetryAlert(title: context.t.vod.openFailed, description: error, onRetry: _playNow),
           // The members-only cut says its own name where the answer landed:
           // the picture will stop at the preview's end, and the page says
           // why before it does.
@@ -2633,8 +2645,8 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         ),
       );
     }
-    final railMax = (pageSize.width - _railStageFloor).clamp(_railMin, _railMax);
-    final railWidth = _railWidth.clamp(_railMin, railMax);
+    final railMax = (pageSize.width - kVodRailStageFloor).clamp(kVodRailMin, kVodRailMax);
+    final railWidth = _railWidth.clamp(kVodRailMin, railMax);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2663,11 +2675,11 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         if (_railOpen) ...[
           ChatSplitter(
             width: railWidth,
-            minWidth: _railMin,
+            minWidth: kVodRailMin,
             maxWidth: railMax,
             onResize: (value) => setState(() => _railWidth = value),
             onResizeEnd: (value) => setState(() => _railWidth = value),
-            onReset: () => setState(() => _railWidth = _railDefaultWidth),
+            onReset: () => setState(() => _railWidth = kVodRailDefault),
             label: t.vod.episodes,
           ),
           SizedBox(
@@ -2726,7 +2738,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   // width the seam's drag left it at — the video page's rail, pointed at
   // the ladder.
   bool _railOpen = true;
-  double _railWidth = _railDefaultWidth;
+  double _railWidth = kVodRailDefault;
   final FocusNode _railDoorFocus = FocusNode(debugLabel: 'vod-season-rail-door');
   final FocusNode _railCloseFocus = FocusNode(debugLabel: 'vod-season-rail-close');
 
@@ -2734,9 +2746,6 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   /// subtree's storage key keeps the offset across that — reopening puts
   /// the viewer back where the list was, not at its top.
   final ScrollController _railScroll = ScrollController();
-  static const double _railMin = 280;
-  static const double _railMax = 520;
-  static const double _railDefaultWidth = 340;
 
   void _setRailOpen(bool open) {
     if (_railOpen == open) return;
@@ -2745,9 +2754,6 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       if (mounted) (open ? _railCloseFocus : _railDoorFocus).requestFocus();
     });
   }
-
-  /// The least width the stage keeps beside the rail.
-  static const double _railStageFloor = 420;
 
   /// Flips the season's follow: the write lands, the detail reads again,
   /// and the toast says which way it went.
@@ -2882,7 +2888,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                 // the episode settle it away, the archive page's rule.
                 child: MouseRegion(
                   onHover: (_) => _wake(),
-                  onExit: (_) => _scheduleHide(),
+                  onExit: (_) => _autoHide.schedule(),
                   child: const SizedBox.expand(),
                 ),
               ),
@@ -3659,42 +3665,6 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   );
 }
 
-/// An episode that could not open: a durable recovery point on the page or
-/// over a fullscreen picture, with its retry moving below the message on a
-/// narrow surface instead of crowding the alert's row.
-final class _OpenFailureAlert extends StatelessWidget {
-  const _OpenFailureAlert({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final retry = DsButton(
-        variant: DsButtonVariant.secondary,
-        size: DsSize.sm,
-        onPressed: onRetry,
-        child: Text(context.t.vod.retry),
-      );
-      final alert = DsAlert(
-        status: DsStatus.danger,
-        title: Text(context.t.vod.openFailed),
-        description: Text(message),
-        action: constraints.maxWidth < LiveWindow.table ? null : retry,
-      );
-      if (constraints.maxWidth >= LiveWindow.table) return alert;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: DsSpace.s8,
-        children: [
-          alert,
-          Align(alignment: AlignmentDirectional.centerEnd, child: retry),
-        ],
-      );
-    },
-  );
-}
 
 /// Whether this host offers the desktop-only window-fullscreen button — the
 /// room bar's own rule: the picture filling the app window while the window
@@ -3810,60 +3780,69 @@ final class _SeasonHead extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: DsSpace.s16,
           children: [
-            SizedBox(
-              width: posterWidth,
-              child: DecoratedBox(
-                decoration: DsBoxDecoration(
-                  borderRadius: BorderRadius.circular(theme.radii.card),
-                  shadows: [DsShadow(color: colors.overlay, blur: DsSpace.s24, offset: const Offset(0, DsSpace.s8))],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(theme.radii.card),
-                  child: AspectRatio(
-                    aspectRatio: 3 / 4,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (cover == null || cover.isEmpty)
-                          fallback
-                        else
-                          DsImage(
-                            image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
-                            aspectRatio: 3 / 4,
-                            semanticLabel: season.title,
-                            fallback: fallback,
-                          ),
-                        // The poster is 3:4, not the covers' 16:9: a fade that
-                        // rises from the foot by its own height, not a cover scrim
-                        // stretched over a taller shape.
-                        PositionedDirectional(
-                          bottom: 0,
-                          start: 0,
-                          end: 0,
-                          height: 96,
-                          child: IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: OnVideoColors.shade(
-                                  edge: VerticalDirection.down,
-                                  strong: OnVideoColors.coverMark,
+            PlSharedElementTarget(
+              // The flight's landing: the head's own poster, the same picture
+              // the grid card showed. The slot hides while the ghost is in the
+              // air and tone-fades in as it hands over, so the crisp ghost and
+              // the poster never draw twice.
+              tag: 'vod-season:${season.seasonId}',
+              reveal: true,
+              radius: BorderRadius.circular(theme.radii.card),
+              child: SizedBox(
+                width: posterWidth,
+                child: DecoratedBox(
+                  decoration: DsBoxDecoration(
+                    borderRadius: BorderRadius.circular(theme.radii.card),
+                    shadows: [DsShadow(color: colors.overlay, blur: DsSpace.s24, offset: const Offset(0, DsSpace.s8))],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(theme.radii.card),
+                    child: AspectRatio(
+                      aspectRatio: 3 / 4,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (cover == null || cover.isEmpty)
+                            fallback
+                          else
+                            DsImage(
+                              image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
+                              aspectRatio: 3 / 4,
+                              semanticLabel: season.title,
+                              fallback: fallback,
+                            ),
+                          // The poster is 3:4, not the covers' 16:9: a fade that
+                          // rises from the foot by its own height, not a cover scrim
+                          // stretched over a taller shape.
+                          PositionedDirectional(
+                            bottom: 0,
+                            start: 0,
+                            end: 0,
+                            height: 96,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: OnVideoColors.shade(
+                                    edge: VerticalDirection.down,
+                                    strong: OnVideoColors.coverMark,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        // The score on the poster's corner, the mockup's accent
-                        // stamp: the one figure worth reading before the words.
-                        if (rating.isNotEmpty)
-                          PositionedDirectional(
-                            top: DsSpace.s6,
-                            end: DsSpace.s6,
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(maxWidth: posterWidth - DsSpace.s12),
-                              child: _scoreBadge(context, rating),
+                          // The score on the poster's corner, the mockup's accent
+                          // stamp: the one figure worth reading before the words.
+                          if (rating.isNotEmpty)
+                            PositionedDirectional(
+                              top: DsSpace.s6,
+                              end: DsSpace.s6,
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(maxWidth: posterWidth - DsSpace.s12),
+                                child: _scoreBadge(context, rating),
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, Timer, unawaited;
+import 'dart:async' show StreamSubscription, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:live_net/live_net.dart' show ClientProfile, LiveHttp;
@@ -7,6 +7,7 @@ import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/account/account.dart';
+import 'package:pure_live/modules/vod/storage/vod_storage_reload.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'vod_controller.g.dart';
@@ -282,8 +283,9 @@ Future<VodUser?> vodUploaderCard(Ref ref, int mid) async {
 }
 
 /// The browse feeds the video station opens: the home recommendation feed,
-/// the site-wide popular list, and a region's recommendation feed (paged).
-enum VodFeedKind { recommend, popular, region }
+/// the site-wide popular list, a region's recommendation feed (paged), and
+/// a board's fixed ranking list.
+enum VodFeedKind { recommend, popular, region, ranking }
 
 /// One feed's videos, the next page it asks, and its load state.
 typedef VodFeedState = ({List<VodVideo> videos, int nextPage, bool hasMore, bool loading, Object? error});
@@ -296,11 +298,13 @@ typedef VodFeedState = ({List<VodVideo> videos, int nextPage, bool hasMore, bool
 VodFeedState vodFeedInitial({bool loading = false}) =>
     (videos: const [], nextPage: 1, hasMore: true, loading: loading, error: null);
 
-/// A feed's cache key: `recommend`, `popular` or `region:<tid>`.
+/// A feed's cache key: `recommend`, `popular`, `region:<tid>` or
+/// `ranking:<rid>`.
 String vodFeedKey(VodFeedKind kind, {int id = 0}) => switch (kind) {
   VodFeedKind.recommend => 'recommend',
   VodFeedKind.popular => 'popular',
   VodFeedKind.region => 'region:$id',
+  VodFeedKind.ranking => 'ranking:$id',
 };
 
 /// The station's browse feeds, cached per key (switching tabs keeps what
@@ -392,6 +396,15 @@ final class VodFeedController extends _$VodFeedController {
           answer = await client
               .regionFeed(tid: int.tryParse(parts.length > 1 ? parts[1] : '') ?? 0, page: page)
               .timeout(kVodFetchTimeout);
+        case 'ranking':
+          // A board is one fixed reading — the station answers the whole
+          // list in a single call, so there is no next page to walk into.
+          final list = await client
+              .ranking(rid: int.tryParse(parts.length > 1 ? parts[1] : '') ?? 0)
+              .timeout(kVodFetchTimeout);
+          // A board is one fixed reading, so the page carries no next one
+          // (the model's own default).
+          answer = VodVideoPage(videos: list);
         default:
           // Again the client's own window for the popular list.
           answer = await client.popular(page: page).timeout(kVodFetchTimeout);
@@ -591,6 +604,25 @@ final class VodUploaderController extends _$VodUploaderController {
   }
 }
 
+/// The station's completions for a half-typed word, read once per word —
+/// the search field's own ask while the viewer types. A completion is
+/// best-effort: a station that refuses the ask answers an empty list rather
+/// than an error the field would have to carry (the huya suggest's same
+/// contract).
+@riverpod
+Future<List<String>> vodSearchSuggest(Ref ref, String word) async {
+  final trimmed = word.trim();
+  if (trimmed.isEmpty) return const [];
+  try {
+    return await ref
+        .read(vodClientProvider)
+        .searchSuggestions(trimmed)
+        .timeout(kVodFetchTimeout);
+  } on Object {
+    return const [];
+  }
+}
+
 /// The preference key the viewer's recent vod searches live under.
 const String kVodSearchHistoryKey = 'vod.search.history';
 
@@ -602,7 +634,9 @@ const int kVodSearchHistoryLimit = 20;
 @Riverpod(name: 'vodSearchHistoryProvider')
 final class VodSearchHistoryController extends _$VodSearchHistoryController {
   StreamSubscription<Set<String>>? _subscription;
-  Timer? _reload;
+  late final VodStorageReload _reload = VodStorageReload(() {
+    if (ref.mounted) state = _read();
+  });
 
   @override
   List<String> build() {
@@ -613,10 +647,7 @@ final class VodSearchHistoryController extends _$VodSearchHistoryController {
     _subscription = StoragePrefs.watch().listen(
       (keys) {
         if (!keys.contains(kVodSearchHistoryKey)) return;
-        _reload?.cancel();
-        _reload = Timer(const Duration(milliseconds: 800), () {
-          if (ref.mounted) state = _read();
-        });
+        _reload.schedule();
       },
       onError: (Object _) {
         // A watch stream that dies leaves the trail on its last read; the
@@ -625,7 +656,7 @@ final class VodSearchHistoryController extends _$VodSearchHistoryController {
     );
     ref.onDispose(() {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
-      _reload?.cancel();
+      _reload.cancel();
     });
     return _read();
   }

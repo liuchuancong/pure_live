@@ -73,8 +73,8 @@ final class VodGestureTip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s40),
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0.92, end: 1),
-            duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOutCubic,
+            duration: PlMotion.of(context).move,
+            curve: PlMotion.of(context).moveCurve,
             builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
             child: Container(
               // No floor: the chip rides a window that may legally shrink

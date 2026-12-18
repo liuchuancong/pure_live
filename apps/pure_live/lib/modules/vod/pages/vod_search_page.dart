@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -11,6 +11,7 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/vod/browse/vod_controller.dart';
+import 'package:pure_live/modules/vod/widgets/vod_feed_wall.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show
@@ -23,7 +24,6 @@ import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
         kVodSeasonTileAspect,
         vodPosterExtentForWidth,
         vodUserRowExtent;
-import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 import 'package:pure_live/shared/widgets/search_condition_menu.dart' show SearchConditionMenu;
 import 'package:pure_live/shared/widgets/search_history_wall.dart' show SearchHistoryWall;
@@ -65,6 +65,10 @@ String vodSearchDurationLabel(Translations t, int duration) => switch (duration)
 /// across the window.
 const double _kSearchHeadMaxWidth = 960;
 
+/// The completions' leash: eight words cover the typing's likely aims
+/// without walling the results away (the huya completions' own cap).
+const int _kSuggestMax = 8;
+
 /// The station's search page: two head rows over the results — the
 /// reference's search screen. The first row is the field, its search verb
 /// and the archive tab's condition entries (the dropdowns behind them carry
@@ -89,6 +93,15 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
   /// The results walls' scroll: the toolbar's reload jumps it back over the
   /// replaced first page (the popular head verb's own wiring).
   final ScrollController _results = ScrollController();
+
+  /// The typing's own ask: debounced past the keystrokes, one ask per word
+  /// the field has settled on — the huya search's completions walk, so the
+  /// station's patience is not spent on words nobody finished.
+  Timer? _suggestTimer;
+
+  /// The word the completions answer to: the field's settled text while it
+  /// still runs ahead of the committed query, '' when the field is bare.
+  String _typing = '';
   late VodSearchKind _kind;
   late String _order;
   late int _duration;
@@ -148,6 +161,7 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
 
   @override
   void dispose() {
+    _suggestTimer?.cancel();
     _search.dispose();
     _results.dispose();
     super.dispose();
@@ -155,6 +169,8 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
 
   void _run() {
     final word = _search.text.trim();
+    _suggestTimer?.cancel();
+    if (_typing.isNotEmpty) setState(() => _typing = '');
     if (word.isEmpty) {
       unawaited(ref.read(vodProvider.notifier).search('', kind: _kind, order: _order, duration: _duration));
       return;
@@ -165,8 +181,22 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
     unawaited(ref.read(vodProvider.notifier).search(word, kind: _kind, order: _order, duration: _duration));
   }
 
+  /// The field's typing: an emptied field re-asks at once (the cleared word
+  /// owes no answers), a settled word gets the completions' debounced ask —
+  /// the huya field's own walk.
   void _onQueryChanged(String value) {
-    if (value.trim().isEmpty && ref.read(vodProvider).query.isNotEmpty) _run();
+    _suggestTimer?.cancel();
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      if (_typing.isEmpty) return;
+      setState(() => _typing = '');
+      if (ref.read(vodProvider).query.isNotEmpty) _run();
+      return;
+    }
+    _suggestTimer = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted || trimmed == _typing) return;
+      setState(() => _typing = trimmed);
+    });
   }
 
   /// Puts a history word back in the field and asks it again — the chip's
@@ -310,6 +340,66 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
             ),
           ),
         ),
+        // The station's own completions: they follow the typing — a word
+        // ahead of its run gets its own wall while the ask waits — and a
+        // word the station answered with nothing keeps them on offer. Each
+        // replaces the query and searches again. The block sits directly
+        // under the field, the eye's own next stop, and folds away once
+        // neither case holds it (the huya search's same face).
+        Builder(
+          builder: (context) {
+            final theme = DsTheme.of(context);
+            final colors = DsTheme.colorsOf(context);
+            final ahead = _typing.isNotEmpty && _typing != vod.query;
+            final target = ahead ? _typing : vod.query;
+            final words = target.isEmpty
+                ? const <String>[]
+                : ref.watch(vodSearchSuggestProvider(target)).value ?? const <String>[];
+            final settledEmpty = vod.query.isNotEmpty && !vod.loading && vod.error == null && vod.videos.isEmpty;
+            if (words.isEmpty || !(ahead || settledEmpty)) return const SizedBox.shrink();
+            return Padding(
+              padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: DsSpace.s8,
+                children: [
+                  Text(t.vod.suggestTitle, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+                  // One suggestion, one chip, but a long word cannot have
+                  // the row: the history wall's leash, the chip's label
+                  // folding before it (the huya completions' own wrap).
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final itemWidth = constraints.maxWidth.clamp(0.0, 320.0);
+                      return Wrap(
+                        spacing: DsSpace.s8,
+                        runSpacing: DsSpace.s8,
+                        children: [
+                          for (final suggestion in words.take(_kSuggestMax))
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: itemWidth),
+                              child: DsChip(
+                                label: Text(suggestion, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                selected: false,
+                                semanticLabel: suggestion,
+                                onChanged: (on) {
+                                  if (!on) return;
+                                  _search.value = TextEditingValue(
+                                    text: suggestion,
+                                    selection: TextSelection.collapsed(offset: suggestion.length),
+                                  );
+                                  _run();
+                                },
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
         // The kinds row belongs to the results, not the page: with no query
         // on the screen yet the tabs and the conditions caption are dead
         // controls over an empty canvas, so the idle face keeps only the
@@ -449,10 +539,6 @@ final class _SearchResults extends StatelessWidget {
     // lands on a fresh slot instead of the old answer's depth (the pgc
     // page's 'vod-pgc-$type' shape).
     final storage = 'vod-search-${state.kind.name}-${state.query}-$sort-$duration';
-    // The failure's viewer line, asked once for the three walls: a typed
-    // transport failure reads as the network's sentence, not the diagnostic
-    // its toString wears (the uploader page's own mapping).
-    final errorLine = state.error == null ? null : vodFailureText(state.error);
     // The page's usable width after the shared insets: the poster wall's
     // tiles and its rows both measure from it (the pgc feed's own rule).
     final content = PageLayoutScope.contentWidthOf(context);
@@ -462,73 +548,67 @@ final class _SearchResults extends StatelessWidget {
         // the viewer's own spacing, the covers the answer always carried.
         // No list form: a row card at the wall's tile width drops the cover,
         // and the cover is the thing a search result is.
-        return PagedCardGrid<VodVideo>(
-          key: PageStorageKey(storage),
+        return VodFeedWall<VodVideo>(
+          storageKey: storage,
           scrollController: scrollController,
           items: state.videos,
-          infoExtent: kVodCardInfoExtent,
-          crossSpacing: settings.crossSpacing,
-          mainSpacing: settings.mainSpacing,
+          layout: CardLayout.grid,
           isLoading: state.loading,
           hasMore: state.hasMore,
+          error: state.error,
           onLoadMore: controller.loadMore,
-          error: errorLine,
           onRetry: retry,
           onRefresh: onRefresh,
-          refreshError: errorLine,
+          infoExtent: kVodCardInfoExtent,
+          itemBuilder: (context, video) => VodVideoCard(video: video, onOpen: () => onVideo(video), preview: true),
           emptyIcon: DsIcons.searchX,
           emptyTitle: t.vod.noResultsTitle,
-          emptyDescription: t.vod.noResultsDescription,
-          itemBuilder: (context, video) => VodVideoCard(video: video, onOpen: () => onVideo(video), preview: true),
+          emptyHint: t.vod.noResultsDescription,
         );
       case VodSearchKind.bangumi:
       case VodSearchKind.cinema:
         // The poster shelf at the width the page's inset leaves (a bare
         // 16:9-width measure would stretch the 0.56 tiles half a screen
         // tall) — the 追番 wall's own shape, one form.
-        return PagedCardGrid<VodSeason>(
-          key: PageStorageKey(storage),
+        return VodFeedWall<VodSeason>(
+          storageKey: storage,
           scrollController: scrollController,
           items: state.seasons,
+          layout: CardLayout.grid,
+          isLoading: state.loading,
+          hasMore: state.hasMore,
+          error: state.error,
+          onLoadMore: controller.loadMore,
+          onRetry: retry,
+          onRefresh: onRefresh,
           cardExtent: vodPosterExtentForWidth(content, spacing: settings.crossSpacing, pinned: settings.gridColumns),
           aspectRatio: kVodSeasonTileAspect,
           infoExtent: kVodSeasonCardInfoExtent,
-          crossSpacing: settings.crossSpacing,
-          mainSpacing: settings.mainSpacing,
-          isLoading: state.loading,
-          hasMore: state.hasMore,
-          onLoadMore: controller.loadMore,
-          error: errorLine,
-          onRetry: retry,
-          onRefresh: onRefresh,
-          refreshError: errorLine,
-          emptyIcon: DsIcons.clapperboard,
-          emptyTitle: t.vod.noResultsTitle,
-          emptyDescription: t.vod.noResultsDescription,
           itemBuilder: (context, season) =>
               VodSeasonCard(season: season, onOpen: () => onSeason(season), preview: true),
+          emptyIcon: DsIcons.clapperboard,
+          emptyTitle: t.vod.noResultsTitle,
+          emptyHint: t.vod.noResultsDescription,
         );
       case VodSearchKind.user:
-        return PagedCardGrid<VodUser>(
-          key: PageStorageKey(storage),
+        return VodFeedWall<VodUser>(
+          storageKey: storage,
           scrollController: scrollController,
           items: state.users,
-          layout: CardLayout.list,
-          listMainAxisExtent: vodUserRowExtent(context),
-          listItemBuilder: (context, user) => VodUserRow(user: user, onOpen: () => onUser(user)),
-          crossSpacing: settings.crossSpacing,
-          mainSpacing: settings.mainSpacing,
           isLoading: state.loading,
           hasMore: state.hasMore,
+          error: state.error,
           onLoadMore: controller.loadMore,
-          error: errorLine,
           onRetry: retry,
           onRefresh: onRefresh,
-          refreshError: errorLine,
+          // The users are rows, not cards: one list at every width.
+          layout: CardLayout.list,
+          listMainAxisExtent: vodUserRowExtent(context),
+          itemBuilder: (context, user) => VodUserRow(user: user, onOpen: () => onUser(user)),
+          listItemBuilder: (context, user) => VodUserRow(user: user, onOpen: () => onUser(user)),
           emptyIcon: DsIcons.user,
           emptyTitle: t.vod.noResultsTitle,
-          emptyDescription: t.vod.noResultsDescription,
-          itemBuilder: (context, user) => VodUserRow(user: user, onOpen: () => onUser(user)),
+          emptyHint: t.vod.noResultsDescription,
         );
     }
   }

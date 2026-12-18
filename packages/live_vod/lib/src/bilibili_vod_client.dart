@@ -439,6 +439,30 @@ final class BilibiliVodClient {
     return VodSearchPage(videos: videos, hasMore: page * window < numResults, total: numResults);
   }
 
+  /// The station's own completions for a half-typed [term]
+  /// (`s.search.bilibili.com/main/suggest`) — the words the search box
+  /// offers while the viewer types, the same ask the site's own field
+  /// makes. An empty or whitespace term names nothing, and an answer the
+  /// field would find useless carries no words either.
+  Future<List<String>> searchSuggestions(String term) async {
+    final word = term.trim();
+    if (word.isEmpty) return const [];
+    final response = await http.send(
+      LiveRequest.custom(
+        method: 'GET',
+        url: Uri.https('s.search.bilibili.com', '/main/suggest', {'term': word, 'main_ver': 'v1'}),
+        headers: await _searchHeaders(),
+      ),
+    );
+    final json = _body(response);
+    final results = (json['result'] as List<Object?>?) ?? const <Object?>[];
+    return [
+      for (final hit in results)
+        if (hit is Map)
+          '${hit['term'] ?? hit['value'] ?? ''}'.trim(),
+    ].where((word) => word.isNotEmpty).toList(growable: false);
+  }
+
   /// Resolves [video]'s first part to a progressive address.
   Future<VodPlayInfo> play(VodVideo video, {int? cid}) async {
     final bvid = video.bvid ?? video.id;
@@ -1055,6 +1079,22 @@ final class BilibiliVodClient {
     ];
   }
 
+  /// Removes one archive from the 稍后再看 list
+  /// (`x/v2/history/toview/del`). The endpoint takes one row per call and
+  /// wants the same ids the list answered with — [bvid] for an archive,
+  /// [aid] standing in for a row that named only the number.
+  Future<void> watchLaterDel({String? bvid, int? aid}) async {
+    final hasBvid = bvid != null && bvid.isNotEmpty;
+    final hasAid = aid != null && aid > 0;
+    if (!hasBvid && !hasAid) {
+      throw const VodFailure('the row names no archive to remove');
+    }
+    await _postForm('/x/v2/history/toview/del', {
+      if (hasBvid) 'bvid': bvid,
+      if (hasAid) 'aid': '$aid',
+    });
+  }
+
   /// The signed-in viewer's watch history, cursor-paged. [viewAt] is the
   /// previous page's cursor (the answer's own `cursor.view_at`, an epoch
   /// second); 0 opens at the newest. Only archive and season rows survive —
@@ -1251,6 +1291,7 @@ final class BilibiliVodClient {
       bvid: bvid,
       title: title,
       uploader: upper is Map ? '${upper['name'] ?? ''}' : null,
+      uploaderAvatar: upper is Map ? _coverOf(upper['face']) : null,
       coverUrl: _coverOf(row['cover']),
       duration: _secondsOf(row['duration']),
       playProgress: _intOf(row['progress']),

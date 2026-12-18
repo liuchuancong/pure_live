@@ -1,7 +1,8 @@
-import 'dart:async' show StreamSubscription, Timer, unawaited;
+import 'dart:async' show StreamSubscription, unawaited;
 
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/modules/vod/storage/vod_storage_reload.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'vod_settings.g.dart';
@@ -65,7 +66,9 @@ const String _qualityPref = 'vod.quality.qn';
 @Riverpod(name: 'vodQualityProvider')
 final class VodQualityController extends _$VodQualityController {
   StreamSubscription<Set<String>>? _subscription;
-  Timer? _reload;
+  late final VodStorageReload _reload = VodStorageReload(() {
+    if (ref.mounted) state = _read();
+  });
 
   @override
   VodQualityChoice build() {
@@ -75,10 +78,7 @@ final class VodQualityController extends _$VodQualityController {
     _subscription = StoragePrefs.watch().listen(
       (keys) {
         if (!keys.contains(_qualityPref)) return;
-        _reload?.cancel();
-        _reload = Timer(const Duration(milliseconds: 800), () {
-          if (ref.mounted) state = _read();
-        });
+        _reload.schedule();
       },
       onError: (Object _) {
         // A watch stream that dies leaves the choice on its last read; the
@@ -87,7 +87,7 @@ final class VodQualityController extends _$VodQualityController {
     );
     ref.onDispose(() {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
-      _reload?.cancel();
+      _reload.cancel();
     });
     return _read();
   }

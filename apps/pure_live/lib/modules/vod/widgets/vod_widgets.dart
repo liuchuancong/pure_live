@@ -149,6 +149,42 @@ final class VodStatePane extends StatelessWidget {
   }
 }
 
+/// The mark an uploader's spot falls back to when the source carried no
+/// face: a quiet person glyph on the field ink. It keeps the row's rhythm —
+/// the same diameter [DsAvatar] draws at [size] — without a letter standing
+/// in for a picture that never existed. [semanticLabel] names the uploader
+/// the spot belongs to, the way the face's avatar would.
+final class VodUploaderMark extends StatelessWidget {
+  /// The faceless uploader's mark at [size].
+  const VodUploaderMark({required this.size, this.semanticLabel, super.key});
+
+  /// The mark's scale, the avatar's own.
+  final DsSize size;
+
+  /// Who the spot names, for the screen readers.
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = DsTheme.colorsOf(context);
+    final diameter = switch (size) {
+      DsSize.xs => 24.0,
+      DsSize.sm => 32.0,
+      DsSize.md => 40.0,
+      DsSize.lg => 48.0,
+    };
+    return Semantics(
+      label: semanticLabel,
+      child: Container(
+        width: diameter,
+        height: diameter,
+        decoration: BoxDecoration(color: colors.field, shape: BoxShape.circle),
+        child: Center(child: DsIcon(DsIcons.circleUser, size: diameter * 5 / 12, color: colors.textSubtle)),
+      ),
+    );
+  }
+}
+
 /// The door a folded rail leaves at the stage's end edge: a narrow upright
 /// tab, the room's immersive drawer door read on the detail pages. The
 /// chevron points the way the rail will come back from; [label] names it —
@@ -195,8 +231,8 @@ final class VodRailDoor extends StatelessWidget {
                 child: Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    curve: Curves.easeOutCubic,
+                    duration: PlMotion.of(context).tone,
+                    curve: PlMotion.of(context).toneCurve,
                     decoration: BoxDecoration(
                       color: (hovered ? colors.hover : colors.surface).withValues(alpha: 0.94),
                       borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(10)),
@@ -298,8 +334,11 @@ final class _VodFoldedTextState extends State<VodFoldedText> {
           spacing: DsSpace.s4,
           children: [
             AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
+              // An expand/collapse is a size change, but desen_ui's own
+              // accordion draws it on the tone spring — a bouncing text
+              // block reads as wobble, so the no-bounce spring wins.
+              duration: PlMotion.of(context).tone,
+              curve: PlMotion.of(context).toneCurve,
               alignment: AlignmentDirectional.topStart,
               child: Text(
                 widget.text,
@@ -353,6 +392,8 @@ final class VodVideoCard extends ConsumerStatefulWidget {
   /// [listRow] draws the list layout's row instead of the grid's cover card
   /// — the room card's two fixed designs, one card — and [trailing] is the
   /// row's own end control (the collection's tick), a list-form slot.
+  /// [menuBuilder] is the grid tile's corner menu (the cover card's ⋮), the
+  /// list form keeping its verbs on [trailing] instead.
   const VodVideoCard({
     required this.video,
     this.onOpen,
@@ -360,6 +401,7 @@ final class VodVideoCard extends ConsumerStatefulWidget {
     this.preview = false,
     this.listRow = false,
     this.trailing,
+    this.menuBuilder,
     super.key,
   });
 
@@ -381,6 +423,12 @@ final class VodVideoCard extends ConsumerStatefulWidget {
   /// The row's end control; a list-form-only slot (a grid tile has no row to
   /// end).
   final Widget? trailing;
+
+  /// The grid tile's corner menu, built at the cover's top-end corner — the
+  /// cover card's ⋮ slot ([MusicCoverCardMenu] is the usual builder). Null
+  /// draws nothing; the menu rides the tile, so it opens above the cover
+  /// without waking the pressable under it.
+  final WidgetBuilder? menuBuilder;
 
   @override
   ConsumerState<VodVideoCard> createState() => _VodVideoCardState();
@@ -483,8 +531,8 @@ final class _VodVideoCardState extends ConsumerState<VodVideoCard> with CoverPre
                     listenable: _states,
                     builder: (context, child) => AnimatedScale(
                       scale: _states.value.contains(WidgetState.hovered) ? 1.03 : 1.0,
-                      duration: const Duration(milliseconds: 260),
-                      curve: Curves.easeOutCubic,
+                      duration: PlMotion.of(context).move,
+                      curve: PlMotion.of(context).moveCurve,
                       child: child,
                     ),
                     child: vodCover(video, context),
@@ -496,7 +544,9 @@ final class _VodVideoCardState extends ConsumerState<VodVideoCard> with CoverPre
                   ),
                   Positioned.fill(
                     child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
+                      duration: PlMotion.of(context).crossfade,
+                      switchInCurve: PlMotion.of(context).fadeCurve,
+                      switchOutCurve: PlMotion.of(context).fadeOutCurve,
                       child: coverPreviewing ? buildCoverPreview() : const SizedBox.shrink(),
                     ),
                   ),
@@ -517,6 +567,15 @@ final class _VodVideoCardState extends ConsumerState<VodVideoCard> with CoverPre
                           ),
                         ),
                       ),
+                    ),
+                  // The tile's own corner verb, the cover card's ⋮: a dark
+                  // glass circle legible on bright and dark covers alike,
+                  // standing where the rank badge never reaches.
+                  if (widget.menuBuilder != null)
+                    PositionedDirectional(
+                      top: DsSpace.s8,
+                      end: DsSpace.s8,
+                      child: Builder(builder: widget.menuBuilder!),
                     ),
                   // The cover's corner ink, worn the way the live module's
                   // card wears it: the counts in dark capsules at the foot's
@@ -567,17 +626,22 @@ final class _VodVideoCardState extends ConsumerState<VodVideoCard> with CoverPre
                   spacing: DsSpace.s8,
                   children: [
                     if (visibility.shows(VodCardElement.avatar))
-                      DsAvatar(
-                        // The placeholder says the role, not a name: an
-                        // uploader whose face the source did not carry is
-                        // still the uploader — an 「UP」 mark reads as that
-                        // at any size, where a first letter reads as a
-                        // broken picture.
-                        initials: 'UP',
-                        image: avatarUrl.isEmpty ? null : cachedImage(avatarUrl, policy: ImageCachePolicies.avatar),
-                        size: DsSize.md,
-                        semanticLabel: uploaderName.isEmpty ? video.title : uploaderName,
-                      ),
+                      if (avatarUrl.isEmpty)
+                        VodUploaderMark(
+                          size: DsSize.md,
+                          semanticLabel: uploaderName.isEmpty ? video.title : uploaderName,
+                        )
+                      else
+                        DsAvatar(
+                          // A face that fails to load falls back to the
+                          // name's own initials — the source did carry a
+                          // picture, so the name stands in for it, not
+                          // the role.
+                          initials: uploaderName.isEmpty ? null : avatarInitials(uploaderName),
+                          image: cachedImage(avatarUrl, policy: ImageCachePolicies.avatar),
+                          size: DsSize.md,
+                          semanticLabel: uploaderName.isEmpty ? video.title : uploaderName,
+                        ),
                     Expanded(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -689,16 +753,16 @@ final class _VodListRow extends StatelessWidget {
             spacing: DsSpace.s12,
             children: [
               if (showsAvatar)
-                DsAvatar(
-                  // The placeholder says the role, not a broken picture: an
-                  // uploader whose face the source did not carry is still
-                  // the uploader (the dynamics row's 「UP」 mark).
-                  initials: uploader.isEmpty ? 'UP' : avatarInitials(uploader),
-                  image: avatarUrl.isEmpty ? null : cachedImage(avatarUrl, policy: ImageCachePolicies.avatar),
-                  size: DsSize.lg,
-                  toneIndex: uploader.isEmpty ? null : DsAvatar.toneFor(uploader),
-                  semanticLabel: avatarLabel,
-                ),
+                if (avatarUrl.isEmpty)
+                  VodUploaderMark(size: DsSize.lg, semanticLabel: avatarLabel)
+                else
+                  DsAvatar(
+                    initials: uploader.isEmpty ? null : avatarInitials(uploader),
+                    image: cachedImage(avatarUrl, policy: ImageCachePolicies.avatar),
+                    size: DsSize.lg,
+                    toneIndex: uploader.isEmpty ? null : DsAvatar.toneFor(uploader),
+                    semanticLabel: avatarLabel,
+                  ),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1009,6 +1073,15 @@ final class _VodSeasonCardState extends ConsumerState<VodSeasonCard> with CoverP
     super.dispose();
   }
 
+  /// Opens the season, staging the poster's flight first: the snapshot has
+  /// to be taken in the same tap as the push, while the poster is still on
+  /// screen. Without flights in this app (or under reduce motion / on TV)
+  /// the capture is a no-op and this is the plain open.
+  void _openWithFlight() {
+    capturePlFlight(context, tag: 'vod-season:${widget.season.seasonId}');
+    widget.onOpen!();
+  }
+
   @override
   Widget build(BuildContext context) {
     final season = widget.season;
@@ -1049,7 +1122,7 @@ final class _VodSeasonCardState extends ConsumerState<VodSeasonCard> with CoverP
       );
     }
     return DsCard(
-      onPressed: widget.onOpen,
+      onPressed: widget.onOpen == null ? null : _openWithFlight,
       semanticLabel: semanticLabel,
       statesController: _states,
       style: DsCardStyle(
@@ -1078,22 +1151,32 @@ final class _VodSeasonCardState extends ConsumerState<VodSeasonCard> with CoverP
                     listenable: _states,
                     builder: (context, child) => AnimatedScale(
                       scale: _states.value.contains(WidgetState.hovered) ? 1.03 : 1.0,
-                      duration: const Duration(milliseconds: 260),
-                      curve: Curves.easeOutCubic,
+                      duration: PlMotion.of(context).move,
+                      curve: PlMotion.of(context).moveCurve,
                       child: child,
                     ),
                     child: cover == null || cover.isEmpty
                         ? fallback
-                        : DsImage(
+                        : PlSharedElementSource(
+                            // The flight's source: on open the poster detaches
+                            // and lands in the season head, and popping returns
+                            // it. The tag is the season's own id, the key the
+                            // head's landing slot answers to.
+                            tag: 'vod-season:${season.seasonId}',
                             image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
-                            aspectRatio: 3 / 4,
-                            semanticLabel: season.title,
-                            fallback: fallback,
+                            child: DsImage(
+                              image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
+                              aspectRatio: 3 / 4,
+                              semanticLabel: season.title,
+                              fallback: fallback,
+                            ),
                           ),
                   ),
                   Positioned.fill(
                     child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
+                      duration: PlMotion.of(context).crossfade,
+                      switchInCurve: PlMotion.of(context).fadeCurve,
+                      switchOutCurve: PlMotion.of(context).fadeOutCurve,
                       child: coverPreviewing ? buildCoverPreview() : const SizedBox.shrink(),
                     ),
                   ),

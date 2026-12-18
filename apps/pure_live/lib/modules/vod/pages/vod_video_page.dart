@@ -40,6 +40,8 @@ import 'package:pure_live/modules/vod/downloads/vod_downloads.dart';
 import 'package:pure_live/modules/vod/library/vod_library.dart';
 import 'package:pure_live/modules/vod/login/vod_app_login.dart' show vodAppClientProvider;
 import 'package:pure_live/modules/vod/playback/vod_playback_settings.dart';
+import 'package:pure_live/modules/vod/playback/vod_shortcuts.dart'
+    show showVodShortcuts, vodShortcutsHelpActivators;
 import 'package:pure_live/modules/vod/settings/vod_settings.dart' show vodQualityProvider;
 import 'package:pure_live/modules/vod/social/vod_social.dart'
     show VodCommentsController, vodCommentsProvider, vodFollowUpProvider, vodLikeProvider, vodWriteReadyProvider;
@@ -57,6 +59,7 @@ import 'package:pure_live/modules/vod/widgets/vod_media_source.dart'
 import 'package:pure_live/modules/vod/widgets/vod_picture_gestures.dart' show VodPictureGestures, VodTapSide;
 import 'package:pure_live/modules/vod/widgets/vod_player_chrome.dart'
     show VodGestureKind, VodGestureTip, VodPictureNotice, VodSeekBar, VodSubtitleLayer;
+import 'package:pure_live/modules/vod/widgets/vod_watch_shell.dart';
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show
         VodFoldedText,
@@ -333,10 +336,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// related videos): open or folded to the header bar's switch, and the
   /// width the seam's drag left it at.
   bool _railOpen = true;
-  double _railWidth = _railDefault;
-  static const double _railMin = 280;
-  static const double _railMax = 520;
-  static const double _railDefault = 340;
+  double _railWidth = kVodRailDefault;
 
   void _setRailOpen(bool open) {
     if (_railOpen == open) return;
@@ -357,16 +357,21 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     return ref.read(vodPlaybackSettingsProvider).showDetails && (detail.uploader ?? '').isNotEmpty;
   }
 
-  /// The least width the stage keeps beside the rail.
-  static const double _stageFloor = 420;
-
   /// The display's wake lock: held while a part plays and the app's own
   /// 屏幕常亮 allows it, the same rule the live room and the IPTV page keep.
   final ScreenAwakeService _screenAwake = const PlatformScreenAwakeService();
   bool _screenHeld = false;
 
-  /// Whether the blurb shows in full rather than its first six lines.
-  Timer? _hideTimer;
+  /// The bar's idle clock: armed on every wake, held by the states that
+  /// must keep the bar up, fired only if those states still hold at the
+  /// delay's end. The delay is the module's own auto-hide setting; its
+  /// zero is 常显 — the clock never arms while the video plays.
+  late final ChromeAutoHide _autoHide = ChromeAutoHide(
+    holds: () =>
+        _isTv || _controlsFocused || _error != null || _openPanel != null || !(_transport?.isPlaying ?? false),
+    delay: () => Duration(seconds: ref.read(modulePlaybackSettingsProvider(PlayerModule.vod)).controlsAutoHideSeconds),
+    onHide: () => setState(() => _controlsVisible = false),
+  );
 
   /// The volume write lands after the drag rests, not on every frame.
   Timer? _volumeSaveTimer;
@@ -777,7 +782,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     }
     try {
       _volumeHudTimer?.cancel();
-      _hideTimer?.cancel();
+      _autoHide.dispose();
       _gestureTimer?.cancel();
       _countdownTimer?.cancel();
       _resumedTimer?.cancel();
@@ -1398,7 +1403,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         });
         _syncSubtitle(state.position);
         _watchTail();
-        if (state.isPlaying && wasPlaying != state.isPlaying) _scheduleHide();
+        if (state.isPlaying && wasPlaying != state.isPlaying) _autoHide.schedule();
         if (state.isPlaying && _routeCovered) unawaited(_pauseForRoute(handle));
         if (_openedGeneration == generation && _openedIdentity != null) _saveProgress();
       },
@@ -1434,7 +1439,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
               _dashAudioFallbackPending = true;
               if (!_opening) unawaited(_fallbackDashAudio(handle, generation));
             } else {
-              _hideTimer?.cancel();
+              _autoHide.cancel();
               vodLog.warning('playback engine failed', fields: {'bvid': widget.bvid, 'error': error.message});
               setState(() => _error = t.vod.playerActionFailed);
             }
@@ -2850,6 +2855,14 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           _wake();
           unawaited(_setMuted(muted: !_effectivelyMuted));
         },
+      // The cheat sheet's own key: the sheet and this table read the same
+      // vod table, so every row the sheet shows is a key above — and the
+      // key that opened it closes it again.
+      if (!tv)
+        for (final activator in vodShortcutsHelpActivators())
+          NotWhileEditingActivator(activator): () => unawaited(
+            showVodShortcuts(context, tv: tv, windowFullscreen: _desktop),
+          ),
     };
     Widget page;
     if (immersive) {
@@ -2955,7 +2968,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // between the composer and the verbs, said once.
     final alerts = <Widget>[
       if (_error != null)
-        _RetryAlert(
+        VodRetryAlert(
           title: t.vod.openFailed,
           description: _error!,
           // An archive that answered with no part has nothing a retry
@@ -3006,7 +3019,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         return _relatedFailed
             ? Padding(
                 padding: const EdgeInsets.only(top: DsSpace.s8),
-                child: _RetryAlert(
+                child: VodRetryAlert(
                   title: t.vod.relatedFailed,
                   description: t.common.networkFailed,
                   onRetry: () => unawaited(_loadRelated(ref.read(vodClientProvider))),
@@ -3186,8 +3199,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         ),
       );
     }
-    final railMax = (pageSize.width - _stageFloor).clamp(_railMin, _railMax);
-    final railWidth = _railWidth.clamp(_railMin, railMax);
+    final railMax = (pageSize.width - kVodRailStageFloor).clamp(kVodRailMin, kVodRailMax);
+    final railWidth = _railWidth.clamp(kVodRailMin, railMax);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -3230,11 +3243,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         if (rail != null && _railOpen) ...[
           ChatSplitter(
             width: railWidth,
-            minWidth: _railMin,
+            minWidth: kVodRailMin,
             maxWidth: railMax,
             onResize: (value) => setState(() => _railWidth = value),
             onResizeEnd: (value) => setState(() => _railWidth = value),
-            onReset: () => setState(() => _railWidth = _railDefault),
+            onReset: () => setState(() => _railWidth = kVodRailDefault),
             label: railTitle,
           ),
           SizedBox(
@@ -3329,7 +3342,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           immersive: immersive || fills,
           child: MouseRegion(
             onHover: (_) => _wake(),
-            onExit: (_) => _scheduleHide(),
+            onExit: (_) => _autoHide.schedule(),
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -3525,9 +3538,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                       visible: showBar,
                       slideFrom: const Offset(0, 0.08),
                       child: MouseRegion(
-                        onEnter: (_) => _hideTimer?.cancel(),
-                        onHover: (_) => _hideTimer?.cancel(),
-                        onExit: (_) => _scheduleHide(),
+                        onEnter: (_) => _autoHide.cancel(),
+                        onHover: (_) => _autoHide.cancel(),
+                        onExit: (_) => _autoHide.schedule(),
                         child: Column(
                           key: _bottomChromeKey,
                           mainAxisSize: MainAxisSize.min,
@@ -5162,13 +5175,13 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// Shows the bars and, while the stream plays, lets them settle away again.
   void _wake() {
     if (mounted && !_controlsVisible) setState(() => _controlsVisible = true);
-    _scheduleHide();
+    _autoHide.schedule();
   }
 
   /// A tap on the picture: up when they are down, down when they are up.
   void _toggleControls() {
     if (_controlsVisible) {
-      _hideTimer?.cancel();
+      _autoHide.cancel();
       setState(() {
         _controlsVisible = false;
         _openPanel = null;
@@ -5183,9 +5196,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     if (!mounted || _controlsFocused == focused) return;
     setState(() => _controlsFocused = focused);
     if (focused) {
-      _hideTimer?.cancel();
+      _autoHide.cancel();
     } else {
-      _scheduleHide();
+      _autoHide.schedule();
     }
   }
 
@@ -5199,7 +5212,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     if (!_locked && _openPanel != null) setState(() => _openPanel = null);
     setState(() => _locked = !_locked);
     if (_locked) {
-      _hideTimer?.cancel();
+      _autoHide.cancel();
       _cancelCountdown();
       return;
     }
@@ -5212,38 +5225,19 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// strands the walk.
   bool get _isTv => ref.read(adaptiveDeviceProvider).isTv;
 
-  void _scheduleHide() {
-    // The tracker still walks the regions a leaving page owned: its exit
-    // lands here after dispose, and a dead state reads no store.
-    if (!mounted) return;
-    _hideTimer?.cancel();
-    // The TV's chrome never hides on idle (see _isTv).
-    if (_isTv || _controlsFocused || _error != null) return;
-    // An open catalogue holds the bar up; a paused stream keeps it too.
-    if (_openPanel != null || !(_transport?.isPlaying ?? false)) return;
-    final seconds = ref.read(modulePlaybackSettingsProvider(PlayerModule.vod)).controlsAutoHideSeconds;
-    // The setting's zero is 常显: the bar never hides on idle while the
-    // video plays.
-    if (seconds <= 0) return;
-    _hideTimer = Timer(Duration(seconds: seconds), () {
-      if (mounted && _error == null && !_controlsFocused && (_transport?.isPlaying ?? false) && _openPanel == null) {
-        setState(() => _controlsVisible = false);
-      }
-    });
-  }
-
   void _showPanel(_VodPanel panel) {
     if (_openPanel == panel) return;
     if (panel == _VodPanel.speed && _playableHandle == null) return;
     setState(() => _openPanel = panel);
-    _hideTimer?.cancel();
+    _autoHide.cancel();
     // The parts catalogue opens on the part being played, not on the first:
     // a multi-part upload hundreds deep would otherwise always start over.
     if (panel == _VodPanel.parts) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final keyContext = _currentPartKey.currentContext;
         if (keyContext != null && mounted) {
-          Scrollable.ensureVisible(keyContext, alignment: 0.1, duration: const Duration(milliseconds: 120));
+          // A scroll nudge is the instant class: immediate, never a transition.
+          Scrollable.ensureVisible(keyContext, alignment: 0.1, duration: PlMotion.of(context).instant);
         }
       });
     }
@@ -5253,7 +5247,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     final panel = _openPanel;
     if (panel == null) return;
     setState(() => _openPanel = null);
-    _scheduleHide();
+    _autoHide.schedule();
     if (!restoreFocus) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _openPanel != null) return;
@@ -6512,45 +6506,6 @@ final class _PartsSectionState extends State<_PartsSection> {
   }
 }
 
-final class _RetryAlert extends StatelessWidget {
-  const _RetryAlert({required this.title, required this.description, required this.onRetry, this.announce = false});
-
-  final String title;
-  final String description;
-  final VoidCallback? onRetry;
-  final bool announce;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final retry = onRetry == null
-          ? null
-          : DsButton(
-              variant: DsButtonVariant.secondary,
-              size: DsSize.sm,
-              onPressed: onRetry,
-              child: Text(context.t.vod.retry),
-            );
-      final alert = DsAlert(
-        status: DsStatus.danger,
-        announce: announce,
-        title: Text(title),
-        description: Text(description),
-        action: retry == null || constraints.maxWidth < LiveWindow.table ? null : retry,
-      );
-      if (retry == null || constraints.maxWidth >= LiveWindow.table) return alert;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: DsSpace.s8,
-        children: [
-          alert,
-          Align(alignment: AlignmentDirectional.centerEnd, child: retry),
-        ],
-      );
-    },
-  );
-}
-
 final class _CommentsSection extends ConsumerStatefulWidget {
   const _CommentsSection({required this.aid, this.showHeader = true});
 
@@ -6620,7 +6575,7 @@ final class _CommentsSectionState extends ConsumerState<_CommentsSection> {
           },
         ),
         if (state?.error case final failure? when comments.isEmpty)
-          _RetryAlert(
+          VodRetryAlert(
             title: t.vod.commentsFailed,
             // The failure's viewer line: the state keeps the type it was
             // raised with, the text layer owns the sentence.
@@ -6646,7 +6601,7 @@ final class _CommentsSectionState extends ConsumerState<_CommentsSection> {
             ],
           ),
         if (state?.error case final failure? when comments.isNotEmpty)
-          _RetryAlert(
+          VodRetryAlert(
             title: t.vod.commentsFailed,
             description: vodFailureText(failure),
             announce: true,

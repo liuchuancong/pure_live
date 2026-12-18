@@ -1,9 +1,10 @@
-import 'dart:async' show StreamSubscription, Timer, unawaited;
+import 'dart:async' show StreamSubscription, unawaited;
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:live_storage/live_storage.dart';
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
+import 'package:pure_live/modules/vod/storage/vod_storage_reload.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'vod_card_settings.g.dart';
@@ -107,7 +108,9 @@ const String kVodCardPrefsKey = 'interface.vodCard';
 
 final class VodCardSettingsController extends _$VodCardSettingsController {
   StreamSubscription<Set<String>>? _subscription;
-  Timer? _reload;
+  late final VodStorageReload _reload = VodStorageReload(() {
+    if (ref.mounted) state = _read();
+  });
 
   @override
   VodCardVisibility build() {
@@ -117,10 +120,7 @@ final class VodCardSettingsController extends _$VodCardSettingsController {
     _subscription = StoragePrefs.watch().listen(
       (keys) {
         if (!keys.contains(kVodCardPrefsKey)) return;
-        _reload?.cancel();
-        _reload = Timer(const Duration(milliseconds: 800), () {
-          if (ref.mounted) state = _read();
-        });
+        _reload.schedule();
       },
       onError: (Object _) {
         // A watch stream that dies leaves the set on its last read; the next
@@ -129,7 +129,7 @@ final class VodCardSettingsController extends _$VodCardSettingsController {
     );
     ref.onDispose(() {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
-      _reload?.cancel();
+      _reload.cancel();
     });
     return _read();
   }

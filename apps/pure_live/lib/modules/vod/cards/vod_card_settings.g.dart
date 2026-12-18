@@ -45,7 +45,7 @@ final class VodCardSettingsControllerProvider
 }
 
 String _$vodCardSettingsControllerHash() =>
-    r'4fc4c74e4e1c4364aed993f597d41bd00295aa76';
+    r'6e66e320db524430c57fb3cd5a31112c28b03b5f';
 
 /// Owns the browse cards' visibility under `interface.vodCard`.
 

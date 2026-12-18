@@ -5,7 +5,7 @@ import 'package:live_sites/live_sites.dart' show SiteIds;
 import 'package:live_vod/live_vod.dart';
 
 import 'package:pure_live/features/account/core/account_providers.dart' show accountsProvider;
-import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/modules/vod/browse/vod_controller.dart' show kVodFetchTimeout, vodClientProvider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'vod_social.g.dart';
@@ -16,12 +16,31 @@ part 'vod_social.g.dart';
 @Riverpod(keepAlive: true)
 Future<VodAccount> vodAccount(Ref ref) => ref.watch(vodClientProvider).account();
 
-/// The signed-in viewer's 稍后再看 list.
-@riverpod
-Future<List<VodVideo>> vodWatchLater(Ref ref) async {
-  final account = await ref.watch(vodAccountProvider.future);
-  if (!account.isLogin) return const [];
-  return await ref.watch(vodClientProvider).watchLater();
+/// The signed-in viewer's 稍后再看 list, as a shelf the viewer edits: a row
+/// leaves the list the moment the station takes it, and the next watch
+/// re-reads the station's own answer.
+@Riverpod(name: 'vodWatchLaterProvider')
+final class VodWatchLaterController extends _$VodWatchLaterController {
+  @override
+  Future<List<VodVideo>> build() async {
+    final account = await ref.watch(vodAccountProvider.future);
+    if (!account.isLogin) return const [];
+    return await ref.watch(vodClientProvider).watchLater();
+  }
+
+  /// Takes [video]'s row off the list. The station's answer decides: the
+  /// shelf drops the row only after the removal landed, so a refused ask
+  /// keeps the row it could not take — and says so through the false answer
+  /// (the shelves' own removal verb's shape).
+  Future<bool> remove(VodVideo video) async {
+    try {
+      await ref.read(vodClientProvider).watchLaterDel(bvid: video.bvid, aid: video.aid).timeout(kVodFetchTimeout);
+    } on Object {
+      return false;
+    }
+    state = AsyncData([for (final row in state.value ?? const <VodVideo>[]) if (row.id != video.id) row]);
+    return true;
+  }
 }
 
 /// The signed-in viewer's own favourite folders — the chips the 收藏 tab
@@ -32,6 +51,21 @@ Future<List<VodFavFolder>> vodFavFolders(Ref ref) async {
   final mid = account.mid;
   if (!account.isLogin || mid == null) return const [];
   return await ref.watch(vodClientProvider).createdFavFolders(mid);
+}
+
+/// One uploader's collections — the seasons and series they created,
+/// newest first, the rail the space page wears over its uploads. A station
+/// that refuses the call, or a space with none to give, answers an empty
+/// list: the rail is then simply absent, the way the uploader card answers
+/// null instead of a failure.
+@riverpod
+Future<List<ReplayCollection>> vodUploaderCollections(Ref ref, int mid) async {
+  try {
+    final answer = await ref.watch(vodClientProvider).spaceCollections(mid).timeout(kVodFetchTimeout);
+    return answer.items;
+  } on Object {
+    return const [];
+  }
 }
 
 /// The watch-history shelf's state: the rows read so far, the cursor the

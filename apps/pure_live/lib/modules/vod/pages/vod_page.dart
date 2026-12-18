@@ -15,6 +15,8 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/vod/browse/vod_controller.dart';
 import 'package:pure_live/modules/vod/social/vod_social.dart';
+import 'package:pure_live/modules/vod/widgets/vod_continue_rail.dart' show VodContinueRail;
+import 'package:pure_live/modules/vod/widgets/vod_feed_wall.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show VodDynamicRow, VodDynamicVideoX, VodStatePane, VodVideoCard, kVodCardInfoExtent;
@@ -55,14 +57,14 @@ final class VodPage extends ConsumerStatefulWidget {
   ConsumerState<VodPage> createState() => _VodPageState();
 }
 
-final class _VodPageState extends ConsumerState<VodPage> {
+final class _VodPageState extends ConsumerState<VodPage> with VodFeedPage {
   late VodTab _tab = widget.tab;
-  final Map<String, ScrollController> _scrolls = {};
 
-  /// The dynamics tab's own scroll: the page's reload-to-top reaches it the
-  /// same way it reaches the feed walls' controllers (the page owns it, the
-  /// tab's view only rides it).
-  final ScrollController _dynamicsScroll = ScrollController();
+  /// The dynamics tab's own scroll slot in the page's kept controllers: the
+  /// reload-to-top reaches it the same way it reaches the feed walls'
+  /// controllers (the page owns it, the tab's view only rides it).
+  static const _dynamicsSlot = 'dynamics';
+  ScrollController get _dynamicsScroll => feedScrollOf(_dynamicsSlot);
 
   @override
   void initState() {
@@ -78,16 +80,6 @@ final class _VodPageState extends ConsumerState<VodPage> {
     if (oldWidget.tab != widget.tab) _selectTab(widget.tab);
   }
 
-  @override
-  void dispose() {
-    for (final controller in _scrolls.values) {
-      controller.dispose();
-    }
-    _scrolls.clear();
-    _dynamicsScroll.dispose();
-    super.dispose();
-  }
-
   String get _recommendKey => vodFeedKey(VodFeedKind.recommend);
 
   String get _popularKey => vodFeedKey(VodFeedKind.popular);
@@ -98,8 +90,6 @@ final class _VodPageState extends ConsumerState<VodPage> {
     VodTab.popular => _popularKey,
     VodTab.dynamics => null,
   };
-
-  ScrollController _scrollOf(String key) => _scrolls.putIfAbsent(key, ScrollController.new);
 
   /// Loads [key]'s first page if it has none; safe to call on every visit.
   void _ensureFeed(String? key) {
@@ -136,29 +126,22 @@ final class _VodPageState extends ConsumerState<VodPage> {
     unawaited(context.push('/vod/$bvid'));
   }
 
-  Future<void> _refreshCurrent() async {
-    final tab = _tab;
-    final landed = await switch (tab) {
-      VodTab.recommend => ref.read(vodFeedProvider.notifier).refresh(_recommendKey),
-      VodTab.popular => ref.read(vodFeedProvider.notifier).refresh(_popularKey),
-      VodTab.dynamics => ref.read(vodDynamicsProvider.notifier).refresh(),
-    };
-    if (!landed || !mounted) return;
+  Future<void> _refreshCurrent() => switch (_tab) {
+    VodTab.recommend => refreshFeedToTop(
+      _recommendKey,
+      () => ref.read(vodFeedProvider.notifier).refresh(_recommendKey),
+    ),
+    VodTab.popular => refreshFeedToTop(
+      _popularKey,
+      () => ref.read(vodFeedProvider.notifier).refresh(_popularKey),
+    ),
     // The replaced first page is a new reading, so the scroll goes with it.
     // The jump waits out the frame the refreshed wall rebuilds in: a wall
     // that held no list kept nothing to move (the popular head verb's own
     // wait-and-jump; a refused or failed ask never yanks a viewer parked
     // deep for nothing).
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
-    final scroller = switch (tab) {
-      VodTab.recommend => _scrollOf(_recommendKey),
-      VodTab.popular => _scrollOf(_popularKey),
-      VodTab.dynamics => _dynamicsScroll,
-    };
-    if (!scroller.hasClients) return;
-    scroller.jumpTo(0);
-  }
+    VodTab.dynamics => refreshFeedToTop(_dynamicsSlot, () => ref.read(vodDynamicsProvider.notifier).refresh()),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -203,13 +186,17 @@ final class _VodPageState extends ConsumerState<VodPage> {
             VodTab.recommend => _VodFeedView(
               key: ValueKey(_recommendKey),
               feedKey: _recommendKey,
-              scrollController: _scrollOf(_recommendKey),
+              scrollController: feedScrollOf(_recommendKey),
               onOpen: _openVideo,
+              // The station home's own resume band: the archives this
+              // device stopped in, above the wall the cinema page's resume
+              // card keeps. Popular and dynamics read as plain walls.
+              head: VodContinueRail(onOpen: _openVideo),
             ),
             VodTab.popular => _VodFeedView(
               key: ValueKey(_popularKey),
               feedKey: _popularKey,
-              scrollController: _scrollOf(_popularKey),
+              scrollController: feedScrollOf(_popularKey),
               onOpen: _openVideo,
             ),
             VodTab.dynamics => _VodDynamicsView(scrollController: _dynamicsScroll, onOpen: _openVideo),
@@ -220,28 +207,34 @@ final class _VodPageState extends ConsumerState<VodPage> {
   }
 }
 
-/// One cached browse feed as the shared card grid: every pick is one card of
-/// the grid, in the same shape the live module's feeds lay out. The page keys
+/// One cached browse feed as the shared card wall: every pick is one card of
+/// the wall, in the same shape the live module's feeds lay out. The page keys
 /// each tab's view on its feed, so a switch starts the wide pager on the new
 /// feed's own first page instead of carrying the tab before it.
 final class _VodFeedView extends ConsumerWidget {
-  const _VodFeedView({required this.feedKey, required this.scrollController, required this.onOpen, super.key});
+  const _VodFeedView({
+    required this.feedKey,
+    required this.scrollController,
+    required this.onOpen,
+    this.head,
+    super.key,
+  });
 
   final String feedKey;
 
   final ScrollController scrollController;
   final ValueChanged<VodVideo> onOpen;
 
+  /// The band the feed wears above its wall — the recommend tab's
+  /// continue-watching rail. Null reads as no band.
+  final Widget? head;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    final browse = ref.watch(browseSettingsProvider);
     final feed = ref.watch(vodFeedProvider.select((feeds) => feeds[feedKey]));
     final state = feed ?? (videos: const <VodVideo>[], nextPage: 1, hasMore: true, loading: true, error: null);
     final controller = ref.read(vodFeedProvider.notifier);
-    // The toolbar's word narrows each source page after it is paged, so a
-    // page with no matches can still advance to the next block.
-    final filter = ref.watch(inlineFilterProvider(NavigationItem.vod));
     final ranked = feedKey == vodFeedKey(VodFeedKind.popular);
     final ranks = ranked
         ? {
@@ -249,63 +242,37 @@ final class _VodFeedView extends ConsumerWidget {
               state.videos[index].bvid ?? state.videos[index].id: index + 1,
           }
         : const <String, int>{};
-    final grid = PagedCardGrid<VodVideo>(
-      // The key rides the grid itself, not an outer subtree: the pager's
-      // seeding and keep-page both read a PageStorageKey off the grid's own
-      // `widget.key`, so a key on the wrapper restores the scroll but never
-      // the page number — page-3 pixels under a page-1 pager (the
-      // pgc/regions pages' shape). The toolbar's word is part of the slot:
-      // it re-slices every page in place, and a deep offset held across it
-      // would land inside the filtered reading unannounced (the search
-      // results' slot rule).
-      key: PageStorageKey('vod-feed-$feedKey-${filter ?? ''}'),
+    return VodFeedWall<VodVideo>(
+      owner: NavigationItem.vod,
+      storageKey: 'vod-feed-$feedKey',
       scrollController: scrollController,
+      head: head,
+      // The station home reads as one wall: no layout switch, no second
+      // shape (the toolbar's own showLayout: false).
+      layout: CardLayout.grid,
       items: state.videos,
-      itemFilter: (video) => inlineFilterKeeps(filter, [video.title, ?video.uploader]),
-      // The station's videos are one wall, the search and personal pages'
-      // answer — a second reading would be a second design, not a choice
-      // the viewer asked for.
-      infoExtent: kVodCardInfoExtent,
-      crossSpacing: browse.crossSpacing,
-      mainSpacing: browse.mainSpacing,
       isLoading: state.loading,
       hasMore: state.hasMore,
+      error: state.error,
       onLoadMore: () => controller.loadMore(feedKey),
-      // The failure's viewer line: a typed transport failure reads as
-      // the network's sentence, not the diagnostic its toString wears.
-      error: state.error == null ? null : vodFailureText(state.error),
       onRetry: () => controller.retry(feedKey),
       onRefresh: () => controller.refresh(feedKey),
-      refreshError: state.error == null ? null : vodFailureText(state.error),
-      emptyIcon: DsIcons.film,
-      // A search miss and an empty browse feed are different answers, and
-      // the split lives in the description like the pgc/regions/personal
-      // pages': the keyword wording belongs to the description, the title
-      // stays the module's plain empty word.
-      emptyTitle: t.common.empty,
-      emptyDescription: filter != null && state.videos.isNotEmpty
-          ? t.vod.noResultsDescription
-          : t.vod.feedEmptyDescription,
+      // The toolbar's word narrows each source page after it is paged, so a
+      // page with no matches can still advance to the next block.
+      filterFields: (video) => [video.title, ?video.uploader],
+      infoExtent: kVodCardInfoExtent,
       itemBuilder: (context, video) => VodVideoCard(
         video: video,
         onOpen: () => onOpen(video),
         preview: true,
         rank: ranked ? ranks[video.bvid ?? video.id] : null,
       ),
-    );
-    return Column(
-      children: [
-        if (filter != null)
-          InlineFilterBar(
-            word: filter,
-            onClear: () => ref.read(inlineFilterProvider(NavigationItem.vod).notifier).clear(),
-          ),
-        // keepScrollOffset restores only through a PageStorageKey on the
-        // attach path (the areas page's own rule): without one the kept
-        // controller re-attaches at zero and every tab switch lands the
-        // viewer back at the top. The key lives on the grid above.
-        Expanded(child: grid),
-      ],
+      emptyIcon: DsIcons.film,
+      // A search miss and an empty browse feed are different answers, and
+      // the split lives in the description like the pgc/regions/personal
+      // pages': the keyword wording belongs to the description, the title
+      // stays the module's plain empty word.
+      emptyHint: t.vod.feedEmptyDescription,
     );
   }
 }
@@ -724,7 +691,7 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
       },
     );
     // Same-page tabs keep their scroll only through a PageStorageKey (the
-    // feed view above :258): without one dynamics ↔ feed ↔ dynamics lands
+    // feed view above): without one dynamics ↔ feed ↔ dynamics lands
     // the viewer back at the top while the other tabs hold their place.
     // The toolbar's word rides along: it narrows the posts in place, so a
     // deep offset under one word is not a position under the next (the

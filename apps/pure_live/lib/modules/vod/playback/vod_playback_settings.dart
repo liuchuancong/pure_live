@@ -1,9 +1,10 @@
-import 'dart:async' show StreamSubscription, Timer, unawaited;
+import 'dart:async' show StreamSubscription, unawaited;
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/modules/vod/storage/vod_storage_reload.dart';
 import 'package:pure_live/shared/shared.dart' show playerRateLabel;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -194,7 +195,9 @@ const String kVodSeekPreviewPrefsKey = 'vod.playback.seekPreview';
 @Riverpod(keepAlive: true, name: 'vodPlaybackSettingsProvider')
 final class VodPlaybackSettingsController extends _$VodPlaybackSettingsController {
   StreamSubscription<Set<String>>? _subscription;
-  Timer? _reload;
+  late final VodStorageReload _reload = VodStorageReload(() {
+    if (ref.mounted) state = _read();
+  });
 
   @override
   VodPlaybackSettings build() {
@@ -204,10 +207,7 @@ final class VodPlaybackSettingsController extends _$VodPlaybackSettingsControlle
     _subscription = StoragePrefs.watch().listen(
       (keys) {
         if (!keys.any((key) => key.startsWith(_prefsPrefix))) return;
-        _reload?.cancel();
-        _reload = Timer(const Duration(milliseconds: 800), () {
-          if (ref.mounted) state = _read();
-        });
+        _reload.schedule();
       },
       onError: (Object _) {
         // A watch stream that dies leaves the choices on their last read; the
@@ -216,7 +216,7 @@ final class VodPlaybackSettingsController extends _$VodPlaybackSettingsControlle
     );
     ref.onDispose(() {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
-      _reload?.cancel();
+      _reload.cancel();
     });
     return _read();
   }

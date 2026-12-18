@@ -60,7 +60,7 @@ final class VodFavouritesControllerProvider
 }
 
 String _$vodFavouritesControllerHash() =>
-    r'c139cf63e343ab1d95c4cb3902532715491a880d';
+    r'49549ee5c1cd61c907a25432b152e38f0cd2e534';
 
 /// The archives the viewer collected, newest first.
 ///
@@ -140,7 +140,7 @@ final class VodHistoryControllerProvider
 }
 
 String _$vodHistoryControllerHash() =>
-    r'0cf255739fb18099dc95b8a9dfa79972a2321fb8';
+    r'7f798b32018f145b4c0e007cde4f6f7595ec13f7';
 
 /// The archive history, newest first.
 ///
@@ -220,7 +220,7 @@ final class VodSeasonProgressControllerProvider
 }
 
 String _$vodSeasonProgressControllerHash() =>
-    r'23e417945abfa3912cfc289df4a9a9b2fbabaf64';
+    r'3251a682ee37a63e6d5d357b6e0de1064da5f6c9';
 
 /// The seasons' checkpoints, latest first.
 ///

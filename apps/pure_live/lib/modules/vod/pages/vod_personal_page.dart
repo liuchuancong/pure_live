@@ -11,7 +11,9 @@ import 'package:pure_live/features/account/bilibili/bilibili_web_cookies.dart' s
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/modules/vod/library/vod_library.dart' show VodSavedVideo, vodFavouritesProvider;
 import 'package:pure_live/modules/vod/social/vod_social.dart';
+import 'package:pure_live/modules/vod/widgets/vod_feed_wall.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedAction, VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show
@@ -56,10 +58,12 @@ enum VodPersonalTab {
     VodPersonalTab.following => DsIcons.users,
   };
 
-  /// Whether the list lives on the platform and needs a sign-in. All four
-  /// do now — 历史 and 收藏 read the station's own records, not a shelf
-  /// this device writes.
-  bool get needsLogin => true;
+  /// Whether the whole tab lives behind a sign-in. The 收藏 tab answers
+  /// false: its landing reading is the device's own shelf — the records the
+  /// archive page's heart writes — and that shelf is readable with no
+  /// account at all; the platform's folders behind its chips still need one,
+  /// and the tab shows their invitation there.
+  bool get needsLogin => this != VodPersonalTab.favourites;
 }
 
 /// The station's personal page: 稍后再看 / 历史 / 收藏 / 追番.
@@ -80,56 +84,39 @@ final class VodPersonalPage extends ConsumerStatefulWidget {
   ConsumerState<VodPersonalPage> createState() => _VodPersonalPageState();
 }
 
-final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
+final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> with VodFeedPage {
   late VodPersonalTab _tab = widget.tab;
 
   /// The season type the 追番 tab lists: 1 番剧, 2 影视.
   int _seasonType = 1;
 
   /// The 收藏 tab's chosen folder; null reads as the platform's first
-  /// folder — the shelf the station's own page opens on.
+  /// folder — the shelf the station's own page opens on. Only consulted
+  /// while [_favDevice] is false: the folder chips pick among themselves.
   int? _favFolderId;
 
-  /// The 稍后再看 list's scroll: the head's reload replaces the whole wall,
-  /// and a replaced reading is read from its top (the pgc page's
-  /// reload-to-top rule) — the controller is how the page gets there.
-  final ScrollController _toViewScroll = ScrollController();
+  /// Whether the 收藏 tab reads the device's own shelf — the records the
+  /// archive page's heart writes — rather than a platform folder. It is the
+  /// tab's landing answer: the empty copy under the folder wall promises
+  /// exactly this shelf, it answers with no account at all, and a viewer
+  /// who tapped the heart on a video page must find the video here.
+  bool _favDevice = true;
 
-  /// The 历史 wall's scroll: the head's reload replaces the whole wall,
-  /// and a replaced reading is read from its top (the pgc page's
-  /// reload-to-top rule) — the controller is how the page gets there.
-  final ScrollController _historyScroll = ScrollController();
-
-  /// The 追番 wall's scrolls, one per season type like the pgc page keeps.
-  final Map<int, ScrollController> _followingScrolls = {};
-
-  /// The 收藏 grid's scrolls, one per folder like the 追番 wall's per type.
-  final Map<int, ScrollController> _favScrolls = {};
-
-  /// The 追番 wall's scroll for [type], created on first use.
-  ScrollController _followingScrollOf(int type) => _followingScrolls.putIfAbsent(type, ScrollController.new);
-
-  /// The 收藏 grid's scroll for [folderId], created on first use.
-  ScrollController _favScrollOf(int folderId) => _favScrolls.putIfAbsent(folderId, ScrollController.new);
+  /// The shelves' scroll slots in the page's kept controllers: one per list
+  /// (the 追番 wall and the folders' grid file one per type and folder, the
+  /// way the pgc wall keeps one per catalogue). The head's reload reaches
+  /// each through the same map (the pgc page's reload-to-top rule).
+  ScrollController get _savedScroll => feedScrollOf('saved');
+  ScrollController get _toViewScroll => feedScrollOf('toview');
+  ScrollController get _historyScroll => feedScrollOf('history');
+  ScrollController _followingScrollOf(int type) => feedScrollOf(('following', type));
+  ScrollController _favScrollOf(int folderId) => feedScrollOf(('fav', folderId));
 
   @override
   void initState() {
     super.initState();
     _clearInlineFilter();
     WidgetsBinding.instance.addPostFrameCallback((_) => _openRemoteIfNeeded());
-  }
-
-  @override
-  void dispose() {
-    _toViewScroll.dispose();
-    _historyScroll.dispose();
-    for (final scroller in _followingScrolls.values) {
-      scroller.dispose();
-    }
-    for (final scroller in _favScrolls.values) {
-      scroller.dispose();
-    }
-    super.dispose();
   }
 
   @override
@@ -155,6 +142,68 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
   void _open(String bvid) {
     if (bvid.isEmpty) return;
     unawaited(context.push('/vod/$bvid'));
+  }
+
+  /// Takes one row off the 稍后再看 shelf. The row vanishing is the
+  /// answer's own word — a removed row that stayed would only ask for a
+  /// toast explaining it did not move — so only a refusal speaks.
+  Future<void> _removeToView(VodVideo video) async {
+    final removed = await ref.read(vodWatchLaterProvider.notifier).remove(video);
+    if (removed || !mounted) return;
+    showDsToast(context: context, title: context.t.vod.toViewRemoveFailed, status: DsStatus.danger);
+  }
+
+  /// Takes one row off the device's own favourites shelf. Same answer
+  /// language as the 稍后再看 shelf: the row vanishing speaks, a refusal
+  /// gets the toast.
+  Future<void> _removeSaved(VodVideo video) async {
+    final bvid = video.bvid ?? video.id;
+    if (bvid.isEmpty) return;
+    try {
+      await ref.read(vodFavouritesProvider.notifier).remove(bvid);
+    } on Object {
+      if (!mounted) return;
+      showDsToast(context: context, title: context.t.vod.savedRemoveFailed, status: DsStatus.danger);
+    }
+  }
+
+  /// The device shelf's wall: one video card per record the archive page's
+  /// heart wrote, every tile's corner ⋮ carrying the shelf's way out. The
+  /// list is whole in hand (the store's own read), so the pager counts its
+  /// local pages — the 稍后再看 wall's shape, reading a local shelf.
+  Widget _savedGrid(List<VodSavedVideo> saved, String? filter) {
+    final t = context.t;
+    final shown = [
+      for (final entry in saved)
+        if (inlineFilterKeeps(filter, [entry.title, ?entry.uploader])) entry,
+    ];
+    return VodFeedWall<VodVideo>(
+      storageKey: 'vod-personal-saved',
+      scrollController: _savedScroll,
+      layout: CardLayout.grid,
+      items: [for (final entry in shown) entry.video],
+      isLoading: false,
+      hasMore: false,
+      onRetry: () {},
+      emptyIcon: DsIcons.heart,
+      emptyTitle: t.vod.favouritesEmptyTitle,
+      emptyHint: t.vod.favouritesEmptyDescription,
+      itemBuilder: (context, video) => VodVideoCard(
+        video: video,
+        onOpen: () => _open(video.bvid ?? video.id),
+        preview: true,
+        menuBuilder: (menuContext) => MusicCoverCardMenu(
+          semanticLabel: menuContext.t.vod.savedRemove,
+          items: [
+            DsMenuItem(
+              leading: const DsIcon(DsIcons.x),
+              label: Text(menuContext.t.vod.savedRemove),
+              onPressed: () => _removeSaved(video),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _openSeason(int seasonId) => unawaited(context.push('/vod/season/$seasonId'));
@@ -187,6 +236,9 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
         final state = ref.read(vodWatchHistoryProvider);
         if (!state.loaded && !state.loading) unawaited(ref.read(vodWatchHistoryProvider.notifier).open());
       case VodPersonalTab.favourites:
+        // The device shelf answers from the store: nothing to ask for. Only
+        // a chosen platform folder opens a read, and only with an account.
+        if (_favDevice) return;
         final folderId = _favFolderId ?? ref.read(vodFavFoldersProvider).value?.firstOrNull?.id;
         if (folderId == null) return;
         final state = ref.read(vodFavResourcesProvider(folderId));
@@ -207,45 +259,46 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
   }
 
   /// Asks the list the head is showing again — every tab reads the platform
-  /// now, so every tab answers to the head's reload.
-  Future<void> _refreshCurrent() async {
+  /// now, so every tab answers to the head's reload; a replaced reading is
+  /// read from its top (the pgc page's reload-to-top rule).
+  Future<void> _refreshCurrent() {
     switch (_tab) {
       case VodPersonalTab.toView:
-        ref.invalidate(vodWatchLaterProvider);
-        try {
-          // Read after the invalidate: this future is the re-read's own, so
-          // a failed one draws its error face and the old reading's place
-          // stays (the degraded face's rule, not this jump's to break).
-          await ref.read(vodWatchLaterProvider.future);
-        } on Object {
-          return;
-        }
-        await _toTop(_toViewScroll);
+        return refreshFeedToTop('toview', () async {
+          ref.invalidate(vodWatchLaterProvider);
+          try {
+            // Read after the invalidate: this future is the re-read's own, so
+            // a failed one draws its error face and the old reading's place
+            // stays (the degraded face's rule, not this jump's to break).
+            await ref.read(vodWatchLaterProvider.future);
+          } on Object {
+            return false;
+          }
+          return true;
+        });
       case VodPersonalTab.history:
-        final landed = await ref.read(vodWatchHistoryProvider.notifier).refresh();
-        if (!landed || !mounted) return;
-        await _toTop(_historyScroll);
+        return refreshFeedToTop('history', () => ref.read(vodWatchHistoryProvider.notifier).refresh());
       case VodPersonalTab.favourites:
+        // The device shelf is store-read: the head's reload re-reads it and
+        // starts from its top like every wall here (the pgc page's rule).
+        if (_favDevice) {
+          return refreshFeedToTop('saved', () async {
+            ref.invalidate(vodFavouritesProvider);
+            return true;
+          });
+        }
         final folderId = _favFolderId;
-        if (folderId == null) return;
-        final landed = await ref.read(vodFavResourcesProvider(folderId).notifier).refresh();
-        if (!landed || !mounted) return;
-        await _toTop(_favScrollOf(folderId));
+        if (folderId == null) return Future.value();
+        return refreshFeedToTop(
+          ('fav', folderId),
+          () => ref.read(vodFavResourcesProvider(folderId).notifier).refresh(),
+        );
       case VodPersonalTab.following:
-        final landed = await ref.read(vodFollowingProvider(_seasonType).notifier).refresh();
-        if (!landed || !mounted) return;
-        await _toTop(_followingScrollOf(_seasonType));
+        return refreshFeedToTop(
+          ('following', _seasonType),
+          () => ref.read(vodFollowingProvider(_seasonType).notifier).refresh(),
+        );
     }
-  }
-
-  /// Returns the reading to its first row once the replaced wall is on the
-  /// frame: a replaced first page is a new reading, so the scroll goes with
-  /// it (the popular head verb's own wait-and-jump).
-  Future<void> _toTop(ScrollController scroller) async {
-    if (!mounted) return;
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted || !scroller.hasClients) return;
-    scroller.jumpTo(0);
   }
 
   /// The scope the 追番 list reads under, in that list's own words.
@@ -271,40 +324,32 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
   /// and the cursor paging behind the pager — a wide window turns display
   /// pages and asks the source for the next block past the hand, a narrow
   /// one scrolls the appending feed.
-  Widget _historyTab(VodWatchHistoryState? state, String? filter, {required BrowseSettings browse}) {
+  Widget _historyTab(VodWatchHistoryState? state, String? filter) {
     final t = context.t;
     final items = state?.items ?? const <VodHistoryItem>[];
-    final failure = state?.error == null ? null : vodFailureText(state?.error);
     // No early skeleton: the grid draws its own card-wall skeleton under an
     // empty hand, the same tiles the loaded records will take — the loading
     // face is the content's shape, not a stranger's.
-    return PagedCardGrid<VodHistoryItem>(
-      // The toolbar's word rides along: it re-slices the loaded records in
-      // place, so a deep offset under one word is not a position under the
-      // next (the module walls' slot rule).
-      key: PageStorageKey('vod-personal-history-$filter'),
+    return VodFeedWall<VodHistoryItem>(
+      storageKey: 'vod-personal-history',
       scrollController: _historyScroll,
+      layout: CardLayout.grid,
       items: items,
-      itemFilter: (item) =>
-          inlineFilterKeeps(filter, [item.title, ?item.uploaderName.isEmpty ? null : item.uploaderName]),
       // The source's block is the display page's size: a turned page past
       // the hand asks the cursor for the next block of the same shape.
       pageSize: 20,
-      crossSpacing: browse.crossSpacing,
-      mainSpacing: browse.mainSpacing,
       isLoading: state?.loading ?? true,
       hasMore: state?.hasMore ?? false,
       onLoadMore: () => ref.read(vodWatchHistoryProvider.notifier).loadMore(),
-      error: failure,
-      refreshError: failure,
+      error: state?.error,
       onRetry: () => unawaited(
         (state?.loaded ?? false)
             ? ref.read(vodWatchHistoryProvider.notifier).retry()
             : ref.read(vodWatchHistoryProvider.notifier).open(),
       ),
       emptyIcon: DsIcons.history,
-      emptyTitle: filter != null && items.isNotEmpty ? t.common.empty : t.vod.historyEmptyTitle,
-      emptyDescription: filter != null && items.isNotEmpty ? t.vod.noResultsDescription : t.vod.historyEmptyDescription,
+      emptyTitle: t.vod.historyEmptyTitle,
+      emptyHint: t.vod.historyEmptyDescription,
       itemBuilder: (context, item) => VodVideoCard(
         video: _historyVideo(item),
         onOpen: () => item.isArchive ? _open(item.bvid) : unawaited(_openSeasonOfEpisode(item)),
@@ -325,10 +370,15 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
     uploaderAvatar: item.uploaderFace.isEmpty ? null : item.uploaderFace,
   );
 
-  /// The 收藏 tab: the folders as chips over the chosen folder's videos, the
-  /// reference client's own shelf shape — the chips pick, the grid reads,
-  /// and the first folder is the one the station's page opens on.
+  /// The 收藏 tab: a device chip leading the platform's folders as chips,
+  /// over the chosen shelf's videos. The device shelf is the landing answer
+  /// — it is what the archive page's heart writes, and what the empty copy
+  /// under the folder wall promises — and the folders stay one chip away
+  /// for the viewer who keeps them on the station. The chips pick, the grid
+  /// reads.
   Widget _favouritesTab({
+    required List<VodSavedVideo> saved,
+    required bool device,
     required AsyncValue<List<VodFavFolder>>? folders,
     required VodFavResourcesState? resources,
     required int? folderId,
@@ -338,16 +388,11 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
   }) {
     final t = context.t;
     final list = folders?.value ?? const <VodFavFolder>[];
-    final videos = resources?.videos ?? const <VodVideo>[];
-    final failure = resources?.error == null ? null : vodFailureText(resources?.error);
-    final emptyTitle = filter != null && videos.isNotEmpty ? t.common.empty : t.vod.favouritesEmptyTitle;
-    final emptyDescription = filter != null && videos.isNotEmpty
-        ? t.vod.noResultsDescription
-        : t.vod.favouritesEmptyDescription;
-    // The station answered with no folder at all: the shelf has nothing to
-    // pick and the grid nothing to read — say so instead of spinning a
-    // skeleton no answer will ever fill.
-    if ((folders?.hasValue ?? false) && list.isEmpty) {
+    // The station answered with no folder at all while the viewer asked for
+    // one: the shelf has nothing to pick and the grid nothing to read — say
+    // so instead of spinning a skeleton no answer will ever fill. The device
+    // shelf never lands here: it answers whether or not the station speaks.
+    if (!device && (folders?.hasValue ?? false) && list.isEmpty) {
       return VodStatePane(
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.heart),
@@ -358,7 +403,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
     }
     // A folder list that failed leaves no folder to pick either: the same
     // lesson as the empty answer, with the way back.
-    if (folders?.hasError ?? false) {
+    if (!device && (folders?.hasError ?? false)) {
       return VodStatePane(
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.cloudOff),
@@ -368,62 +413,81 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
         ),
       );
     }
+    final videos = device ? const <VodVideo>[] : (resources?.videos ?? const <VodVideo>[]);
+    // The folders read across: a shelf of names wants one line, and a
+    // narrow window scrolls it instead of stacking rows on a list that is
+    // already tall. The row fills the gutter, so the shelf starts where the
+    // toolbar and the wall start. The device chip leads it — the heart's
+    // own shelf, first where the tab itself opens.
+    final chips = Padding(
+      padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          spacing: DsSpace.s8,
+          children: [
+            DsChip(
+              label: Text(t.vod.personalSavedSource),
+              selected: device,
+              semanticLabel: t.vod.personalSavedSource,
+              onChanged: (_) => setState(() => _favDevice = true),
+            ),
+            for (final folder in list)
+              DsChip(
+                label: Text(folder.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                selected: !device && folder.id == folderId,
+                semanticLabel: folder.title,
+                onChanged: (_) => setState(() {
+                  _favDevice = false;
+                  _favFolderId = folder.id;
+                }),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (device) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (filter != null) _inlineFilterBar(filter),
+          chips,
+          Expanded(child: _savedGrid(saved, filter)),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (filter != null) _inlineFilterBar(filter),
-        if (list.isNotEmpty)
-          Padding(
-            padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-            // The folders read across: a shelf of names wants one line, and
-            // a narrow window scrolls it instead of stacking rows on a
-            // list that is already tall. The row fills the gutter, so the
-            // shelf starts where the toolbar and the wall start.
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                spacing: DsSpace.s8,
-                children: [
-                  for (final folder in list)
-                    DsChip(
-                      label: Text(folder.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      selected: folder.id == folderId,
-                      semanticLabel: folder.title,
-                      onChanged: (_) => setState(() => _favFolderId = folder.id),
-                    ),
-                ],
-              ),
-            ),
-          ),
+        chips,
         Expanded(
-          child: PagedCardGrid<VodVideo>(
-            // Tabs swap whole subtrees, so the pager's page rides its
-            // own PageStorageKey (the module pages' rule); the key
-            // switches reset it on a folder change the way the 追番
-            // wall's does on a type change. The grid's own card-wall
-            // skeleton stands in while the first ask is in the air.
-            key: PageStorageKey('vod-personal-favourites-$folderId-$filter'),
+          // Tabs swap whole subtrees, so the pager's page rides its
+          // own PageStorageKey (the module pages' rule); the key
+          // switches reset it on a folder change the way the 追番
+          // wall's does on a type change. The grid's own card-wall
+          // skeleton stands in while the first ask is in the air.
+          child: VodFeedWall<VodVideo>(
+            storageKey: 'vod-personal-favourites-$folderId',
             scrollController: folderId == null ? null : _favScrollOf(folderId),
+            layout: CardLayout.grid,
             items: videos,
-            itemFilter: (video) => inlineFilterKeeps(filter, [video.title, ?video.uploader]),
             pageSize: 20,
             infoExtent: kVodCardInfoExtent,
-            crossSpacing: browse.crossSpacing,
-            mainSpacing: browse.mainSpacing,
             isLoading: resources?.loading ?? true,
             hasMore: resources?.hasMore ?? false,
-            onLoadMore: () =>
-                folderId == null ? Future.value() : ref.read(vodFavResourcesProvider(folderId).notifier).loadMore(),
-            error: failure,
-            refreshError: failure,
+            onLoadMore: folderId == null
+                ? null
+                : () => ref.read(vodFavResourcesProvider(folderId).notifier).loadMore(),
+            error: resources?.error,
             onRetry: () {
               if (folderId == null) return;
               final controller = ref.read(vodFavResourcesProvider(folderId).notifier);
               unawaited((resources?.loaded ?? false) ? controller.retry() : controller.open());
             },
             emptyIcon: DsIcons.heart,
-            emptyTitle: emptyTitle,
-            emptyDescription: emptyDescription,
+            emptyTitle: t.vod.favouritesEmptyTitle,
+            emptyHint: t.vod.favouritesEmptyDescription,
             itemBuilder: (context, video) =>
                 VodVideoCard(video: video, onOpen: () => _open(video.bvid ?? video.id), preview: true),
           ),
@@ -462,9 +526,12 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openRemoteIfNeeded());
     }
     final historyItems = historyState?.items ?? const <VodHistoryItem>[];
-    final historyError = historyState?.error == null ? null : vodFailureText(historyState?.error);
+    // The device shelf is the 收藏 tab's landing reading: watched whenever
+    // the tab shows, account or not (the heart's own records live in the
+    // store, not on the station).
+    final saved = _tab == VodPersonalTab.favourites ? ref.watch(vodFavouritesProvider) : const <VodSavedVideo>[];
     final favFolders = _tab == VodPersonalTab.favourites && loggedIn ? ref.watch(vodFavFoldersProvider) : null;
-    final favFolderId = _favFolderId ?? favFolders?.value?.firstOrNull?.id;
+    final favFolderId = _favDevice ? null : (_favFolderId ?? favFolders?.value?.firstOrNull?.id);
     final favResources = _tab == VodPersonalTab.favourites && loggedIn && favFolderId != null
         ? ref.watch(vodFavResourcesProvider(favFolderId))
         : null;
@@ -472,7 +539,6 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openRemoteIfNeeded());
     }
     final favVideos = favResources?.videos ?? const <VodVideo>[];
-    final favError = favResources?.error == null ? null : vodFailureText(favResources?.error);
     final toView = watchLater?.value ?? const <VodVideo>[];
     // The toolbar's word narrows the loaded lists in place.
     final personalFilter = ref.watch(inlineFilterProvider(NavigationItem.vodPersonal));
@@ -487,7 +553,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
     final count = switch (_tab) {
       VodPersonalTab.toView => toView.length,
       VodPersonalTab.history => historyItems.length,
-      VodPersonalTab.favourites => favVideos.length,
+      VodPersonalTab.favourites => _favDevice ? saved.length : favVideos.length,
       VodPersonalTab.following => followingSeasons.length,
     };
     // The 追番 sub-list is only a choice once the platform's answer is on the
@@ -510,9 +576,11 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
     final firstLoad = switch (_tab) {
       VodPersonalTab.toView => ((watchLater?.isLoading ?? false) || (watchLater?.hasError ?? false)) && toView.isEmpty,
       VodPersonalTab.history =>
-        (historyState == null || historyState.loading || historyError != null) && historyItems.isEmpty,
+        (historyState == null || historyState.loading || historyState.error != null) && historyItems.isEmpty,
+      // The device shelf answers from the store in the same frame: it never
+      // waits for a first read, so it never borrows the loading placeholder.
       VodPersonalTab.favourites =>
-        (favResources == null || favResources.loading || favError != null) && favVideos.isEmpty,
+        !_favDevice && (favResources == null || favResources.loading || favResources.error != null) && favVideos.isEmpty,
       VodPersonalTab.following => (followingLoading || followingError != null) && followingSeasons.isEmpty,
     };
     final summary = <String>[
@@ -543,10 +611,12 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
             ),
             // The walls here are card-only — the platform's lists read like
             // the 影视 wall, and no layout switch offers a second shape; the
-            // head's reload re-asks whichever list is showing.
+            // head's reload re-asks whichever list is showing. The 收藏 tab
+            // answers with no account too (its landing shelf is the store's),
+            // so its reload arms for a guest as well.
             showLayout: false,
             actions: actions,
-            onRefresh: loggedIn ? _refreshCurrent : null,
+            onRefresh: loggedIn || _tab == VodPersonalTab.favourites ? _refreshCurrent : null,
           ),
         ),
         if (summary.isNotEmpty)
@@ -574,34 +644,61 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                   ),
                 )
               : !loggedIn
-              ? _SignInState(tab: _tab)
+              ? _tab == VodPersonalTab.favourites
+                    // The 收藏 tab answers a guest with its device shelf —
+                    // the heart's own records need no account. The platform's
+                    // folders stay behind their sign-in; the tab's body here
+                    // is the shelf alone.
+                    ? _savedGrid(saved, personalFilter)
+                    : _SignInState(tab: _tab)
               : switch (_tab) {
                   VodPersonalTab.toView => Column(
                     children: [
                       if (personalFilter != null) _inlineFilterBar(personalFilter),
                       Expanded(
-                        child: _RemoteVideoList(
-                          storageKey: PageStorageKey('vod-personal-toview-$personalFilter'),
+                        child: VodFeedWall<VodVideo>(
+                          storageKey: 'vod-personal-toview',
                           scrollController: _toViewScroll,
-                          videos: shownToView,
-                          browse: browse,
-                          loading: watchLater?.isLoading ?? false,
+                          layout: CardLayout.grid,
+                          items: shownToView,
+                          infoExtent: kVodCardInfoExtent,
+                          isLoading: watchLater?.isLoading ?? false,
+                          hasMore: false,
                           error: watchLater?.error,
-                          onOpen: _open,
                           onRetry: () => ref.invalidate(vodWatchLaterProvider),
                           emptyIcon: DsIcons.clock3,
-                          emptyTitle: personalFilter != null && toView.isNotEmpty
-                              ? t.common.empty
-                              : t.vod.toViewEmptyTitle,
-                          emptyDescription: personalFilter != null && toView.isNotEmpty
-                              ? t.vod.noResultsDescription
-                              : t.vod.toViewEmptyDescription,
+                          emptyTitle: t.vod.toViewEmptyTitle,
+                          emptyHint: t.vod.toViewEmptyDescription,
+                          itemBuilder: (context, video) => VodVideoCard(
+                            video: video,
+                            onOpen: () => _open(video.bvid ?? video.id),
+                            preview: true,
+                            // The shelf's own verb, armed only where the
+                            // carried cookie can write at all: a menu whose
+                            // one ask always fails is a dead control the
+                            // viewer has to discover (the queue's own
+                            // leave-it-out rule).
+                            menuBuilder: ref.watch(vodClientProvider).canWrite
+                                ? (menuContext) => MusicCoverCardMenu(
+                                    semanticLabel: menuContext.t.vod.toViewRemove,
+                                    items: [
+                                      DsMenuItem(
+                                        leading: const DsIcon(DsIcons.x),
+                                        label: Text(menuContext.t.vod.toViewRemove),
+                                        onPressed: () => unawaited(_removeToView(video)),
+                                      ),
+                                    ],
+                                  )
+                                : null,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  VodPersonalTab.history => _historyTab(historyState, personalFilter, browse: browse),
+                  VodPersonalTab.history => _historyTab(historyState, personalFilter),
                   VodPersonalTab.favourites => _favouritesTab(
+                    saved: saved,
+                    device: _favDevice,
                     folders: favFolders,
                     resources: favResources,
                     folderId: favFolderId,
@@ -613,20 +710,20 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                     children: [
                       if (personalFilter != null) _inlineFilterBar(personalFilter),
                       Expanded(
-                        child: PagedCardGrid<VodSeason>(
-                          // Per season type its own storage slot: the key
-                          // switch both resets the pager on a type change
-                          // (what the ValueKey did) and files the page per
-                          // type so a tab round trip keeps it (the pgc
-                          // page's 'vod-pgc-$type' shape). The toolbar's
-                          // word rides along: it re-slices the wall in
-                          // place, so a deep offset under one word is not a
-                          // position under the next (the pgc wall's slot
-                          // rule).
-                          key: PageStorageKey('vod-personal-following-$_seasonType-$personalFilter'),
+                        // Per season type its own storage slot: the key
+                        // switch both resets the pager on a type change
+                        // (what the ValueKey did) and files the page per
+                        // type so a tab round trip keeps it (the pgc
+                        // page's 'vod-pgc-$type' shape). The toolbar's
+                        // word rides along: it re-slices the wall in
+                        // place, so a deep offset under one word is not a
+                        // position under the next (the pgc wall's slot
+                        // rule).
+                        child: VodFeedWall<VodSeason>(
+                          storageKey: 'vod-personal-following-$_seasonType',
                           scrollController: _followingScrollOf(_seasonType),
+                          layout: CardLayout.grid,
                           items: followingSeasons,
-                          itemFilter: (season) => inlineFilterKeeps(personalFilter, [season.title, season.subtitle]),
                           // The poster shelf's own measure, the pgc wall's
                           // narrow tiles the settings' column pin raises.
                           cardExtent: vodPosterExtentForWidth(
@@ -636,13 +733,10 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                           ),
                           aspectRatio: kVodSeasonTileAspect,
                           infoExtent: kVodSeasonCardInfoExtent,
-                          crossSpacing: browse.crossSpacing,
-                          mainSpacing: browse.mainSpacing,
                           isLoading: (followingState?.loading ?? false) || followingLoading,
                           hasMore: followingState?.hasMore ?? false,
                           onLoadMore: () => ref.read(vodFollowingProvider(_seasonType).notifier).loadMore(),
-                          error: followingError,
-                          refreshError: followingError,
+                          error: followingState?.error,
                           onRetry: () {
                             final controller = ref.read(vodFollowingProvider(_seasonType).notifier);
                             if (!(followingState?.loaded ?? false)) {
@@ -652,14 +746,13 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                             }
                           },
                           emptyIcon: DsIcons.tvMinimal,
-                          emptyTitle: personalFilter != null && followingSeasons.isNotEmpty
-                              ? t.common.empty
-                              : t.vod.followingEmptyTitle,
-                          emptyDescription: personalFilter != null && followingSeasons.isNotEmpty
-                              ? t.vod.noResultsDescription
-                              : t.vod.followingEmptyDescription,
-                          itemBuilder: (context, season) =>
-                              VodSeasonCard(season: season, onOpen: () => _openSeason(season.seasonId), preview: true),
+                          emptyTitle: t.vod.followingEmptyTitle,
+                          emptyHint: t.vod.followingEmptyDescription,
+                          itemBuilder: (context, season) => VodSeasonCard(
+                            season: season,
+                            onOpen: () => _openSeason(season.seasonId),
+                            preview: true,
+                          ),
                         ),
                       ),
                     ],
@@ -694,71 +787,6 @@ final class _SignInState extends StatelessWidget {
             ),
         ],
       ),
-    );
-  }
-}
-
-/// The platform's 稍后再看 wall: the archives the account carries, the
-/// card walls' one form. The list is whole in hand, so the pager counts
-/// its local pages; a failed refresh degrades to the banner over the kept
-/// wall (the paged walls' own face), and the slot key rides the toolbar's
-/// word.
-final class _RemoteVideoList extends StatelessWidget {
-  const _RemoteVideoList({
-    required this.videos,
-    required this.loading,
-    required this.error,
-    required this.browse,
-    required this.onOpen,
-    required this.onRetry,
-    required this.emptyIcon,
-    required this.emptyTitle,
-    required this.emptyDescription,
-    this.storageKey,
-    this.scrollController,
-  });
-
-  final List<VodVideo> videos;
-  final bool loading;
-  final Object? error;
-
-  /// The spacing the viewer's browse settings ride with: the page watches
-  /// them once and hands them in (the favourites wall's shape).
-  final BrowseSettings browse;
-  final ValueChanged<String> onOpen;
-  final VoidCallback onRetry;
-  final DsIconData emptyIcon;
-  final String emptyTitle;
-  final String emptyDescription;
-
-  /// Restores the list's offset across tab swaps (the module pages' rule).
-  final Key? storageKey;
-
-  /// The scroll the page keeps for its reload-to-top jump, when it holds
-  /// one (the pgc feed's own shape).
-  final ScrollController? scrollController;
-
-  @override
-  Widget build(BuildContext context) {
-    final failure = error == null ? null : vodFailureText(error);
-    return PagedCardGrid<VodVideo>(
-      key: storageKey,
-      scrollController: scrollController,
-      items: videos,
-      infoExtent: kVodCardInfoExtent,
-      crossSpacing: browse.crossSpacing,
-      mainSpacing: browse.mainSpacing,
-      isLoading: loading,
-      hasMore: false,
-      onLoadMore: () async {},
-      error: failure,
-      onRetry: onRetry,
-      refreshError: failure,
-      emptyIcon: emptyIcon,
-      emptyTitle: emptyTitle,
-      emptyDescription: emptyDescription,
-      itemBuilder: (context, video) =>
-          VodVideoCard(video: video, onOpen: () => onOpen(video.bvid ?? video.id), preview: true),
     );
   }
 }

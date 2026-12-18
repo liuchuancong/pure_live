@@ -1,10 +1,11 @@
-import 'dart:async' show Completer, StreamSubscription, Timer, unawaited;
+import 'dart:async' show Completer, StreamSubscription, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:live_vod/live_vod.dart' show VodDetail, VodVideo;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
+import 'package:pure_live/modules/vod/storage/vod_storage_reload.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'vod_library.g.dart';
@@ -136,17 +137,16 @@ final class VodFavouritesController extends _$VodFavouritesController {
 
   /// The read after a write, settled like the history's — one read shortly
   /// after a burst of writes instead of one per broadcast.
-  Timer? _reload;
+  late final VodStorageReload _reload = VodStorageReload(() {
+    if (ref.mounted) state = _read();
+  });
 
   @override
   List<VodSavedVideo> build() {
     _subscription = StoragePrefs.watch().listen(
       (keys) {
         if (!keys.contains(kVodFavouritesKey)) return;
-        _reload?.cancel();
-        _reload = Timer(const Duration(milliseconds: 800), () {
-          if (ref.mounted) state = _read();
-        });
+        _reload.schedule();
       },
       onError: (Object _) {
         // A watch stream that dies leaves the shelf on its last read; the
@@ -155,7 +155,7 @@ final class VodFavouritesController extends _$VodFavouritesController {
     );
     ref.onDispose(() {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
-      _reload?.cancel();
+      _reload.cancel();
     });
     return _read();
   }
@@ -287,7 +287,9 @@ final class VodHistoryController extends _$VodHistoryController {
   /// seconds, and each store broadcast would otherwise re-read the whole
   /// snapshot — a burst of writes settles on one read, shortly after the
   /// last.
-  Timer? _reload;
+  late final VodStorageReload _reload = VodStorageReload(() {
+    if (ref.mounted) state = _read();
+  });
 
   /// The archives removed just now: a writer already in flight — another
   /// window's throttled checkpoint, the mini window's close — would
@@ -302,10 +304,7 @@ final class VodHistoryController extends _$VodHistoryController {
     _subscription = StoragePrefs.watch().listen(
       (keys) {
         if (!keys.any((key) => key.startsWith(kVodProgressPrefix))) return;
-        _reload?.cancel();
-        _reload = Timer(const Duration(milliseconds: 800), () {
-          if (ref.mounted) state = _read();
-        });
+        _reload.schedule();
       },
       onError: (Object _) {
         // A watch stream that dies leaves the shelf on its last read; the
@@ -314,7 +313,7 @@ final class VodHistoryController extends _$VodHistoryController {
     );
     ref.onDispose(() {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
-      _reload?.cancel();
+      _reload.cancel();
     });
     return _read();
   }
@@ -499,7 +498,7 @@ final class VodHistoryController extends _$VodHistoryController {
     if (lost > 0) {
       appLog.forCategory('vod.library').warning('the history clear lost rows', fields: {'lost': '$lost'});
     }
-    _reload?.cancel();
+    _reload.cancel();
     if (ref.mounted) state = const [];
   });
 
@@ -669,7 +668,9 @@ final class VodSeasonProgressController extends _$VodSeasonProgressController {
 
   /// The read after a write, settled like the history's — one read shortly
   /// after a burst of checkpoints instead of one per broadcast.
-  Timer? _reload;
+  late final VodStorageReload _reload = VodStorageReload(() {
+    if (ref.mounted) state = _read();
+  });
 
   /// Removals just made, so a checkpoint still in flight from the playing
   /// page does not put the series back — the history's own mute window.
@@ -680,10 +681,7 @@ final class VodSeasonProgressController extends _$VodSeasonProgressController {
     _subscription = StoragePrefs.watch().listen(
       (keys) {
         if (!keys.any((key) => key.startsWith(kVodSeasonProgressPrefix))) return;
-        _reload?.cancel();
-        _reload = Timer(const Duration(milliseconds: 800), () {
-          if (ref.mounted) state = _read();
-        });
+        _reload.schedule();
       },
       onError: (Object _) {
         // A watch stream that dies leaves the shelf on its last read; the
@@ -692,7 +690,7 @@ final class VodSeasonProgressController extends _$VodSeasonProgressController {
     );
     ref.onDispose(() {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
-      _reload?.cancel();
+      _reload.cancel();
     });
     return _read();
   }

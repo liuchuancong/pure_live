@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:collection/collection.dart';
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
 import 'package:pure_live/modules/vod/library/vod_library.dart' show VodSeasonProgress, vodSeasonProgressProvider;
 import 'package:pure_live/modules/vod/pgc/vod_pgc.dart';
+import 'package:pure_live/modules/vod/widgets/vod_feed_wall.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show
@@ -20,7 +22,6 @@ import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
         kVodSeasonListDesignHeight,
         kVodSeasonTileAspect,
         vodPosterExtentForWidth;
-import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// The cinema's six catalogues with the platform's own names — Bilibili's
@@ -48,9 +49,8 @@ final class VodPgcPage extends ConsumerStatefulWidget {
   ConsumerState<VodPgcPage> createState() => _VodPgcPageState();
 }
 
-final class _VodPgcPageState extends ConsumerState<VodPgcPage> {
+final class _VodPgcPageState extends ConsumerState<VodPgcPage> with VodFeedPage {
   late int _type = widget.type;
-  final Map<int, ScrollController> _scrolls = {};
 
   @override
   void initState() {
@@ -63,17 +63,6 @@ final class _VodPgcPageState extends ConsumerState<VodPgcPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.type != widget.type) _select(widget.type);
   }
-
-  @override
-  void dispose() {
-    for (final controller in _scrolls.values) {
-      controller.dispose();
-    }
-    _scrolls.clear();
-    super.dispose();
-  }
-
-  ScrollController _scrollOf(int type) => _scrolls.putIfAbsent(type, ScrollController.new);
 
   void _ensure(int type) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -98,18 +87,7 @@ final class _VodPgcPageState extends ConsumerState<VodPgcPage> {
     unawaited(context.push('/vod/season/${season.seasonId}'));
   }
 
-  /// The head verb's reload: a replaced first page is a new reading, so the
-  /// scroll goes with it — a refused or failed ask moves nothing (the
-  /// popular head verb's own wait-and-jump).
-  Future<void> _refreshToTop() async {
-    final landed = await ref.read(vodPgcProvider.notifier).refresh(_type);
-    if (!landed || !mounted) return;
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
-    final scroller = _scrolls[_type];
-    if (scroller == null || !scroller.hasClients) return;
-    scroller.jumpTo(0);
-  }
+  Future<void> _refreshToTop() => refreshFeedToTop(_type, () => ref.read(vodPgcProvider.notifier).refresh(_type));
 
   @override
   Widget build(BuildContext context) {
@@ -137,9 +115,6 @@ final class _VodPgcPageState extends ConsumerState<VodPgcPage> {
               style: kVodFeedTabsStyle,
               tabs: [for (final type in kVodPgcTypes) DsTab(value: type, label: Text(vodPgcLabel(t, type)))],
             ),
-            // The cinema's poster wall carries the layout switch like the
-            // other feeds: the grid keeps its poster shelf, the list reads
-            // rows (the room card's row, poster-thumb-led).
             onRefresh: _refreshToTop,
           ),
         ),
@@ -149,7 +124,7 @@ final class _VodPgcPageState extends ConsumerState<VodPgcPage> {
             child: _SeasonResumeCard(entry: resume),
           ),
         Expanded(
-          child: _PgcFeedView(type: _type, scrollController: _scrollOf(_type), onOpen: _openSeason),
+          child: _PgcFeedView(type: _type, scrollController: feedScrollOf(_type), onOpen: _openSeason),
         ),
       ],
     );
@@ -168,7 +143,6 @@ final class _PgcFeedView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t;
     final browse = ref.watch(browseSettingsProvider);
     // The first frame runs before `open`'s write lands: loading here
     // skeletons the wall instead of flashing the empty state.
@@ -178,18 +152,18 @@ final class _PgcFeedView extends ConsumerWidget {
     // the poster shelf's narrow tiles instead of the browse feed's landscape
     // ceiling — the viewer's column pin still raises the count.
     final content = PageLayoutScope.contentWidthOf(context);
-    final filter = ref.watch(inlineFilterProvider(NavigationItem.vodPgc));
-    final grid = PagedCardGrid<VodSeason>(
-      // The key both recreates the pager per catalogue and lets the kept
-      // scroll controller restore: keepScrollOffset writes through a
-      // PageStorageKey only (the areas page's own rule). The toolbar's
-      // word rides along: it re-slices the wall in place, so a deep offset
-      // under one word is not a position under the next (the search
-      // results' slot rule).
-      key: PageStorageKey('vod-pgc-$type-${filter ?? ''}'),
+    return VodFeedWall<VodSeason>(
+      owner: NavigationItem.vodPgc,
+      storageKey: 'vod-pgc-$type',
       scrollController: scrollController,
       items: feed.seasons,
-      layout: ref.watch(browseLayoutProvider),
+      isLoading: feed.loading,
+      hasMore: feed.hasMore,
+      error: feed.error,
+      onLoadMore: () => controller.loadMore(type),
+      onRetry: () => controller.retry(type),
+      onRefresh: () => controller.refresh(type),
+      filterFields: (season) => [season.title, season.subtitle],
       cardExtent: vodPosterExtentForWidth(content, spacing: browse.crossSpacing, pinned: browse.gridColumns),
       aspectRatio: kVodSeasonTileAspect,
       infoExtent: kVodSeasonCardInfoExtent,
@@ -198,35 +172,10 @@ final class _PgcFeedView extends ConsumerWidget {
       // poster shelf's narrow tile, so the rows carry their own measure.
       listMainAxisExtent: kVodSeasonListDesignHeight,
       listExtent: browseSettingsExtentForWidth(content, browse, crossSpacing: browse.crossSpacing),
-      listItemBuilder: (context, season) => VodSeasonCard(season: season, onOpen: () => onOpen(season), listRow: true),
-      crossSpacing: browse.crossSpacing,
-      mainSpacing: browse.mainSpacing,
-      isLoading: feed.loading,
-      hasMore: feed.hasMore,
-      onLoadMore: () => controller.loadMore(type),
-      itemFilter: (season) => inlineFilterKeeps(filter, [season.title, season.subtitle]),
-      // The failure's viewer line: a typed transport failure reads as
-      // the network's sentence, not the diagnostic its toString wears.
-      error: feed.error == null ? null : vodFailureText(feed.error),
-      onRetry: () => controller.retry(type),
-      onRefresh: () => controller.refresh(type),
-      refreshError: feed.error == null ? null : vodFailureText(feed.error),
-      emptyIcon: DsIcons.clapperboard,
-      emptyTitle: t.common.empty,
-      emptyDescription: filter != null && feed.seasons.isNotEmpty
-          ? t.vod.noResultsDescription
-          : t.vod.pgcEmptyDescription,
       itemBuilder: (context, season) => VodSeasonCard(season: season, onOpen: () => onOpen(season), preview: true),
-    );
-    return Column(
-      children: [
-        if (filter != null)
-          InlineFilterBar(
-            word: filter,
-            onClear: () => ref.read(inlineFilterProvider(NavigationItem.vodPgc).notifier).clear(),
-          ),
-        Expanded(child: grid),
-      ],
+      listItemBuilder: (context, season) => VodSeasonCard(season: season, onOpen: () => onOpen(season), listRow: true),
+      emptyIcon: DsIcons.clapperboard,
+      emptyHint: context.t.vod.pgcEmptyDescription,
     );
   }
 }
@@ -249,6 +198,13 @@ final class _SeasonResumeCard extends ConsumerWidget {
     final progress = entry.total == null
         ? null
         : t.vod.seasonEpisodeProgress(index: entry.episodeIndex + 1, total: entry.total!);
+    // The thumb keeps the poster's 44x58 shape at the design size and
+    // grows with the viewer's text, so a large-text run does not squeeze
+    // the row's two lines beside a small poster (the local shelf's own
+    // scaling rule).
+    final scaler = AdaptiveLayoutScope.textScalerOf(context);
+    final posterWidth = scaler.scale(44);
+    final posterHeight = scaler.scale(58);
     return DsPressable(
       semanticLabel: [t.vod.continueWatching, entry.title, ?progress].join(' · '),
       onPressed: () => unawaited(context.push('/vod/season/${entry.seasonId}')),
@@ -264,8 +220,8 @@ final class _SeasonResumeCard extends ConsumerWidget {
         child: Row(
           children: [
             SizedBox(
-              width: 44,
-              height: 58,
+              width: posterWidth,
+              height: posterHeight,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(theme.radii.card),
                 child: cover == null || cover.isEmpty
@@ -273,8 +229,8 @@ final class _SeasonResumeCard extends ConsumerWidget {
                     : DsImage(
                         image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
                         // The thumb's own box reservation at the poster's
-                        // 44x58 shape the SizedBox above pins.
-                        aspectRatio: 44 / 58,
+                        // shape the SizedBox above pins.
+                        aspectRatio: posterWidth / posterHeight,
                         semanticLabel: entry.title,
                         fallback: fallback,
                       ),

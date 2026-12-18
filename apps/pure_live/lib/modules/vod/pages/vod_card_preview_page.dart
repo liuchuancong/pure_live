@@ -137,12 +137,15 @@ final class VodCardPreviewPage extends ConsumerWidget {
   /// Asks before every switch goes back to the designed default, then does it.
   Future<void> _confirmReset(BuildContext context, VodCardSettingsController controller) async {
     final t = context.t;
+    // The ask reads at the designed 420 on a window that holds it, and on a
+    // narrow one keeps the page's gutters instead of spilling over them.
+    final double width = math.min(420, MediaQuery.sizeOf(context).width - DsSpace.s16 * 2);
     final confirmed = await showAppDialog<bool>(
       context: context,
       builder: (context) => AppDialog(
         title: Text(t.settings.roomCardResetConfirmTitle),
         description: Text(t.settings.roomCardResetConfirmBody),
-        style: const DsDialogStyle(width: 420),
+        style: DsDialogStyle(width: width),
         actions: [
           DsButton(
             variant: DsButtonVariant.secondary,
