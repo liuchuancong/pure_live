@@ -2,7 +2,7 @@
 
 所有新功能、复杂页面、UI 重构和配置调整必须遵循：
 
-docs/ai/PRODUCT_DEVELOPMENT_STANDARD.md
+docs/ai/MOTION_STANDARD.md
 
 ## 强制工作流
 
