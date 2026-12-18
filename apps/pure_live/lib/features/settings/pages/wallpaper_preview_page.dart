@@ -643,7 +643,8 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
       if (!mounted || !_stripScroll.hasClients) return;
       final viewport = _stripScroll.position.viewportDimension;
       final target = (_stripIndex * 128.0 - viewport / 2 + 64).clamp(0.0, _stripScroll.position.maxScrollExtent);
-      _stripScroll.animateTo(target, duration: const Duration(milliseconds: 240), curve: Curves.easeOut);
+      final motion = PlMotion.of(context);
+      _stripScroll.animateTo(target, duration: motion.move, curve: motion.moveCurve);
     });
   }
 

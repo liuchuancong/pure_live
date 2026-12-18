@@ -169,7 +169,21 @@ final class _WallpaperVideoPlayerState extends ConsumerState<WallpaperVideoPlaye
   /// holds it; a playing clip lets it settle away on the host's own clock, and
   /// a paused one keeps it — the rule every other player in the app follows.
   bool _barVisible = true;
-  Timer? _hideTimer;
+
+  /// The bar's idle clock, the shared shape every playback surface keeps
+  /// (`ChromeAutoHide`): the host's own `barHideAfter` is the delay, a
+  /// paused clip holds the bar, and a zero (or absent) delay is 常显.
+  late final ChromeAutoHide _autoHide = ChromeAutoHide(
+    holds: () {
+      final after = widget.barHideAfter;
+      return !_playing || after == null || after <= Duration.zero;
+    },
+    delay: () => widget.barHideAfter ?? Duration.zero,
+    onHide: () {
+      setState(() => _barVisible = false);
+      _notifyChrome();
+    },
+  );
 
   /// The last value reported through the host's bar-visibility callback, so
   /// the host hears
@@ -254,22 +268,7 @@ final class _WallpaperVideoPlayerState extends ConsumerState<WallpaperVideoPlaye
     if (widget.barHideAfter == null) return;
     if (!_barVisible) setState(() => _barVisible = true);
     _notifyChrome();
-    _scheduleHideBar();
-  }
-
-  void _scheduleHideBar() {
-    // A leaving clip's exit lands here after dispose: a dead state reads no
-    // widget and starts no timer.
-    if (!mounted) return;
-    _hideTimer?.cancel();
-    final after = widget.barHideAfter;
-    // A zero (or negative) delay is 常显: the bar stays while the clip
-    // plays. A fraction of a second is still a delay, not 常显.
-    if (after == null || after <= Duration.zero || !_playing) return;
-    _hideTimer = Timer(after, () {
-      if (mounted && _playing) setState(() => _barVisible = false);
-      _notifyChrome();
-    });
+    _autoHide.schedule();
   }
 
   /// Whether the chrome is actually on screen: the bar itself, or any state
@@ -289,7 +288,7 @@ final class _WallpaperVideoPlayerState extends ConsumerState<WallpaperVideoPlaye
   void dispose() {
     _disposed = true;
     _routeObserver?.unsubscribe(this);
-    _hideTimer?.cancel();
+    _autoHide.dispose();
     unawaited(_states?.cancel() ?? Future<void>.value());
     final kernel = _kernel;
     final handle = _handle;
@@ -394,8 +393,8 @@ final class _WallpaperVideoPlayerState extends ConsumerState<WallpaperVideoPlaye
           });
           // A clip that starts playing earns its hiding; one that stopped keeps
           // the bar, so the play button is where the viewer left it.
-          if (_playing && !wasPlaying) _scheduleHideBar();
-          if (!_playing) _hideTimer?.cancel();
+          if (_playing && !wasPlaying) _autoHide.schedule();
+          if (!_playing) _autoHide.cancel();
           _notifyChrome();
         },
         onError: (Object _) {
@@ -524,7 +523,7 @@ final class _WallpaperVideoPlayerState extends ConsumerState<WallpaperVideoPlaye
           child: MouseRegion(
             cursor: !widget.locked && !_chromeUp ? SystemMouseCursors.none : MouseCursor.defer,
             onHover: (_) => _wakeBar(),
-            onExit: (_) => _scheduleHideBar(),
+            onExit: (_) => _autoHide.schedule(),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: widget.locked
@@ -532,7 +531,7 @@ final class _WallpaperVideoPlayerState extends ConsumerState<WallpaperVideoPlaye
                   : () {
                       if (widget.tapTogglesBar) {
                         if (_barVisible && _playing && widget.barHideAfter != null) {
-                          _hideTimer?.cancel();
+                          _autoHide.cancel();
                           setState(() => _barVisible = false);
                           _notifyChrome();
                         } else {
@@ -587,8 +586,8 @@ final class _WallpaperVideoPlayerState extends ConsumerState<WallpaperVideoPlaye
               end: 0,
               top: 0,
               child: MouseRegion(
-                onEnter: (_) => _hideTimer?.cancel(),
-                onExit: (_) => _scheduleHideBar(),
+                onEnter: (_) => _autoHide.cancel(),
+                onExit: (_) => _autoHide.schedule(),
                 child: DecoratedBox(
                   decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
                   child: Padding(
@@ -606,8 +605,8 @@ final class _WallpaperVideoPlayerState extends ConsumerState<WallpaperVideoPlaye
             end: 0,
             bottom: 0,
             child: MouseRegion(
-              onEnter: (_) => _hideTimer?.cancel(),
-              onExit: (_) => _scheduleHideBar(),
+              onEnter: (_) => _autoHide.cancel(),
+              onExit: (_) => _autoHide.schedule(),
               child: DecoratedBox(
                 key: widget.barKey,
                 decoration: BoxDecoration(
