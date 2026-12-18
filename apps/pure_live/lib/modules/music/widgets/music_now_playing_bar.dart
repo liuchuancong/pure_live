@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:media_core/media_core.dart' show PlayerAudioDevice;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/app/windows/tray/tray_playback_binding.dart';
 import 'package:pure_live/l10n/translations.dart';
@@ -48,12 +49,6 @@ final class MusicQueueOpenRequestController extends _$MusicQueueOpenRequestContr
 /// first, so the window width says nothing about how much room the bar has.
 const double _regularBarWidth = 720;
 
-/// From here the bar draws every control of its own inline: the speed, the
-/// volume slider, the output picker and the lyric settings — below it the
-/// volume, the speed and the output ride the overflow menu and the quick
-/// sheet, so no width leaves a control unreachable.
-const double _expandedBarWidth = 1020;
-
 /// Below this the bar keeps play and next only: the previous button is the
 /// first verb a phone's bar gives up.
 const double _previousButtonWidth = 460;
@@ -92,21 +87,26 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
     ref.invalidate(musicAudioDevicesProvider);
   }
 
-  /// The bar's one sheet: the queue, the song's comments and the recent list
-  /// behind one row of tabs, opened on [tab]. The sheet's title is the
-  /// panel's own — the tabs inside name the view, so a tab switch never
-  /// leaves a header stuck on the tab the sheet opened with.
-  void _openPanels(BuildContext context, MusicPanelTab tab) {
+  /// Raises one stage panel — the queue, the comments, the recent list are
+  /// three surfaces, not tabs under one roof. Each carries its own name in
+  /// the host's header and the width its rows read well at: the queue's
+  /// titles need room to breathe, the other two follow it.
+  void _openPanel(BuildContext context, MusicPanelTab tab) {
     final t = context.t;
     unawaited(
       showAppPanel<void>(
         context: context,
         builder: (context) => AppPanel(
-          title: Text(t.music.stagePanels),
+          title: Text(tab.label(t)),
           scrollable: false,
+          style: const DsPanelStyle(width: 440),
           child: SizedBox(
-            height: (MediaQuery.sizeOf(context).height * 0.6).clamp(320.0, 560.0),
-            child: MusicStagePanels(fill: false, initialTab: tab),
+            height: (MediaQuery.sizeOf(context).height * 0.62).clamp(320.0, 620.0),
+            child: switch (tab) {
+              MusicPanelTab.queue => const MusicQueuePanelBody(),
+              MusicPanelTab.comments => const MusicCommentsPanelBody(),
+              MusicPanelTab.recent => const MusicRecentPanelBody(),
+            },
           ),
         ),
       ),
@@ -290,7 +290,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || ref.read(musicQueueOpenRequestProvider) != next) return;
         ref.read(musicQueueOpenRequestProvider.notifier).consume(next);
-        _openPanels(context, MusicPanelTab.queue);
+        _openPanel(context, MusicPanelTab.queue);
       });
     });
     final t = context.t;
@@ -319,9 +319,6 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
     listenPlaybackErrors(context, ref);
     final track = state.track;
     if (track == null) return const SizedBox.shrink();
-    // Read only to decide whether a picker is worth showing: a single output
-    // offers no choice, the same rule the settings row follows.
-    final devices = ref.watch(musicAudioDevicesProvider).value ?? const [];
     final loved = favourites.contains(track);
     final playback = ref.watch(musicPlaybackSettingsProvider);
 
@@ -346,7 +343,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
         variant: DsButtonVariant.ghost,
         size: DsSize.sm,
         semanticLabel: t.music.comments,
-        onPressed: () => _openPanels(context, MusicPanelTab.comments),
+        onPressed: () => _openPanel(context, MusicPanelTab.comments),
         icon: const DsIcon(DsIcons.messageCircle),
       ),
     );
@@ -365,84 +362,38 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
         icon: const DsIcon(DsIcons.audioWaveform),
       ),
     );
-    // Only a real choice is offered; the entry is absent where the engine
-    // reports one output or none.
-    Widget outputButton() => DsMenuAnchor(
-      semanticLabel: t.music.audioOutput,
-      items: [
-        for (final device in devices)
-          DsMenuItem(
-            label: Text(device.description.isEmpty ? device.name : device.description),
-            checked: device.selected,
-            onPressed: () => unawaited(_selectAudioDevice(device.name)),
-          ),
-      ],
-      builder: (context, menu, _) => DsTooltip(
-        excludeFromSemantics: true,
-        message: t.music.audioOutput,
-        child: DsButton.icon(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.sm,
-          semanticLabel: t.music.audioOutput,
-          onPressed: menu.toggle,
-          icon: const DsIcon(DsIcons.speaker),
-        ),
-      ),
-    );
-    // The queue's door, with its length: the sheet also carries the comments
-    // and the recent list.
+    // The queue's door, with its length beside the glyph.
     Widget queueButton() => DsButton(
       variant: DsButtonVariant.ghost,
       size: DsSize.sm,
       semanticLabel: t.music.queueTitle,
-      onPressed: () => _openPanels(context, MusicPanelTab.queue),
+      onPressed: () => _openPanel(context, MusicPanelTab.queue),
       leading: const DsIcon(DsIcons.listMusic),
       child: Text('${state.queueLength}', style: theme.typography.caption),
     );
-    Widget lyricsButton() => DsTooltip(
-      excludeFromSemantics: true,
-      message: t.music.lyricDisplay,
-      child: DsButton.icon(
-        variant: DsButtonVariant.ghost,
-        size: DsSize.sm,
-        semanticLabel: t.music.lyricDisplay,
-        onPressed: () => _openLyricSettings(context),
-        icon: const DsIcon(DsIcons.captions),
+    // The volume's one seat: a popover that carries the slider, the mute
+    // toggle and — where the engine sees more than one output — the device
+    // list. Every sound choice lives one press from the same button.
+    Widget volumeButton() => DsPopover(
+      align: DsAlign.end,
+      semanticLabel: t.player.volume,
+      style: const DsPopoverStyle(width: 232),
+      contentBuilder: (context) => _VolumeFlyout(selectDevice: _selectAudioDevice),
+      builder: (context, popover, _) => DsTooltip(
+        excludeFromSemantics: true,
+        message: t.player.volume,
+        child: DsButton.icon(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          semanticLabel: t.player.volume,
+          onPressed: popover.toggle,
+          icon: DsIcon(state.muted ? DsIcons.volumeX : DsIcons.volume2),
+        ),
       ),
     );
     // The sleep timer as the chip it shows as while armed — the chip is the
     // button, so reading the countdown and changing it are one press apart.
     Widget sleepChip() => _SleepChip(onTap: () => _openSleepMenu(context));
-    // The speed as the quality's twin pill: the module's steps, and whether
-    // the pitch follows a step up or down.
-    Widget ratePill() => DsMenuAnchor(
-      semanticLabel: t.music.playbackRate,
-      align: DsAlign.end,
-      items: [
-        for (final rate in kMusicRates)
-          DsMenuItem(
-            label: Text(playerRateLabel(rate)),
-            checked: (state.rate - rate).abs() < 0.001,
-            onPressed: () => unawaited(controller.setRate(rate)),
-          ),
-        const DsMenuDivider(),
-        DsMenuItem(
-          label: Text(t.music.preservesPitch),
-          checked: playback.preservesPitch,
-          checkRole: DsMenuCheckRole.checkbox,
-          onPressed: () => unawaited(
-            ref.read(musicPlaybackSettingsProvider.notifier).setPreservesPitch(value: !playback.preservesPitch),
-          ),
-        ),
-      ],
-      builder: (context, menu, _) => DsButton(
-        variant: DsButtonVariant.secondary,
-        size: DsSize.sm,
-        semanticLabel: t.music.playbackRate,
-        onPressed: menu.toggle,
-        child: Text(playerRateLabel(state.rate), style: theme.typography.caption),
-      ),
-    );
     // The quality menu's items, drawn by the pill on wide bars and this
     // overflow's submenu on narrow ones from the one shared builder
     // ([musicQualityMenuItems]) — the same steps with the same marks.
@@ -479,10 +430,14 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
 
     // The song: cover, name and credit, and the song's own verbs beside them
     // — one line, the way the mainstream players read: the bar keeps its
-    // height for the transport instead of stacking a second verb row under
-    // the words. One pressable over the cover and the line opens the player
-    // page; the verbs sit outside it so a stray press never toggles a
-    // favourite on the way to the stage. A phone's bar keeps the line alone.
+    // The song: cover, name and credit, and the song's own verbs beside them
+    // — one line, the way the mainstream players read. No capsule box around
+    // the line: the bar reads as one surface, and the name itself carries the
+    // affordance — it turns the accent under the pointer's hand. One
+    // pressable over the cover and the line opens the player page; the verbs
+    // sit outside it so a stray press never toggles a favourite on the way
+    // to the stage. An armed sleep timer rides here, next to the song it
+    // will hush, in every width. A phone's bar keeps the line alone.
     final credits = musicTrackCredits(track) ?? t.music.nowPlaying;
     final artist = track.artist.isNotEmpty ? track.artist : credits;
     Widget lead({required bool compact}) => Row(
@@ -498,11 +453,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
                   states.contains(WidgetState.focused) ||
                   states.contains(WidgetState.pressed);
               return Container(
-                padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s6),
-                decoration: BoxDecoration(
-                  color: lit ? colors.hover : null,
-                  borderRadius: BorderRadius.circular(theme.radii.card),
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s4),
                 child: Row(
                   spacing: DsSpace.s12,
                   children: [
@@ -517,7 +468,10 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
                             track.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
+                            style: theme.typography.body.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: lit ? colors.accentText : colors.text,
+                            ),
                           ),
                           Text(
                             artist,
@@ -534,10 +488,10 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
             },
           ),
         ),
-        // The song's own verbs, right of its name: a heart and, where the
-        // platform carries them, the comments. The sleep chip stays a sound
-        // control at the bar's far end.
-        if (!compact) ...[favouriteButton(), if (!track.isLocal) commentsButton()],
+        // The song's own verb: the heart. The comments live in the overflow
+        // menu — the bar carries transport and sound, not every surface's
+        // door — and the sleep chip sits here only while it is armed.
+        if (!compact) ...[favouriteButton(), Flexible(child: sleepChip())],
       ],
     );
 
@@ -592,13 +546,12 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
     );
 
     // A narrow bar folds the verbs the wide bar draws inline behind one menu
-    // — the speed, the quality, the sleep timer, the output — so nothing a
+    // — the speed, the quality, the sleep timer, the comments — so nothing a
     // wide window can do goes unreachable on a tablet split or a phone.
     Widget moreButton({
       required bool rateShown,
       required bool qualityShown,
       required bool sleepShown,
-      required bool outputShown,
       required bool withPrevious,
     }) => DsMenuAnchor(
       semanticLabel: t.common.more,
@@ -657,16 +610,14 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
           label: Text(t.music.lyricDisplay),
           onPressed: () => _openLyricSettings(context),
         ),
-        DsMenuItem(
-          leading: const DsIcon(DsIcons.listMusic),
-          label: Text(t.music.queueTitle),
-          onPressed: () => _openPanels(context, MusicPanelTab.queue),
-        ),
+        // The comments' door rides the overflow where the bar's own row has
+        // no seat for it — a phone's or a tablet's strip — and stays out of
+        // the menu where the row already shows it beside the song.
         if (!track.isLocal)
           DsMenuItem(
             leading: const DsIcon(DsIcons.messageCircle),
             label: Text(t.music.comments),
-            onPressed: () => _openPanels(context, MusicPanelTab.comments),
+            onPressed: () => _openPanel(context, MusicPanelTab.comments),
           ),
         DsMenuItem(
           leading: DsIcon(musicPlayModeIcon(state.mode)),
@@ -678,19 +629,6 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
           label: Text(state.muted ? t.player.unmute : t.player.mute),
           onPressed: () => unawaited(controller.setMuted(muted: !state.muted)),
         ),
-        if (outputShown)
-          DsMenuItem.submenu(
-            leading: const DsIcon(DsIcons.speaker),
-            label: Text(t.music.audioOutput),
-            submenu: [
-              for (final device in devices)
-                DsMenuItem(
-                  label: Text(device.description.isEmpty ? device.name : device.description),
-                  checked: device.selected,
-                  onPressed: () => unawaited(_selectAudioDevice(device.name)),
-                ),
-            ],
-          ),
         if (sleepShown)
           DsMenuItem.submenu(
             leading: const DsIcon(DsIcons.timer),
@@ -722,86 +660,89 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
       ),
     );
 
-    // The sound end: quality, speed, the quick effects sheet, the lyric
-    // settings, volume and the output — as many as the width carries, the
-    // rest behind the overflow. A fixed row, never a Wrap: a right group
-    // that grows a second row mid-drag reads as the bar breaking.
-    Widget soundEnd({required bool expanded, required bool withPrevious}) {
+    // The dock's song block, the reference's own composition: the cover
+    // beside one column — the name and its credit on one line, the song's
+    // verbs (the heart, the comments' door, the overflow that carries the
+    // speed and the sleep timer) on the line under it. One press on the
+    // cover or the name opens the stage; the verbs sit outside it so a
+    // stray press never toggles a favourite on the way there.
+    Widget leadQQ() => Row(
+      spacing: DsSpace.s12,
+      children: [
+        DsPressable(
+          semanticLabel: t.music.openPlayer,
+          onPressed: () => unawaited(context.push(RouteNames.musicPlayer)),
+          builder: (context, states, _) => MusicArtwork(track: track, size: DsSize.md),
+        ),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: DsSpace.s3,
+            children: [
+              DsPressable(
+                semanticLabel: t.music.openPlayer,
+                onPressed: () => unawaited(context.push(RouteNames.musicPlayer)),
+                builder: (context, states, _) => Text(
+                  '${track.title} - $artist',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.body.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              Row(
+                spacing: DsSpace.s3,
+                children: [
+                  favouriteButton(),
+                  if (!track.isLocal) commentsButton(),
+                  moreButton(rateShown: true, qualityShown: false, sleepShown: true, withPrevious: true),
+                  Flexible(child: sleepChip()),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    // The lyrics' own door, the reference's 词 seat at the bar's right end:
+    // one press opens the stage, where the words already are.
+    Widget lyricButton() => DsTooltip(
+      excludeFromSemantics: true,
+      message: t.music.openPlayer,
+      child: DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: t.music.openPlayer,
+        onPressed: () => unawaited(context.push(RouteNames.musicPlayer)),
+        icon: DsIcon(DsIcons.captions, color: colors.accent),
+      ),
+    );
+
+    // The sound end, one quiet row: the quality, the quick effects sheet,
+    // the volume's popover, the queue's door and the overflow that carries
+    // the rest — the speed, the lyric display, the sleep timer, the mode's
+    // narrow fallback, the comments. A fixed row, never a Wrap: a right
+    // group that grows a second row mid-drag reads as the bar breaking.
+    Widget soundEnd({required bool withPrevious}) {
       final children = <Widget>[
         const MusicQualityPill(),
-        if (expanded) ratePill(),
         effectsButton(),
-        if (expanded) lyricsButton(),
-        if (expanded) ...[
-          DsTooltip(
-            excludeFromSemantics: true,
-            message: state.muted ? t.player.unmute : t.player.mute,
-            child: DsButton.icon(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              semanticLabel: state.muted ? t.player.unmute : t.player.mute,
-              onPressed: () => unawaited(controller.setMuted(muted: !state.muted)),
-              // The family's own pair — the glyph every player's mute
-              // speaks, dock or stage.
-              icon: DsIcon(state.muted ? DsIcons.volumeX : DsIcons.volume2),
-            ),
-          ),
-          // The slider yields before the row does: at the expanded bar's
-          // floor a rigid 96 px seat plus the sleep chip's standing seat
-          // overflowed the right group, so the slider now gives what the
-          // width lacks, 96 px being only its ceiling. On the stage it
-          // draws in the players' on-video white, the same line the
-          // seek under it wears.
-          Flexible(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 96),
-              child: DsSlider(
-                value: state.muted ? 0 : state.volume,
-                semanticLabel: t.player.volume,
-                // Spoken as the percentage the quick sheet's row shows, not
-                // the raw 0..1 the default announces.
-                semanticFormatter: (value) => '${(value * 100).round()}%',
-                style: widget.onStage
-                    ? const DsSliderStyle(
-                        height: 24,
-                        trackHeight: 4,
-                        trackColor: OnVideoColors.track,
-                        fillColor: OnVideoColors.foreground,
-                        thumbColor: OnVideoColors.foreground,
-                        thumbSize: 12,
-                      )
-                    : null,
-                onChanged: (value) async {
-                  await controller.setVolume(value);
-                  // Dragging out of a mute says "I want to hear it": the
-                  // drag unmutes past zero, the quick sheet's row agrees.
-                  if (state.muted && value > 0) await controller.setMuted(muted: false);
-                },
-              ),
-            ),
-          ),
-          if (devices.length > 1) outputButton(),
-        ],
-        // The sleep timer keeps a standing seat at the sound end: its old
-        // home under the song's name went with the name's second row. The
-        // chip bends here too — the left group's rule — or an armed timer at
-        // the expanded bar's floor pushes the row past its edge. The stage's
-        // bar skips this seat: its left group never gave up the name row, so
-        // the chip still lives there and drawing both ends would read as two
-        // timers.
-        if (expanded && !widget.onStage) Flexible(child: sleepChip()),
+        volumeButton(),
         queueButton(),
-        if (!expanded)
-          moreButton(
-            rateShown: !expanded,
-            qualityShown: false,
-            sleepShown: true,
-            outputShown: devices.length > 1,
-            withPrevious: withPrevious,
-          ),
+        moreButton(rateShown: true, qualityShown: false, sleepShown: true, withPrevious: withPrevious),
       ];
-      return Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s8, children: children);
+      return Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s4, children: children);
     }
+
+    // The list dock's right group, the reference's own: the quality pill,
+    // the effects' sheet, the 词 door and the queue — the volume rides in
+    // the middle group and the overflow sits under the song's name.
+    Widget soundEndQQ() => Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: DsSpace.s4,
+      children: [const MusicQualityPill(), effectsButton(), lyricButton(), queueButton()],
+    );
 
     final dock = DecoratedBox(
       // The bar is the module's bottom strip, docked flush like every other
@@ -815,13 +756,12 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
         builder: (context, constraints) {
           final width = constraints.maxWidth;
           final regular = width >= _regularBarWidth;
-          final expanded = width >= _expandedBarWidth;
           final withPrevious = width >= _previousButtonWidth;
           // Three groups on one line — the song, the transport, the sound's
           // controls — between two equal sides, so the transport stands in
           // the window's middle whatever the song's name or the tools take.
-          // The seek is the bar's own bottom line; a phone keeps the hairline
-          // along the top edge instead, the system's gesture area being below.
+          // The seek is the bar's own bottom edge: a draggable hairline under
+          // list pages, the clocks' own line on the stage.
           final stageLeft = Row(
             mainAxisSize: MainAxisSize.min,
             spacing: DsSpace.s6,
@@ -838,30 +778,59 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
               ? Padding(
                   padding: const EdgeInsets.symmetric(horizontal: DsSpace.s16),
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: widget.onStage ? 64 : 76),
-                    child: Row(
-                      spacing: DsSpace.s16,
-                      children: [
-                        Expanded(
-                          child: widget.onStage
-                              ? Align(alignment: AlignmentDirectional.centerStart, child: stageLeft)
-                              : lead(compact: false),
-                        ),
-                        transport(regular: true, withPrevious: withPrevious),
-                        Expanded(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: soundEnd(expanded: expanded, withPrevious: withPrevious),
+                    constraints: BoxConstraints(minHeight: widget.onStage ? 60 : 64),
+                    child: widget.onStage
+                        ? Row(
+                            spacing: DsSpace.s16,
+                            children: [
+                              Expanded(
+                                child: Align(alignment: AlignmentDirectional.centerStart, child: stageLeft),
+                              ),
+                              transport(regular: true, withPrevious: withPrevious),
+                              Expanded(
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  child: soundEnd(withPrevious: withPrevious),
+                                ),
+                              ),
+                            ],
+                          )
+                        : // The list dock, the reference's own composition: the
+                          // song's block on the left, the movement verbs with
+                          // the volume in the middle and the seek's clocked
+                          // line riding right under them, the sound's doors
+                          // at the right end. Two equal flanks keep the middle
+                          // centred whatever the song's name takes.
+                          Row(
+                            spacing: DsSpace.s16,
+                            children: [
+                              Expanded(child: leadQQ()),
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: DsSpace.s3,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: DsSpace.s8,
+                                    children: [
+                                      transport(regular: true, withPrevious: withPrevious),
+                                      volumeButton(),
+                                    ],
+                                  ),
+                                  const _DockSeekLine(),
+                                ],
+                              ),
+                              Expanded(
+                                child: Align(alignment: AlignmentDirectional.centerEnd, child: soundEndQQ()),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
                   ),
                 )
               : Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, 0, DsSpace.s8, 0),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 68),
+                    constraints: const BoxConstraints(minHeight: 60),
                     child: Row(
                       spacing: DsSpace.s8,
                       children: [
@@ -875,13 +844,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
                         ),
                         transport(regular: false, withPrevious: withPrevious),
                         queueButton(),
-                        moreButton(
-                          rateShown: true,
-                          qualityShown: true,
-                          sleepShown: true,
-                          outputShown: devices.length > 1,
-                          withPrevious: withPrevious,
-                        ),
+                        moreButton(rateShown: true, qualityShown: true, sleepShown: true, withPrevious: withPrevious),
                       ],
                     ),
                   ),
@@ -895,17 +858,17 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // A phone's bar keeps the hairline at its top edge — the only
+                // seek the narrow strip fits. The list dock's seek is the
+                // clocked line under the verbs; the stage keeps its on-video
+                // line with the clocks at the ends.
                 if (!regular) const _BarProgress(),
-                // On the stage the seek reads in the players' own white —
-                // the on-video slider every stage draws — so one stage wears
-                // one line; under list pages the dock keeps the theme's own.
                 if (regular && widget.onStage)
                   const Padding(
                     padding: EdgeInsets.only(top: DsSpace.s6),
                     child: _BarSeek(onStage: true),
                   ),
                 row,
-                if (regular && !widget.onStage) const _BarSeek(),
               ],
             ),
           );
@@ -943,7 +906,7 @@ final class _PlayPill extends StatelessWidget {
     // old pill's stadium shape read as a squashed box, and its stroke pause
     // glyph read as two stray rings. The app's own play/pause marks — the
     // ones the small window wears — are drawn for exactly this button.
-    final side = compact ? 44.0 : 48.0;
+    final side = compact ? 36.0 : 40.0;
     final label = playing ? t.player.pause : t.player.play;
     return DsTooltip(
       excludeFromSemantics: true,
@@ -953,8 +916,8 @@ final class _PlayPill extends StatelessWidget {
         onPressed: onPressed,
         builder: (context, states, _) => AnimatedScale(
           scale: states.contains(WidgetState.pressed) ? 0.93 : 1.0,
-          duration: const Duration(milliseconds: 120),
-          curve: Curves.easeOutCubic,
+          duration: PlMotion.of(context).move,
+          curve: PlMotion.of(context).moveCurve,
           child: DsFocusRing(
             // The transport's keyboard/D-pad focus shows as a ring, the stage
             // artwork toggle's same circular rule.
@@ -968,13 +931,6 @@ final class _PlayPill extends StatelessWidget {
                     ? colors.accentHover
                     : colors.accent,
                 shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: colors.accent.withValues(alpha: states.contains(WidgetState.hovered) ? 0.36 : 0.22),
-                    blurRadius: 14,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
               ),
               child: SizedBox(
                 width: side,
@@ -982,8 +938,8 @@ final class _PlayPill extends StatelessWidget {
                 child: Center(
                   child: SvgPicture.asset(
                     playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
-                    width: 20,
-                    height: 20,
+                    width: 18,
+                    height: 18,
                     colorFilter: ColorFilter.mode(colors.onAccent, BlendMode.srcIn),
                   ),
                 ),
@@ -1153,6 +1109,79 @@ final class _BarSeekState extends ConsumerState<_BarSeek> {
   }
 }
 
+/// The list dock's seek, the reference's own composition: the two clocks
+/// hugging a thin line's ends, the whole thing riding directly under the
+/// movement verbs. Two pixels of track, an eight-point thumb — quieter than
+/// the stage's line, because the bar's song and verbs share its row.
+final class _DockSeekLine extends ConsumerStatefulWidget {
+  const _DockSeekLine();
+
+  @override
+  ConsumerState<_DockSeekLine> createState() => _DockSeekLineState();
+}
+
+final class _DockSeekLineState extends ConsumerState<_DockSeekLine> {
+  /// Where a live drag stands, as a share of the song; null hands the line
+  /// back to the engine.
+  double? _drag;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final controller = ref.read(musicPlayerProvider.notifier);
+    final (position, duration) = ref.watch(musicPlayerProvider.select((state) => (state.position, state.duration)));
+    final total = duration.inMilliseconds;
+    final shownPosition = position.inMilliseconds.clamp(0, total < 0 ? 0 : total);
+    final progress = total <= 0 ? 0.0 : shownPosition / total;
+    final shown = _drag ?? progress;
+    final clockStyle = theme.typography.numeric(
+      theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: DsSpace.s4),
+      child: Row(
+        spacing: DsSpace.s8,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 36),
+            child: Text(
+              musicDurationText(Duration(milliseconds: (shown * total).round())),
+              maxLines: 1,
+              style: clockStyle,
+            ),
+          ),
+          Expanded(
+            child: DsSlider(
+              value: shown,
+              semanticLabel: t.player.progress,
+              semanticFormatter: (value) => musicDurationText(Duration(milliseconds: (value * total).round())),
+              style: const DsSliderStyle(height: 20, trackHeight: 2, thumbSize: 8),
+              onChanged: total <= 0 ? null : (value) => setState(() => _drag = value),
+              onChangeEnd: total <= 0
+                  ? null
+                  : (value) {
+                      setState(() => _drag = null);
+                      unawaited(controller.seek(Duration(milliseconds: (value * total).round())));
+                    },
+            ),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 36),
+            child: Text(
+              total <= 0 ? '' : musicDurationText(duration),
+              maxLines: 1,
+              textAlign: TextAlign.end,
+              style: clockStyle,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The hairline of a phone's bar: the position tick's own strip, isolated so
 /// a tick redraws these three pixels, not the bar around them. The strip
 /// carries its own gesture layer — tap to jump, drag to scrub — twenty
@@ -1236,9 +1265,9 @@ final class _BarProgressState extends ConsumerState<_BarProgress> {
                       },
                 onHorizontalDragCancel: () => setState(() => _drag = null),
                 child: SizedBox(
-                  height: 20,
+                  height: 12,
                   child: Align(
-                    alignment: AlignmentDirectional.bottomCenter,
+                    alignment: AlignmentDirectional.topCenter,
                     child: SizedBox(
                       height: 3,
                       child: Stack(
@@ -1264,6 +1293,114 @@ final class _BarProgressState extends ConsumerState<_BarProgress> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The volume's popover body: the slider and the mute toggle on one line,
+/// then — where the engine sees more than one output — the device list. A
+/// small consumer island so the slider moves with the drag itself, not on
+/// some later engine tick.
+final class _VolumeFlyout extends ConsumerStatefulWidget {
+  const _VolumeFlyout({required this.selectDevice});
+
+  /// Sends the sound to a device and re-reads the list so the check follows
+  /// the choice.
+  final Future<void> Function(String name) selectDevice;
+
+  @override
+  ConsumerState<_VolumeFlyout> createState() => _VolumeFlyoutState();
+}
+
+final class _VolumeFlyoutState extends ConsumerState<_VolumeFlyout> {
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final controller = ref.read(musicPlayerProvider.notifier);
+    final (volume, muted) = ref.watch(musicPlayerProvider.select((state) => (state.volume, state.muted)));
+    final devices = ref.watch(musicAudioDevicesProvider).value ?? const <PlayerAudioDevice>[];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s8,
+      children: [
+        Row(
+          spacing: DsSpace.s8,
+          children: [
+            DsTooltip(
+              excludeFromSemantics: true,
+              message: muted ? t.player.unmute : t.player.mute,
+              child: DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: muted ? t.player.unmute : t.player.mute,
+                onPressed: () => unawaited(controller.setMuted(muted: !muted)),
+                icon: DsIcon(muted ? DsIcons.volumeX : DsIcons.volume2, size: 16),
+              ),
+            ),
+            Expanded(
+              child: DsSlider(
+                value: muted ? 0 : volume,
+                semanticLabel: t.player.volume,
+                semanticFormatter: (value) => '${(value * 100).round()}%',
+                onChanged: (value) async {
+                  await controller.setVolume(value);
+                  // Dragging out of a mute says "I want to hear it": the
+                  // drag unmutes past zero, the quick sheet's row agrees.
+                  if (muted && value > 0) await controller.setMuted(muted: false);
+                },
+              ),
+            ),
+            SizedBox(
+              width: 32,
+              child: Text(
+                '${((muted ? 0 : volume) * 100).round()}',
+                textAlign: TextAlign.end,
+                style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
+              ),
+            ),
+          ],
+        ),
+        // Only a real choice is offered; the entry is absent where the
+        // engine reports one output or none.
+        if (devices.length > 1) ...[
+          DsLine(color: colors.border),
+          for (final device in devices)
+            DsPressable(
+              semanticLabel: device.description.isEmpty ? device.name : device.description,
+              onPressed: () => unawaited(widget.selectDevice(device.name)),
+              builder: (context, states, _) {
+                final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s4),
+                  decoration: DsBoxDecoration(
+                    color: lit ? colors.hover : null,
+                    borderRadius: BorderRadius.circular(theme.radii.control(6)),
+                  ),
+                  child: Row(
+                    spacing: DsSpace.s8,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          device.description.isEmpty ? device.name : device.description,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.caption.copyWith(
+                            color: device.selected ? colors.accentText : colors.text,
+                            fontWeight: device.selected ? FontWeight.w600 : null,
+                          ),
+                        ),
+                      ),
+                      if (device.selected) const DsIcon(DsIcons.check, size: 14),
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
+      ],
     );
   }
 }

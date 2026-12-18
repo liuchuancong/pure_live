@@ -46,7 +46,7 @@ final class MusicLyricsSettingsControllerProvider
 }
 
 String _$musicLyricsSettingsControllerHash() =>
-    r'd29c32c845bbc1911b05f7380013ca6b563fe19b';
+    r'16b92bc730c74667ccf77f4c09e6d9423b7c2bd3';
 
 /// Owns the music module's lyric-panel preferences.
 

@@ -144,6 +144,12 @@
 @import heic_native;
 #endif
 
+#if __has_include(<media_core_media_activity/MediaActivityPlugin.h>)
+#import <media_core_media_activity/MediaActivityPlugin.h>
+#else
+@import media_core_media_activity;
+#endif
+
 #if __has_include(<media_core_native/MediaCoreNativePlugin.h>)
 #import <media_core_native/MediaCoreNativePlugin.h>
 #else
@@ -266,6 +272,7 @@
   [FluttertoastPlugin registerWithRegistrar:[registry registrarForPlugin:@"FluttertoastPlugin"]];
   [FijkPlugin registerWithRegistrar:[registry registrarForPlugin:@"FijkPlugin"]];
   [HeicNativePlugin registerWithRegistrar:[registry registrarForPlugin:@"HeicNativePlugin"]];
+  [MediaActivityPlugin registerWithRegistrar:[registry registrarForPlugin:@"MediaActivityPlugin"]];
   [MediaCoreNativePlugin registerWithRegistrar:[registry registrarForPlugin:@"MediaCoreNativePlugin"]];
   [MpvAudioKitPlugin registerWithRegistrar:[registry registrarForPlugin:@"MpvAudioKitPlugin"]];
   [FPPNetworkInfoPlusPlugin registerWithRegistrar:[registry registrarForPlugin:@"FPPNetworkInfoPlusPlugin"]];

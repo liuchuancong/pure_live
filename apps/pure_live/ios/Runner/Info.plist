@@ -26,6 +26,14 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- The lock-screen lyric Live Activity (iOS 16.1+): the frequent-updates
+	     variant covers the lyric line pushes — the activity itself advances
+	     its clock by rate × Δt between pushes and never polls (the media
+	     activity package's own cadence rule). -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
 	<!-- Live streams are often plain HTTP, and the player opens them through
 	     AVFoundation on this platform. Android allows cleartext traffic for
 	     the same reason (android:usesCleartextTraffic). -->

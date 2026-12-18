@@ -512,8 +512,8 @@ final class _HoverZoomState extends State<_HoverZoom> {
       onExit: (_) => setState(() => _hover = false),
       child: AnimatedScale(
         scale: _hover ? 1.03 : 1.0,
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
+        duration: PlMotion.of(context).move,
+        curve: PlMotion.of(context).moveCurve,
         child: widget.child,
       ),
     );

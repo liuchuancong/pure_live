@@ -33,3 +33,29 @@ void openMusicArtist(BuildContext context, {required String sourceId, required S
   if (name.isEmpty) return;
   unawaited(context.push(RouteNames.musicArtistFor(sourceId, name, artistId: artistId)));
 }
+
+/// Opens [artist]'s 全部专辑 page on the platform that serves it.
+void openMusicArtistAlbums(BuildContext context, {required String sourceId, required String artist, String? artistId}) {
+  final name = musicMainArtist(artist);
+  if (name.isEmpty) return;
+  unawaited(context.push(RouteNames.musicArtistAlbumsFor(sourceId, name, artistId: artistId)));
+}
+
+/// Opens the similar-songs page for [track] on the platform that serves it.
+///
+/// The caller has already checked the platform carries
+/// `MusicTrackRelations` — a menu row that pushes into「该来源不支持」would
+/// be a door to nowhere.
+void openMusicSimilar(BuildContext context, {required audio.MusicTrack track}) {
+  unawaited(
+    context.push(
+      RouteNames.musicSimilarFor(
+        track.sourceId,
+        trackId: track.id,
+        title: track.title,
+        artist: track.artist,
+        artistId: musicTrackArtistId(track),
+      ),
+    ),
+  );
+}

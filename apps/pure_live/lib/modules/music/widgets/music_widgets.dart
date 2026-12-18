@@ -1,5 +1,4 @@
 import 'dart:async' show unawaited;
-import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -17,7 +16,8 @@ import 'package:pure_live/modules/music/playback/settings/music_playback_setting
 import 'package:pure_live/modules/music/sources/registry/music_source.dart' show musicSourceListProvider;
 import 'package:pure_live/modules/music/widgets/music_browse_links.dart'
     show musicTrackArtistId, openMusicAlbum, openMusicArtist;
-import 'package:pure_live/shared/shared.dart' show MusicRowPill, MusicRowPillTone, avatarInitials, cachedImage;
+import 'package:pure_live/shared/shared.dart'
+    show MusicRowPill, MusicRowPillTone, PlMotion, PlOnAirEqualizer, avatarInitials, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The content tabs the module's pages wear: 44 tall, starting flush with
@@ -72,8 +72,9 @@ String? musicTrackCredits(audio.MusicTrack track) {
   return parts.isEmpty ? null : parts.join(' · ');
 }
 
-/// A song's album art: its cover, or the title's initials on a tone when the
-/// platform gave none.
+/// A song's album art — drawn only when a picture exists. A song the platform
+/// gave no cover draws nothing at all: a stand-in tile reads as a fake cover,
+/// and the reference players would rather lead the row with its number.
 ///
 /// Streamed tracks carry a cover URI; a local file carries its picture inside
 /// its own tags, read on demand and drawn from memory.
@@ -87,108 +88,20 @@ final class MusicArtwork extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final local = track.isLocal ? ref.watch(musicLocalCoverProvider(track)).value : null;
-
-    return DsAvatar(
-      initials: avatarInitials(track.title),
-      image: local != null
-          ? MemoryImage(local)
-          : track.coverUri == null
-          ? null
-          : cachedImage(track.coverUri.toString(), policy: ImageCachePolicies.albumCover),
-      size: size,
-      toneIndex: DsAvatar.toneFor(track.id),
-    );
-  }
-}
-
-/// The on-air tally: three bars dancing in the accent ink — the module's mark
-/// for the row whose song is playing, where the old rows read a static glyph.
-/// The bars are fixed pixels measured off the pulse, never fractions of the
-/// incoming constraints, so a narrow leading column cannot pinch them into an
-/// unbounded factor. A paused tally settles to a still mark: bars dancing to
-/// no sound would be a picture of a playback that is not happening.
-final class MusicOnAirEqualizer extends StatefulWidget {
-  /// A tally for the song on air.
-  const MusicOnAirEqualizer({this.size = 16, this.color, this.paused = false, super.key});
-
-  /// The dance box's edge.
-  final double size;
-
-  /// The bars' ink; the theme's accent by default.
-  final Color? color;
-
-  /// Whether the on-air song is paused: the bars hold a still mark then.
-  final bool paused;
-
-  @override
-  State<MusicOnAirEqualizer> createState() => _MusicOnAirEqualizerState();
-}
-
-final class _MusicOnAirEqualizerState extends State<MusicOnAirEqualizer> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
-
-  @override
-  void initState() {
-    super.initState();
-    _syncPulse();
-  }
-
-  @override
-  void didUpdateWidget(MusicOnAirEqualizer oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.paused != widget.paused) _syncPulse();
-  }
-
-  /// A running ticker keeps the frame pipeline alive at refresh rate; a
-  /// paused tally stops it instead of ticking through an unchanged frame.
-  void _syncPulse() {
-    if (widget.paused) {
-      _pulse.stop();
-    } else {
-      _pulse.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final color = widget.color ?? DsTheme.colorsOf(context).accent;
-    final bar = widget.size / 5.0;
-    return AnimatedBuilder(
-      animation: _pulse,
-      builder: (context, _) {
-        // Zero while paused: the middle bar reads tall, the pair beside it
-        // mid — a still tally that marks the row without pretending the
-        // song is sounding.
-        final t = widget.paused ? 0.0 : _pulse.value;
-        return SizedBox(
-          width: widget.size,
-          height: widget.size,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (final phase in const [0, 0.25, 0.5])
-                Container(
-                  width: bar,
-                  height: math.max(2, widget.size * (0.35 + 0.6 * (0.5 + 0.5 * math.sin((t + phase) * math.pi * 2)))),
-                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(1)),
-                ),
-            ],
-          ),
-        );
-      },
-    );
+    final image = local != null
+        ? MemoryImage(local)
+        : track.coverUri == null
+        ? null
+        : cachedImage(track.coverUri.toString(), policy: ImageCachePolicies.albumCover);
+    if (image == null) return const SizedBox.shrink();
+    return DsAvatar(image: image, size: size, initials: avatarInitials(track.title));
   }
 }
 
 /// One song in a list: its art, name and artist, the favourite heart, and the
-/// remove verb on the lists that collect songs.
+/// remove verb on the lists that collect songs. The row's on-air tally is
+/// the motion system's [PlOnAirEqualizer] — the mark the live module's
+/// rows, the IPTV channel list and the music lists share.
 ///
 /// A row is the play control: the reference plays a song by choosing its row,
 /// so a separate play button would be a second way to say the same thing.
@@ -478,7 +391,7 @@ final class MusicSongRow extends ConsumerWidget {
                   width: _kSongIndexWidth,
                   child: Center(
                     child: playing
-                        ? MusicOnAirEqualizer(paused: !sounding)
+                        ? PlOnAirEqualizer(paused: !sounding)
                         : Text('${number ?? ''}', textAlign: TextAlign.center, style: indexStyle()),
                   ),
                 ),
@@ -525,9 +438,12 @@ final class MusicSongRow extends ConsumerWidget {
                             MusicRowPill(reason, tone: MusicRowPillTone.warning),
                           // The song's own tier, the reference's mark beside a
                           // title: what the platform listed for this song,
-                          // not what the player was asked to fetch.
+                          // not what the player was asked to fetch. The tier
+                          // wears the amber the reference players give their
+                          // quality marks — one quiet gold a list, not a
+                          // badge of accent on every row.
                           if (musicQualityBadgeOf(t, track) case final badge?)
-                            MusicRowPill(badge, tone: MusicRowPillTone.accent),
+                            MusicRowPill(badge, tone: MusicRowPillTone.warning),
                         ],
                       ),
                     ],
@@ -578,7 +494,8 @@ final class MusicSongRow extends ConsumerWidget {
                         alignment: AlignmentDirectional.centerEnd,
                         children: [
                           AnimatedOpacity(
-                            duration: const Duration(milliseconds: 150),
+                            duration: PlMotion.of(context).quick,
+                            curve: PlMotion.of(context).fadeOutCurve,
                             opacity: reveal ? 0 : 1,
                             // The slot is narrow and shared with the reveal
                             // buttons; a long duration under a scaled-up font
@@ -599,7 +516,8 @@ final class MusicSongRow extends ConsumerWidget {
                           IgnorePointer(
                             ignoring: !reveal,
                             child: AnimatedOpacity(
-                              duration: const Duration(milliseconds: 150),
+                              duration: PlMotion.of(context).quick,
+                              curve: PlMotion.of(context).fadeCurve,
                               opacity: reveal ? 1 : 0,
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.end,

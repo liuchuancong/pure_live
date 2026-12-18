@@ -179,10 +179,14 @@ final class MusicBrowseLoading extends StatelessWidget {
 
 /// A section's words over a browse page's list.
 final class MusicBrowseSection extends StatelessWidget {
-  /// The section heading [title].
-  const MusicBrowseSection({required this.title, super.key});
+  /// The section heading [title], with [trailing] beside it when the section
+  /// carries its own verb — the artist page's expand lives there.
+  const MusicBrowseSection({required this.title, this.trailing, super.key});
 
   final String title;
+
+  /// The one verb the section carries, on its right.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -192,7 +196,12 @@ final class MusicBrowseSection extends StatelessWidget {
     final inset = PageLayoutScope.insetOf(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s20, inset, DsSpace.s8),
-      child: Text(title, style: theme.typography.heading.copyWith(color: colors.text)),
+      child: Row(
+        children: [
+          Expanded(child: Text(title, style: theme.typography.heading.copyWith(color: colors.text))),
+          ?trailing,
+        ],
+      ),
     );
   }
 }

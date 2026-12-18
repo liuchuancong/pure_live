@@ -76,6 +76,16 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="purelive"/>
             </intent-filter>
+            <!-- lx-music's link scheme (`lxmusic://music/search|play|searchPlay`,
+                 `lxmusic://songlist/open|play`, `lxmusic://player/<command>`):
+                 the same handoff road as purelive://, parsed by the music
+                 module's deeplink layer. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="lxmusic"/>
+            </intent-filter>
         </activity>
         <!-- The media notification's foreground service (audio_service is
              pulled in by media_core_mediasession; without this declaration

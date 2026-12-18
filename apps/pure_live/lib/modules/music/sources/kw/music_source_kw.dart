@@ -74,7 +74,13 @@ const String _hotUserAgent = 'Dalvik/2.1.0 (Linux; U; Android 9;)';
 /// anti-server as the fallback.
 final class KwMusicSource extends LxPlatformSource
     with SonglistSearch, OnlinePlaylists, PlaylistTagTree
-    implements MusicHotWords, MusicCommentsSource, MusicAlbumSource, MusicArtistSource {
+    implements
+        MusicHotWords,
+        MusicCommentsSource,
+        MusicAlbumSource,
+        MusicArtistSource,
+        MusicAlbumSearch,
+        MusicArtistDiscography {
   /// A Kuwo source over the lx runtime.
   KwMusicSource(super.runtime, super.http);
 
@@ -656,6 +662,82 @@ final class KwMusicSource extends LxPlatformSource
         if (entry is Map && LxPlatformSource.decodeName('${entry['artist'] ?? ''}').contains(name))
           ?_albumOf(entry.cast<String, Object?>()),
     ];
+  }
+
+  /// The artist's albums, one window at a time — the same album search the
+  /// artist page reads, with the platform's own paging fields.
+  ///
+  /// `hasMore` reads the rows the platform answered, before the credit-line
+  /// filter: a page whose raw rows fill the window can be followed by
+  /// another, whatever the filter kept.
+  @override
+  Future<audio.MusicSourcePage<MusicAlbum>> artistAlbums(
+    String name, {
+    String? artistId,
+    int page = 1,
+    int pageSize = 30,
+  }) async {
+    final json = jsonDecode(
+      await getText(
+        Uri.https('search.kuwo.cn', '/r.s', {
+          'all': musicMainArtist(name),
+          'pn': '${(page - 1) * pageSize}',
+          'rn': '$pageSize',
+          'ft': 'album',
+          'show_copyright_off': '1',
+          'encoding': 'utf8',
+          'mobi': '1',
+          'newver': '1',
+          'client': 'kt',
+          'uid': '0',
+          'rformat': 'json',
+        }),
+      ),
+    ) as Map<String, Object?>;
+    final raw = json['albumlist'];
+    if (raw is! List) return const audio.MusicSourcePage.empty();
+    final items = [
+      for (final entry in raw)
+        if (entry is Map && LxPlatformSource.decodeName('${entry['artist'] ?? ''}').contains(musicMainArtist(name)))
+          ?_albumOf(entry.cast<String, Object?>()),
+    ];
+    return audio.MusicSourcePage(items: items, hasMore: raw.length >= pageSize);
+  }
+
+  /// The albums a keyword names — the same album search the artist page
+  /// reads, paged through the gateway's own window fields.
+  @override
+  Future<audio.MusicSourcePage<MusicAlbum>> searchAlbums(String keyword, {int page = 1, int pageSize = 20}) async {
+    final json = jsonDecode(
+      await getText(
+        Uri.https('search.kuwo.cn', '/r.s', {
+          'all': keyword,
+          'pn': '${(page - 1) * pageSize}',
+          'rn': '$pageSize',
+          'ft': 'album',
+          'show_copyright_off': '1',
+          'encoding': 'utf8',
+          'mobi': '1',
+          'newver': '1',
+          'client': 'kt',
+          'uid': '0',
+          'rformat': 'json',
+        }),
+      ),
+    ) as Map<String, Object?>;
+    final raw = json['albumlist'];
+    final items = <MusicAlbum>[
+      if (raw is List)
+        for (final entry in raw)
+          if (entry is Map) ?_albumOf(entry.cast<String, Object?>()),
+    ];
+    final total = int.tryParse('${json['total'] ?? ''}') ?? 0;
+    return audio.MusicSourcePage(
+      items: items,
+      page: page,
+      total: total,
+      hasMore: total > 0 ? total > page * pageSize : items.length >= pageSize,
+    );
   }
 
   /// One album-search row as an album card.

@@ -284,7 +284,8 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
               : states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
               ? 1.06
               : 1.0,
-          duration: const Duration(milliseconds: 120),
+          duration: PlMotion.of(context).move,
+          curve: PlMotion.of(context).moveCurve,
           child: Container(
             width: wide ? 38 : 34,
             height: wide ? 38 : 34,

@@ -38,6 +38,11 @@ final class MusicDeeplinkBinding {
   }
 
   Future<void> _handle(Uri link) async {
+    // The stream is every scheme the app registers: purelive:// and the
+    // auth callback ride it too, and a link the module does not speak is
+    // simply not the module's to answer — the parser would toast its
+    // invalid-link verdict at every purelive:// room otherwise.
+    if (link.scheme != 'lxmusic') return;
     final message = await handleMusicDeeplink(_ref, link.toString());
 
     if (message != null) {

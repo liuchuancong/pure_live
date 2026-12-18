@@ -81,7 +81,7 @@ final class MusicLocalControllerProvider
 }
 
 String _$musicLocalControllerHash() =>
-    r'c97d6a39472024358062604b8953455013ee5947';
+    r'40225af901d0f23cbab2b7f8c8e5598db14d0883';
 
 /// The device's own music: the folder the app downloads into, the folders the
 /// viewer added, and the files they hold.

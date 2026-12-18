@@ -28,7 +28,8 @@ final biliMusicEqProvider = BiliMusicEqControllerProvider._();
 /// silently retune the local library. A viewer who wants the two to move
 /// together sets 跟随 Music 音效 in the settings, and the playback
 /// controller reads the Music provider instead of this one.
-final class BiliMusicEqControllerProvider extends $NotifierProvider<BiliMusicEqController, MusicEqConfig> {
+final class BiliMusicEqControllerProvider
+    extends $NotifierProvider<BiliMusicEqController, MusicEqConfig> {
   /// The BiliMusic module's sound-effect configuration.
   ///
   /// The chain speaks the same dialect the Music module's does —
@@ -57,11 +58,15 @@ final class BiliMusicEqControllerProvider extends $NotifierProvider<BiliMusicEqC
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(MusicEqConfig value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<MusicEqConfig>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<MusicEqConfig>(value),
+    );
   }
 }
 
-String _$biliMusicEqControllerHash() => r'3225a006f2fddc7fa68bc12771e402553d0bdcf6';
+String _$biliMusicEqControllerHash() =>
+    r'3225a006f2fddc7fa68bc12771e402553d0bdcf6';
 
 /// The BiliMusic module's sound-effect configuration.
 ///
@@ -80,7 +85,12 @@ abstract class _$BiliMusicEqController extends $Notifier<MusicEqConfig> {
     final ref = this.ref as $Ref<MusicEqConfig, MusicEqConfig>;
     final element =
         ref.element
-            as $ClassProviderElement<AnyNotifier<MusicEqConfig, MusicEqConfig>, MusicEqConfig, Object?, Object?>;
+            as $ClassProviderElement<
+              AnyNotifier<MusicEqConfig, MusicEqConfig>,
+              MusicEqConfig,
+              Object?,
+              Object?
+            >;
     return element.handleCreate(ref, build);
   }
 }

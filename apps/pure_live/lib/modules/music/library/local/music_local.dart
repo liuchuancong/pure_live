@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
+import 'dart:io' show File;
 import 'dart:typed_data' show Uint8List;
 
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
@@ -77,7 +78,6 @@ String _settledPaths(List<audio.MusicDownloadTask> tasks) {
 /// and moving the download folder in settings moves the root with it, because
 /// this reads it from the storage layout rather than remembering a path.
 @Riverpod(keepAlive: true, name: 'musicLocalProvider')
-
 final class MusicLocalController extends _$MusicLocalController {
   int _generation = 0;
 
@@ -164,12 +164,27 @@ final class MusicLocalController extends _$MusicLocalController {
       for (final track in found) {
         final path = track.localPath;
         if (path != null && !seen.add(p.canonicalize(path))) continue;
-        tracks.add(track);
+        // The file's own mtime is the closest thing the filesystem knows
+        // about when the song was added; the sort menu reads it. A file that
+        // has gone (deleted between scan and stamp) keeps its row, unsized.
+        tracks.add(path == null ? track : _stampedAdded(track, path));
       }
       state = (downloadRoot: downloadRoot, roots: roots, tracks: tracks, loading: false, error: null);
     } on Object catch (failure) {
       if (!ref.mounted || generation != _generation) return;
       state = (downloadRoot: downloadRoot, roots: roots, tracks: state.tracks, loading: false, error: '$failure');
+    }
+  }
+
+  /// The track with its file's mtime stamped as the added time, or the track
+  /// unchanged when the stat fails — a missing stamp is the sort's "never
+  /// said", not a dropped row.
+  static audio.MusicTrack _stampedAdded(audio.MusicTrack track, String path) {
+    try {
+      final modified = File(path).statSync().modified;
+      return track.copyWith(metadata: {...track.metadata, 'addedMs': modified.millisecondsSinceEpoch});
+    } on Object {
+      return track;
     }
   }
 }

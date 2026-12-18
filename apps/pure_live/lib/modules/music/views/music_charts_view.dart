@@ -9,25 +9,36 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/music/browse/search/music_search.dart'
     show musicCatalogItemsProvider, musicCatalogsProvider;
+import 'package:pure_live/modules/music/library/downloads/music_downloads.dart' show musicDownloadsProvider;
 import 'package:pure_live/modules/music/library/library/music_library.dart' show musicFavouritesProvider, musicTrackKey;
 import 'package:pure_live/modules/music/library/playlists/music_playlists.dart' show musicPlaylistsProvider;
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
+import 'package:pure_live/modules/music/widgets/music_selection.dart';
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/shared.dart' show SkeletonRows;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The charts: the source's own boards, each one answer rather than a feed.
-final class MusicChartsView extends ConsumerWidget {
+final class MusicChartsView extends ConsumerStatefulWidget {
   const MusicChartsView({required this.catalogId, required this.onCatalog, super.key});
 
   final String? catalogId;
   final ValueChanged<String> onCatalog;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MusicChartsView> createState() => MusicChartsViewState();
+}
+
+final class MusicChartsViewState extends ConsumerState<MusicChartsView> {
+  /// The open board's picking state — one board at a time, so a board switch
+  /// drops the picks the same way it drops the rows.
+  final MusicRowSelection _selection = MusicRowSelection();
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.t;
     // The page's gutter, the same measure the live module's pages keep.
     final inset = PageLayoutScope.insetOf(context);
@@ -55,7 +66,7 @@ final class MusicChartsView extends ConsumerWidget {
             ),
           );
         }
-        final selected = boards.firstWhere((board) => board.id == catalogId, orElse: () => boards.first);
+        final selected = boards.firstWhere((board) => board.id == widget.catalogId, orElse: () => boards.first);
         // The head reads the board's songs from the same fetch the list under
         // it uses: the family provider is keyed on the board, so asking twice
         // is still one ask. The fetch also knows the board better than the
@@ -75,7 +86,11 @@ final class MusicChartsView extends ConsumerWidget {
                 padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
                 child: DsTabs<String>(
                   value: selected.id,
-                  onChanged: onCatalog,
+                  onChanged: (id) {
+                    // Another board is not the list the picks were made on.
+                    setState(_selection.reset);
+                    widget.onCatalog(id);
+                  },
                   style: kMusicFeedTabsStyle,
                   tabs: [for (final board in boards) DsTab(value: board.id, label: Text(board.name))],
                   // A group name, not the first board's: the screen reader
@@ -96,13 +111,22 @@ final class MusicChartsView extends ConsumerWidget {
                     child: MusicChartBoardHead(
                       catalog: page?.catalog ?? selected,
                       songs: songs,
+                      selecting: _selection.selecting,
+                      onToggleSelection: songs.isEmpty
+                          ? null
+                          : () => setState(() => _selection.setSelecting(selecting: !_selection.selecting)),
                       onCollect: () => _collect(context, ref, selected),
                     ),
                   ),
                 ),
               ),
               Expanded(
-                child: MusicChartItems(catalog: selected, key: ValueKey('chart-items-${selected.id}')),
+                child: MusicChartItems(
+                  catalog: selected,
+                  selection: _selection,
+                  onChanged: () => setState(() {}),
+                  key: ValueKey('chart-items-${selected.id}'),
+                ),
               ),
             ],
           ),
@@ -200,7 +224,14 @@ final class MusicChartsView extends ConsumerWidget {
 /// verb moved here from the board tabs above, where it was a bare glyph with
 /// no word — it belongs beside the board it collects.
 final class MusicChartBoardHead extends ConsumerStatefulWidget {
-  const MusicChartBoardHead({required this.catalog, required this.songs, required this.onCollect, super.key});
+  const MusicChartBoardHead({
+    required this.catalog,
+    required this.songs,
+    required this.onCollect,
+    this.selecting = false,
+    this.onToggleSelection,
+    super.key,
+  });
 
   /// The board the rows under the head belong to.
   final audio.MusicCatalog catalog;
@@ -213,6 +244,12 @@ final class MusicChartBoardHead extends ConsumerStatefulWidget {
   /// Collects the board into the viewer's own lists; the head keeps the
   /// button busy until it settles.
   final Future<void> Function() onCollect;
+
+  /// Whether the rows under the head are picking rows, and the verb that
+  /// enters or leaves that mode — null on a board with no songs yet, where
+  /// there is nothing to pick.
+  final bool selecting;
+  final VoidCallback? onToggleSelection;
 
   @override
   ConsumerState<MusicChartBoardHead> createState() => _MusicChartBoardHeadState();
@@ -227,6 +264,8 @@ final class _MusicChartBoardHeadState extends ConsumerState<MusicChartBoardHead>
     return _HeadBody(
       catalog: widget.catalog,
       songs: widget.songs,
+      selecting: widget.selecting,
+      onToggleSelection: widget.onToggleSelection,
       collectBusy: _busy,
       onCollect: () async {
         setState(() => _busy = true);
@@ -241,12 +280,21 @@ final class _MusicChartBoardHeadState extends ConsumerState<MusicChartBoardHead>
 }
 
 final class _HeadBody extends ConsumerWidget {
-  const _HeadBody({required this.catalog, required this.songs, required this.collectBusy, required this.onCollect});
+  const _HeadBody({
+    required this.catalog,
+    required this.songs,
+    required this.collectBusy,
+    required this.onCollect,
+    this.selecting = false,
+    this.onToggleSelection,
+  });
 
   final audio.MusicCatalog catalog;
   final List<audio.MusicTrack> songs;
   final bool collectBusy;
   final Future<void> Function() onCollect;
+  final bool selecting;
+  final VoidCallback? onToggleSelection;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -287,16 +335,33 @@ final class _HeadBody extends ConsumerWidget {
             onPressed: () => unawaited(onCollect()),
             child: Text(t.music.boardCollect),
           ),
+        if (onToggleSelection != null)
+          DsButton(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            onPressed: onToggleSelection,
+            child: Text(selecting ? t.music.selectionCancel : t.music.selectionStart),
+          ),
       ],
     );
   }
 }
 
-/// One board's songs, playing the whole board from the chosen row.
+/// One board's songs, playing the whole board from the chosen row — and
+/// picking rows when the head's selection is open, its batch verbs riding
+/// above the table.
 final class MusicChartItems extends ConsumerWidget {
-  const MusicChartItems({required this.catalog, super.key});
+  const MusicChartItems({required this.catalog, required this.selection, required this.onChanged, super.key});
 
   final audio.MusicCatalog catalog;
+
+  /// The open board's picking state, held by the view above so the head's
+  /// toggle and these rows drive the same picks.
+  final MusicRowSelection selection;
+
+  /// Tells the view above a pick moved — the state is not this widget's, so
+  /// the mutation is not its rebuild either.
+  final VoidCallback onChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -308,9 +373,81 @@ final class MusicChartItems extends ConsumerWidget {
     final playerController = ref.read(musicPlayerProvider.notifier);
     final favourites = ref.watch(musicFavouritesProvider);
     final favouriteController = ref.read(musicFavouritesProvider.notifier);
+    final inset = PageLayoutScope.insetOf(context);
+    final picked = selection.pickedOf(items.value?.items ?? const <audio.MusicTrack>[]);
+    final selectionBar = selection.selecting
+        ? Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(inset, DsSpace.s4, inset, DsSpace.s8),
+            child: MusicSelectionBar(
+              rangeMode: selection.rangeMode,
+              pickedCount: picked.length,
+              totalCount: items.value?.items.length ?? 0,
+              onRangeModeChanged: (value) {
+                selection.rangeMode = value;
+                onChanged();
+              },
+              onToggleAll: () {
+                selection.toggleAll(items.value?.items.length ?? 0);
+                onChanged();
+              },
+              verbs: [
+                DsButton(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  leading: const DsIcon(DsIcons.play, size: 16),
+                  onPressed: picked.isEmpty
+                      ? null
+                      : () async {
+                          await playerController.playAll(picked);
+                          selection.reset();
+                          onChanged();
+                        },
+                  child: Text(t.music.playAll),
+                ),
+                DsButton(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  leading: const DsIcon(DsIcons.listPlus, size: 16),
+                  onPressed: picked.isEmpty ? null : () => unawaited(playerController.playNextMany(picked)),
+                  child: Text(t.music.playNext),
+                ),
+                DsButton(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  leading: const DsIcon(DsIcons.listMusic, size: 16),
+                  onPressed: picked.isEmpty
+                      ? null
+                      : () => unawaited(showAddTracksToPlaylistDialog(context, ref, picked)),
+                  child: Text(t.music.addToPlaylist),
+                ),
+                DsButton(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  leading: const DsIcon(DsIcons.download, size: 16),
+                  onPressed: picked.isEmpty
+                      ? null
+                      : () async {
+                          final queued = await ref
+                              .read(musicDownloadsProvider.notifier)
+                              .downloadAll(picked, listName: catalog.name);
+                          selection.reset();
+                          onChanged();
+                          if (!context.mounted) return;
+                          showDsToast(
+                            context: context,
+                            title: t.music.downloadAllQueued(count: queued),
+                            status: queued > 0 ? DsStatus.success : DsStatus.warning,
+                          );
+                        },
+                  child: Text(t.music.selectionDownload),
+                ),
+              ],
+            ),
+          )
+        : null;
     return items.when(
       loading: () => Padding(
-        padding: EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context), vertical: DsSpace.s16),
+        padding: EdgeInsets.symmetric(horizontal: inset, vertical: DsSpace.s16),
         child: const SkeletonRows(),
       ),
       error: (error, _) => Center(
@@ -339,16 +476,14 @@ final class MusicChartItems extends ConsumerWidget {
                 // opened at board A's offset — exactly what the subtree
                 // swap above means to prevent.
                 key: PageStorageKey('music-charts-${catalog.id}'),
-                padding: EdgeInsets.fromLTRB(
-                  PageLayoutScope.insetOf(context),
-                  0,
-                  PageLayoutScope.insetOf(context),
-                  DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
-                ),
-                itemCount: songs.length + 1,
+                padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+                itemCount: songs.length + (selectionBar == null ? 1 : 2),
                 itemBuilder: (context, offset) {
                   if (offset == 0) return const MusicSongTableHeader();
-                  final index = offset - 1;
+                  // The batch verbs ride under the table's head, above the
+                  // rows they act on — the search answer's own order.
+                  if (offset == 1 && selectionBar != null) return selectionBar;
+                  final index = offset - (selectionBar == null ? 1 : 2);
                   final song = songs[index];
                   // The board is a ranking, not a plain list: the # column
                   // prints the place, and the three first wear the accent —
@@ -359,6 +494,16 @@ final class MusicChartItems extends ConsumerWidget {
                     ranked: true,
                     playing: playingKey == musicTrackKey(song),
                     favourite: favourites.contains(song),
+                    selecting: selection.selecting,
+                    selected: selection.selecting && selection.isPicked(index),
+                    onSelected: () {
+                      if (selection.rangeMode) {
+                        selection.rangeAt(songs.length, index);
+                      } else {
+                        selection.toggleAt(index);
+                      }
+                      onChanged();
+                    },
                     onPlay: () => unawaited(playerController.playAll(songs, index: index)),
                     onFavourite: () => unawaited(favouriteController.toggle(song)),
                     onPlayNext: () => unawaited(playerController.playNext(song)),

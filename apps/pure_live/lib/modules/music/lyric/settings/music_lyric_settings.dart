@@ -73,6 +73,7 @@ final class MusicLyricsSettings {
     required this.lyricOffsetMs,
     this.lyricStyle = MusicLyricStyle.appleMusic,
     this.lyricBlur = false,
+    this.lockScreenLyrics = true,
   });
 
   /// The reference's defaults: both secondary tracks shown, word-by-word
@@ -135,6 +136,13 @@ final class MusicLyricsSettings {
   /// Whether non-active lines soften with distance blur when supported.
   final bool lyricBlur;
 
+  /// Whether the iOS lock screen carries the song's lyric — the Live
+  /// Activity the media-activity bridge feeds. On platforms without the
+  /// capability (Android, desktop) the setting has nothing to turn: the
+  /// bridge's own degradation keeps it a no-op, so this is the iOS switch
+  /// and reads as such in the settings row's description.
+  final bool lockScreenLyrics;
+
   /// A copy with selected fields replaced.
   MusicLyricsSettings copyWith({
     bool? showTranslation,
@@ -150,6 +158,7 @@ final class MusicLyricsSettings {
     int? lyricOffsetMs,
     MusicLyricStyle? lyricStyle,
     bool? lyricBlur,
+    bool? lockScreenLyrics,
   }) => MusicLyricsSettings(
     showTranslation: showTranslation ?? this.showTranslation,
     showRomanization: showRomanization ?? this.showRomanization,
@@ -164,6 +173,7 @@ final class MusicLyricsSettings {
     lyricOffsetMs: lyricOffsetMs ?? this.lyricOffsetMs,
     lyricStyle: lyricStyle ?? this.lyricStyle,
     lyricBlur: lyricBlur ?? this.lyricBlur,
+    lockScreenLyrics: lockScreenLyrics ?? this.lockScreenLyrics,
   );
 }
 
@@ -180,6 +190,7 @@ const String _lyricDragSeekKey = 'music.lyric.dragSeek';
 const String _lyricOffsetKey = 'music.lyric.offsetMs';
 const String _lyricStyleKey = 'music.lyric.style';
 const String _lyricBlurKey = 'music.lyric.blur';
+const String _lockScreenLyricsKey = 'music.lyric.lockScreen';
 
 /// Owns the music module's lyric-panel preferences.
 @Riverpod(keepAlive: true, name: 'musicLyricsSettingsProvider')
@@ -201,6 +212,7 @@ final class MusicLyricsSettingsController extends _$MusicLyricsSettingsControlle
     lyricOffsetMs: (readMusicPrefInt(_lyricOffsetKey) ?? 0).clamp(-60000, 60000),
     lyricStyle: _readLyricStyle(),
     lyricBlur: readMusicPrefBool(_lyricBlurKey) ?? false,
+    lockScreenLyrics: readMusicPrefBool(_lockScreenLyricsKey) ?? true,
   );
 
   static MusicLyricAlignment _readLyricAlignment() {
@@ -298,5 +310,11 @@ final class MusicLyricsSettingsController extends _$MusicLyricsSettingsControlle
   Future<void> setLyricBlur({required bool value}) async {
     state = state.copyWith(lyricBlur: value);
     await writeMusicPrefBool(_lyricBlurKey, value: value);
+  }
+
+  /// Toggles the iOS lock screen's lyric activity.
+  Future<void> setLockScreenLyrics({required bool value}) async {
+    state = state.copyWith(lockScreenLyrics: value);
+    await writeMusicPrefBool(_lockScreenLyricsKey, value: value);
   }
 }

@@ -5,9 +5,7 @@ import 'dart:math' as math;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
-import 'package:pure_live/app/app.dart' show RouteNames;
 import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
@@ -15,8 +13,9 @@ import 'package:pure_live/modules/music/library/library/music_library.dart';
 import 'package:pure_live/modules/music/library/playlists/music_playlists.dart' show musicPlaylistsProvider;
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart';
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
+import 'package:pure_live/modules/music/widgets/music_stage_panels.dart' show MusicOnAirStrip;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
-import 'package:pure_live/shared/shared.dart' show MusicNowCard;
+import 'package:pure_live/shared/shared.dart' show PlMotion;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The play queue: the panel beside the player and the sheet the bar's queue
@@ -87,14 +86,6 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
     // snapshot compares equal to the last one; the revision is the only sign
     // that the order changed.
     ref.watch(musicQueueRevisionProvider);
-    // The now-card's progress in whole percent: the panel rebuilds only when
-    // the hundredth step flips, never on every engine tick.
-    final nowPercent = ref.watch(
-      musicPlayerProvider.select(
-        (state) =>
-            state.duration > Duration.zero ? (state.position.inMilliseconds * 100 ~/ state.duration.inMilliseconds) : 0,
-      ),
-    );
     final failed = ref.watch(musicFailedTracksProvider);
     final controller = ref.read(musicPlayerProvider.notifier);
     final favourites = ref.watch(musicFavouritesProvider);
@@ -346,140 +337,125 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
     }
 
     // The card fill is the host's — the queue draws its rows on it.
-    return Padding(
-      padding: const EdgeInsets.only(top: DsSpace.s8, right: DsSpace.s8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: DsSpace.s4,
-        children: [
-          tools(),
-          // The on-air card: what the queue is playing, its art and its
-          // progress — the same voice the Recent page's resume strip and the
-          // BiliMusic queue wear.
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, DsSpace.s4, DsSpace.s8, 0),
-            child: MusicNowCard(
-              // The card names the song and its credits, not the same words
-              // twice — [musicTrackCredits] drops an album that is the title,
-              // so the two lines cannot read as one line printed again.
-              title: track.title,
-              subtitle: musicTrackCredits(track) ?? t.music.nowPlaying,
-              cover: MusicArtwork(track: track, size: DsSize.lg),
-              progress: nowPercent / 100,
-              // The card is a door: tapping it opens the player the same way
-              // the bar's own surface does.
-              onTap: () => unawaited(context.push(RouteNames.musicPlayer)),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, 0, DsSpace.s8, 0),
-            // The TV shape off a remote: a live search field would eat the
-            // remote's arrows for caret moves (the bilimusic queue's rule).
-            child: tv
-                ? TvInputField(
-                    controller: _filter,
-                    semanticLabel: t.music.queueFilter,
-                    placeholder: t.music.queueFilterHint,
-                    onChanged: (value) => setState(() {
-                      _query = value;
-                      _upNextShown = _kGroupPage;
-                      _playedShown = _kGroupPage;
-                    }),
-                  )
-                : DsSearchField(
-                    controller: _filter,
-                    semanticLabel: t.music.queueFilter,
-                    placeholder: t.music.queueFilterHint,
-                    onChanged: (value) => setState(() {
-                      _query = value;
-                      _upNextShown = _kGroupPage;
-                      _playedShown = _kGroupPage;
-                    }),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s4,
+      children: [
+        tools(),
+        // The on-air strip: a slim highlight of what is playing — the same
+        // measure as the rows under it — and a door to the player stage.
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, DsSpace.s4, DsSpace.s8, 0),
+          child: MusicOnAirStrip(track: track),
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, 0, DsSpace.s8, 0),
+          // The TV shape off a remote: a live search field would eat the
+          // remote's arrows for caret moves (the bilimusic queue's rule).
+          child: tv
+              ? TvInputField(
+                  controller: _filter,
+                  semanticLabel: t.music.queueFilter,
+                  placeholder: t.music.queueFilterHint,
+                  onChanged: (value) => setState(() {
+                    _query = value;
+                    _upNextShown = _kGroupPage;
+                    _playedShown = _kGroupPage;
+                  }),
+                )
+              : DsSearchField(
+                  controller: _filter,
+                  semanticLabel: t.music.queueFilter,
+                  placeholder: t.music.queueFilterHint,
+                  onChanged: (value) => setState(() {
+                    _query = value;
+                    _upNextShown = _kGroupPage;
+                    _playedShown = _kGroupPage;
+                  }),
+                ),
+        ),
+        Expanded(
+          child: filtered && shownPlayed.isEmpty && shownUpNext.isEmpty
+              ? Center(
+                  child: DsEmptyState(
+                    icon: const DsIcon(DsIcons.search),
+                    title: Text(t.music.queueFilterEmpty),
+                    description: Text(t.music.queueFilterEmptyDesc),
                   ),
-          ),
-          Expanded(
-            child: filtered && shownPlayed.isEmpty && shownUpNext.isEmpty
-                ? Center(
-                    child: DsEmptyState(
-                      icon: const DsIcon(DsIcons.search),
-                      title: Text(t.music.queueFilterEmpty),
-                      description: Text(t.music.queueFilterEmptyDesc),
-                    ),
-                  )
-                : ListView(
-                    children: [
-                      if (played.isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.only(right: DsSpace.s8),
-                          child: groupHeader(
-                            filtered
-                                ? '${t.music.queuePlayed} · ${t.music.queueFilteredOf(total: played.length, shown: shownPlayed.length)}'
-                                : t.music.queuePlayed,
-                            shownPlayed.length,
-                            showCount: !filtered,
-                            expanded: _playedExpanded,
-                            onToggle: () {
-                              setState(() => _playedExpanded = !_playedExpanded);
-                              // The rows above the playhead change the list's height;
-                              // the song on air stays where the viewer left it.
-                              WidgetsBinding.instance.addPostFrameCallback((_) => _revealPlaying());
-                            },
-                          ),
-                        ),
-                        if (_playedExpanded)
-                          DsListSection(
-                            children: [
-                              for (final queueIndex in shownPlayed.take(_playedShown)) row(queueIndex, inUpNext: false),
-                              if (shownPlayed.length > _playedShown)
-                                showMore(
-                                  shownPlayed.length - _playedShown,
-                                  () => setState(() => _playedShown += _kGroupPage),
-                                ),
-                            ],
-                          ),
-                      ],
+                )
+              : ListView(
+                  children: [
+                    if (played.isNotEmpty) ...[
                       Padding(
                         padding: const EdgeInsets.only(right: DsSpace.s8),
                         child: groupHeader(
                           filtered
-                              ? '${t.music.queueUpNext} · ${t.music.queueFilteredOf(total: upNext.length, shown: shownUpNext.length)}'
-                              : t.music.queueUpNext,
-                          shownUpNext.length,
+                              ? '${t.music.queuePlayed} · ${t.music.queueFilteredOf(total: played.length, shown: shownPlayed.length)}'
+                              : t.music.queuePlayed,
+                          shownPlayed.length,
                           showCount: !filtered,
+                          expanded: _playedExpanded,
+                          onToggle: () {
+                            setState(() => _playedExpanded = !_playedExpanded);
+                            // The rows above the playhead change the list's height;
+                            // the song on air stays where the viewer left it.
+                            WidgetsBinding.instance.addPostFrameCallback((_) => _revealPlaying());
+                          },
                         ),
                       ),
-                      DsListSection(
-                        children: [
-                          // The up-next rows reorder by dragging — a handle at each
-                          // row's end on a pointer, a long press on touch. The engine
-                          // keeps the song on air playing wherever it lands. A
-                          // shuffled queue plays a permutation, not the list order,
-                          // so its rows are not draggable — but 下一首播放 still
-                          // promotes, the move rebuilding the shuffle with the song
-                          // on air at its head.
-                          DsReorderableList(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            padding: EdgeInsets.zero,
-                            // The grip is drawn inside each row's hover actions
-                            // ([MusicSongRow.trailingHandle]), so the list
-                            // adds none of its own permanent ones.
-                            defaultHandles: false,
-                            itemCount: math.min(_upNextShown, shownUpNext.length),
-                            onReorder: mode == audio.PlayMode.random || filtered
-                                ? null
-                                : (from, to) => unawaited(controller.moveInQueue(shownUpNext[from], shownUpNext[to])),
-                            itemBuilder: (context, position) => row(shownUpNext[position], inUpNext: true),
-                          ),
-                        ],
-                      ),
-                      if (shownUpNext.length > _upNextShown)
-                        showMore(shownUpNext.length - _upNextShown, () => setState(() => _upNextShown += _kGroupPage)),
+                      if (_playedExpanded)
+                        DsListSection(
+                          children: [
+                            for (final queueIndex in shownPlayed.take(_playedShown)) row(queueIndex, inUpNext: false),
+                            if (shownPlayed.length > _playedShown)
+                              showMore(
+                                shownPlayed.length - _playedShown,
+                                () => setState(() => _playedShown += _kGroupPage),
+                              ),
+                          ],
+                        ),
                     ],
-                  ),
-          ),
-        ],
-      ),
+                    Padding(
+                      padding: const EdgeInsets.only(right: DsSpace.s8),
+                      child: groupHeader(
+                        filtered
+                            ? '${t.music.queueUpNext} · ${t.music.queueFilteredOf(total: upNext.length, shown: shownUpNext.length)}'
+                            : t.music.queueUpNext,
+                        shownUpNext.length,
+                        showCount: !filtered,
+                      ),
+                    ),
+                    DsListSection(
+                      children: [
+                        // The up-next rows reorder by dragging — a handle at each
+                        // row's end on a pointer, a long press on touch. The engine
+                        // keeps the song on air playing wherever it lands. A
+                        // shuffled queue plays a permutation, not the list order,
+                        // so its rows are not draggable — but 下一首播放 still
+                        // promotes, the move rebuilding the shuffle with the song
+                        // on air at its head.
+                        DsReorderableList(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          padding: EdgeInsets.zero,
+                          // The grip is drawn inside each row's hover actions
+                          // ([MusicSongRow.trailingHandle]), so the list
+                          // adds none of its own permanent ones.
+                          defaultHandles: false,
+                          itemCount: math.min(_upNextShown, shownUpNext.length),
+                          onReorder: mode == audio.PlayMode.random || filtered
+                              ? null
+                              : (from, to) => unawaited(controller.moveInQueue(shownUpNext[from], shownUpNext[to])),
+                          itemBuilder: (context, position) => row(shownUpNext[position], inUpNext: true),
+                        ),
+                      ],
+                    ),
+                    if (shownUpNext.length > _upNextShown)
+                      showMore(shownUpNext.length - _upNextShown, () => setState(() => _upNextShown += _kGroupPage)),
+                  ],
+                ),
+        ),
+      ],
     );
   }
 
@@ -566,7 +542,8 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
     final keyContext = _playingKey.currentContext;
     if (keyContext != null) {
       if (!mounted) return;
-      Scrollable.ensureVisible(keyContext, alignment: 0.3, duration: const Duration(milliseconds: 120));
+      final motion = PlMotion.of(context);
+      Scrollable.ensureVisible(keyContext, alignment: 0.3, duration: motion.move, curve: motion.moveCurve);
       return;
     }
     // Nothing mounted to walk to: a filter hiding the playing row, or a row

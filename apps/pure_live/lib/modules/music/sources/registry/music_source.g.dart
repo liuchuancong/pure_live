@@ -9,13 +9,79 @@ part of 'music_source.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// Every built-in platform the module speaks, each a lx-music source with a
-/// lyric cache in front of it.
+/// lyric cache in front of it — the parts bin the answering list is built
+/// from, what the settings pane lists and the health probe probes.
+
+@ProviderFor(musicAllSources)
+final musicAllSourcesProvider = MusicAllSourcesProvider._();
+
+/// Every built-in platform the module speaks, each a lx-music source with a
+/// lyric cache in front of it — the parts bin the answering list is built
+/// from, what the settings pane lists and the health probe probes.
+
+final class MusicAllSourcesProvider
+    extends
+        $FunctionalProvider<
+          List<audio.MusicSource>,
+          List<audio.MusicSource>,
+          List<audio.MusicSource>
+        >
+    with $Provider<List<audio.MusicSource>> {
+  /// Every built-in platform the module speaks, each a lx-music source with a
+  /// lyric cache in front of it — the parts bin the answering list is built
+  /// from, what the settings pane lists and the health probe probes.
+  MusicAllSourcesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'musicAllSourcesProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$musicAllSourcesHash();
+
+  @$internal
+  @override
+  $ProviderElement<List<audio.MusicSource>> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  List<audio.MusicSource> create(Ref ref) {
+    return musicAllSources(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(List<audio.MusicSource> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<List<audio.MusicSource>>(value),
+    );
+  }
+}
+
+String _$musicAllSourcesHash() => r'6dd303c62d06937f9c2a2fa534817990e375dcfb';
+
+/// The list that answers: every platform the viewer has on, in the order
+/// they try. Search, discover, the 换源 walk and the downloads all read
+/// this one list, so a switched-off platform stops answering everywhere at
+/// once — its lyric walk stays alive, since captioning is not playing. A
+/// module with every platform off could ask nothing of anyone, so the full
+/// list stands in that one case until a switch returns.
 
 @ProviderFor(musicSourceList)
 final musicSourceListProvider = MusicSourceListProvider._();
 
-/// Every built-in platform the module speaks, each a lx-music source with a
-/// lyric cache in front of it.
+/// The list that answers: every platform the viewer has on, in the order
+/// they try. Search, discover, the 换源 walk and the downloads all read
+/// this one list, so a switched-off platform stops answering everywhere at
+/// once — its lyric walk stays alive, since captioning is not playing. A
+/// module with every platform off could ask nothing of anyone, so the full
+/// list stands in that one case until a switch returns.
 
 final class MusicSourceListProvider
     extends
@@ -25,8 +91,12 @@ final class MusicSourceListProvider
           List<audio.MusicSource>
         >
     with $Provider<List<audio.MusicSource>> {
-  /// Every built-in platform the module speaks, each a lx-music source with a
-  /// lyric cache in front of it.
+  /// The list that answers: every platform the viewer has on, in the order
+  /// they try. Search, discover, the 换源 walk and the downloads all read
+  /// this one list, so a switched-off platform stops answering everywhere at
+  /// once — its lyric walk stays alive, since captioning is not playing. A
+  /// module with every platform off could ask nothing of anyone, so the full
+  /// list stands in that one case until a switch returns.
   MusicSourceListProvider._()
     : super(
         from: null,
@@ -61,7 +131,7 @@ final class MusicSourceListProvider
   }
 }
 
-String _$musicSourceListHash() => r'82b75113fad66456e86bea12f4c59fa409c890a5';
+String _$musicSourceListHash() => r'153a5447fdb5bbcef026abd674dc9a25f41185cc';
 
 /// The module's active source: the viewer's default, or Kuwo when unset.
 

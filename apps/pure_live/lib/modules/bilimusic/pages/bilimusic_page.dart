@@ -23,7 +23,7 @@ import 'package:pure_live/modules/bilimusic/views/bilimusic_songlists_view.dart'
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/views/music_local_view.dart';
 import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart';
-import 'package:pure_live/shared/shared.dart' show MusicNowCard, NavigationItem, cachedImage;
+import 'package:pure_live/shared/shared.dart' show MusicNowCard, NavigationItem, PlMotion, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/module_page_head.dart';
 
@@ -192,9 +192,9 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
           ),
         Expanded(
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
+            duration: PlMotion.of(context).crossfade,
+            switchInCurve: PlMotion.of(context).fadeCurve,
+            switchOutCurve: PlMotion.of(context).fadeOutCurve,
             child: KeyedSubtree(
               // PageStorageKey is a ValueKey, so the switcher animates on
               // the same identities — and each view's kept scroll offset

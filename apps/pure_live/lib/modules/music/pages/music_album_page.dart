@@ -10,9 +10,9 @@ import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/music/browse/browse/music_browse.dart';
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
-import 'package:pure_live/modules/music/sources/browse/music_browse_source.dart' show MusicAlbum;
 import 'package:pure_live/modules/music/sources/registry/music_source.dart' show musicSourceListProvider;
-import 'package:pure_live/modules/music/widgets/music_actions.dart' show showAddTracksToPlaylistDialog;
+import 'package:pure_live/modules/music/widgets/music_actions.dart'
+    show downloadTracksWithToast, showAddTracksToPlaylistDialog;
 import 'package:pure_live/modules/music/widgets/music_browse_links.dart' show openMusicArtist;
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart';
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
@@ -174,6 +174,13 @@ final class _AlbumHero extends ConsumerWidget {
       onPlayAll: () => unawaited(player.playAll(tracks)),
       playSemanticLabel: t.music.playAll,
       actions: [
+        DsButton(
+          variant: DsButtonVariant.secondary,
+          size: DsSize.sm,
+          leading: const DsIcon(DsIcons.download, size: 16),
+          onPressed: () => unawaited(downloadTracksWithToast(context, ref, tracks)),
+          child: Text(t.music.downloadAll),
+        ),
         DsButton(
           variant: DsButtonVariant.secondary,
           size: DsSize.sm,

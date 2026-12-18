@@ -246,6 +246,29 @@ Future<void> downloadTrackWithToast(
   }
 }
 
+/// Downloads every song in [tracks] — an album's 全部下载 — and words what
+/// landed: how many new tasks joined the queue, or that nothing did because
+/// the answer was already on disk.
+Future<void> downloadTracksWithToast(
+  BuildContext context,
+  WidgetRef ref,
+  List<audio.MusicTrack> tracks, {
+  String? listName,
+}) async {
+  final t = context.t;
+  final queued = await ref.read(musicDownloadsProvider.notifier).downloadAll(tracks, listName: listName);
+  if (!context.mounted) return;
+  if (queued > 0) {
+    showDsToast(
+      context: context,
+      title: t.music.downloadQueuedBatch(count: queued),
+      status: DsStatus.success,
+    );
+  } else {
+    showDsToast(context: context, title: t.music.downloadNoneQueued, status: DsStatus.warning);
+  }
+}
+
 /// Asks which other platform should serve [track] instead — the reference's
 /// 歌曲换源. The pick is remembered in the swap cache, and [onSwapped] lets a
 /// containing list replace the song where it stands.

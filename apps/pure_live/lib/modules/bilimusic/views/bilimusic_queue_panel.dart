@@ -16,7 +16,7 @@ import 'package:pure_live/modules/bilimusic/library/bilimusic_models.dart';
 import 'package:pure_live/modules/bilimusic/playback/bilimusic_playback.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
-import 'package:pure_live/shared/shared.dart' show MusicNowCard, cachedImage;
+import 'package:pure_live/shared/shared.dart' show MusicNowCard, PlMotion, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/app_panel.dart';
 
@@ -75,7 +75,8 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
     // The rows are the song row's own height; measuring by the row's
     // constant keeps the landing row on the air one as rows are tuned.
     final target = (positionInList * kBiliSongRowHeight - 90.0).clamp(0.0, _scroll.position.maxScrollExtent);
-    _scroll.animateTo(target, duration: const Duration(milliseconds: 240), curve: Curves.easeOutCubic);
+    final motion = PlMotion.of(context);
+    _scroll.animateTo(target, duration: motion.move, curve: motion.moveCurve);
   }
 
   Future<void> _confirmClearAll(BuildContext context, BiliMusicPlaybackController controller) async {

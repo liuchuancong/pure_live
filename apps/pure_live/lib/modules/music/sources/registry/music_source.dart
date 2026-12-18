@@ -14,6 +14,7 @@ import 'package:pure_live/modules/music/sources/lyric/music_display_lyric.dart' 
 import 'package:pure_live/modules/music/sources/mg/music_source_mg.dart' show MgMusicSource;
 import 'package:pure_live/modules/music/sources/models/music_source_failure.dart' show noteMusicSourceSilence;
 import 'package:pure_live/modules/music/sources/models/music_source_match.dart' show findSameSong, findSameSongLenient;
+import 'package:pure_live/modules/music/sources/registry/music_source_prefs.dart' show musicSourcePrefsProvider;
 import 'package:pure_live/modules/music/sources/source_cache/music_source_cache.dart' show CachedLyricSource;
 import 'package:pure_live/modules/music/sources/tx/music_source_tx.dart' show TxMusicSource;
 import 'package:pure_live/modules/music/sources/wy/music_source_wy.dart' show WyMusicSource;
@@ -26,9 +27,10 @@ part 'music_source.g.dart';
 const String kLxMusicSourceId = 'kw';
 
 /// Every built-in platform the module speaks, each a lx-music source with a
-/// lyric cache in front of it.
+/// lyric cache in front of it — the parts bin the answering list is built
+/// from, what the settings pane lists and the health probe probes.
 @Riverpod(keepAlive: true)
-List<audio.MusicSource> musicSourceList(Ref ref) {
+List<audio.MusicSource> musicAllSources(Ref ref) {
   final runtime = ref.watch(lxScriptRuntimeProvider);
   final transport = ref.watch(networkFactoryProvider).create(profile: ClientProfile.api);
   final settings = ValueNotifier(ref.read(musicLyricsSettingsProvider));
@@ -48,7 +50,10 @@ List<audio.MusicSource> musicSourceList(Ref ref) {
   // platforms are searched for the same song (the lenient reading —
   // singer sets in any order, twelve seconds of 重制版 drift) and the first
   // one that captions it wins. The walk resolves on the raw cached sources,
-  // so it never re-enters the display wrappers.
+  // so it never re-enters the display wrappers. The walk runs against every
+  // built-in platform regardless of the switches: a lyric is not a play,
+  // and a platform the viewer stopped searching with can still caption a
+  // song it already hosts.
   Future<audio.MusicLyricPayload?> lyricWalk(audio.MusicTrack track) async {
     for (final source in cached) {
       if (source.id == track.sourceId) continue;
@@ -71,6 +76,24 @@ List<audio.MusicSource> musicSourceList(Ref ref) {
   return [
     for (final inner in cached) DisplayLyricSource(inner, settingsOf: () => settings.value, lyricFallback: lyricWalk),
   ];
+}
+
+/// The list that answers: every platform the viewer has on, in the order
+/// they try. Search, discover, the 换源 walk and the downloads all read
+/// this one list, so a switched-off platform stops answering everywhere at
+/// once — its lyric walk stays alive, since captioning is not playing. A
+/// module with every platform off could ask nothing of anyone, so the full
+/// list stands in that one case until a switch returns.
+@Riverpod(keepAlive: true)
+List<audio.MusicSource> musicSourceList(Ref ref) {
+  final all = ref.watch(musicAllSourcesProvider);
+  final prefs = ref.watch(musicSourcePrefsProvider);
+  final ordered = [
+    for (final id in prefs.order)
+      for (final source in all)
+        if (source.id == id && !prefs.disabled.contains(id)) source,
+  ];
+  return ordered.isEmpty ? all : ordered;
 }
 
 /// The module's active source: the viewer's default, or Kuwo when unset.

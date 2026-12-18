@@ -8,6 +8,7 @@ import 'package:media_core_mpv_audio/media_core_mpv_audio.dart'
         AudioEffect,
         BassEffect,
         BassWidthType,
+        DynaudnormEffect,
         Ebur128Effect,
         EqualizerEffect,
         EqualizerWidthType,
@@ -43,7 +44,15 @@ import 'package:pure_live/modules/music/playback/eq/config/music_eq_config.dart'
 /// measures the mix so `loudnessStream` has something to report. Without it
 /// in the chain the meter's stream stays silent, which is why the switch
 /// lives with the chain it feeds.
-List<AudioEffect> musicEqAudioEffects(MusicEqConfig config) {
+///
+/// [loudnessNormalization] rides ahead of the master switch the way the
+/// probe does: it is the playback preference's 响度归一, not part of the
+/// sound-effect curve, so it works with the equalizer off. The dynamic
+/// normalizer's shape is deliberately tame for music — a +3 dB gain ceiling
+/// keeps a quiet bedroom recording from pumping up next to a mastered one —
+/// and it sits first in the chain, so every effect after it shapes an
+/// already-evened mix.
+List<AudioEffect> musicEqAudioEffects(MusicEqConfig config, {bool loudnessNormalization = false}) {
   final effects = <AudioEffect>[];
 
   // The analysis probe outlives the master switch: it measures, it does not
@@ -52,6 +61,9 @@ List<AudioEffect> musicEqAudioEffects(MusicEqConfig config) {
   // never speaks. (The lavfi dialect keeps the probe on the same terms.)
   if (config.analysis) {
     effects.add(const Ebur128Effect(enabled: true, metadata: true));
+  }
+  if (loudnessNormalization) {
+    effects.add(const DynaudnormEffect(enabled: true, framelen: 500, peak: 0.95, maxgain: 3));
   }
   if (!config.enabled) return effects;
 

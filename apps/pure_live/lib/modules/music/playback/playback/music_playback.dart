@@ -1,15 +1,17 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show Utf8Decoder, jsonDecode, jsonEncode, latin1;
 import 'dart:io' show File;
+import 'dart:typed_data' show BytesBuilder, Uint8List;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:live_net/live_net.dart' show ClientProfile;
+import 'package:live_net/live_net.dart' show ClientProfile, LiveRequest, LiveStreamedResponse;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:media_core/media_core.dart' show PlayerAudioDevice, PlayerConfig;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:media_core_mpv_audio/media_core_mpv_audio.dart'
     show
+        AudioParams,
         Device,
         FftFrame,
         MediaAction,
@@ -43,14 +45,16 @@ import 'package:pure_live/modules/music/library/library/music_library.dart'
 import 'package:pure_live/modules/music/lyric/desktop/desktop_lyric_skins.dart' show bakedDesktopLyricSkinPath;
 import 'package:pure_live/modules/music/lyric/desktop/music_desktop_lyric_settings.dart'
     show MusicDesktopLyricsSettings, musicDesktopLyricsSettingsProvider;
+import 'package:pure_live/modules/music/lyric/lockscreen/music_media_activity.dart' show MusicMediaActivityBridge;
 import 'package:pure_live/modules/music/lyric/overrides/music_lyric_overrides.dart' show musicLyricOverridesProvider;
 import 'package:pure_live/modules/music/lyric/settings/music_lyric_settings.dart' show musicLyricsSettingsProvider;
 import 'package:pure_live/modules/music/playback/eq/config/music_eq_config.dart'
     show MusicEqConfig, musicEqApplyFailedProvider, musicEqProvider;
 import 'package:pure_live/modules/music/playback/eq/dsp/music_eq_engine_effects.dart'
     show musicEqAudioEffects, musicEqPitchRate;
+import 'package:pure_live/modules/music/playback/playback/music_audio_fader.dart' show MusicAudioFader;
 import 'package:pure_live/modules/music/playback/settings/music_playback_settings.dart'
-    show MusicQuality, musicPlaybackSettingsProvider;
+    show MusicPlaybackSettings, MusicQuality, musicPlaybackSettingsProvider;
 import 'package:pure_live/modules/music/settings/music_settings_store.dart' show readMusicPref, writeMusicPref;
 import 'package:pure_live/modules/music/sources/audio_cache/music_audio_cache.dart'
     show CachedTrackSource, musicAudioCacheBoxProvider;
@@ -238,8 +242,6 @@ abstract interface class MusicOpenApiPlayer {
 /// the pages that watch it, so closing the player page keeps the song playing,
 /// and closing the window ends it — as it does for a room.
 @Riverpod(keepAlive: true, name: 'musicPlayerProvider', dependencies: [SelectedModuleController, playerKernel])
-
-
 final class MusicPlayerController extends _$MusicPlayerController implements MusicOpenApiPlayer {
   late audio.AudioPlaybackController _audio;
   late MusicProgressStore _progressStore;
@@ -250,6 +252,7 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
   StreamSubscription<bool>? _desktopVisibleChanges;
   StreamSubscription<bool>? _desktopLockChanges;
   audio.MusicBackgroundBinding? _background;
+  MusicMediaActivityBridge? _mediaActivity;
   String? _recentTrack;
   String? _savedTrack;
   int _savedIndex = -1;
@@ -287,6 +290,14 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
   bool _ratePending = false;
   String? _pendingSeekKey;
   Duration _pendingSeekPosition = Duration.zero;
+  MusicAudioFader? _fader;
+
+  /// The fade bookkeeping a state tick carries: which song the arrival
+  /// fade belongs to and whether the end-of-song fade-out is already
+  /// running. Both reset with the controller.
+  String? _fadeTrackKey;
+  String? _fadeInArmedFor;
+  bool _fadeEndArmed = false;
 
   bool get _effectivelyMuted => _localMuted || ref.read(playbackSettingsProvider).globalMute;
 
@@ -389,6 +400,9 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
       // the kernel's own policy would pause it with every other player.
       playerConfig: PlayerConfig(pauseWhenBackgrounded: false, volume: settings.volume, muted: _effectivelyMuted),
     );
+    // The transition fader rides the engine's volume property; every ramp
+    // write goes through the same digest every other engine call takes.
+    _fader = MusicAudioFader(apply: _applyFadedVolume);
     _audio.setLyricOffset(Duration(milliseconds: lyricSettings.lyricOffsetMs));
     unawaited(_applyMute());
     ref.listen(playbackSettingsProvider.select((settings) => settings.globalMute), (_, _) {
@@ -500,6 +514,12 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
     ref.listen(musicEqProvider, (_, eq) {
       _applyEq(eq);
     });
+    // 响度归一 is a playback preference, not part of the curve: a flip
+    // rebuilds the chain with the normalizer added or lifted, the way a
+    // curve change does.
+    ref.listen(musicPlaybackSettingsProvider.select((settings) => settings.loudnessNormalize), (_, _) {
+      _applyEq(ref.read(musicEqProvider));
+    });
     _states = _audio.stateStream.listen(
       (next) {
         if (!_isCurrent(generation)) return;
@@ -510,17 +530,27 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
         // Every engine path — controls, OS media commands, auto-advance, sleep,
         // errors and arbiter hushes — meets the same sound-ownership lifecycle.
         _holdSound(playing: next.playing);
+        _transitionFade(next);
         _follow(next);
         _trackProgress(next);
         _skipDislikedIfNeeded(next);
         _skipErroredIfNeeded(next);
         _recordFailedTrack(next);
+        // The lock screen follows the same sound: line boundaries, play
+        // flips and seeks — the music module's instance only, and every
+        // failure lands as the feature being off, never as an error.
+        if (_module == AppModule.music) {
+          unawaited(_ensureActivity().onStateChanged(next).catchError((Object _) {}));
+        }
         // A rebuilt engine is a new world: the chain, the pitch correction,
         // the device choice and the session commands were bound to the old
         // adapter, and a same-track rebuild would otherwise publish nothing.
         final adapterNow = _engineAdapter;
         if (!identical(adapterNow, _sessionAdapter)) {
           _sessionAdapter = adapterNow;
+          // A new engine starts at the listener's full volume; a ramp the
+          // old engine was carrying has nothing left to fade.
+          _fader?.snap();
           _engineSessionBound = false;
           _sessionTrackKey = null;
           _eqPending = true;
@@ -626,6 +656,7 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
       unawaited(_desktopLockChanges?.cancel() ?? Future<void>.value());
       _background?.detach();
       unawaited(_desktopLyric?.dispose() ?? Future<void>.value());
+      unawaited(_mediaActivity?.dispose() ?? Future<void>.value());
       unawaited(_audio.dispose());
     });
     unawaited(_restorePlaybackPrefs(generation));
@@ -655,6 +686,12 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
   /// Null under the same conditions as [spectrum].
   Stream<PcmFrame>? waveform() => _engineAdapter?.player?.stream.pcm;
 
+  /// What the output actually receives, as the engine itself reports it —
+  /// codec, sample rate, channel count — the player's format line's source.
+  /// Null under the same conditions as [spectrum]; the stream rebroadcasts
+  /// once the engine reads the track's own parameters.
+  Stream<AudioParams>? audioParams() => _engineAdapter?.player?.stream.audioParams;
+
   /// Mirrors the player onto the OS surface once a driver exists.
   void _attachBackground(audio.MediaSessionDriver session) {
     _background ??= audio.MusicBackgroundBinding(_audio, session)..attach();
@@ -678,6 +715,11 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
     final key = musicTrackKey(track);
     if (key == _sessionTrackKey) return;
     _sessionTrackKey = key;
+    // The lock screen announces the same song the engine session publishes —
+    // the same once-per-track moment, so both surfaces agree on the session.
+    if (_module == AppModule.music) {
+      unawaited(_ensureActivity().onTrackChanged(next).catchError((Object _) {}));
+    }
 
     _background?.detach();
     _background = null;
@@ -915,7 +957,7 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
     return adapter is MpvAudioPlayerAdapter ? adapter : null;
   }
 
-  void _applyEq(MusicEqConfig eq, {bool immediate = false}) {
+  void _applyEq(MusicEqConfig eq, {bool immediate = false, bool? loudnessNormalization}) {
     // While the A/B button is held, nothing but the bypass itself writes
     // the chain — a slider drag during the hold must not leak into the
     // comparison.
@@ -941,9 +983,11 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
       if (ref.mounted) ref.read(musicEqApplyFailedProvider.notifier).failed = true;
       return;
     }
+    final normalize =
+        loudnessNormalization ?? (ref.mounted && ref.read(musicPlaybackSettingsProvider).loudnessNormalize);
     unawaited(
       engine
-          .setAudioEffects(musicEqAudioEffects(eq))
+          .setAudioEffects(musicEqAudioEffects(eq, loudnessNormalization: normalize))
           .then<void>((_) async {
             if (!_isCurrent(generation)) return;
             // The chain took; the preamp rides the engine's native gain.
@@ -1048,12 +1092,59 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
     // flag swallows everything else until release.
     if (bypass) {
       final eq = ref.read(musicEqProvider);
-      _applyEq(eq.copyWith(enabled: false, analysis: false), immediate: true);
+      // The comparison hears the untouched mix: the normalizer steps aside
+      // with the chain, or the A/B would compare against an evened mix.
+      _applyEq(eq.copyWith(enabled: false, analysis: false), immediate: true, loudnessNormalization: false);
       _compareBypass = true;
       _eqDebounce?.cancel();
     } else {
       _compareBypass = false;
       _applyEq(ref.read(musicEqProvider), immediate: true);
+    }
+  }
+
+  /// The lock screen's bridge, created on first use with this controller's
+  /// own transport verbs — the same verbs the bar and the hotkeys speak.
+  MusicMediaActivityBridge _ensureActivity() {
+    final existing = _mediaActivity;
+    if (existing != null) return existing;
+    return _mediaActivity = MusicMediaActivityBridge(
+      audio: _audio,
+      enabled: () => ref.read(musicLyricsSettingsProvider).lockScreenLyrics,
+      play: playCurrent,
+      pause: pause,
+      next: next,
+      previous: previous,
+      seek: seek,
+      fetchArtwork: _fetchActivityArtwork,
+    );
+  }
+
+  /// Fetches a cover for the lock screen's artwork store: the app's own
+  /// transport (the same profile the audio cache rides), a 4 MB ceiling —
+  /// lock-screen artwork never needs more — and null on any failure. The
+  /// package treats a miss as the default artwork, so this never throws
+  /// across the seam.
+  Future<Uint8List?> _fetchActivityArtwork(Uri uri) async {
+    LiveStreamedResponse? response;
+    try {
+      final http = ref.read(networkFactoryProvider).create(profile: ClientProfile.api);
+      response = await http.open(LiveRequest.get(uri, timeout: const Duration(seconds: 20)));
+      if (response.statusCode != 200) return null;
+      final buffer = BytesBuilder(copy: false);
+      await for (final chunk in response.stream) {
+        buffer.add(chunk);
+        if (buffer.length > 4 * 1024 * 1024) return null;
+      }
+      return buffer.takeBytes();
+    } on Object {
+      return null;
+    } finally {
+      try {
+        await response?.close();
+      } on Object {
+        // A failed close costs nothing — the transport owns the socket.
+      }
     }
   }
 
@@ -1271,6 +1362,130 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
     await _safeEngine(() => _audio.playTrack(track, insertNext: true));
   }
 
+  /// Puts [tracks] right after the current one, in their list order — the
+  /// batch form of [playNext], one queue edit instead of one resolve per
+  /// row. A queue with nothing in it takes the first pick as its opener and
+  /// the rest behind it, what the single verb does on an idle player; the
+  /// picks are not resolved here, the engine reads each one when its turn
+  /// comes.
+  Future<void> playNextMany(Iterable<audio.MusicTrack> tracks) async {
+    final picked = List<audio.MusicTrack>.of(tracks);
+    if (picked.isEmpty) return;
+    await _safeEngine(() async {
+      if (state.queueLength <= 0) {
+        await _audio.playTrack(picked.first);
+        if (picked.length > 1) await _audio.enqueueAll(picked.sublist(1), next: true);
+        return;
+      }
+      await _audio.enqueueAll(picked, next: true);
+    });
+  }
+
+  /// The fade lengths this controller works with, read off the settings:
+  /// the transition a song change takes, and the fixed breath a pause or a
+  /// resume takes whenever any fade is on.
+  Duration get _transitionFadeDuration =>
+      Duration(seconds: ref.read(musicPlaybackSettingsProvider).transitionFadeSeconds);
+
+  Duration get _pauseFadeDuration => ref.read(musicPlaybackSettingsProvider).transitionFadeSeconds > 0
+      ? MusicPlaybackSettings.kMusicPauseFade
+      : Duration.zero;
+
+  /// A ramp step's engine write — the same digest every engine call here
+  /// takes: a superseded or disposed engine swallows the error.
+  Future<void> _applyFadedVolume(double volume) async {
+    try {
+      await _audio.setVolume(volume);
+    } on Object {
+      // A ramp's tail can outlive its engine.
+    }
+  }
+
+  /// The fade bookkeeping a state tick carries: the arrival fade-in when a
+  /// song starts sounding, and the end-of-song fade-out timed to land
+  /// exactly on an automatic advance.
+  ///
+  /// The engine loads one file at a time, so this is an edge fade, not the
+  /// two-stream crossfade a station mixer runs — the outgoing song falls
+  /// silent as it ends and the incoming one rises from silence. The
+  /// engine's own weak gapless keeps the output device open across the
+  /// file change, so what remains of the seam is what the fade covers.
+  void _transitionFade(audio.AudioPlaybackState next) {
+    final fader = _fader;
+    if (fader == null) return;
+    final fade = _transitionFadeDuration;
+    final track = next.track;
+    final key = track == null ? null : musicTrackKey(track);
+    if (key != _fadeTrackKey) {
+      // A song change: the old song's ramps stop with it. The arrival fade
+      // waits for the new song's first sounding tick — the track flip
+      // itself lands while the engine still plays the previous file, the
+      // same guard _trackProgress speaks.
+      _fadeTrackKey = key;
+      _fadeInArmedFor = null;
+      _fadeEndArmed = false;
+      if (fade <= Duration.zero && fader.isActive) fader.snap();
+      return;
+    }
+    if (fade <= Duration.zero) {
+      if (fader.isActive) fader.snap();
+      return;
+    }
+    if (key == null || next.loading) return;
+    final durationMs = next.duration.inMilliseconds;
+    final positionMs = next.position.inMilliseconds;
+    // The end-of-song fade: armed once per song when the advance is close
+    // enough that the ramp lands exactly on the song's end, and the
+    // engine's own auto-advance (or the pause-after-current verb) takes
+    // over from a full-silence hand-off.
+    if (next.playing && durationMs > fade.inMilliseconds * 2 && positionMs >= durationMs - fade.inMilliseconds) {
+      if (!_fadeEndArmed) {
+        _fadeEndArmed = true;
+        unawaited(fader.fadeOut(Duration(milliseconds: (durationMs - positionMs).clamp(0, fade.inMilliseconds))));
+      }
+      return;
+    }
+    // ...and disarmed when the position walks back out of the window — a
+    // seek back, mostly — with the engine volume restored at once.
+    if (_fadeEndArmed && durationMs > 0 && positionMs < durationMs - fade.inMilliseconds - 2000) {
+      _fadeEndArmed = false;
+      fader.snap();
+    }
+    // The arrival — or a single-loop's restart, which re-enters this tick
+    // with the same key and a reset position — rises from silence.
+    if (next.playing && positionMs < 300) {
+      final restart = _fadeEndArmed;
+      _fadeEndArmed = false;
+      if (_fadeInArmedFor != key || restart) {
+        _fadeInArmedFor = key;
+        unawaited(fader.fadeIn(fade));
+      }
+    }
+  }
+
+  /// Pauses the engine, taking the fixed breath the fade setting asks for:
+  /// the sound settles to silence first, and the engine stops in quiet —
+  /// the listener's volume is back at full the moment the pause lands, so
+  /// the resume verb owns the whole rise.
+  Future<void> _fadeThenPause() async {
+    final breath = _pauseFadeDuration;
+    final fader = _fader;
+    if (breath <= Duration.zero || fader == null) {
+      await _safeEngine(_audio.pause);
+      return;
+    }
+    await fader.fadeOut(breath);
+    await _safeEngine(_audio.pause);
+    fader.snap();
+  }
+
+  /// The resume's rise — the counterpart of [_fadeThenPause]'s breath.
+  void _startResumeFade() {
+    final breath = _pauseFadeDuration;
+    if (breath <= Duration.zero) return;
+    unawaited(_fader?.fadeIn(breath) ?? Future<void>.value());
+  }
+
   // Every verb below is fired unawaited from pages, bars and panels: an
   // engine swapping or tearing down under a tap must not become an unhandled
   // zone error — the same rule the hotkey path already speaks at its own door.
@@ -1280,6 +1495,7 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
     _queueEpoch++;
     _pendingSeekKey = null;
     await _safeEngine(_audio.play);
+    _startResumeFade();
     _holdSound();
   }
 
@@ -1287,7 +1503,7 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
   Future<void> pause() async {
     _queueEpoch++;
     _pendingSeekKey = null;
-    await _safeEngine(_audio.pause);
+    await _fadeThenPause();
     _holdSound(playing: false);
   }
 
@@ -1295,7 +1511,12 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
   Future<void> toggle() async {
     _queueEpoch++;
     _pendingSeekKey = null;
-    await _safeEngine(_audio.toggle);
+    if (_audio.state.playing) {
+      await _fadeThenPause();
+    } else {
+      await _safeEngine(_audio.play);
+      _startResumeFade();
+    }
     _holdSound();
   }
 
@@ -1332,7 +1553,14 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
     final clamped = volume.clamp(0.0, 1.0);
     _volumeIntent++;
     _desiredVolume = clamped;
-    await _safeEngine(() => _audio.setVolume(clamped));
+    final fader = _fader;
+    if (fader != null && fader.isActive) {
+      // A ramp owns the engine's volume property right now; retargeting it
+      // keeps the fade while the new volume lands on the very next tick.
+      fader.volume = clamped;
+    } else {
+      await _safeEngine(() => _audio.setVolume(clamped));
+    }
     _volumeSave?.cancel();
     _volumeSave = Timer(const Duration(milliseconds: 300), () {
       _volumeSave = null;
@@ -1343,6 +1571,9 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
   Future<void> _applyEnginePrefs() async {
     final generation = _generation;
     final controller = _audio;
+    // The replay lands the listener's full volume; a ramp the swap
+    // interrupted has nothing left to fade.
+    _fader?.snap();
     try {
       await controller.setVolume(_desiredVolume);
       if (!_isCurrent(generation)) return;

@@ -1,12 +1,22 @@
 import 'package:live_vod/live_vod.dart' show BilibiliVodClient, LyricLookup, LyricQuery, VodAudioStream, VodVideo;
 import 'package:media_core/media_core.dart' show SourceFormat;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
+import 'package:pure_live/modules/music/sources/browse/music_browse_source.dart'
+    show MusicArtistSearch, MusicRelatedArtist, musicArtistsFromSongSearch;
 
-final class BilibiliMusicSource extends audio.MusicSource {
+final class BilibiliMusicSource extends audio.MusicSource implements MusicArtistSearch {
   BilibiliMusicSource(this.client) : lyrics = LyricLookup(client.http);
 
   final BilibiliVodClient client;
   final LyricLookup lyrics;
+
+  /// The artists the keyword names, read off this source's own search —
+  /// the derived walk the lx platforms share: bilibili's song rows carry
+  /// the uploader as the credit line, and the artist page for one of them
+  /// is the platform's own search kept to their rows.
+  @override
+  Future<audio.MusicSourcePage<MusicRelatedArtist>> searchArtists(String keyword, {int page = 1, int pageSize = 20}) =>
+      musicArtistsFromSongSearch(search, keyword, page: page);
 
   static const _quality64 = audio.MusicQuality(id: '64k', label: '64K', bitrateKbps: 64, formatHint: 'm4a');
   static const _quality132 = audio.MusicQuality(

@@ -38,6 +38,23 @@ target 'Runner' do
   end
 end
 
+# The lock-screen lyric extension (iOS 16.1+ Live Activity) links ONLY the
+# media_core_media_activity plugin's Shared subspec — the
+# MediaActivityAttributes data contract its SwiftUI renders from. It must
+# never link the full pod: the generated Pigeon code imports Flutter, and an
+# extension target has no Flutter runtime. The plugin itself lands in the
+# standard Flutter plugin symlink during `pod install` (the Runner target's
+# own flutter_install_all_ios_pods pass), so the extension reads the same
+# checkout through the symlink. The Xcode target this block expects is
+# created per WidgetExtension/INTEGRATION.md — the target only exists on a
+# machine that has run that step.
+target 'MediaActivityWidgetExtension' do
+  use_frameworks!
+
+  pod 'media_core_media_activity/Shared',
+      :path => File.expand_path(File.join('.symlinks', 'plugins', 'media_core_media_activity', 'ios'), File.dirname(File.realpath(__FILE__)))
+end
+
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)

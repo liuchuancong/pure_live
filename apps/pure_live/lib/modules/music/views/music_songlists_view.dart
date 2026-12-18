@@ -15,6 +15,8 @@ import 'package:pure_live/layouts/tv/tv_input_field.dart';
 import 'package:pure_live/modules/music/library/downloads/music_downloads.dart' show musicDownloadsProvider;
 import 'package:pure_live/modules/music/library/library/music_library.dart' show musicFavouritesProvider, musicTrackKey;
 import 'package:pure_live/modules/music/library/playlists/music_playlists.dart';
+import 'package:pure_live/modules/music/library/smart/music_smart_playlists.dart'
+    show MusicSmartPlaylist, musicSmartPlaylistsProvider;
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/playback/settings/music_playback_settings.dart'
@@ -29,17 +31,29 @@ import 'package:pure_live/modules/music/views/music_playlist_card.dart'
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicToolAction;
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
+import 'package:pure_live/modules/music/widgets/music_smart_rules.dart'
+    show MusicSmartCard, openMusicSmartList, showSmartPlaylistDialog;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
-import 'package:pure_live/shared/shared.dart' show NavigationItem;
+import 'package:pure_live/shared/shared.dart' show MusicShelf, NavigationItem;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 final class MusicPlaylistsView extends ConsumerStatefulWidget {
-  const MusicPlaylistsView({this.initialOnlineOpen, this.startOnline = false, this.onOpened, super.key});
+  const MusicPlaylistsView({
+    this.initialOnlineOpen,
+    this.initialPlazaTag,
+    this.startOnline = false,
+    this.onOpened,
+    super.key,
+  });
 
   /// The online playlist a caller (the library's 歌单 search or the 推荐
   /// page's strip) asked to open; consumed once the view mounts.
   final MusicPlaylistInfo? initialOnlineOpen;
+
+  /// The plaza tag a caller (the 推荐 page's style chips) asked to land on:
+  /// the tag's category group and its id; consumed once the view mounts.
+  final ({String group, String tag})? initialPlazaTag;
 
   /// Whether the view lands on the 在线 tab — the plaza — even without an
   /// open's hand (the 推荐 page's「更多」asks for it).
@@ -99,6 +113,14 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       _onlineOpen = open;
     } else if (widget.startOnline) {
       _online = true;
+    }
+    // The style chip's hand: the plaza opens on the tag's own category
+    // group, its chip lit — a landing the browser reads straight out of the
+    // hand, the same state its own chips would have written.
+    if (widget.initialPlazaTag case (:final group, :final tag)) {
+      _online = true;
+      _onlineHand.group = group;
+      _onlineHand.tag = tag;
     }
     if (open != null || widget.startOnline) widget.onOpened?.call();
   }
@@ -407,6 +429,111 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     }
   }
 
+  /// The whole library's exports, the reference's 导出歌单为文本 / 导出歌单为
+  /// CSV: every list into one file, or one file per list — the same four
+  /// writes the controller has carried, now with a door. Failures toast; a
+  /// success names where it landed.
+  Future<void> _exportAll(Future<String> Function(String path) write) async {
+    final t = context.t;
+    try {
+      final path = await write(ref.read(appPathsProvider).music.path);
+      if (mounted) {
+        showDsToast(
+          context: context,
+          title: t.music.playlistExportDone(path: path),
+          status: DsStatus.success,
+        );
+      }
+    } on Object catch (failure) {
+      if (mounted) {
+        showDsToast(
+          context: context,
+          title: t.music.playlistExportFailed(error: '$failure'),
+          status: DsStatus.danger,
+        );
+      }
+    }
+  }
+
+  Future<void> _exportEach(Future<void> Function(String directory) write) async {
+    final t = context.t;
+    try {
+      await write(ref.read(appPathsProvider).music.path);
+      if (mounted) {
+        showDsToast(context: context, title: t.music.playlistExportEachDone, status: DsStatus.success);
+      }
+    } on Object catch (failure) {
+      if (mounted) {
+        showDsToast(
+          context: context,
+          title: t.music.playlistExportFailed(error: '$failure'),
+          status: DsStatus.danger,
+        );
+      }
+    }
+  }
+
+  /// The exports' menu: the two whole-library files and the two per-list
+  /// directories. Only the viewer's own lists export — the plaza has no
+  /// lists of ours to write, and an empty shelf has nothing to write at all.
+  Widget _exportAllMenu({required bool hasLists}) => DsMenuAnchor(
+    semanticLabel: t.music.playlistExport,
+    items: [
+      DsMenuItem(
+        leading: const DsIcon(DsIcons.fileText),
+        label: Text(t.music.exportTextAll),
+        onPressed: !hasLists
+            ? null
+            : () => unawaited(_exportAll((path) => ref.read(musicPlaylistsProvider.notifier).exportToTextFile(path))),
+      ),
+      DsMenuItem(
+        leading: const DsIcon(DsIcons.fileText),
+        label: Text(t.music.exportCsvAll),
+        onPressed: !hasLists
+            ? null
+            : () => unawaited(
+                _exportAll(
+                  (path) =>
+                      ref.read(musicPlaylistsProvider.notifier).exportToCsvFile(path, header: t.music.exportCsvHeader),
+                ),
+              ),
+      ),
+      DsMenuItem(
+        leading: const DsIcon(DsIcons.folderOutput),
+        label: Text(t.music.exportTextEach),
+        onPressed: !hasLists
+            ? null
+            : () => unawaited(
+                _exportEach((directory) => ref.read(musicPlaylistsProvider.notifier).exportToTextDirectory(directory)),
+              ),
+      ),
+      DsMenuItem(
+        leading: const DsIcon(DsIcons.folderOutput),
+        label: Text(t.music.exportCsvEach),
+        onPressed: !hasLists
+            ? null
+            : () => unawaited(
+                _exportEach(
+                  (directory) => ref
+                      .read(musicPlaylistsProvider.notifier)
+                      .exportToCsvDirectory(directory, header: t.music.exportCsvHeader),
+                ),
+              ),
+      ),
+    ],
+    builder: (context, controller, _) => DsTooltip(
+      excludeFromSemantics: true,
+      message: t.music.playlistExport,
+      child: DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: t.music.playlistExport,
+        onPressed: !hasLists ? null : controller.toggle,
+        icon: const DsIcon(DsIcons.upload),
+      ),
+    ),
+  );
+
   /// The reference's 重复歌曲 dialog: duplicate titles in one list, picked
   /// ones removable in place.
   Future<void> _showDuplicates(MusicPlaylist playlist) async {
@@ -690,12 +817,41 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     );
   }
 
+  /// The smart list the dialog writes — its page opens right away, since a
+  /// list with rules but no count would only ask to be opened.
+  Future<void> _createSmart() async {
+    await showSmartPlaylistDialog(context, ref);
+  }
+
+  /// The rail's delete verb, behind its own confirm — a list is only rules,
+  /// but its page, its place on the rail and its name still leave together.
+  Future<void> _deleteSmart(MusicSmartPlaylist playlist) async {
+    final t = context.t;
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.music.smartDelete,
+      description: t.music.smartDeleteDescription(name: playlist.name),
+      confirmLabel: t.music.smartDelete,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    final removed = await ref.read(musicSmartPlaylistsProvider.notifier).remove(playlist.id);
+    if (!mounted) return;
+    showDsToast(
+      context: context,
+      title: removed ? t.music.smartDeleteDone : t.music.smartWriteFailed,
+      status: removed ? DsStatus.success : DsStatus.danger,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
     final playlists = ref.watch(musicPlaylistsProvider);
+    final smartLists = ref.watch(musicSmartPlaylistsProvider);
     final open = _openId == null ? null : playlists.where((playlist) => playlist.id == _openId).firstOrNull;
     if (open != null) return _playlistDetail(open);
     if (_onlineOpen != null) {
@@ -724,30 +880,66 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     );
 
     // One toolbar row, the areas page's measure: the tabs take the leftover
-    // width, the count and the verbs close the row. A narrow page keeps the
-    // tabs and the count alone and hands the two verbs to the shell's head,
-    // the live module's phone rule.
+    // width, the count and the verbs close the row. The verbs are the tool
+    // glyphs the live module's pages run — named by their hover word, not by
+    // a button-wide label — the playlist detail's own back row already wears
+    // the same. A narrow page keeps the tabs and the count alone and hands
+    // the verbs to the shell's head, the live module's phone rule.
     final narrow = PageLayoutScope.isNarrow(context);
     final largeText = AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
     final headActions = narrow || largeText;
     final inset = PageLayoutScope.insetOf(context);
-    final importButton = DsButton(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      leading: const DsIcon(DsIcons.arrowDownToLine, size: 16),
+    Widget headTool({required String message, required DsIconData icon, required VoidCallback? onPressed}) => DsTooltip(
+      excludeFromSemantics: true,
+      message: message,
+      child: DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: message,
+        onPressed: onPressed,
+        icon: DsIcon(icon),
+      ),
+    );
+    final importButton = headTool(
+      message: t.music.playlistImport,
+      icon: DsIcons.arrowDownToLine,
       onPressed: () => unawaited(_import()),
-      child: Text(t.music.playlistImport),
     );
-    final createButton = DsButton(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      leading: const DsIcon(DsIcons.plus, size: 16),
+    final createButton = headTool(
+      message: t.music.playlistCreate,
+      icon: DsIcons.plus,
       onPressed: () => unawaited(_create()),
-      child: Text(t.music.playlistCreate),
     );
+    final smartButton = headTool(
+      message: t.music.smartCreate,
+      icon: DsIcons.wand,
+      onPressed: () => unawaited(_createSmart()),
+    );
+    final exportButton = _exportAllMenu(hasLists: playlists.isNotEmpty && !_online);
     final Widget toolbar = PageHeadActionsScope(
       owner: NavigationItem.musicSonglist,
-      actions: headActions ? [importButton, createButton] : const <Widget>[],
+      actions: headActions
+          ? [
+              MusicToolAction(
+                label: t.music.playlistImport,
+                icon: DsIcons.arrowDownToLine,
+                available: true,
+                onPressed: () => unawaited(_import()),
+              ),
+              MusicToolAction(
+                label: t.music.playlistCreate,
+                icon: DsIcons.plus,
+                available: true,
+                onPressed: () => unawaited(_create()),
+              ),
+              MusicToolAction(
+                label: t.music.smartCreate,
+                icon: DsIcons.wand,
+                available: true,
+                onPressed: () => unawaited(_createSmart()),
+              ),
+            ]
+          : const <Widget>[],
       active: headActions,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),
@@ -766,14 +958,14 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                     style: theme.typography.caption.copyWith(color: colors.textMuted),
                   ),
                 ),
-              if (!headActions) ...[importButton, createButton],
+              if (!headActions) ...[importButton, createButton, smartButton, exportButton],
             ],
           ),
         ),
       ),
     );
 
-    if (playlists.isEmpty && !_online) {
+    if (playlists.isEmpty && smartLists.isEmpty && !_online) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -789,6 +981,12 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                     leading: const DsIcon(DsIcons.plus, size: 16),
                     onPressed: () => unawaited(_create()),
                     child: Text(t.music.playlistCreate),
+                  ),
+                  DsButton(
+                    variant: DsButtonVariant.secondary,
+                    leading: const DsIcon(DsIcons.wand, size: 16),
+                    onPressed: () => unawaited(_createSmart()),
+                    child: Text(t.music.smartCreate),
                   ),
                   DsButton(
                     variant: DsButtonVariant.secondary,
@@ -808,6 +1006,37 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         toolbar,
+        // The smart rail: the lists that are questions rather than
+        // collections, above the lists that hold songs — the folder rail's
+        // own place, so the grid below stays the page's body.
+        if (!_online && smartLists.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s8,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Text(
+                    t.music.smartSectionTitle,
+                    style: theme.typography.label.copyWith(color: colors.textMuted),
+                  ),
+                ),
+                MusicShelf(
+                  height: math.max(64, AdaptiveLayoutScope.textScalerOf(context).scale(64)),
+                  itemWidth: 220,
+                  itemCount: smartLists.length,
+                  itemBuilder: (context, index) => MusicSmartCard(
+                    playlist: smartLists[index],
+                    onOpen: () => openMusicSmartList(context, id: smartLists[index].id),
+                    onEdit: () => unawaited(showSmartPlaylistDialog(context, ref, existing: smartLists[index])),
+                    onDelete: () => unawaited(_deleteSmart(smartLists[index])),
+                  ),
+                ),
+              ],
+            ),
+          ),
         Expanded(
           child: MusicPlaylistGrid<MusicPlaylist>(
             key: const PageStorageKey('music-songlists'),

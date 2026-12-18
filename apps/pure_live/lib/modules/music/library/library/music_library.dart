@@ -21,18 +21,25 @@ const int kMusicRecentLimit = 100;
 String musicTrackKey(audio.MusicTrack track) => '${track.sourceId}:${track.id}';
 
 /// One song as the module stores it: enough to draw its row, resolve it again
-/// and reopen its player without the search that found it.
+/// and reopen its player without the search that found it. The album id and
+/// the platform metadata ride along so a restored queue keeps the same doors
+/// a live row has — the album line opens the album page, and a 换源 or
+/// artist lookup reads the ids the search would have left.
 Map<String, Object?> musicTrackToJson(audio.MusicTrack track) => {
   'id': track.id,
   'sourceId': track.sourceId,
   'title': track.title,
   'artist': track.artist,
   if (track.album.isNotEmpty) 'album': track.album,
+  if (track.albumId?.isNotEmpty ?? false) 'albumId': track.albumId,
   if (track.coverUri != null) 'cover': track.coverUri.toString(),
   if (track.duration != null) 'durationMs': track.duration!.inMilliseconds,
+  if (track.metadata.isNotEmpty) 'metadata': track.metadata,
 };
 
-/// Reads a stored song; null when the entry is damaged.
+/// Reads a stored song; null when the entry is damaged. Snapshots written
+/// before album ids and metadata were kept read as they always did — the
+/// new keys are simply absent.
 audio.MusicTrack? musicTrackFromJson(Object? json) {
   if (json is! Map) return null;
   final id = json['id'];
@@ -40,14 +47,22 @@ audio.MusicTrack? musicTrackFromJson(Object? json) {
   if (id is! String || id.isEmpty || title is! String) return null;
   final cover = json['cover'];
   final durationMs = (json['durationMs'] as num?)?.toInt();
+  final albumId = json['albumId'];
+  final metadata = <String, Object?>{
+    if (json['metadata'] is Map)
+      for (final MapEntry(:key, :value) in (json['metadata'] as Map).entries)
+        if (key is String) key: value,
+  };
   return audio.MusicTrack(
     id: id,
     sourceId: json['sourceId'] is String ? json['sourceId'] as String : '',
     title: title,
     artist: json['artist'] is String ? json['artist'] as String : '',
     album: json['album'] is String ? json['album'] as String : '',
+    albumId: albumId is String && albumId.isNotEmpty ? albumId : null,
     coverUri: cover is String ? Uri.tryParse(cover) : null,
     duration: durationMs == null ? null : Duration(milliseconds: durationMs),
+    metadata: metadata,
   );
 }
 
@@ -150,6 +165,21 @@ final class MusicFavouritesController extends _$MusicFavouritesController {
     return true;
   });
 
+  /// Takes [tracks] in, one write for the tick — the batch collect the
+  /// selection verbs offer from the lists that are not this shelf. Returns
+  /// how many were actually new; a refused write reads as none of them.
+  Future<int> addMany(Iterable<audio.MusicTrack> tracks) => serializeMusicLibraryWrite(() async {
+    final fresh = tracks.toSet()..removeAll(state.toSet());
+    if (fresh.isEmpty) return 0;
+    // The picks join at the head in their own order, the way a single
+    // toggle puts its one song there.
+    final next = [...fresh, ...state];
+    if (!await _writeTracks(kMusicFavouritesKey, next)) return 0;
+    state = next;
+    ref.read(musicLibraryMutationSinkProvider.notifier).notify();
+    return fresh.length;
+  });
+
   void replaceIfUnchanged(List<audio.MusicTrack> tracks, {required List<audio.MusicTrack> previous}) {
     if (identical(state, previous)) state = tracks;
   }
@@ -215,6 +245,21 @@ final class MusicRecentController extends _$MusicRecentController {
     final next = [
       for (final entry in state)
         if (entry != track) entry,
+    ];
+    if (next.length == state.length || !await _writeTracks(kMusicRecentKey, next)) return false;
+    state = next;
+    ref.read(musicLibraryMutationSinkProvider.notifier).notify();
+    return true;
+  });
+
+  /// Drops several songs from the recent list, one write for the tick — the
+  /// batch remove the selection verbs share with the favourites list.
+  Future<bool> removeMany(Iterable<audio.MusicTrack> tracks) => serializeMusicLibraryWrite(() async {
+    final dropped = tracks.toSet();
+    if (dropped.isEmpty) return false;
+    final next = [
+      for (final entry in state)
+        if (!dropped.contains(entry)) entry,
     ];
     if (next.length == state.length || !await _writeTracks(kMusicRecentKey, next)) return false;
     state = next;

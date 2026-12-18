@@ -23,7 +23,7 @@ import 'package:pure_live/modules/bilimusic/views/bilimusic_video_actions.dart'
     show biliAddVideoToPlaylist, biliDownloadVideo, biliPlayNextVideo, biliPlayVideo, biliQuickSongOf;
 import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
 import 'package:pure_live/shared/network/failure_text.dart' show vodFailureText;
-import 'package:pure_live/shared/shared.dart' show DetailHeroBackdrop, HeroPlayDisc, MusicSectionHead, cachedImage;
+import 'package:pure_live/shared/shared.dart' show DetailHeroBackdrop, HeroPlayDisc, MusicSectionHead, PlMotion, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/skeletons.dart' show SkeletonRows;
 
@@ -1139,8 +1139,8 @@ final class _CardZoom extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedScale(
       scale: hovered ? 1.03 : 1.0,
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOutCubic,
+      duration: PlMotion.of(context).move,
+      curve: PlMotion.of(context).moveCurve,
       child: child,
     );
   }

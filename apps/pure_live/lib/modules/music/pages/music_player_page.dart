@@ -22,18 +22,21 @@ import 'package:pure_live/app/windows/chrome/window_chrome.dart'
     show WindowCaptionControls, WindowChromeState, WindowDragArea;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart';
+import 'package:pure_live/modules/music/browse/browse/music_browse.dart' show musicTrackRelationsIn;
 import 'package:pure_live/modules/music/library/library/music_library.dart';
 import 'package:pure_live/modules/music/lyric/overrides/music_lyric_overrides.dart' show musicLyricOverridesProvider;
-import 'package:pure_live/modules/music/lyric/settings/music_lyric_settings.dart' show musicLyricsSettingsProvider;
+import 'package:pure_live/modules/music/lyric/settings/music_lyric_settings.dart'
+    show MusicLyricAlignment, musicLyricsSettingsProvider;
 import 'package:pure_live/modules/music/playback/hotkeys/music_hotkeys.dart' show musicHotkeyBindings;
-import 'package:pure_live/modules/music/playback/playback/music_playback.dart'
-    show musicAudioDevicesProvider, musicPlayerProvider;
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/settings/music_ui_settings.dart'
     show MusicPlayerMode, MusicUiElement, musicPlayerModeProvider, musicStageOverrideProvider, musicUiSettingsProvider;
+import 'package:pure_live/modules/music/sources/registry/music_source.dart' show musicSourceListProvider;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_browse_links.dart'
-    show musicTrackArtistId, openMusicAlbum, openMusicArtist;
+    show musicTrackArtistId, openMusicAlbum, openMusicArtist, openMusicSimilar;
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show musicBrowseSourceLabel;
+import 'package:pure_live/modules/music/widgets/music_format_chip.dart' show MusicAudioFormatLine;
 import 'package:pure_live/modules/music/widgets/music_lyric_panel.dart';
 import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart';
 import 'package:pure_live/modules/music/widgets/music_spectrum.dart';
@@ -43,7 +46,7 @@ import 'package:pure_live/shared/player/control_bar/player_bar_tier.dart' show P
 import 'package:pure_live/shared/player/layout/playback_layout.dart' show PlaybackLayout;
 import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 import 'package:pure_live/shared/player/overlay/player_overlay.dart' show PlayerGlassPill;
-import 'package:pure_live/shared/shared.dart' show LiveWindow, cachedImage;
+import 'package:pure_live/shared/shared.dart' show LiveWindow, PlMotion, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/music_stage_artwork.dart';
 
@@ -159,9 +162,11 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
               if (ui.shows(MusicUiElement.blurredBackdrop))
                 Positioned.fill(
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 520),
-                    switchInCurve: Curves.easeOut,
-                    switchOutCurve: Curves.easeIn,
+                    // A scene-level fade: one stage handing its backdrop to
+                    // the next, the expressive token's whole job.
+                    duration: PlMotion.of(context).expressive,
+                    switchInCurve: PlMotion.of(context).fadeCurve,
+                    switchOutCurve: PlMotion.of(context).fadeOutCurve,
                     child: track?.coverUri == null
                         ? const SizedBox.expand(key: ValueKey('backdrop-none'))
                         : ClipRect(
@@ -288,30 +293,46 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
                 const Expanded(child: WindowDragArea(child: SizedBox(height: 40)))
               else
                 const Spacer(),
-              // A magnified font pushes the fixed pills past a narrow
-              // window's width; the switch shrinks before it overflows, the
-              // same ScaleDown rule the readouts follow.
+              // The mode switch rides the line's middle — a drag flank each
+              // side, the same centered seat the compact branch gives it —
+              // so the corner keeps only the song's verbs and the window's
+              // own strip. A magnified font pushes the fixed pills past a
+              // narrow window's width; the switch shrinks before it
+              // overflows, the same ScaleDown rule the readouts follow.
               if (withMode)
                 Flexible(
                   child: FittedBox(fit: BoxFit.scaleDown, child: modeSwitch()),
                 ),
+              if (drawsCaptionControls)
+                const Expanded(child: WindowDragArea(child: SizedBox(height: 40)))
+              else
+                const Spacer(),
               PlayerGlassPill(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   spacing: DsSpace.s4,
                   children: [
+                    const _LyricQuickSettings(),
                     const _PlayerMenu(),
                     PlayerBarButton(
-                      icon: fullscreen ? DsIcons.minimize : DsIcons.maximize,
+                      // The lyrics' own fullscreen, drawn as the corners-out
+                      // arrows — never the square the window's caption uses,
+                      // so the two buttons at this corner read as different
+                      // verbs, not one maximize twice.
+                      icon: fullscreen ? DsIcons.shrink : DsIcons.expand,
                       label: fullscreen ? t.player.fullscreenOff : t.player.fullscreen,
                       onPressed: () => unawaited(_presentation.toggleBareFullscreen()),
                     ),
                   ],
                 ),
               ),
+              // A seam wider than the row's spacing, then the window's own
+              // strip flush to the corner: the caption controls keep their
+              // own group — minimize, maximize, close — and the page's pills
+              // stop looking like a second caption bar.
               if (drawsCaptionControls) ...[
-                const WindowCaptionControls(height: 40, ink: OnVideoColors.foreground),
                 const SizedBox(width: DsSpace.s4),
+                const WindowCaptionControls(height: 40, ink: OnVideoColors.foreground),
               ],
             ],
           );
@@ -466,9 +487,9 @@ final class _StageState extends ConsumerState<_Stage> {
         }
 
         return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 280),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
+          duration: PlMotion.of(context).crossfade,
+          switchInCurve: PlMotion.of(context).fadeCurve,
+          switchOutCurve: PlMotion.of(context).fadeOutCurve,
           child: buildContent(),
         );
       },
@@ -545,6 +566,9 @@ final class _SongHead extends ConsumerWidget {
                   onPressed: () => openMusicAlbum(context, sourceId: track.sourceId, albumId: track.albumId!),
                 ),
             Text(source, style: theme.typography.caption.copyWith(color: colors.textSubtle)),
+            // The format line, as the engine hears the file — it joins the
+            // facts once the decoder has read them.
+            const MusicAudioFormatLine(),
           ],
         ),
       ],
@@ -664,25 +688,10 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
     );
   }
 
-  /// Sends the sound to [name] and re-reads the devices so the menu's mark
-  /// follows the choice — the same rule the bar's speaker menu keeps.
-  Future<void> _selectAudioDevice(String name) async {
-    await ref.read(musicPlayerProvider.notifier).selectAudioDevice(name);
-    if (!mounted) return;
-    ref.invalidate(musicAudioDevicesProvider);
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    // Read only to decide whether a picker is worth showing: a single output
-    // offers no choice, the same rule the bar and the settings row follow.
-    final devices = ref.watch(musicAudioDevicesProvider).value ?? const [];
-    final (track, sleepRemaining, pauseAfter, queueLength) = ref.watch(
-      musicPlayerProvider.select(
-        (state) => (state.track, state.sleepTimerRemaining, state.pauseAfterCurrentTrack, state.queueLength),
-      ),
-    );
+    final track = ref.watch(musicPlayerProvider.select((state) => state.track));
     final lyrics = ref.watch(musicLyricsSettingsProvider);
     final controller = ref.read(musicPlayerProvider.notifier);
     final hasLyricOverride = track != null && ref.watch(musicLyricOverridesProvider).containsKey(musicTrackKey(track));
@@ -708,6 +717,15 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
               leading: const DsIcon(DsIcons.arrowLeftRight),
               label: Text(t.music.toggleSource),
               onPressed: () => unawaited(showToggleSourceDialog(context, ref, track)),
+            ),
+          // The songs the platform holds close to this one — only when the
+          // platform actually answers a relations read, so no source without
+          // the endpoint gets a door that opens onto an apology.
+          if (!track.isLocal && musicTrackRelationsIn(ref.watch(musicSourceListProvider), track.sourceId) != null)
+            DsMenuItem(
+              leading: const DsIcon(DsIcons.sparkles),
+              label: Text(t.music.similarTracks),
+              onPressed: () => openMusicSimilar(context, track: track),
             ),
           const DsMenuDivider(),
         ],
@@ -773,82 +791,154 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
               ),
             ],
           ),
-        DsMenuItem.submenu(
-          leading: const DsIcon(DsIcons.timer),
-          label: Text(
-            pauseAfter
-                ? '${t.music.sleepTimer} · ${t.music.sleepAfterCurrent}'
-                : sleepRemaining == null
-                ? t.music.sleepTimer
-                // The bar's overflow names the remaining span the same way —
-                // one submenu, two surfaces, one wording.
-                : '${t.music.sleepTimer} · ${t.music.sleepRemaining(value: musicDurationText(sleepRemaining))}',
-          ),
-          submenu: [
-            DsMenuItem(
-              label: Text(t.music.sleepOff),
-              checked: sleepRemaining == null && !pauseAfter,
-              // The bar's own「关闭」clears both arms: this item claims
-              // checked only when both are off, so a timer-less「播完当前曲
-              // 暂停」would else leave a dead control under its own name.
-              onPressed: () => controller
-                ..setSleepTimer(null)
-                ..setPauseAfterCurrentTrack(enabled: false),
-            ),
-            for (final minutes in kMusicSleepMinutes)
-              DsMenuItem(
-                label: Text(t.music.sleepMinutes(count: minutes)),
-                onPressed: () => controller.setSleepTimer(Duration(minutes: minutes)),
-              ),
-            DsMenuItem(
-              label: Text(t.music.sleepAfterCurrent),
-              checked: pauseAfter,
-              onPressed: () => controller.setPauseAfterCurrentTrack(enabled: !pauseAfter),
-            ),
-          ],
-        ),
-        // Where the sound goes, when the engine has more than one place to
-        // send it — the same device list the settings row offers.
-        if (devices.length > 1)
-          DsMenuItem.submenu(
-            leading: const DsIcon(DsIcons.speaker),
-            label: Text(t.music.audioOutput),
-            submenu: [
-              for (final device in devices)
-                DsMenuItem(
-                  label: Text(device.description.isEmpty ? device.name : device.description),
-                  checked: device.selected,
-                  onPressed: () => unawaited(_selectAudioDevice(device.name)),
-                ),
-            ],
-          ),
-        if (queueLength > 0) ...[
-          const DsMenuDivider(),
-          DsMenuItem(
-            leading: const DsIcon(DsIcons.trash2),
-            label: Text(t.music.clearQueue),
-            destructive: true,
-            onPressed: () async {
-              // The same ask the queue panel makes: an emptied queue cannot
-              // be brought back.
-              final confirmed = await showAppConfirm(
-                context: context,
-                title: t.music.clearQueueConfirmTitle,
-                description: t.music.clearQueueConfirmBody,
-                confirmLabel: t.music.clearQueue,
-                cancelLabel: t.common.cancel,
-                destructive: true,
-              );
-              if (!confirmed || !context.mounted) return;
-              unawaited(controller.clearQueue());
-            },
-          ),
-        ],
       ],
       builder: (context, controller, _) =>
           // The bar family's own glyph and ink: the more door the strips
           // carry, the menu hanging under it as before.
           PlayerBarButton(icon: DsIcons.ellipsis, label: t.music.moreActions, onPressed: controller.toggle),
+    );
+  }
+}
+
+/// The words' own quick settings, one popover the stage's corner carries:
+/// the words' size, their translation and romanization, their alignment and
+/// their clock — read and changed here, not on a trip to the settings page
+/// the reference players also skip.
+final class _LyricQuickSettings extends ConsumerWidget {
+  const _LyricQuickSettings();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final colors = DsTheme.colorsOf(context);
+    final theme = DsTheme.of(context);
+    final settings = ref.watch(musicLyricsSettingsProvider);
+    final controller = ref.read(musicLyricsSettingsProvider.notifier);
+    final caption = theme.typography.caption.copyWith(color: colors.textMuted);
+    return DsPopover(
+      semanticLabel: t.music.lyricDisplay,
+      align: DsAlign.end,
+      style: const DsPopoverStyle(width: 300),
+      contentBuilder: (context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: DsSpace.s12,
+        children: [
+          // The words' size, a step either way and a reset — the same
+          // arithmetic the settings row runs, kept beside the words it sizes.
+          Row(
+            spacing: DsSpace.s6,
+            children: [
+              Text(t.music.lyricFontScale, style: caption),
+              const Spacer(),
+              DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: t.music.lyricFontSmaller,
+                onPressed: settings.lyricFontScale <= 100
+                    ? null
+                    : () => unawaited(controller.setLyricFontScale(settings.lyricFontScale - 10)),
+                icon: const DsIcon(DsIcons.minus),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 38),
+                child: Text(
+                  '${(settings.lyricFontScale / 100).toStringAsFixed(1)}×',
+                  textAlign: TextAlign.center,
+                  style: theme.typography.numeric(caption),
+                ),
+              ),
+              DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: t.music.lyricFontLarger,
+                onPressed: settings.lyricFontScale >= 200
+                    ? null
+                    : () => unawaited(controller.setLyricFontScale(settings.lyricFontScale + 10)),
+                icon: const DsIcon(DsIcons.plus),
+              ),
+              DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: t.music.lyricFontReset,
+                onPressed: settings.lyricFontScale == 100 ? null : () => unawaited(controller.setLyricFontScale(100)),
+                icon: const DsIcon(DsIcons.rotateCcw),
+              ),
+            ],
+          ),
+          Row(
+            spacing: DsSpace.s8,
+            children: [
+              Expanded(child: Text(t.music.lyricTranslation, style: theme.typography.body)),
+              DsSwitch(
+                semanticLabel: t.music.lyricTranslation,
+                value: settings.showTranslation,
+                onChanged: (value) => unawaited(controller.setShowTranslation(value: value)),
+              ),
+            ],
+          ),
+          Row(
+            spacing: DsSpace.s8,
+            children: [
+              Expanded(child: Text(t.music.lyricRomanization, style: theme.typography.body)),
+              DsSwitch(
+                semanticLabel: t.music.lyricRomanization,
+                value: settings.showRomanization,
+                onChanged: (value) => unawaited(controller.setShowRomanization(value: value)),
+              ),
+            ],
+          ),
+          Text(t.music.lyricAlignment, style: caption),
+          DsSegmentedControl<MusicLyricAlignment>(
+            value: settings.lyricAlignment,
+            semanticLabel: t.music.lyricAlignment,
+            onChanged: (value) => unawaited(controller.setLyricAlignment(value)),
+            segments: [
+              for (final alignment in MusicLyricAlignment.values)
+                DsSegment(value: alignment, label: Text(alignment.label(t))),
+            ],
+          ),
+          // The clock, coarse here the way the words' own menu runs it: a
+          // nudge either way and the reset, the settings row keeping the
+          // fine steps.
+          Row(
+            spacing: DsSpace.s6,
+            children: [
+              Expanded(
+                child: Text(
+                  '${t.music.lyricOffset} · ${musicLyricOffsetLabel(t, settings.lyricOffsetMs)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: caption,
+                ),
+              ),
+              DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: t.music.lyricOffset,
+                onPressed: () => unawaited(controller.setLyricOffsetMs(settings.lyricOffsetMs - 100)),
+                icon: const DsIcon(DsIcons.minus),
+              ),
+              DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: t.music.lyricOffsetReset,
+                onPressed: settings.lyricOffsetMs == 0 ? null : () => unawaited(controller.setLyricOffsetMs(0)),
+                icon: const DsIcon(DsIcons.rotateCcw),
+              ),
+              DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: t.music.lyricOffset,
+                onPressed: () => unawaited(controller.setLyricOffsetMs(settings.lyricOffsetMs + 100)),
+                icon: const DsIcon(DsIcons.plus),
+              ),
+            ],
+          ),
+        ],
+      ),
+      builder: (context, popover, _) =>
+          PlayerBarButton(icon: DsIcons.captions, label: t.music.lyricDisplay, onPressed: popover.toggle),
     );
   }
 }

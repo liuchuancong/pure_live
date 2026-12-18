@@ -49,11 +49,15 @@ final class BiliMusicSearchControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(BiliMusicSearchState value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<BiliMusicSearchState>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<BiliMusicSearchState>(value),
+    );
   }
 }
 
-String _$biliMusicSearchControllerHash() => r'4c2fbac0c1360522ac0bef987465ad57ec8eb6b3';
+String _$biliMusicSearchControllerHash() =>
+    r'4c2fbac0c1360522ac0bef987465ad57ec8eb6b3';
 
 /// The module's search, one ask in charge: the discover view's hand-rolled
 /// state moved here so the view reads state and the controller reads the
@@ -61,7 +65,8 @@ String _$biliMusicSearchControllerHash() => r'4c2fbac0c1360522ac0bef987465ad57ec
 /// newer ask retires the older one's answer, a bvid rides the same counter,
 /// and a filter change re-asks the committed word.
 
-abstract class _$BiliMusicSearchController extends $Notifier<BiliMusicSearchState> {
+abstract class _$BiliMusicSearchController
+    extends $Notifier<BiliMusicSearchState> {
   BiliMusicSearchState build();
   @$mustCallSuper
   @override
@@ -84,7 +89,8 @@ abstract class _$BiliMusicSearchController extends $Notifier<BiliMusicSearchStat
 /// behind the search view's chip wall.
 
 @ProviderFor(BiliMusicSearchHistoryController)
-final biliMusicSearchHistoryProvider = BiliMusicSearchHistoryControllerProvider._();
+final biliMusicSearchHistoryProvider =
+    BiliMusicSearchHistoryControllerProvider._();
 
 /// The search words this device asked before, newest first, stored so the
 /// wall survives a restart — the hongguo shelf's own history, one source
@@ -110,28 +116,40 @@ final class BiliMusicSearchHistoryControllerProvider
 
   @$internal
   @override
-  BiliMusicSearchHistoryController create() => BiliMusicSearchHistoryController();
+  BiliMusicSearchHistoryController create() =>
+      BiliMusicSearchHistoryController();
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(List<String> value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<List<String>>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<List<String>>(value),
+    );
   }
 }
 
-String _$biliMusicSearchHistoryControllerHash() => r'50957770846ea59acad0fd9c8b85fe4209282e7d';
+String _$biliMusicSearchHistoryControllerHash() =>
+    r'78bfa938292dc382a77e351e7fd60c5306e392dc';
 
 /// The search words this device asked before, newest first, stored so the
 /// wall survives a restart — the hongguo shelf's own history, one source
 /// behind the search view's chip wall.
 
-abstract class _$BiliMusicSearchHistoryController extends $Notifier<List<String>> {
+abstract class _$BiliMusicSearchHistoryController
+    extends $Notifier<List<String>> {
   List<String> build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<List<String>, List<String>>;
     final element =
-        ref.element as $ClassProviderElement<AnyNotifier<List<String>, List<String>>, List<String>, Object?, Object?>;
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<List<String>, List<String>>,
+              List<String>,
+              Object?,
+              Object?
+            >;
     return element.handleCreate(ref, build);
   }
 }

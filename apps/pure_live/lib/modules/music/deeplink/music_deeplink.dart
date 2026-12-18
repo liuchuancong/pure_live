@@ -4,10 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/browse/search/music_search.dart' show musicSearchHandoffProvider;
+import 'package:pure_live/modules/music/deeplink/music_songlist_handoff.dart' show musicSonglistHandoffProvider;
 import 'package:pure_live/modules/music/library/library/music_library.dart' show musicFavouritesProvider;
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/playback/settings/music_playback_settings.dart'
+    show musicPlaybackSettingsProvider;
 import 'package:pure_live/modules/music/sources/browse/music_browse_source.dart' show musicCapabilityOf;
-import 'package:pure_live/modules/music/sources/models/online_playlist_models.dart' show OnlinePlaylists;
+import 'package:pure_live/modules/music/sources/models/online_playlist_models.dart'
+    show MusicPlaylistInfo, OnlinePlaylists;
 import 'package:pure_live/modules/music/sources/registry/music_source.dart'
     show musicSourceListProvider, musicSourceProvider;
 import 'package:pure_live/shared/network/failure_text.dart' show networkFailureText;
@@ -313,10 +317,11 @@ MusicDeeplinkAction _parseSonglistLink(String action, List<String> paths, Map<St
 
 /// Runs a parsed link against the module's controllers.
 ///
-/// The OS-level `lxmusic://` registration is platform work that has not
-/// landed; this executor is the hand the platform layer will call once a
-/// link arrives. Unknown sources in songlist links are the online
-/// playlist layer's concern at fetch time, not the parser's.
+/// The OS-level `lxmusic://` registration lives in the platform manifests
+/// (Android's intent filter; the desktop schemes the OS settings carry);
+/// the binding at the app root feeds this executor. Unknown sources in
+/// songlist links are the online playlist layer's concern at fetch time,
+/// not the parser's.
 Future<void> executeMusicDeeplink(Ref ref, MusicDeeplinkAction action) async {
   switch (action) {
     case MusicDeeplinkSearch(:final keywords):
@@ -345,11 +350,27 @@ Future<void> executeMusicDeeplink(Ref ref, MusicDeeplinkAction action) async {
         await player.play(hit);
       }
 
-    case MusicDeeplinkOpenSonglist():
-      // The songlist surface is an in-view state of the module's featured
-      // page, not a route a link can land on; saying so beats a link that
-      // parses fine and then does nothing at all.
-      throw MusicDeeplinkException(t.music.deeplinkSonglistOpenUnsupported);
+    case MusicDeeplinkOpenSonglist(:final sourceId, :final id):
+      // The link names its own platform; the play link's rule.
+      final linked = [
+        for (final candidate in ref.read(musicSourceListProvider))
+          if (candidate.id == sourceId) candidate,
+      ].firstOrNull;
+      if (linked == null) throw MusicDeeplinkException(t.music.deeplinkUnknownSource(source: sourceId));
+      final playlists = musicCapabilityOf<OnlinePlaylists>(linked);
+      if (playlists == null) throw MusicDeeplinkException(t.music.deeplinkSourceNoSonglists);
+      // The plaza browses the active source: a link into another platform's
+      // list moves the default so the page that opens is the one the link
+      // named — the reference's own behavior, and a visible, reversible
+      // setting.
+      if (ref.read(musicSourceProvider).id != sourceId) {
+        await ref.read(musicPlaybackSettingsProvider.notifier).setDefaultSource(sourceId);
+      }
+      // The detail view fetches the list by id; the handoff's summary stays
+      // a stub until the real answer lands.
+      ref
+          .read(musicSonglistHandoffProvider.notifier)
+          .hand(MusicPlaylistInfo(id: id, name: '', cover: '', author: '', trackCount: 0));
 
     case MusicDeeplinkPlaySonglist(:final sourceId, :final id, :final index):
       // The link names its own platform; asking the active one would

@@ -152,6 +152,9 @@ dependencies:
   media_core_mediasession: {
       git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_mediasession, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # 媒体会话通知
+  media_core_media_activity: {
+      git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_media_activity, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
+    } # iOS 锁屏歌词/灵动岛（ActivityKit Live Activity）
   media_core_notify: {
       git: { url: https://github.com/liuchuancong/media_core, path: packages/media_core_notify, ref: 89771f1fd1cbb576850e13f31e62a846774c0839 },
     } # 用户通知

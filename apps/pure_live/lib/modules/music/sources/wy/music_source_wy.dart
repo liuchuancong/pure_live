@@ -4,9 +4,15 @@ import 'package:pure_live/modules/music/sources/browse/music_browse_source.dart'
     show
         MusicAlbum,
         MusicAlbumDetail,
+        MusicAlbumSearch,
         MusicAlbumSource,
         MusicArtistDetail,
+        MusicArtistDiscography,
+        MusicArtistRelations,
         MusicArtistSource,
+        MusicNewAlbumsSource,
+        MusicRelatedArtist,
+        MusicTrackRelations,
         musicArtistPageFromSearch,
         musicMainArtist;
 import 'package:pure_live/modules/music/sources/browse/music_hot_words.dart';
@@ -82,7 +88,16 @@ const String _neteaseUserAgent =
 /// artist pages ride the same two channels.
 final class WyMusicSource extends LxPlatformSource
     with OnlinePlaylists, PlaylistTagTree, SonglistSearch
-    implements MusicHotWords, MusicCommentsSource, MusicAlbumSource, MusicArtistSource {
+    implements
+        MusicHotWords,
+        MusicCommentsSource,
+        MusicAlbumSearch,
+        MusicAlbumSource,
+        MusicArtistSource,
+        MusicArtistRelations,
+        MusicArtistDiscography,
+        MusicNewAlbumsSource,
+        MusicTrackRelations {
   /// A Netease source over the lx runtime.
   WyMusicSource(super.runtime, super.http);
 
@@ -273,6 +288,75 @@ final class WyMusicSource extends LxPlatformSource
     return id;
   }
 
+  /// The albums a keyword names — cloudsearch type 10, the same signed
+  /// endpoint the 歌单 ask rides with type 1000. The rows carry the album
+  /// card's own shape, so the shared mapper reads them unchanged.
+  @override
+  Future<audio.MusicSourcePage<MusicAlbum>> searchAlbums(String keyword, {int page = 1, int pageSize = 20}) async {
+    final json = await _eapi('/api/cloudsearch/pc', {
+      's': keyword,
+      'type': 10,
+      'limit': pageSize,
+      'total': page == 1,
+      'offset': pageSize * (page - 1),
+    });
+    if (json['code'] != 200) return const audio.MusicSourcePage.empty();
+    final result = json['result'];
+    final raw = result is Map ? result['albums'] : null;
+    final count = result is Map ? (result['albumCount'] as num?)?.toInt() ?? 0 : 0;
+    final items = <MusicAlbum>[
+      if (raw is List)
+        for (final entry in raw)
+          if (entry is Map) _albumOf(entry.cast<String, Object?>()),
+    ];
+    return audio.MusicSourcePage(items: items, page: page, total: count, hasMore: raw is List && raw.isNotEmpty);
+  }
+
+  /// The artists a keyword names — cloudsearch type 100, the signed ask for
+  /// the platform's own singer index. The rows carry the artist's portrait,
+  /// so the results open with their faces where the derived walk only had
+  /// names.
+  @override
+  Future<audio.MusicSourcePage<MusicRelatedArtist>> searchArtists(
+    String keyword, {
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    final json = await _eapi('/api/cloudsearch/pc', {
+      's': keyword,
+      'type': 100,
+      'limit': pageSize,
+      'total': page == 1,
+      'offset': pageSize * (page - 1),
+    });
+    if (json['code'] != 200) return const audio.MusicSourcePage.empty();
+    final result = json['result'];
+    final raw = result is Map ? result['artists'] : null;
+    final count = result is Map ? (result['artistCount'] as num?)?.toInt() ?? 0 : 0;
+    final items = <MusicRelatedArtist>[
+      if (raw is List)
+        for (final entry in raw)
+          if (entry is Map)
+            (
+              name: '${entry['name'] ?? ''}'.trim(),
+              artistId: '${entry['id'] ?? ''}'.trim(),
+              avatarUri: () {
+                final picture = '${entry['picUrl'] ?? entry['img1st'] ?? ''}'.trim();
+                return picture.isEmpty ? null : Uri.tryParse(picture);
+              }(),
+            ),
+    ];
+    return audio.MusicSourcePage(
+      items: [
+        for (final artist in items)
+          if (artist.name.isNotEmpty) artist,
+      ],
+      page: page,
+      total: count,
+      hasMore: raw is List && raw.isNotEmpty,
+    );
+  }
+
   @override
   Future<(MusicPlaylistInfo, List<audio.MusicTrack>)> playlistDetail(String rawId) async {
     final id = _playlistIdOf(rawId);
@@ -429,6 +513,119 @@ final class WyMusicSource extends LxPlatformSource
       if (id.isNotEmpty) return id;
     }
     return null;
+  }
+
+  /// The artist's albums, one page at a time — the artist page's signed
+  /// album read with the offset riding the page number.
+  @override
+  Future<audio.MusicSourcePage<MusicAlbum>> artistAlbums(
+    String name, {
+    String? artistId,
+    int page = 1,
+    int pageSize = 30,
+  }) async {
+    final given = (artistId ?? '').trim();
+    final subject = musicMainArtist(name);
+    final id = given.isEmpty ? await _artistIdOf(subject) : given;
+    if (id == null || id.isEmpty) return const audio.MusicSourcePage.empty();
+    final json = await _eapi('/api/artist/albums/$id', {
+      'offset': (page - 1) * pageSize,
+      'limit': pageSize,
+      'total': true,
+    });
+    final rows = json['hotAlbums'];
+    final total = (json['total'] as num?)?.toInt() ?? 0;
+    final items = [
+      if (rows is List)
+        for (final entry in rows)
+          if (entry is Map) _albumOf(entry.cast<String, Object?>()),
+    ];
+    return audio.MusicSourcePage(items: items, total: total, hasMore: items.length >= pageSize);
+  }
+
+  /// The artists the platform holds close to one of its own — the discovery
+  /// channel's `simiArtist` read, the same one the web player's「相似歌手」
+  /// rail rides. An empty or failed read is the rail's answer to hide by: a
+  /// relation list is the platform's taste, and silence is a taste answer,
+  /// not a fault to surface.
+  @override
+  Future<List<MusicRelatedArtist>> relatedArtists(String name, {String? artistId}) async {
+    final given = (artistId ?? '').trim();
+    final subject = musicMainArtist(name);
+    final id = given.isEmpty ? await _artistIdOf(subject) : given;
+    if (id == null || id.isEmpty) return const <MusicRelatedArtist>[];
+    try {
+      final json = await _weapi('/weapi/discovery/simiArtist', {'artistid': id, 'limit': 30, 'offset': 0});
+      final rows = json['artists'];
+      if (rows is! List) return const <MusicRelatedArtist>[];
+      return [
+        for (final entry in rows)
+          if (entry is Map) ?_artistCardOf(entry.cast<String, Object?>()),
+      ];
+    } on Object catch (error, stackTrace) {
+      noteMusicSourceSilence('wy relatedArtists', error, stackTrace);
+      return const <MusicRelatedArtist>[];
+    }
+  }
+
+  /// One related-artist row as the discovery channel describes it: a head
+  /// row, not a song row — the name, the id and a portrait, and nothing the
+  /// song mapper would read.
+  static MusicRelatedArtist? _artistCardOf(Map<String, Object?> row) {
+    final name = '${row['name'] ?? ''}'.trim();
+    final id = '${row['id'] ?? ''}'.trim();
+    if (name.isEmpty || id.isEmpty || id == '0') return null;
+    final picture = '${row['picUrl'] ?? row['img1px'] ?? ''}'.trim();
+    return (name: name, artistId: id, avatarUri: picture.isEmpty ? null : Uri.tryParse(picture));
+  }
+
+  /// The platform's newest albums — the discovery channel's new-release
+  /// read, the same one the web player's 新碟 page rides, newest first.
+  @override
+  Future<List<MusicAlbum>> newAlbums({int limit = 12}) async {
+    final json = await _eapi('/api/album/new', {
+      'area': '',
+      'type': '',
+      'year': '',
+      'offset': 0,
+      'limit': limit,
+      'total': true,
+    });
+    final rows = json['albums'];
+    if (rows is! List) return const <MusicAlbum>[];
+    return [
+      for (final entry in rows)
+        if (entry is Map) _albumOf(entry.cast<String, Object?>()),
+    ];
+  }
+
+  /// The songs the platform holds close to [track] — the discovery channel's
+  /// `simiSong` read, which asks for the artist id beside the song id, the
+  /// same pair the web player sends. The rows come back in the artist song
+  /// shape, so they reach the shared mapper dressed like the artist page's.
+  @override
+  Future<List<audio.MusicTrack>> similarTracks(audio.MusicTrack track) async {
+    final subject = musicMainArtist(track.artist);
+    final given = '${track.metadata['artistId'] ?? ''}'.trim();
+    final artistId = given.isNotEmpty ? given : await _artistIdOf(subject);
+    if (artistId == null || artistId.isEmpty) return const <audio.MusicTrack>[];
+    try {
+      final json = await _weapi('/weapi/discovery/simiSong', {
+        'artistid': artistId,
+        'songid': track.id,
+        'limit': 50,
+        'offset': 0,
+      });
+      final rows = json['songs'];
+      if (rows is! List) return const <audio.MusicTrack>[];
+      return [
+        for (final entry in rows)
+          if (entry is Map) ?_trackOf(_artistSongOf(entry.cast<String, Object?>())),
+      ];
+    } on Object catch (error, stackTrace) {
+      noteMusicSourceSilence('wy similarTracks', error, stackTrace);
+      return const <audio.MusicTrack>[];
+    }
   }
 
   /// An artist song row dressed as a search row: the two channels carry the

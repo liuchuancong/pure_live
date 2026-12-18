@@ -37,15 +37,20 @@ final class BiliMusicSettingsControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(BiliMusicSettings value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<BiliMusicSettings>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<BiliMusicSettings>(value),
+    );
   }
 }
 
-String _$biliMusicSettingsControllerHash() => r'8bbce752c7ed97c575c81eb535c24186def1b9f7';
+String _$biliMusicSettingsControllerHash() =>
+    r'8bbce752c7ed97c575c81eb535c24186def1b9f7';
 
 /// Reads and persists [BiliMusicSettings].
 
-abstract class _$BiliMusicSettingsController extends $Notifier<BiliMusicSettings> {
+abstract class _$BiliMusicSettingsController
+    extends $Notifier<BiliMusicSettings> {
   BiliMusicSettings build();
   @$mustCallSuper
   @override

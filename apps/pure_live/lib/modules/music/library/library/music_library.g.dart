@@ -117,7 +117,7 @@ final class MusicFavouritesControllerProvider
 }
 
 String _$musicFavouritesControllerHash() =>
-    r'99c835242269597a91d2d2e943370bf19f7628de';
+    r'71f3e5d5a650054bd93d33f000b31cd72d33937a';
 
 /// The songs the viewer collected, newest first — the reference's 收藏.
 
@@ -178,7 +178,7 @@ final class MusicRecentControllerProvider
 }
 
 String _$musicRecentControllerHash() =>
-    r'8e5bc62b7ebaee8368a9ab229faaf5730795b534';
+    r'269f98bac920fd75e3ade3256d060e22e9c10d04';
 
 /// The songs the viewer played, newest first — the reference's 试听.
 

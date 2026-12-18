@@ -18,7 +18,8 @@ final biliMusicLibraryProvider = BiliMusicLibraryControllerProvider._();
 /// Owns the BiliMusic library: 我喜欢的, the viewer's own playlists and the
 /// recent plays. Every mutation writes the whole document back under one
 /// stored key, so a restart reads exactly what the last action left.
-final class BiliMusicLibraryControllerProvider extends $NotifierProvider<BiliMusicLibraryController, BiliMusicLibrary> {
+final class BiliMusicLibraryControllerProvider
+    extends $NotifierProvider<BiliMusicLibraryController, BiliMusicLibrary> {
   /// Owns the BiliMusic library: 我喜欢的, the viewer's own playlists and the
   /// recent plays. Every mutation writes the whole document back under one
   /// stored key, so a restart reads exactly what the last action left.
@@ -42,17 +43,22 @@ final class BiliMusicLibraryControllerProvider extends $NotifierProvider<BiliMus
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(BiliMusicLibrary value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<BiliMusicLibrary>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<BiliMusicLibrary>(value),
+    );
   }
 }
 
-String _$biliMusicLibraryControllerHash() => r'9a61de6a67e5ee96cd4993812a3c608aae91c8ed';
+String _$biliMusicLibraryControllerHash() =>
+    r'9a61de6a67e5ee96cd4993812a3c608aae91c8ed';
 
 /// Owns the BiliMusic library: 我喜欢的, the viewer's own playlists and the
 /// recent plays. Every mutation writes the whole document back under one
 /// stored key, so a restart reads exactly what the last action left.
 
-abstract class _$BiliMusicLibraryController extends $Notifier<BiliMusicLibrary> {
+abstract class _$BiliMusicLibraryController
+    extends $Notifier<BiliMusicLibrary> {
   BiliMusicLibrary build();
   @$mustCallSuper
   @override

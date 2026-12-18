@@ -107,11 +107,14 @@ final class MusicPlaybackSettings {
     required this.showSource,
     required this.showHotSearches,
     required this.audioCacheLimitMb,
+    required this.transitionFadeSeconds,
+    required this.loudnessNormalize,
   });
 
   /// The reference's defaults: no source until one is imported, 128k, skip a
   /// source that fails, the last song resumed and playing, new songs at the
-  /// top, sources shown.
+  /// top, sources shown. Transitions stay hard-cut and the loudness stays
+  /// the file's own until the viewer asks otherwise.
   static const MusicPlaybackSettings standard = MusicPlaybackSettings(
     defaultSourceId: '',
     sourceNameType: MusicSourceNameType.alias,
@@ -127,6 +130,8 @@ final class MusicPlaybackSettings {
     showSource: true,
     showHotSearches: true,
     audioCacheLimitMb: 512,
+    transitionFadeSeconds: 0,
+    loudnessNormalize: false,
   );
 
   /// The custom source songs are asked from; empty until one is imported.
@@ -181,6 +186,29 @@ final class MusicPlaybackSettings {
   /// cache off.
   final int audioCacheLimitMb;
 
+  /// How long a song change and a pause/resume fade, in seconds; zero cuts
+  /// hard. The engine loads one file at a time, so this is an edge fade —
+  /// the outgoing song falls silent as it ends and the incoming one rises
+  /// from silence — not the two-stream crossfade a station mixer runs.
+  /// A pause or resume keeps its own short `kMusicPauseFade` breath, fixed,
+  /// whenever any fade is on.
+  final int transitionFadeSeconds;
+
+  /// Whether the engine evens out the loudness across songs — a quiet
+  /// recording rises to meet a loud one instead of the listener reaching
+  /// for the volume slider every other song. The dynamic normalizer rides
+  /// the engine's effect chain ahead of the equalizer's master switch: it
+  /// is a playback preference, not part of the sound-effect curve.
+  final bool loudnessNormalize;
+
+  /// The pause/resume breath — fixed, so the transition choice stays one
+  /// knob.
+  static const Duration kMusicPauseFade = Duration(milliseconds: 250);
+
+  /// The fade lengths a song change can take, as the settings row lists
+  /// them: off, then one, two, three and five seconds.
+  static const List<int> kMusicFadeChoices = <int>[0, 1, 2, 3, 5];
+
   /// A copy with selected fields replaced.
   MusicPlaybackSettings copyWith({
     String? defaultSourceId,
@@ -197,6 +225,8 @@ final class MusicPlaybackSettings {
     bool? showSource,
     bool? showHotSearches,
     int? audioCacheLimitMb,
+    int? transitionFadeSeconds,
+    bool? loudnessNormalize,
   }) => MusicPlaybackSettings(
     defaultSourceId: defaultSourceId ?? this.defaultSourceId,
     sourceNameType: sourceNameType ?? this.sourceNameType,
@@ -212,6 +242,8 @@ final class MusicPlaybackSettings {
     showSource: showSource ?? this.showSource,
     showHotSearches: showHotSearches ?? this.showHotSearches,
     audioCacheLimitMb: audioCacheLimitMb ?? this.audioCacheLimitMb,
+    transitionFadeSeconds: transitionFadeSeconds ?? this.transitionFadeSeconds,
+    loudnessNormalize: loudnessNormalize ?? this.loudnessNormalize,
   );
 }
 
@@ -229,6 +261,8 @@ const String _addToTopKey = 'music.list.addToTop';
 const String _showSourceKey = 'music.list.showSource';
 const String _showHotSearchesKey = 'music.search.hot';
 const String _audioCacheLimitKey = 'music.play.audioCacheLimitMb';
+const String _transitionFadeKey = 'music.play.fadeSeconds';
+const String _loudnessNormalizeKey = 'music.play.loudnessNormalize';
 
 /// Owns the music module's playback preferences.
 @Riverpod(keepAlive: true, name: 'musicPlaybackSettingsProvider')
@@ -249,7 +283,17 @@ final class MusicPlaybackSettingsController extends _$MusicPlaybackSettingsContr
     showSource: readMusicPrefBool(_showSourceKey) ?? true,
     showHotSearches: readMusicPrefBool(_showHotSearchesKey) ?? true,
     audioCacheLimitMb: readMusicPrefInt(_audioCacheLimitKey) ?? 512,
+    transitionFadeSeconds: _readFadeSeconds(),
+    loudnessNormalize: readMusicPrefBool(_loudnessNormalizeKey) ?? false,
   );
+
+  /// A stored length is kept only when it is one the row lists — a value
+  /// from a run that offered other lengths reads as the default instead of
+  /// smuggling a surprise fade back in.
+  static int _readFadeSeconds() {
+    final seconds = readMusicPrefInt(_transitionFadeKey) ?? 0;
+    return MusicPlaybackSettings.kMusicFadeChoices.contains(seconds) ? seconds : 0;
+  }
 
   static MusicSourceNameType _readSourceNameType() {
     final name = readMusicPref(_sourceNameTypeKey);
@@ -354,6 +398,19 @@ final class MusicPlaybackSettingsController extends _$MusicPlaybackSettingsContr
     await writeMusicPrefBool(_autoCleanPlayedListKey, value: value);
   }
 
+  /// Chooses how long a song change fades; zero cuts hard.
+  Future<void> setTransitionFadeSeconds(int seconds) async {
+    if (!MusicPlaybackSettings.kMusicFadeChoices.contains(seconds)) return;
+    state = state.copyWith(transitionFadeSeconds: seconds);
+    await writeMusicPrefInt(_transitionFadeKey, seconds);
+  }
+
+  /// Switches the engine's loudness evening across songs.
+  Future<void> setLoudnessNormalize({required bool value}) async {
+    state = state.copyWith(loudnessNormalize: value);
+    await writeMusicPrefBool(_loudnessNormalizeKey, value: value);
+  }
+
   /// Back to the source, playback and list defaults this group owns. One
   /// state swap, one batched write — per-setter writes used to leave seven
   /// intermediate preference snapshots on the way back.
@@ -366,6 +423,8 @@ final class MusicPlaybackSettingsController extends _$MusicPlaybackSettingsContr
       rememberProgress: true,
       addToTop: true,
       showSource: true,
+      transitionFadeSeconds: 0,
+      loudnessNormalize: false,
     );
     try {
       await StoragePrefs.setPrefs(<String, Object>{
@@ -376,6 +435,8 @@ final class MusicPlaybackSettingsController extends _$MusicPlaybackSettingsContr
         _rememberProgressKey: true,
         _addToTopKey: true,
         _showSourceKey: true,
+        _transitionFadeKey: 0,
+        _loudnessNormalizeKey: false,
       });
     } on Object {
       // A preference; a closed store loses it — same as the setters.

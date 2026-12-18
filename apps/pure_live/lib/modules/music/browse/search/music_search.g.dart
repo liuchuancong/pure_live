@@ -121,7 +121,7 @@ final class MusicSearchControllerProvider
 }
 
 String _$musicSearchControllerHash() =>
-    r'9e690f1e93c88ac5643e7e8a6d398650a9e98ef0';
+    r'7eafbb1d08a0b4fe1f988557b1b9638bcd6d82bc';
 
 /// The library view's search, paged the way the station's own search pages.
 ///
@@ -472,7 +472,7 @@ final class MusicSearchHistoryControllerProvider
 }
 
 String _$musicSearchHistoryControllerHash() =>
-    r'ecd3cda979d0b1ec51fe7fc0d8bac1e9137d1b40';
+    r'9811b83d48b3b74731c90cc3807ffd3373834c05';
 
 /// The queries the viewer searched, newest first — the reference's 搜索历史.
 

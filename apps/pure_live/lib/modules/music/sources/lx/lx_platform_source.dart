@@ -4,7 +4,14 @@ import 'package:live_net/live_net.dart';
 import 'package:media_core/media_core.dart' show SourceFormat;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:pure_live/modules/music/sources/browse/music_browse_source.dart'
-    show MusicAlbumSource, MusicArtistDetail, MusicArtistSource, musicArtistPageFromSearch;
+    show
+        MusicAlbumSource,
+        MusicArtistDetail,
+        MusicArtistSearch,
+        MusicArtistSource,
+        MusicRelatedArtist,
+        musicArtistPageFromSearch,
+        musicArtistsFromSongSearch;
 import 'package:pure_live/modules/music/sources/lx/lx_script_runtime.dart';
 
 const String platformUserAgent =
@@ -50,12 +57,19 @@ List<audio.MusicQuality> lxQualityLadder({
 /// Every platform source resolves a play URL the same way lx-music does: the
 /// imported lx source scripts are asked first, and the platform's own URL
 /// endpoint (when it still has one) serves as the fallback.
-abstract class LxPlatformSource extends audio.MusicSource {
+abstract class LxPlatformSource extends audio.MusicSource implements MusicArtistSearch {
   /// A source over the lx runtime and the app's shared transport.
   LxPlatformSource(this.runtime, this.http);
 
   final LxScriptRuntime runtime;
   final LiveHttp http;
+
+  /// The artists the keyword names, read off this platform's own song
+  /// search — the derived answer the lx platforms share. A platform with a
+  /// real artist-search endpoint overrides it.
+  @override
+  Future<audio.MusicSourcePage<MusicRelatedArtist>> searchArtists(String keyword, {int page = 1, int pageSize = 20}) =>
+      musicArtistsFromSongSearch(search, keyword, page: page);
 
   /// The qualities the imported scripts declare for this platform, with the
   /// plain tier every platform serves as the floor.

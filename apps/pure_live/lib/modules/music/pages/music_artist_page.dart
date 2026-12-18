@@ -11,10 +11,15 @@ import 'package:pure_live/modules/music/browse/browse/music_browse.dart';
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/sources/registry/music_source.dart' show musicSourceListProvider;
 import 'package:pure_live/modules/music/widgets/music_actions.dart' show showAddTracksToPlaylistDialog;
-import 'package:pure_live/modules/music/widgets/music_browse_links.dart' show openMusicAlbum;
+import 'package:pure_live/modules/music/widgets/music_browse_links.dart'
+    show openMusicAlbum, openMusicArtist, openMusicArtistAlbums;
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart';
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart' show MusicSongTableHeader;
+
+/// How many songs the artist page opens with — the platform's own head of
+/// its list stands in for the popularity ranking no endpoint hands out.
+const int kMusicArtistHotCount = 10;
 
 /// One artist's page: who they are, the songs the platform credits to them,
 /// and their albums — each album opening its own page.
@@ -74,24 +79,35 @@ final class MusicArtistPage extends ConsumerWidget {
 }
 
 /// The artist once their platform has answered.
-final class _ArtistBody extends ConsumerWidget {
+final class _ArtistBody extends ConsumerStatefulWidget {
   const _ArtistBody({required this.request});
 
   final MusicArtistRequest request;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ArtistBody> createState() => _ArtistBodyState();
+}
+
+final class _ArtistBodyState extends ConsumerState<_ArtistBody> {
+  /// Whether the song table shows every row the platform credited — the
+  /// page opens on the hot ten, the platform's own head of the list, and
+  /// the rest stay one verb away.
+  bool _showAllSongs = false;
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.t;
+    final ref = this.ref;
     // The page's gutter, the same measure the live module's pages keep.
     final inset = PageLayoutScope.insetOf(context);
     return ref
-        .watch(musicArtistProvider(request))
+        .watch(musicArtistProvider(widget.request))
         .when(
           loading: MusicBrowseLoading.new,
           error: (error, _) => MusicBrowseFailure(
             title: t.music.artistLoadFailed,
             error: error,
-            onRetry: () => ref.invalidate(musicArtistProvider(request)),
+            onRetry: () => ref.invalidate(musicArtistProvider(widget.request)),
           ),
           data: (detail) {
             if (detail.songs.isEmpty && detail.albums.isEmpty) {
@@ -103,6 +119,10 @@ final class _ArtistBody extends ConsumerWidget {
                 ),
               );
             }
+            // The hot ten is the page's opening list; the expand verb only
+            // exists while the platform credited more than that.
+            final shown = _showAllSongs ? detail.songs : detail.songs.take(kMusicArtistHotCount).toList();
+            final canExpand = detail.songs.length > kMusicArtistHotCount;
             return CustomScrollView(
               slivers: [
                 SliverToBoxAdapter(
@@ -111,10 +131,22 @@ final class _ArtistBody extends ConsumerWidget {
                     avatarUri: detail.avatarUri,
                     songs: detail.songs,
                     albumCount: detail.albums.length,
-                    sourceId: request.sourceId,
+                    sourceId: widget.request.sourceId,
                   ),
                 ),
-                SliverToBoxAdapter(child: MusicBrowseSection(title: t.music.hotSongs)),
+                SliverToBoxAdapter(
+                  child: MusicBrowseSection(
+                    title: t.music.hotSongs,
+                    trailing: canExpand
+                        ? DsLink(
+                            label: _showAllSongs
+                                ? t.music.artistHotLess
+                                : t.music.artistHotMore(count: detail.songs.length),
+                            onPressed: () => setState(() => _showAllSongs = !_showAllSongs),
+                          )
+                        : null,
+                  ),
+                ),
                 if (detail.songs.isEmpty)
                   SliverToBoxAdapter(
                     child: Padding(
@@ -136,14 +168,45 @@ final class _ArtistBody extends ConsumerWidget {
                   SliverPadding(
                     padding: EdgeInsets.symmetric(horizontal: inset),
                     sliver: SliverList.builder(
-                      itemCount: detail.songs.length,
+                      itemCount: shown.length,
                       itemBuilder: (context, index) =>
-                          MusicBrowseRow(tracks: detail.songs, index: index, listName: detail.name),
+                          MusicBrowseRow(tracks: shown, index: index, listName: detail.name),
                     ),
                   ),
+                  if (canExpand && !_showAllSongs)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, 0),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: DsButton(
+                            variant: DsButtonVariant.secondary,
+                            size: DsSize.sm,
+                            onPressed: () => setState(() => _showAllSongs = true),
+                            child: Text(t.music.artistHotMore(count: detail.songs.length)),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
                 if (detail.albums.isNotEmpty) ...[
-                  SliverToBoxAdapter(child: MusicBrowseSection(title: t.music.albumPageTitle)),
+                  // The rail is the first shelf; the wall behind it opens
+                  // from here — the platform's own discography where it can
+                  // page one, the rail's answer spread out where it cannot.
+                  SliverToBoxAdapter(
+                    child: MusicBrowseSection(
+                      title: t.music.albumPageTitle,
+                      trailing: DsLink(
+                        label: t.music.allAlbums,
+                        onPressed: () => openMusicArtistAlbums(
+                          context,
+                          sourceId: widget.request.sourceId,
+                          artist: detail.name,
+                          artistId: detail.artistId,
+                        ),
+                      ),
+                    ),
+                  ),
                   SliverToBoxAdapter(
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
@@ -155,13 +218,19 @@ final class _ArtistBody extends ConsumerWidget {
                           for (final album in detail.albums)
                             MusicAlbumCard(
                               album: album,
-                              onPressed: () => openMusicAlbum(context, sourceId: request.sourceId, albumId: album.id),
+                              onPressed: () =>
+                                  openMusicAlbum(context, sourceId: widget.request.sourceId, albumId: album.id),
                             ),
                         ],
                       ),
                     ),
                   ),
                 ],
+                // The singers the platform holds close — a taste answer, so
+                // the rail exists only while the platform answers it and
+                // hides itself entirely when the read comes back empty.
+                if (musicArtistRelationsIn(ref.watch(musicSourceListProvider), widget.request.sourceId) != null)
+                  SliverToBoxAdapter(child: _RelatedArtistsRail(request: widget.request)),
                 const SliverToBoxAdapter(child: SizedBox(height: DsSpace.s16)),
               ],
             );
@@ -216,5 +285,60 @@ final class _ArtistHero extends ConsumerWidget {
           ),
       ],
     );
+  }
+}
+
+/// The platform's related artists, as a rail under the albums.
+///
+/// The read is a taste answer beside the page's facts, so it loads on its
+/// own: a slow or empty relations answer never holds the songs and albums
+/// hostage, and a failed one leaves the page as it was without the rail.
+final class _RelatedArtistsRail extends ConsumerWidget {
+  const _RelatedArtistsRail({required this.request});
+
+  final MusicArtistRequest request;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final inset = PageLayoutScope.insetOf(context);
+    return ref
+        .watch(musicRelatedArtistsProvider(request))
+        .when(
+          loading: () => const SizedBox.shrink(),
+          error: (error, _) => const SizedBox.shrink(),
+          data: (artists) {
+            if (artists.isEmpty) return const SizedBox.shrink();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                MusicBrowseSection(title: t.music.relatedArtists),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.symmetric(horizontal: inset),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: DsSpace.s16,
+                    children: [
+                      for (final artist in artists)
+                        MusicArtistCard(
+                          name: artist.name,
+                          sourceLabel: musicBrowseSourceLabel(ref, t, request.sourceId),
+                          avatarUri: artist.avatarUri?.toString(),
+                          onPressed: () => openMusicArtist(
+                            context,
+                            sourceId: request.sourceId,
+                            artist: artist.name,
+                            artistId: artist.artistId,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: DsSpace.s8),
+              ],
+            );
+          },
+        );
   }
 }

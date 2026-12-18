@@ -105,7 +105,10 @@ fl.LyricPreset buildPureLyricPreset({
 }) {
   final theme = DsTheme.of(context);
   final colors = theme.colors;
-  final disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+  // One source of truth: the app root folds the system's "remove
+  // animations" into the theme's motion, and every reduced decision in the
+  // adapter reads it from there.
+  final disableAnimations = theme.motion.reduced;
   final basePreset = switch (settings.lyricStyle) {
     MusicLyricStyle.appleMusic => fl.LyricPresets.appleMusic,
     MusicLyricStyle.aurora => fl.LyricPresets.aurora,

@@ -4,11 +4,14 @@ import 'dart:math' as math;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/music/browse/search/music_search.dart';
+import 'package:pure_live/modules/music/browse/search/music_search_settings.dart' show musicSearchSettingsProvider;
+import 'package:pure_live/modules/music/library/downloads/music_downloads.dart' show musicDownloadsProvider;
 import 'package:pure_live/modules/music/library/library/music_library.dart' show musicFavouritesProvider, musicTrackKey;
 import 'package:pure_live/modules/music/library/online_playlists/music_online_playlists.dart'
     show musicSonglistSearchProvider;
@@ -16,16 +19,20 @@ import 'package:pure_live/modules/music/music_page.dart' show MusicView;
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/playback/settings/music_playback_settings.dart'
     show MusicSourceNameType, musicPlaybackSettingsProvider, musicSourceDisplayName;
-import 'package:pure_live/modules/music/sources/browse/music_browse_source.dart' show musicCapabilityOf;
+import 'package:pure_live/modules/music/sources/browse/music_browse_source.dart'
+    show MusicAlbumSearch, musicCapabilityOf;
 import 'package:pure_live/modules/music/sources/models/online_playlist_models.dart'
     show MusicPlaylistInfo, MusicPlaylistPage, SonglistSearch;
 import 'package:pure_live/modules/music/sources/registry/music_source.dart'
     show musicSourceListProvider, musicSourceProvider;
 import 'package:pure_live/modules/music/views/music_playlist_card.dart' show MusicPlaylistCard, MusicPlaylistGrid;
+import 'package:pure_live/modules/music/views/music_search_type_results.dart'
+    show MusicSearchAlbumResults, MusicSearchArtistResults;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
+import 'package:pure_live/modules/music/widgets/music_selection.dart';
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
-import 'package:pure_live/shared/shared.dart' show LiveWindow, MusicSectionHead, SkeletonRows, showAppConfirm;
+import 'package:pure_live/shared/shared.dart' show LiveWindow, SkeletonRows, showAppConfirm;
 
 /// The library: a search, its history and the songs it answers, each row
 /// playing the answer from that song on. Another view can hand it a word to
@@ -55,17 +62,44 @@ final class MusicLibraryView extends ConsumerStatefulWidget {
   ConsumerState<MusicLibraryView> createState() => MusicLibraryViewState();
 }
 
-/// The head tab strip's two answers, the strings the tabs carry: the songs
-/// ask and the 歌单 ask.
+/// The head tab strip's answers, the strings the tabs carry: the songs ask,
+/// the 专辑 and 艺人 asks, and the 歌单 ask. The 专辑 tab is present only
+/// while the current source can answer it — a platform without a real
+/// album-search endpoint hides the tab instead of showing a wall it cannot
+/// fill.
 const String _kSongsTab = 'songs';
+const String _kAlbumsTab = 'albums';
+const String _kArtistsTab = 'artists';
 const String _kSonglistsTab = 'songlists';
+
+/// The tab a kind answers with.
+String _tabOf(MusicSearchKind kind) => switch (kind) {
+  MusicSearchKind.songs => _kSongsTab,
+  MusicSearchKind.albums => _kAlbumsTab,
+  MusicSearchKind.artists => _kArtistsTab,
+};
+
+/// The kind a tab (other than the view-local 歌单 one) answers with.
+MusicSearchKind _kindOfTab(String tab) => switch (tab) {
+  _kAlbumsTab => MusicSearchKind.albums,
+  _kArtistsTab => MusicSearchKind.artists,
+  _ => MusicSearchKind.songs,
+};
+
+/// The answer's display order: the platform's own ranking first — the order
+/// the rows arrived in — then the client-side sorts the other lists run.
+/// The sort is the view's, never a re-ask: it orders what is in hand, and a
+/// later page joins the ordering when it lands.
+enum _SearchSort { relevance, title, artist, duration }
 
 final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
   /// The display page the wide window's pager shows over the accumulated
   /// answers; a shorter list (a new query) reads as its first page.
   int _asked = 1;
 
-  static const int _pageSize = 30;
+  /// The result page's row count — the viewer's own setting, so a slow
+  /// source can ask shorter pages and a fast one longer ones.
+  int get _pageSize => ref.read(musicSearchSettingsProvider).pageSize;
 
   /// The word typed since the last debounce tick, the field's focus, and
   /// the ask in flight — the search suggestion overlay lives on all three:
@@ -83,8 +117,48 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
   /// flip to songs and back, the plaza's held-hand rule.
   int _songlistPage = 1;
 
+  /// The answer's display order and its picking state. Both are the view's
+  /// own, over whatever rows are in hand: a new ask, a source switch or a
+  /// different sort all redraw the list, so each of them drops the picks —
+  /// a position the old order held is not a row any more.
+  _SearchSort _sort = _SearchSort.relevance;
+  final MusicRowSelection _selection = MusicRowSelection();
+
   FocusNode? _focus;
   Timer? _suggestDebounce;
+
+  /// The answer in display order: the platform's ranking, or the sorted
+  /// view the sort menu picked. Selection positions, the row numbers and
+  /// the pager all read this one list.
+  List<audio.MusicTrack> _ordered(List<audio.MusicTrack> songs) => switch (_sort) {
+    _SearchSort.relevance => songs,
+    _SearchSort.title => [...songs]..sort(_byTitle),
+    _SearchSort.artist =>
+      [...songs]..sort((a, b) {
+        final byArtist = a.artist.toLowerCase().compareTo(b.artist.toLowerCase());
+        return byArtist != 0 ? byArtist : _byTitle(a, b);
+      }),
+    _SearchSort.duration =>
+      [...songs]..sort((a, b) {
+        final left = a.duration;
+        final right = b.duration;
+        if (left == null && right == null) return _byTitle(a, b);
+        if (left == null) return 1;
+        if (right == null) return -1;
+        return left.compareTo(right);
+      }),
+  };
+
+  static int _byTitle(audio.MusicTrack a, audio.MusicTrack b) => a.title.toLowerCase().compareTo(b.title.toLowerCase());
+
+  /// The sort menu's words, per answer — the default names what the
+  /// platform ranked, the rest speak the playlist sort's own labels.
+  String _sortLabel(_SearchSort sort, Translations t) => switch (sort) {
+    _SearchSort.relevance => t.music.sortRelevance,
+    _SearchSort.title => t.music.sortByTitle,
+    _SearchSort.artist => t.music.sortByArtist,
+    _SearchSort.duration => t.music.sortByDuration,
+  };
 
   @override
   void initState() {
@@ -184,6 +258,8 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
     // not ride in behind it.
     if (_songlistPage != 1) setState(() => _songlistPage = 1);
     setState(() => _typed = word);
+    // The answer is about to be someone else's rows.
+    setState(_selection.reset);
     unawaited(controller.search(word));
   }
 
@@ -213,6 +289,18 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
     setState(() => _asked = next);
   }
 
+  /// Whether the source [id] answers 专辑 searches — the merged 'all'
+  /// answers while any platform carries the endpoint. The 专辑 tab lives
+  /// and dies by this: a tab the source cannot fill hides itself, and a
+  /// source switch that lands on a source without the endpoint walks the
+  /// answer back to the songs' ask.
+  bool _albumsAvailableFor(String id) {
+    final sources = ref.read(musicSourceListProvider);
+    return id == kMusicSearchAllSourceId
+        ? sources.any((source) => musicCapabilityOf<MusicAlbumSearch>(source) != null)
+        : sources.any((source) => source.id == id && musicCapabilityOf<MusicAlbumSearch>(source) != null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final search = widget.search;
@@ -223,7 +311,12 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
     final inset = PageLayoutScope.insetOf(context);
     final state = ref.watch(musicSearchProvider);
     final controller = ref.read(musicSearchProvider.notifier);
-    final history = ref.watch(musicSearchHistoryProvider);
+    // The wall shows only the history the viewer asked the page to keep — a
+    // lowered cap clips what an older, wider limit had stored.
+    final searchPrefs = ref.watch(musicSearchSettingsProvider);
+    final history = searchPrefs.historyLimit <= 0
+        ? const <String>[]
+        : ref.watch(musicSearchHistoryProvider).take(searchPrefs.historyLimit).toList();
     final playingKey = ref.watch(
       musicPlayerProvider.select((state) => (state.track == null ? null : musicTrackKey(state.track!))),
     );
@@ -240,8 +333,23 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
       for (final source in ref.watch(musicSourceListProvider))
         source.id: musicSourceDisplayName(t, settings.sourceNameType, source.id, source.name),
     };
-    void play(int index) => unawaited(playerController.playAll(state.songs, index: index));
+    // The answer in display order — every reader below (rows, pager, batch
+    // verbs) sees the one list, whichever sort it wears.
+    final ordered = _ordered(state.songs);
+    void play(int index) => unawaited(playerController.playAll(ordered, index: index));
     void runHistory(String query) => _runSearch(query, controller);
+    // The download the selection's verb runs — one queue, one toast, the
+    // playlist detail's batch shape.
+    Future<void> downloadSelected(List<audio.MusicTrack> picked) async {
+      final queued = await ref.read(musicDownloadsProvider.notifier).downloadAll(picked, listName: state.query);
+      if (!context.mounted) return;
+      showDsToast(
+        context: context,
+        title: t.music.downloadAllQueued(count: queued),
+        status: queued > 0 ? DsStatus.success : DsStatus.warning,
+      );
+    }
+
     // The load-more failure said at the list's end, with a retry for the one
     // page that failed — what the search already answered stays on the list.
     Widget loadMoreError() => Column(
@@ -267,7 +375,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
     final showTips = (_focus?.hasFocus ?? false) && word.isNotEmpty && word != state.query;
 
     Widget songAt(int index) {
-      final song = state.songs[index];
+      final song = ordered[index];
       final subtitle = [
         song.artist,
         if (showSource) sourceNames[song.sourceId] ?? '',
@@ -278,6 +386,15 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
         playing: playingKey == musicTrackKey(song),
         favourite: favourites.contains(song),
         subtitle: subtitle.isEmpty ? null : subtitle,
+        selecting: _selection.selecting,
+        selected: _selection.selecting && _selection.isPicked(index),
+        onSelected: () => setState(() {
+          if (_selection.rangeMode) {
+            _selection.rangeAt(ordered.length, index);
+          } else {
+            _selection.toggleAt(index);
+          }
+        }),
         onPlay: () => play(index),
         onFavourite: () => unawaited(favouriteController.toggle(song)),
         onPlayNext: () => unawaited(playerController.playNext(song)),
@@ -287,13 +404,103 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
       );
     }
 
-    // The answer's own head: how many songs are in hand, and the two verbs
-    // the whole answer has. Every other song list in the module gives them —
-    // the charts, the playlists, the album, the artist, 我的列表, 本地音乐 —
-    // and here the page only had the number, so a search answer could only be
-    // taken one row at a time.
+    // The answer's own head: how many songs are in hand, and the verbs the
+    // whole answer has — play, the display order's menu, and the picking
+    // mode whose batch verbs ride under the head while it is open. Every
+    // other song list in the module gives them — the charts, the playlists,
+    // the album, the artist, 我的列表, 本地音乐 — and here the page only had
+    // the number, so a search answer could only be taken one row at a time.
     Widget resultsHead() {
-      final songs = state.songs;
+      final songs = ordered;
+      final picked = _selection.pickedOf(songs);
+      final sortMenu = DsMenuAnchor(
+        semanticLabel: t.music.playlistSort,
+        items: [
+          for (final candidate in _SearchSort.values)
+            DsMenuItem(
+              label: Text(_sortLabel(candidate, t)),
+              trailing: candidate == _sort ? const DsIcon(DsIcons.check, size: 14) : null,
+              onPressed: () => setState(() {
+                _sort = candidate;
+                // A new order is not the list the picks were made on.
+                _selection.reset();
+              }),
+            ),
+        ],
+        builder: (context, controller, _) => DsTooltip(
+          excludeFromSemantics: true,
+          message: t.music.playlistSort,
+          child: DsButton(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            semanticLabel: t.music.playlistSort,
+            onPressed: controller.toggle,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: DsSpace.s4,
+              children: [
+                const DsIcon(DsIcons.arrowUpDown, size: 16),
+                Flexible(child: Text(_sortLabel(_sort, t), maxLines: 1, overflow: TextOverflow.ellipsis)),
+              ],
+            ),
+          ),
+        ),
+      );
+      final selectionToggle = DsButton(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        onPressed: () => setState(() => _selection.setSelecting(selecting: !_selection.selecting)),
+        child: Text(_selection.selecting ? t.music.selectionCancel : t.music.selectionStart),
+      );
+      final Widget? selectionBody = _selection.selecting
+          ? Padding(
+              padding: const EdgeInsets.only(top: DsSpace.s8),
+              child: MusicSelectionBar(
+                rangeMode: _selection.rangeMode,
+                pickedCount: picked.length,
+                totalCount: songs.length,
+                onRangeModeChanged: (value) => setState(() => _selection.rangeMode = value),
+                onToggleAll: () => setState(() => _selection.toggleAll(songs.length)),
+                verbs: [
+                  DsButton(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    leading: const DsIcon(DsIcons.play, size: 16),
+                    onPressed: picked.isEmpty
+                        ? null
+                        : () async {
+                            await playerController.playAll(picked);
+                            if (mounted) setState(_selection.reset);
+                          },
+                    child: Text(t.music.playAll),
+                  ),
+                  DsButton(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    leading: const DsIcon(DsIcons.listPlus, size: 16),
+                    onPressed: picked.isEmpty ? null : () => unawaited(playerController.playNextMany(picked)),
+                    child: Text(t.music.playNext),
+                  ),
+                  DsButton(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    leading: const DsIcon(DsIcons.listMusic, size: 16),
+                    onPressed: picked.isEmpty
+                        ? null
+                        : () => unawaited(showAddTracksToPlaylistDialog(context, ref, picked)),
+                    child: Text(t.music.addToPlaylist),
+                  ),
+                  DsButton(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    leading: const DsIcon(DsIcons.download, size: 16),
+                    onPressed: picked.isEmpty ? null : () => unawaited(downloadSelected(picked)),
+                    child: Text(t.music.selectionDownload),
+                  ),
+                ],
+              ),
+            )
+          : null;
       return Padding(
         padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s8),
         child: LayoutBuilder(
@@ -325,27 +532,29 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                     onPressed: () => unawaited(playerController.playAll([...songs]..shuffle(math.Random()))),
                     child: Text(t.music.modeRandom),
                   ),
+                if (!_songlist) sortMenu,
+                if (!_songlist) selectionToggle,
               ],
             );
-            if (constraints.maxWidth < LiveWindow.toolbar || largeText) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: DsSpace.s8,
-                children: [
-                  count,
-                  Align(alignment: AlignmentDirectional.centerEnd, child: actions),
-                ],
-              );
-            }
-            return Row(
-              spacing: DsSpace.s8,
-              children: [
-                Expanded(child: count),
-                Flexible(
-                  child: Align(alignment: AlignmentDirectional.centerEnd, child: actions),
-                ),
-              ],
-            );
+            final head = constraints.maxWidth < LiveWindow.toolbar || largeText
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: DsSpace.s8,
+                    children: [
+                      count,
+                      Align(alignment: AlignmentDirectional.centerEnd, child: actions),
+                    ],
+                  )
+                : Row(
+                    spacing: DsSpace.s8,
+                    children: [
+                      Expanded(child: count),
+                      Flexible(
+                        child: Align(alignment: AlignmentDirectional.centerEnd, child: actions),
+                      ),
+                    ],
+                  );
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, ?selectionBody]);
           },
         ),
       );
@@ -378,70 +587,69 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: DsSpace.s16,
                       children: [
+                        // The search home reads as one flat page: a small
+                        // caption over each word set, the words themselves as
+                        // chips on the surface. No cards — the two bordered
+                        // boxes a search home wore read as furniture between
+                        // the viewer and the words.
                         if (hot.isNotEmpty) ...[
+                          _SearchHomeCaption(title: t.music.searchHot),
                           Padding(
-                            padding: const EdgeInsetsDirectional.only(top: DsSpace.s4),
-                            child: MusicSectionHead(title: t.music.searchHot),
-                          ),
-                          DsListSection(
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.all(DsSpace.s12),
-                                child: Wrap(
-                                  spacing: DsSpace.s8,
-                                  runSpacing: DsSpace.s8,
-                                  children: [
-                                    for (final word in hot)
-                                      DsChip(
-                                        label: Text(word),
-                                        selected: false,
-                                        onChanged: (on) {
-                                          if (on) runHistory(word);
-                                        },
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                        if (history.isNotEmpty) ...[
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(top: DsSpace.s4),
-                            child: MusicSectionHead(
-                              title: t.music.searchHistory,
-                              trailing: [
-                                DsButton(
-                                  variant: DsButtonVariant.secondary,
-                                  size: DsSize.sm,
-                                  onPressed: () => unawaited(_clearHistory(context)),
-                                  child: Text(t.music.searchHistoryClear),
-                                ),
+                            padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4),
+                            child: Wrap(
+                              spacing: DsSpace.s8,
+                              runSpacing: DsSpace.s8,
+                              children: [
+                                for (final word in hot)
+                                  DsChip(
+                                    label: Text(word),
+                                    selected: false,
+                                    onChanged: (on) {
+                                      if (on) runHistory(word);
+                                    },
+                                  ),
                               ],
                             ),
                           ),
-                          DsListSection(
-                            children: [
-                              for (final query in history)
-                                DsListRow(
-                                  leading: const DsIcon(DsIcons.history),
-                                  title: Text(query),
-                                  showChevron: true,
-                                  onPressed: () => runHistory(query),
-                                  trailing: DsTooltip(
-                                    excludeFromSemantics: true,
-                                    message: t.music.searchHistoryRemove,
-                                    child: DsButton.icon(
-                                      variant: DsButtonVariant.secondary,
-                                      size: DsSize.sm,
-                                      semanticLabel: t.music.searchHistoryRemove,
-                                      onPressed: () =>
-                                          unawaited(ref.read(musicSearchHistoryProvider.notifier).remove(query)),
-                                      icon: const DsIcon(DsIcons.x, size: 16),
+                        ],
+                        if (history.isNotEmpty) ...[
+                          _SearchHomeCaption(
+                            title: t.music.searchHistory,
+                            trailing: DsLink(
+                              label: t.music.searchHistoryClear,
+                              onPressed: () => unawaited(_clearHistory(context)),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4),
+                            child: Wrap(
+                              spacing: DsSpace.s8,
+                              runSpacing: DsSpace.s8,
+                              children: [
+                                for (final query in history)
+                                  // A tap asks again; the chip's own menu
+                                  // (right-click, long press) carries the
+                                  // forget verb the old row's tail button did.
+                                  DsContextMenuRegion(
+                                    semanticLabel: query,
+                                    items: [
+                                      DsMenuItem(
+                                        leading: const DsIcon(DsIcons.x),
+                                        label: Text(t.music.searchHistoryRemove),
+                                        onPressed: () =>
+                                            unawaited(ref.read(musicSearchHistoryProvider.notifier).remove(query)),
+                                      ),
+                                    ],
+                                    child: DsChip(
+                                      label: Text(query),
+                                      selected: false,
+                                      onChanged: (on) {
+                                        if (on) runHistory(query);
+                                      },
                                     ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
                         ],
                       ],
@@ -450,6 +658,20 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                 ),
               ],
             );
+    } else if (state.kind == MusicSearchKind.albums) {
+      body = MusicSearchAlbumResults(
+        key: PageStorageKey('music-search-albums-${state.query}-$sourceId'),
+        state: state,
+        onLoadMore: controller.loadMore,
+        onRetry: controller.retryPage,
+      );
+    } else if (state.kind == MusicSearchKind.artists) {
+      body = MusicSearchArtistResults(
+        key: PageStorageKey('music-search-artists-${state.query}-$sourceId'),
+        state: state,
+        onLoadMore: controller.loadMore,
+        onRetry: controller.retryPage,
+      );
     } else if (state.songs.isEmpty && state.loading) {
       body = const Padding(padding: EdgeInsets.all(DsSpace.s16), child: SkeletonRows());
     } else if (state.songs.isEmpty && state.error != null) {
@@ -474,7 +696,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
       // local slice, the pager asks the source for one more page past the
       // hand — and a narrow one appends as the viewer scrolls.
       final wide = PageLayoutScope.isPaging(context);
-      final page = _pageOf(state.songs.length);
+      final page = _pageOf(ordered.length);
       if (!wide) {
         body = NotificationListener<ScrollNotification>(
           onNotification: (notification) {
@@ -499,11 +721,11 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                   // bar can clear — the module's two fixed tab pages set
                   // the form.
                   padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-                  itemCount: state.songs.length + 1 + (state.hasMore || state.error != null ? 1 : 0),
+                  itemCount: ordered.length + 1 + (state.hasMore || state.error != null ? 1 : 0),
                   itemBuilder: (context, index) {
                     if (index == 0) return const MusicSongTableHeader();
                     final item = index - 1;
-                    if (item < state.songs.length) return songAt(item);
+                    if (item < ordered.length) return songAt(item);
                     if (state.error != null) {
                       // No horizontal inset here: the list's own gutter above
                       // already pays it, and a second one strands the retry
@@ -526,7 +748,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
         // The ceiling, not the floor: a merged 'all' answer rarely stops on a
         // whole page, and the remainder rows are unreachable without one more
         // page number.
-        final pageCount = (state.songs.length / _pageSize).ceil() + (state.hasMore ? 1 : 0);
+        final pageCount = (ordered.length / _pageSize).ceil() + (state.hasMore ? 1 : 0);
         body = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -541,7 +763,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                       // Same gutter-and-bottom form as the narrow results
                       // table — the paged wide one keeps the head's edge.
                       padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-                      itemCount: math.min(_pageSize, state.songs.length - start) + 1,
+                      itemCount: math.min(_pageSize, ordered.length - start) + 1,
                       itemBuilder: (context, index) =>
                           index == 0 ? const MusicSongTableHeader() : songAt(start + index - 1),
                     ),
@@ -596,7 +818,17 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
         ],
         value: sourceId,
         onChanged: (id) {
+          // A different platform's answer is not the list the picks were
+          // made on.
+          setState(_selection.reset);
           ref.read(musicSearchSourceIdProvider.notifier).setSource(id);
+          // The 专辑 tab only exists while the source can answer it:
+          // landing on a source without the endpoint walks the answer back
+          // to the songs' ask — setKind re-asks on its own.
+          if (state.kind == MusicSearchKind.albums && !_albumsAvailableFor(id)) {
+            controller.setKind(MusicSearchKind.songs);
+            return;
+          }
           if (state.query.isNotEmpty) unawaited(controller.search(state.query));
         },
       );
@@ -610,6 +842,10 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
       _suggestDebounce?.cancel();
       _runSearch(value, controller);
     }
+
+    // The 专辑 tab's availability rides the page's source choice: the
+    // merged 'all' answers while any platform carries the endpoint.
+    final albumTabAvailable = _albumsAvailableFor(sourceId);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -646,9 +882,10 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
           ),
         ),
         // The results page's own head: the type switch reads as tabs —
-        // 歌曲 / 歌单 — and, while the songs answer is the one showing, the
-        // source rail closes the line's end. Only the results page wears it;
-        // the search home above keeps the field alone.
+        // 歌曲 / 专辑 / 艺人 / 歌单, the 专辑 tab only while the current
+        // source can answer it — and, while a platform answer is the one
+        // showing, the source rail closes the line's end. Only the results
+        // page wears it; the search home above keeps the field alone.
         if (state.query.isNotEmpty)
           Padding(
             padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
@@ -661,15 +898,24 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                     children: [
                       Expanded(
                         child: DsTabs<String>(
-                          value: _songlist ? _kSonglistsTab : _kSongsTab,
-                          onChanged: (tab) => setState(() => _songlist = tab == _kSonglistsTab),
+                          value: _songlist ? _kSonglistsTab : _tabOf(state.kind),
+                          onChanged: (tab) {
+                            if (tab == _kSonglistsTab) {
+                              setState(() => _songlist = true);
+                              return;
+                            }
+                            setState(() => _songlist = false);
+                            controller.setKind(_kindOfTab(tab));
+                          },
                           style: kMusicFeedTabsStyle,
                           tabs: [
                             DsTab(value: _kSongsTab, label: Text(t.music.searchTypeSongs)),
+                            if (albumTabAvailable) DsTab(value: _kAlbumsTab, label: Text(t.music.searchTypeAlbums)),
+                            DsTab(value: _kArtistsTab, label: Text(t.music.searchTypeArtists)),
                             DsTab(value: _kSonglistsTab, label: Text(t.music.searchTypeSonglists)),
                           ],
                           // A group name, not the first tab's: the screen
-                          // reader reads the pair through this word.
+                          // reader reads the row through this word.
                           semanticLabel: t.music.searchTypeGroup,
                         ),
                       ),
@@ -902,6 +1148,36 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The search home's section caption: one quiet line naming the words under
+/// it, the section's own verb at its end — the flat page's stand-in for the
+/// section heads the other pages wear.
+final class _SearchHomeCaption extends StatelessWidget {
+  const _SearchHomeCaption({required this.title, this.trailing});
+
+  final String title;
+
+  /// The section's one verb, at the line's end.
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, DsSpace.s4, DsSpace.s4, 0),
+      child: Row(
+        spacing: DsSpace.s8,
+        children: [
+          Text(title, style: theme.typography.label.copyWith(color: colors.textMuted)),
+          Expanded(
+            child: Align(alignment: AlignmentDirectional.centerEnd, child: trailing),
+          ),
+        ],
+      ),
     );
   }
 }

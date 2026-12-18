@@ -50,7 +50,7 @@ final class MusicPlaybackSettingsControllerProvider
 }
 
 String _$musicPlaybackSettingsControllerHash() =>
-    r'ba32d855f5e62eff26984705c6cebd338e00ccc9';
+    r'6c548dfe7ddd4580f4dadbe33999a179f59a9e2a';
 
 /// Owns the music module's playback preferences.
 

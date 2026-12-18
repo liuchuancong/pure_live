@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:file_picker/file_picker.dart' show FilePicker;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart'
     show
         Clipboard,
@@ -28,6 +29,7 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart';
 import 'package:pure_live/modules/music/browse/catalog/music_source_catalog.dart'
     show MusicCatalogEntry, fetchCatalogScript, kMusicSourceCatalog;
+import 'package:pure_live/modules/music/browse/search/music_search_settings.dart' show musicSearchSettingsProvider;
 import 'package:pure_live/modules/music/browse/swaps/music_source_swaps.dart' show musicSourceSwapsProvider;
 import 'package:pure_live/modules/music/library/dislikes/music_dislikes.dart' show musicDislikesProvider;
 import 'package:pure_live/modules/music/library/download_settings/music_download_settings.dart'
@@ -71,7 +73,10 @@ import 'package:pure_live/modules/music/sources/audio_cache/music_audio_cache.da
 import 'package:pure_live/modules/music/sources/custom/music_sources.dart';
 import 'package:pure_live/modules/music/sources/lx/lx_script_runtime.dart' show lxScriptRuntimeProvider;
 import 'package:pure_live/modules/music/sources/registry/music_source.dart'
-    show kLxMusicSourceId, musicSourceListProvider;
+    show kLxMusicSourceId, musicAllSourcesProvider, musicSourceListProvider;
+import 'package:pure_live/modules/music/sources/registry/music_source_prefs.dart' show musicSourcePrefsProvider;
+import 'package:pure_live/modules/music/sources/registry/music_source_probe.dart'
+    show MusicSourceProbe, probeMusicSource;
 import 'package:pure_live/modules/music/sources/source_cache/music_source_cache.dart'
     show CachedLyricSource, musicLyricCacheCountProvider;
 import 'package:pure_live/modules/music/sync/server/music_sync_server.dart'
@@ -87,6 +92,7 @@ import 'package:pure_live/modules/music/sync/sync/music_sync.dart'
 import 'package:pure_live/modules/music/widgets/music_lyric_preview.dart';
 import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart' show kMusicRates;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart' show musicLyricOffsetLabel;
+import 'package:pure_live/shared/motion/pl_motion.dart';
 import 'package:pure_live/shared/player/control_bar/player_rate_label.dart' show playerRateLabel;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
@@ -125,6 +131,8 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
     final dislikes = ref.watch(musicDislikesProvider);
     final ui = ref.watch(musicUiSettingsProvider);
     final uiController = ref.read(musicUiSettingsProvider.notifier);
+    final searchPrefs = ref.watch(musicSearchSettingsProvider);
+    final searchController = ref.read(musicSearchSettingsProvider.notifier);
     // The output row's own gate: fewer than two devices leaves the row out
     // of the section's children entirely — a zero-height placeholder would
     // still earn a divider pair from the list's row spacing.
@@ -215,6 +223,35 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                 ],
                 onChanged: (rate) => unawaited(controller.setPlaybackRate(rate)),
               ),
+              // The volume the next run opens at: the same write the bar's
+              // slider makes, applied to the song on air when there is one.
+              SettingsConfigRow(
+                leading: const DsIcon(DsIcons.volume2),
+                title: t.player.volume,
+                control: SizedBox(
+                  width: 220,
+                  child: DsSlider(
+                    value: settings.volume,
+                    semanticLabel: t.player.volume,
+                    semanticFormatter: (value) => '${(value * 100).round()}%',
+                    onChanged: (value) => unawaited(ref.read(musicPlayerProvider.notifier).setVolume(value)),
+                  ),
+                ),
+              ),
+              // The launch behaviour, the reference's 自动播放: a cold open
+              // picks the last queue up at its saved place and keeps playing
+              // when this is on — the first row a returning listener looks
+              // for, so it sits at the top of the playback section.
+              SettingsConfigRow(
+                leading: const DsIcon(DsIcons.play),
+                title: t.music.autoplay,
+                description: t.music.autoplayDesc,
+                control: DsSwitch(
+                  semanticLabel: t.music.autoplay,
+                  value: settings.autoplay,
+                  onChanged: (value) => unawaited(controller.setAutoplay(value: value)),
+                ),
+              ),
               SettingsConfigRow(
                 leading: const DsIcon(DsIcons.music),
                 title: t.music.preservesPitch,
@@ -222,6 +259,34 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                   semanticLabel: t.music.preservesPitch,
                   value: settings.preservesPitch,
                   onChanged: (value) => unawaited(controller.setPreservesPitch(value: value)),
+                ),
+              ),
+              // The transition's shape: a song change fades over the chosen
+              // length and a pause or resume takes its short breath; off
+              // cuts hard, as the module always has.
+              SettingsChoiceRow<int>(
+                leading: const DsIcon(DsIcons.audioWaveform),
+                title: t.music.transitionFade,
+                description: t.music.transitionFadeDesc,
+                value: settings.transitionFadeSeconds,
+                options: [
+                  DsSelectOption(value: 0, label: t.music.fadeOff),
+                  for (final seconds in const [1, 2, 3, 5])
+                    DsSelectOption(
+                      value: seconds,
+                      label: t.music.fadeSeconds(count: seconds),
+                    ),
+                ],
+                onChanged: (seconds) => unawaited(controller.setTransitionFadeSeconds(seconds)),
+              ),
+              SettingsConfigRow(
+                leading: const DsIcon(DsIcons.audioLines),
+                title: t.music.loudnessNormalize,
+                description: t.music.loudnessNormalizeDesc,
+                control: DsSwitch(
+                  semanticLabel: t.music.loudnessNormalize,
+                  value: settings.loudnessNormalize,
+                  onChanged: (value) => unawaited(controller.setLoudnessNormalize(value: value)),
                 ),
               ),
               if (devices.length >= 2)
@@ -239,16 +304,6 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                   ],
                   onChanged: (name) => unawaited(_selectAudioDevice(context, ref, name)),
                 ),
-              SettingsConfigRow(
-                leading: const DsIcon(DsIcons.play),
-                title: t.music.autoplay,
-                description: t.music.autoplayDesc,
-                control: DsSwitch(
-                  semanticLabel: t.music.autoplay,
-                  value: settings.autoplay,
-                  onChanged: (value) => unawaited(controller.setAutoplay(value: value)),
-                ),
-              ),
               SettingsConfigRow(
                 leading: const DsIcon(DsIcons.skipForward),
                 title: t.music.skipOnError,
@@ -392,6 +447,36 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                   value: settings.showHotSearches,
                   onChanged: (value) => unawaited(controller.setShowHotSearches(value: value)),
                 ),
+              ),
+            ],
+          ),
+        // The search page's own measures — the reference's history cap and
+        // the page rows a slow source wants shorter. `0` closes the history:
+        // the wall hides and no new word is remembered.
+        if (_section == SettingsSection.musicInterface)
+          DsListSection(
+            header: Text(t.music.searchSection),
+            children: [
+              SettingsChoiceRow<int>(
+                leading: const DsIcon(DsIcons.history),
+                title: t.music.searchHistoryLimit,
+                description: t.music.searchHistoryLimitDesc,
+                value: searchPrefs.historyLimit,
+                options: [
+                  for (final limit in const [0, 10, 20, 50])
+                    DsSelectOption(value: limit, label: limit == 0 ? t.music.searchHistoryOff : '$limit'),
+                ],
+                onChanged: (limit) => unawaited(searchController.setHistoryLimit(limit)),
+              ),
+              SettingsChoiceRow<int>(
+                leading: const DsIcon(DsIcons.rows3),
+                title: t.music.searchPageSize,
+                description: t.music.searchPageSizeDesc,
+                value: searchPrefs.pageSize,
+                options: [
+                  for (final size in const [20, 30, 50]) DsSelectOption(value: size, label: '$size'),
+                ],
+                onChanged: (size) => unawaited(searchController.setPageSize(size)),
               ),
             ],
           ),
@@ -565,6 +650,127 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
     await ref.read(musicLyricOverridesProvider.notifier).clear();
     if (!context.mounted) return;
     showDsToast(context: context, title: t.music.cacheCleared, status: DsStatus.success);
+  }
+}
+
+/// The built-in platforms: which of the six answer, in what order they
+/// try, and whether each one answers right now. A switched-off platform
+/// leaves search, discover and the 换源 walk at once — the registry is the
+/// one list they all read.
+///
+/// The probe is the row's own「测试此源」: the two asks a song really
+/// makes, a search and a resolve, timed against a keyword every platform
+/// is expected to carry.
+final class _BuiltinSourcesSection extends ConsumerStatefulWidget {
+  const _BuiltinSourcesSection();
+
+  @override
+  ConsumerState<_BuiltinSourcesSection> createState() => _BuiltinSourcesSectionState();
+}
+
+final class _BuiltinSourcesSectionState extends ConsumerState<_BuiltinSourcesSection> {
+  /// The last probe answer per platform id, null while never probed.
+  final Map<String, MusicSourceProbe?> _probes = {};
+
+  /// The platforms with a probe in flight.
+  final Set<String> _testing = {};
+
+  Future<void> _probe(String id) async {
+    if (_testing.contains(id)) return;
+    final source = ref.read(musicAllSourcesProvider).where((source) => source.id == id).firstOrNull;
+    if (source == null) return;
+    setState(() => _testing.add(id));
+    final probe = await probeMusicSource(source);
+    if (!mounted) return;
+    setState(() {
+      _testing.remove(id);
+      _probes[id] = probe;
+    });
+  }
+
+  Future<void> _setEnabled(String id, {required bool enabled}) async {
+    final accepted = ref.read(musicSourcePrefsProvider.notifier).setEnabled(id, enabled: enabled);
+    if (!mounted) return;
+    if (!accepted) {
+      showDsToast(context: context, title: context.t.music.sourceLastEnabled, status: DsStatus.warning);
+      return;
+    }
+    // The default cannot stay on a platform that no longer answers: the
+    // module would open every session with a dead source.
+    if (!enabled && ref.read(musicPlaybackSettingsProvider).defaultSourceId == id) {
+      await ref.read(musicPlaybackSettingsProvider.notifier).setDefaultSource('');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final prefs = ref.watch(musicSourcePrefsProvider);
+    final sources = ref.watch(musicAllSourcesProvider);
+    String describe(String id) {
+      if (_testing.contains(id)) return t.music.sourceProbeTesting;
+      final probe = _probes[id];
+      if (probe == null) return id;
+      return probe.ok
+          ? t.music.sourceProbeOk(latency: probe.latencyMs)
+          : t.music.sourceProbeFailed(error: probe.detail);
+    }
+
+    return DsListSection(
+      header: Text(t.music.sourcesBuiltin),
+      children: [
+        DsReorderableList(
+          itemCount: prefs.order.length,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemBuilder: (context, index) {
+            final id = prefs.order[index];
+            final enabled = !prefs.disabled.contains(id);
+            final name = sources.where((source) => source.id == id).firstOrNull?.name ?? id;
+            return DsListRow(
+              key: ValueKey('music-source-$id'),
+              title: Text(name),
+              description: Text(
+                describe(id),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typography.caption.copyWith(color: _probes[id] == null ? colors.textSubtle : null),
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: DsSpace.s4,
+                children: [
+                  DsTooltip(
+                    excludeFromSemantics: true,
+                    message: t.music.sourceProbeRun,
+                    child: DsButton.icon(
+                      variant: DsButtonVariant.secondary,
+                      size: DsSize.sm,
+                      semanticLabel: t.music.sourceProbeRun,
+                      onPressed: () => unawaited(_probe(id)),
+                      icon: _testing.contains(id)
+                          ? const SizedBox(width: 14, height: 14, child: DsSpinner())
+                          : const DsIcon(DsIcons.activity, size: 16),
+                    ),
+                  ),
+                  DsSwitch(
+                    value: enabled,
+                    onChanged: (value) => unawaited(_setEnabled(id, enabled: value)),
+                  ),
+                ],
+              ),
+            );
+          },
+          onReorder: (from, to) => ref.read(musicSourcePrefsProvider.notifier).move(from, to),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(DsSpace.s20, DsSpace.s4, DsSpace.s20, DsSpace.s12),
+          child: Text(t.music.sourcesBuiltinDesc, style: theme.typography.caption.copyWith(color: colors.textSubtle)),
+        ),
+      ],
+    );
   }
 }
 
@@ -752,6 +958,7 @@ final class MusicSourcesPane extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
       children: [
+        const _BuiltinSourcesSection(),
         DsListSection(
           header: Text(t.music.sourcesSection),
           children: [
@@ -1430,6 +1637,26 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
             ),
           ],
         ),
+        // The lock screen's own switch, where the platform can actually
+        // carry one: iOS's Live Activity. Elsewhere the bridge degrades to a
+        // no-op, and a switch that turns nothing would sit here reading as a
+        // broken knob — so the row stays off those platforms entirely.
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS)
+          DsListSection(
+            header: Text(t.music.lockScreenSection),
+            children: [
+              SettingsConfigRow(
+                leading: const DsIcon(DsIcons.smartphone),
+                title: t.music.lockScreenLyrics,
+                description: t.music.lockScreenLyricsDesc,
+                control: DsSwitch(
+                  semanticLabel: t.music.lockScreenLyrics,
+                  value: settings.lockScreenLyrics,
+                  onChanged: (value) => unawaited(controller.setLockScreenLyrics(value: value)),
+                ),
+              ),
+            ],
+          ),
       ],
     );
   }
@@ -1813,7 +2040,8 @@ final class _DesktopSkinGallery extends StatelessWidget {
         builder: (context, states, _) {
           final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
           return AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: PlMotion.of(context).tone,
+            curve: PlMotion.of(context).toneCurve,
             padding: const EdgeInsets.all(2.5),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
@@ -1916,7 +2144,8 @@ final class _DesktopColorSwatchStrip extends StatelessWidget {
         builder: (context, states, _) {
           final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
           return AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
+            duration: PlMotion.of(context).tone,
+            curve: PlMotion.of(context).toneCurve,
             width: 28,
             height: 28,
             padding: const EdgeInsets.all(2),

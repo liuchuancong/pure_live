@@ -27,7 +27,11 @@ final biliMusicDownloadsProvider = BiliMusicDownloadsControllerProvider._();
 /// Audio's shape keeps this simpler than video's: one essence per task, no
 /// merge, no post-processing — the finished file plays as it is.
 final class BiliMusicDownloadsControllerProvider
-    extends $NotifierProvider<BiliMusicDownloadsController, List<BiliDownloadTask>> {
+    extends
+        $NotifierProvider<
+          BiliMusicDownloadsController,
+          List<BiliDownloadTask>
+        > {
   /// The module's download queue: the transfers, their folder and their
   /// persistence, modelled on the vod module's proven streamer — a fresh
   /// address per attempt, the part file carried on with a range request, and
@@ -55,11 +59,15 @@ final class BiliMusicDownloadsControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(List<BiliDownloadTask> value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<List<BiliDownloadTask>>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<List<BiliDownloadTask>>(value),
+    );
   }
 }
 
-String _$biliMusicDownloadsControllerHash() => r'889f038358673655579f87dbc8faeff2a3021efe';
+String _$biliMusicDownloadsControllerHash() =>
+    r'889f038358673655579f87dbc8faeff2a3021efe';
 
 /// The module's download queue: the transfers, their folder and their
 /// persistence, modelled on the vod module's proven streamer — a fresh
@@ -69,12 +77,14 @@ String _$biliMusicDownloadsControllerHash() => r'889f038358673655579f87dbc8faeff
 /// Audio's shape keeps this simpler than video's: one essence per task, no
 /// merge, no post-processing — the finished file plays as it is.
 
-abstract class _$BiliMusicDownloadsController extends $Notifier<List<BiliDownloadTask>> {
+abstract class _$BiliMusicDownloadsController
+    extends $Notifier<List<BiliDownloadTask>> {
   List<BiliDownloadTask> build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<List<BiliDownloadTask>, List<BiliDownloadTask>>;
+    final ref =
+        this.ref as $Ref<List<BiliDownloadTask>, List<BiliDownloadTask>>;
     final element =
         ref.element
             as $ClassProviderElement<

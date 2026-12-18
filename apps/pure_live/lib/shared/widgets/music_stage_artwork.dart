@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/motion/pl_motion.dart';
 
 /// Flagship music player stage artwork shared by both lx-music and BiliMusic:
 /// - **Vinyl Turntable mode** (default): rotating matte-obsidian vinyl disc
@@ -36,7 +37,7 @@ final class MusicStageArtwork extends StatefulWidget {
 }
 
 final class _MusicStageArtworkState extends State<MusicStageArtwork> with SingleTickerProviderStateMixin {
-  late final AnimationController _spin = AnimationController(vsync: this, duration: const Duration(seconds: 24));
+  late final AnimationController _spin = AnimationController(vsync: this, duration: PlLoops.vinylSpin);
 
   @override
   void initState() {
@@ -84,8 +85,8 @@ final class _MusicStageArtworkState extends State<MusicStageArtwork> with Single
       return AnimatedScale(
         key: const ValueKey('cover'),
         scale: widget.playing ? 1.0 : 0.93,
-        duration: const Duration(milliseconds: 380),
-        curve: Curves.easeOutCubic,
+        duration: PlMotion.of(context).move,
+        curve: PlMotion.of(context).moveCurve,
         child: Container(
           width: size,
           height: size,
@@ -111,7 +112,9 @@ final class _MusicStageArtworkState extends State<MusicStageArtwork> with Single
               fit: StackFit.expand,
               children: [
                 AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 320),
+                  duration: PlMotion.of(context).crossfade,
+                  switchInCurve: PlMotion.of(context).fadeCurve,
+                  switchOutCurve: PlMotion.of(context).fadeOutCurve,
                   child: widget.image == null
                       ? SizedBox.expand(key: const ValueKey('none'), child: buildFallback(size * 0.26))
                       : DsImage(
@@ -150,9 +153,11 @@ final class _MusicStageArtworkState extends State<MusicStageArtwork> with Single
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
-            // Soft ambient halo beneath the platter.
+            // Soft ambient halo beneath the platter; its size and glow ride
+            // the tone spring — a breathing halo, not a bouncing one.
             AnimatedContainer(
-              duration: const Duration(milliseconds: 420),
+              duration: PlMotion.of(context).tone,
+              curve: PlMotion.of(context).toneCurve,
               width: discSize * 0.96,
               height: discSize * 0.96,
               decoration: BoxDecoration(
@@ -228,8 +233,8 @@ final class _MusicStageArtworkState extends State<MusicStageArtwork> with Single
               child: IgnorePointer(
                 child: AnimatedRotation(
                   turns: widget.playing ? 0 : -0.085,
-                  duration: const Duration(milliseconds: 420),
-                  curve: Curves.easeOutCubic,
+                  duration: PlMotion.of(context).move,
+                  curve: PlMotion.of(context).moveCurve,
                   alignment: const Alignment(0, -0.78),
                   child: CustomPaint(
                     size: Size(armLength * 0.46, armLength),
@@ -244,9 +249,10 @@ final class _MusicStageArtworkState extends State<MusicStageArtwork> with Single
     }
 
     final stage = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 340),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
+      // One stage handing over to the other: a scene-level fade.
+      duration: PlMotion.of(context).expressive,
+      switchInCurve: PlMotion.of(context).fadeCurve,
+      switchOutCurve: PlMotion.of(context).fadeOutCurve,
       transitionBuilder: (child, animation) => FadeTransition(
         opacity: animation,
         child: ScaleTransition(scale: Tween<double>(begin: 0.94, end: 1).animate(animation), child: child),

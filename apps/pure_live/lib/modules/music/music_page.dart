@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/app/app.dart' show selectedNavItemProvider;
 import 'package:pure_live/app/providers/navigation/navigation/navigation_providers.dart';
 import 'package:pure_live/modules/music/browse/search/music_search.dart' show musicSearchHandoffProvider;
+import 'package:pure_live/modules/music/deeplink/music_songlist_handoff.dart' show musicSonglistHandoffProvider;
 import 'package:pure_live/modules/music/playback/hotkeys/music_hotkeys.dart' show musicHotkeyBindings;
 import 'package:pure_live/modules/music/playback/open_api/music_open_api.dart' show musicOpenApiProvider;
 import 'package:pure_live/modules/music/sources/models/online_playlist_models.dart' show MusicPlaylistInfo;
@@ -64,8 +65,10 @@ enum MusicView {
 /// the plaza's online ones, 我的列表 keeps the songs this module collected
 /// and played, 本地音乐 plays the device's files, and 下载 keeps the queue.
 final class MusicPage extends ConsumerStatefulWidget {
-  /// The music module's entry page, opening on [view].
-  const MusicPage({this.view = MusicView.discover, this.initialSearch, super.key});
+  /// The music module's entry page, opening on [view]. The landing is the
+  /// search — the reference players open answering a word, and the
+  /// discovery shelves sit one rail entry below.
+  const MusicPage({this.view = MusicView.library, this.initialSearch, super.key});
 
   /// The view the page opens on; the module's menu names it.
   final MusicView view;
@@ -86,6 +89,11 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
   /// shelf asked to open, handed to the songlists view when it next mounts.
   MusicPlaylistInfo? _openSonglist;
 
+  /// The plaza tag the discovery page's style chip asked for — its category
+  /// group and its id — handed to the songlists view the same way the
+  /// playlist hand is.
+  ({String group, String tag})? _openPlazaTag;
+
   /// Whether the next songlists mount should land on the online tab, which the
   /// discovery page's 更多 asks for. Cleared as the view takes it.
   bool _startOnline = false;
@@ -102,7 +110,8 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
   String? _catalogId;
 
   NavigationItem get _navigationItem => switch (_view) {
-    MusicView.discover || MusicView.library => NavigationItem.music,
+    MusicView.library => NavigationItem.music,
+    MusicView.discover => NavigationItem.musicDiscover,
     MusicView.songlists => NavigationItem.musicSonglist,
     MusicView.toplists => NavigationItem.musicToplist,
     MusicView.mine => NavigationItem.musicLibrary,
@@ -131,6 +140,10 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
       _pendingSearch = word;
       _view = MusicView.library;
     }
+    // A songlist link walks the same road: the handoff lands the plaza on
+    // the link's list, taken once like the word.
+    ref.listenManual(musicSonglistHandoffProvider, (_, _) => _takeSonglistHandoff());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _takeSonglistHandoff());
   }
 
   /// Moves the handed word into the library (the discovery page's hot chip
@@ -147,6 +160,21 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
     _syncNavigation();
   }
 
+  /// Moves a songlist link's playlist into the songlists view: the plaza
+  /// mounts already open on the link's list, the detail fetch bringing the
+  /// real name and tracks.
+  void _takeSonglistHandoff() {
+    if (!mounted) return;
+    final info = ref.read(musicSonglistHandoffProvider.notifier).take();
+    if (info == null) return;
+    setState(() {
+      _view = MusicView.songlists;
+      _openSonglist = info;
+      _startOnline = true;
+    });
+    _syncNavigation();
+  }
+
   @override
   void didUpdateWidget(MusicPage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -159,14 +187,6 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
   void dispose() {
     _search.dispose();
     super.dispose();
-  }
-
-  void _searchFromHome(String word) {
-    setState(() {
-      _pendingSearch = word;
-      _view = MusicView.library;
-    });
-    _syncNavigation();
   }
 
   void _navigate(MusicView view) {
@@ -198,11 +218,18 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
           child: switch (_view) {
             MusicView.discover => MusicDiscoverView(
               onNavigate: _navigate,
-              onSearch: _searchFromHome,
               onOpenPlaylist: (info) {
                 setState(() {
                   _view = MusicView.songlists;
                   _openSonglist = info;
+                  _startOnline = true;
+                });
+                _syncNavigation();
+              },
+              onOpenTag: (group, tag) {
+                setState(() {
+                  _view = MusicView.songlists;
+                  _openPlazaTag = (group: group, tag: tag);
                   _startOnline = true;
                 });
                 _syncNavigation();
@@ -223,9 +250,11 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
             ),
             MusicView.songlists => MusicPlaylistsView(
               initialOnlineOpen: _openSonglist,
+              initialPlazaTag: _openPlazaTag,
               startOnline: _startOnline,
               onOpened: () {
                 _openSonglist = null;
+                _openPlazaTag = null;
                 _startOnline = false;
               },
             ),

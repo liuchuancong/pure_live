@@ -3,9 +3,11 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
+import 'package:pure_live/app/app.dart' show RouteNames;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/library/comments/music_comments.dart' show MusicComment, musicCommentsProvider;
 import 'package:pure_live/modules/music/library/library/music_library.dart'
@@ -15,10 +17,12 @@ import 'package:pure_live/modules/music/widgets/music_actions.dart'
     show downloadTrackWithToast, showAddToPlaylistDialog;
 import 'package:pure_live/modules/music/widgets/music_queue_panel.dart' show MusicQueuePanel;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
-import 'package:pure_live/shared/shared.dart' show avatarInitials, cachedImage;
+import 'package:pure_live/shared/shared.dart' show PlOnAirEqualizer, avatarInitials, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
-/// A tab of the bar's sheet.
+/// Which stage surface to raise: each is its own panel — the queue, the
+/// current song's comments, the recent list — opened by its own trigger and
+/// titled by its own name, never a stack of tabs under one roof.
 enum MusicPanelTab {
   /// The play queue.
   queue,
@@ -29,7 +33,7 @@ enum MusicPanelTab {
   /// The songs played lately.
   recent;
 
-  /// The tab's name where a person reads it.
+  /// The tab's name where a person reads it — each panel's own title.
   String label(Translations t) => switch (this) {
     MusicPanelTab.queue => t.music.queueTitle,
     MusicPanelTab.comments => t.music.comments,
@@ -37,89 +41,26 @@ enum MusicPanelTab {
   };
 }
 
-/// The bar's sheet: the queue, the current song's comments and the recent
-/// list behind one row of tabs. The tabs are the sheet's own heading — the
-/// host's title names the whole panel, not whichever tab it opened on, so a
-/// tab switch never leaves a header stuck on the tab the sheet raised.
-///
-/// The panels live on one card of the panel's own — the tabs are the card's
-/// head, flush with its edges, and the tab bodies sit on the card's fill
-/// instead of each carrying a card of their own, which nested a card in a
-/// card and left the tab row floating above both.
-final class MusicStagePanels extends ConsumerStatefulWidget {
-  /// The panel card; the host decides where it lives.
-  const MusicStagePanels({this.fill = true, this.initialTab = MusicPanelTab.queue, super.key});
-
-  /// Whether the card draws its own fill. A standalone panel draws it; a
-  /// sheet already hands the panel a surface, and a card of the panel's own
-  /// there would nest fill in fill.
-  final bool fill;
-
-  /// The tab the panel opens on: the bar's comment button lands on the
-  /// comments, its queue button on the queue.
-  final MusicPanelTab initialTab;
+/// The queue's panel body: the play list, its filter and its tools. The
+/// hosting panel's own surface is the fill — this draws only the rows.
+final class MusicQueuePanelBody extends ConsumerWidget {
+  const MusicQueuePanelBody({super.key});
 
   @override
-  ConsumerState<MusicStagePanels> createState() => MusicStagePanelsState();
+  Widget build(BuildContext context, WidgetRef ref) => const MusicQueuePanel();
 }
 
-final class MusicStagePanelsState extends ConsumerState<MusicStagePanels> {
-  late MusicPanelTab _tab = widget.initialTab;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    final colors = DsTheme.colorsOf(context);
-    final theme = DsTheme.of(context);
-    final body = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        DsTabs<MusicPanelTab>(
-          value: _tab,
-          onChanged: (value) => setState(() => _tab = value),
-          style: kMusicFeedTabsStyle,
-          tabs: [
-            DsTab<MusicPanelTab>(value: MusicPanelTab.queue, label: Text(t.music.queueTitle)),
-            DsTab<MusicPanelTab>(value: MusicPanelTab.comments, label: Text(t.music.comments)),
-            DsTab<MusicPanelTab>(value: MusicPanelTab.recent, label: Text(t.music.mineRecent)),
-          ],
-          semanticLabel: t.music.stagePanels,
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s12),
-            child: switch (_tab) {
-              MusicPanelTab.queue => const MusicQueuePanel(),
-              MusicPanelTab.comments => const _CommentsTab(),
-              MusicPanelTab.recent => const _RecentPanel(),
-            },
-          ),
-        ),
-      ],
-    );
-    if (!widget.fill) return body;
-    return DsSurface(
-      decoration: DsBoxDecoration(color: colors.control, borderRadius: BorderRadius.circular(theme.radii.card)),
-      padding: EdgeInsets.zero,
-      child: body,
-    );
-  }
-}
-
-/// The current song's comments in the panel; nothing when nothing plays,
-/// and a plain word for a local file — the bar hides its comment entries
-/// for local tracks (no platform holds comments for a file on disk), so
-/// the tab the sheet carries says the same instead of firing a doomed
-/// request at whatever source happens to be active.
-final class _CommentsTab extends ConsumerWidget {
-  const _CommentsTab();
+/// The comments' panel body: nothing when nothing plays, and a plain word
+/// for a local file — the bar hides its comment entries for local tracks
+/// (no platform holds comments for a file on disk), so the panel says the
+/// same instead of firing a doomed request at whatever source happens to be
+/// active.
+final class MusicCommentsPanelBody extends ConsumerWidget {
+  const MusicCommentsPanelBody({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final track = ref.watch(musicPlayerProvider.select((state) => state.track));
-    // Nothing playing reads as its own empty state, not a blank sheet: the
-    // queue's 清空 button lives in this same panel, and stopping the music
-    // here must not leave a tab that says nothing at all.
     if (track == null) {
       return Center(
         child: DsEmptyState(icon: const DsIcon(DsIcons.messageCircle), title: Text(context.t.music.commentsEmpty)),
@@ -134,14 +75,14 @@ final class _CommentsTab extends ConsumerWidget {
   }
 }
 
-/// The songs played lately, alone in the panel — the reference stage's
-/// 最近播放 tab, each row stepping back into its own play. The rows are the
-/// module's song rows, not bare list rows: a history entry carries the same
-/// verbs a queue row does — play next, favourite, the playlist, the
-/// download — because a song worth hearing again is worth those verbs
-/// wherever it is listed. 清空 asks first; the history cannot be rebuilt.
-final class _RecentPanel extends ConsumerWidget {
-  const _RecentPanel();
+/// The recent list's panel body — each row stepping back into its own play.
+/// The rows are the module's song rows, not bare list rows: a history entry
+/// carries the same verbs a queue row does — play next, favourite, the
+/// playlist, the download — because a song worth hearing again is worth
+/// those verbs wherever it is listed. 清空 asks first; the history cannot
+/// be rebuilt.
+final class MusicRecentPanelBody extends ConsumerWidget {
+  const MusicRecentPanelBody({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -156,69 +97,69 @@ final class _RecentPanel extends ConsumerWidget {
     final playingKey = ref.watch(
       musicPlayerProvider.select((state) => (state.track == null ? null : musicTrackKey(state.track!))),
     );
-    // The card fill is the host's — the panel draws its rows on it.
-    return Padding(
-      padding: const EdgeInsets.only(top: DsSpace.s8, right: DsSpace.s8),
-      child: recent.isEmpty
-          ? Center(
-              child: DsEmptyState(icon: const DsIcon(DsIcons.clock), title: Text(t.music.recentEmpty)),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s8,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: DsSpace.s8),
-                  child: Row(
-                    spacing: DsSpace.s4,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${t.music.mineRecent} · ${t.music.songsCount(count: recent.length)}',
-                          style: theme.typography.caption.copyWith(color: colors.textSubtle),
-                        ),
+    // The host panel is the fill — the panel draws its rows on it.
+    return recent.isEmpty
+        ? Center(
+            child: DsEmptyState(icon: const DsIcon(DsIcons.clock), title: Text(t.music.recentEmpty)),
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s8,
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, DsSpace.s4, DsSpace.s8, 0),
+                child: Row(
+                  spacing: DsSpace.s4,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${t.music.mineRecent} · ${t.music.songsCount(count: recent.length)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.caption.copyWith(color: colors.textSubtle),
                       ),
-                      // The queue toolbar's rule: a bare glyph reads as
-                      // noise until a hover names it — and a destructive
-                      // verb most of all.
-                      DsTooltip(
-                        excludeFromSemantics: true,
-                        message: t.music.clearRecent,
-                        child: DsButton.icon(
-                          variant: DsButtonVariant.ghost,
-                          size: DsSize.sm,
-                          semanticLabel: t.music.clearRecent,
-                          onPressed: () => unawaited(_confirmClear(context, recentController.clear)),
-                          icon: const DsIcon(DsIcons.trash2, size: 16),
-                        ),
+                    ),
+                    // The queue toolbar's rule: a bare glyph reads as
+                    // noise until a hover names it — and a destructive
+                    // verb most of all.
+                    DsTooltip(
+                      excludeFromSemantics: true,
+                      message: t.music.clearRecent,
+                      child: DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        semanticLabel: t.music.clearRecent,
+                        onPressed: () => unawaited(_confirmClear(context, recentController.clear)),
+                        icon: const DsIcon(DsIcons.trash2, size: 16),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                Expanded(
-                  child: ListView(
-                    children: [
-                      DsListSection(
-                        children: [
-                          for (final (index, song) in recent.indexed)
-                            MusicSongRow(
-                              track: song,
-                              playing: musicTrackKey(song) == playingKey,
-                              favourite: favourites.contains(song),
-                              onPlay: () => unawaited(player.playAll(recent, index: index)),
-                              onFavourite: () => unawaited(favouriteController.toggle(song)),
-                              onPlayNext: () => unawaited(player.playNext(song)),
-                              onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, song)),
-                              onDownload: () => unawaited(downloadTrackWithToast(context, ref, song)),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    DsListSection(
+                      children: [
+                        for (final (index, song) in recent.indexed)
+                          MusicSongRow(
+                            track: song,
+                            playing: musicTrackKey(song) == playingKey,
+                            favourite: favourites.contains(song),
+                            onPlay: () => unawaited(player.playAll(recent, index: index)),
+                            onFavourite: () => unawaited(favouriteController.toggle(song)),
+                            onPlayNext: () => unawaited(player.playNext(song)),
+                            onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, song)),
+                            onDownload: () => unawaited(downloadTrackWithToast(context, ref, song)),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
-    );
+              ),
+            ],
+          );
   }
 
   Future<void> _confirmClear(BuildContext context, Future<void> Function() clear) async {
@@ -346,6 +287,7 @@ final class _CommentsPanelState extends ConsumerState<_CommentsPanel> {
               : comments.isEmpty
               ? Center(child: DsEmptyState(title: Text(t.music.commentsEmpty)))
               : ListView.builder(
+                  padding: EdgeInsets.zero,
                   itemCount: comments.length + (hasTail ? 1 : 0),
                   itemBuilder: (context, index) {
                     if (index < comments.length) return _CommentTile(comment: comments[index]);
@@ -461,6 +403,94 @@ final class _CommentTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The on-air strip the queue panel opens with: a slim highlight of what is
+/// playing — the same 56 px measure as the rows under it — not a card that
+/// outweighs the list it heads. The progress rides a hairline along its
+/// bottom edge, drawn in the surface's own accent.
+final class MusicOnAirStrip extends ConsumerWidget {
+  const MusicOnAirStrip({required this.track, super.key});
+
+  final audio.MusicTrack track;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final colors = DsTheme.colorsOf(context);
+    final theme = DsTheme.of(context);
+    final sounding = ref.watch(musicPlayerProvider.select((state) => state.playing));
+    final percent = ref.watch(
+      musicPlayerProvider.select(
+        (state) =>
+            state.duration > Duration.zero ? (state.position.inMilliseconds * 100 ~/ state.duration.inMilliseconds) : 0,
+      ),
+    );
+    return DsPressable(
+      // The strip is a door: tapping it opens the player the same way the
+      // bar's own surface does.
+      semanticLabel: t.music.openPlayer,
+      onPressed: () => unawaited(context.push(RouteNames.musicPlayer)),
+      builder: (context, states, _) {
+        final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+        return Stack(
+          children: [
+            Container(
+              constraints: const BoxConstraints(minHeight: 56),
+              padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s6),
+              decoration: DsBoxDecoration(
+                color: lit ? colors.hover : colors.accentTint,
+                borderRadius: BorderRadius.circular(theme.radii.card),
+              ),
+              child: Row(
+                spacing: DsSpace.s12,
+                children: [
+                  MusicArtwork(track: track, size: DsSize.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      spacing: 2,
+                      children: [
+                        Text(
+                          track.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.accentText),
+                        ),
+                        Text(
+                          musicTrackCredits(track) ?? t.music.nowPlaying,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.caption.copyWith(color: colors.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // The on-air tally, alive only while sound comes out.
+                  PlOnAirEqualizer(paused: !sounding),
+                ],
+              ),
+            ),
+            // The progress hairline, along the strip's bottom edge.
+            PositionedDirectional(
+              start: DsSpace.s8,
+              end: DsSpace.s8,
+              bottom: 0,
+              child: SizedBox(
+                height: 2,
+                child: FractionallySizedBox(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: percent / 100,
+                  child: ColoredBox(color: colors.accent),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

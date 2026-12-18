@@ -38,7 +38,7 @@ import 'package:pure_live/shared/lyric/pure_lyric_adapter.dart';
 import 'package:pure_live/shared/player/control_bar/player_bar_tier.dart' show PlayerBarButton;
 import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 import 'package:pure_live/shared/player/overlay/player_overlay.dart' show PlayerGlassPill;
-import 'package:pure_live/shared/shared.dart' show LiveWindow, cachedImage, playerRateLabel;
+import 'package:pure_live/shared/shared.dart' show LiveWindow, PlMotion, cachedImage, playerRateLabel;
 import 'package:pure_live/shared/widgets/music_stage_artwork.dart';
 
 enum _BiliStageTab { lyrics, related }
@@ -293,9 +293,11 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
               const ColoredBox(color: OnVideoColors.ground),
               Positioned.fill(
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 520),
-                  switchInCurve: Curves.easeOut,
-                  switchOutCurve: Curves.easeIn,
+                  // A scene-level fade: one stage handing its backdrop to
+                  // the next, the expressive token's whole job.
+                  duration: PlMotion.of(context).expressive,
+                  switchInCurve: PlMotion.of(context).fadeCurve,
+                  switchOutCurve: PlMotion.of(context).fadeOutCurve,
                   child: cover == null
                       ? const SizedBox.expand(key: ValueKey('bili-backdrop-none'))
                       : ClipRect(
@@ -1121,7 +1123,8 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
             : states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
             ? 1.06
             : 1.0,
-        duration: const Duration(milliseconds: 140),
+        duration: PlMotion.of(context).move,
+        curve: PlMotion.of(context).moveCurve,
         child: Container(
           width: 48,
           height: 48,

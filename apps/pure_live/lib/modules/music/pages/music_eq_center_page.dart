@@ -19,7 +19,7 @@ import 'package:pure_live/modules/music/playback/eq/presets/music_eq_custom_pres
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart'
     show MusicPlayerController, musicPlayerProvider;
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicBrowseHeader;
-import 'package:pure_live/shared/shared.dart' show cachedImage;
+import 'package:pure_live/shared/shared.dart' show PlMotion, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The sound-effect center — the spec's own page, drawn after the streaming
@@ -27,12 +27,24 @@ import 'package:pure_live/shared/widgets/app_dialog.dart';
 /// effect in force, the presets are a colourful gallery one tap away, the
 /// enhancement effects are inline instead of behind a dialog, and the
 /// ten-band editor keeps its card under the response curve.
-final class MusicEqCenterPage extends ConsumerWidget {
+enum _EqCenterTab { effects, equalizer }
+
+/// The effect room's own shape, the reference's 银河音效: one hero over a
+/// left rail of destinations — the presets and the chain's switches on one
+/// side, the ten-band board and its instruments on the other.
+final class MusicEqCenterPage extends ConsumerStatefulWidget {
   /// Creates the page.
   const MusicEqCenterPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MusicEqCenterPage> createState() => _MusicEqCenterPageState();
+}
+
+final class _MusicEqCenterPageState extends ConsumerState<MusicEqCenterPage> {
+  _EqCenterTab _tab = _EqCenterTab.effects;
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
@@ -41,7 +53,7 @@ final class MusicEqCenterPage extends ConsumerWidget {
     final custom = ref.watch(musicCustomPresetsProvider);
     final applyFailed = ref.watch(musicEqApplyFailedProvider);
 
-    return SingleChildScrollView(
+    return Padding(
       // The page keeps the module's gutter; the vertical breathing stays the
       // fixed measure the cards' spacing reads against.
       padding: EdgeInsets.fromLTRB(
@@ -80,225 +92,265 @@ final class MusicEqCenterPage extends ConsumerWidget {
               ),
             ),
 
-          // The gallery: every official preset plus the viewer's own, one
-          // tap applies, the one in force carries the ring.
-          _Card(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s12,
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: DsSpace.s16,
               children: [
-                Row(
-                  children: [
-                    Expanded(child: Text(t.music.eqCenterRecommended, style: theme.typography.heading)),
-                    DsLink(label: '${t.music.eqMorePresets} ›', onPressed: () => unawaited(_pickPreset(context))),
-                  ],
-                ),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    // Floor-width cards: six across on a wide shell, down to
-                    // two on a phone, never squashed.
-                    final cards = [
-                      // Bypassed, the page reads — nothing applies: the same
-                      // stance the quick sheet's preset chips keep, so one
-                      // operation answers the same way from every door.
-                      for (final preset in kMusicEqPresets)
-                        _GalleryCard(
-                          name: MusicEqPane.presetLabel(t, preset),
-                          tag: _GalleryCard.presetTag(t, preset.id),
-                          icon: _GalleryCard.icons[preset.id] ?? DsIcons.audioLines,
-                          tint: _GalleryCard.tints[preset.id] ?? _GalleryCard.tints['flat']!,
-                          selected: eq.presetId == preset.id,
-                          onTap: eq.enabled ? () => unawaited(controller.applyPreset(preset)) : null,
-                        ),
-                      for (final mine in custom)
-                        _GalleryCard(
-                          name: mine.name,
-                          tag: t.music.eqPresetCustom,
-                          icon: DsIcons.star,
-                          tint: [colors.accent, Color.lerp(colors.accent, const Color(0xFF000000), 0.3)!],
-                          selected: eq.presetId == '$kMusicCustomPresetPrefix${mine.id}',
-                          onTap: eq.enabled ? () => unawaited(controller.applyCustomPreset(mine)) : null,
-                        ),
-                    ];
-                    final columns = (constraints.maxWidth / 150).floor().clamp(2, 8);
-                    final rows = (cards.length / columns).ceil();
-                    return Column(
-                      spacing: DsSpace.s8,
+                _EffectRail(tab: _tab, onChanged: (tab) => setState(() => _tab = tab)),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: DsSpace.s16,
                       children: [
-                        for (var row = 0; row < rows; row++)
-                          Row(
-                            spacing: DsSpace.s8,
-                            children: [
-                              // The short last row is padded with spacers, not
-                              // stretched cards: one leftover preset wearing the
-                              // width of eight reads as a different thing.
-                              for (final card in cards.skip(row * columns).take(columns)) Expanded(child: card),
-                              for (var pad = cards.length - row * columns; pad < columns; pad++) const Spacer(),
-                            ],
+                        if (_tab == _EqCenterTab.effects) ...[
+                          _buildGallery(context, eq: eq, controller: controller, custom: custom),
+                          // The enhancement effects, inline: every switch and
+                          // strength the engine can actually ride, in the same
+                          // rows the settings pane uses.
+                          _Card(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: DsSpace.s4,
+                              children: [
+                                Text(t.music.eqFxSection, style: theme.typography.heading),
+                                for (final id in kMusicFxOrder) MusicFxRow(id: id, eq: eq, controller: controller),
+                                for (final id in kMusicFxSpatialOrder)
+                                  MusicFxRow(id: id, eq: eq, controller: controller),
+                              ],
+                            ),
                           ),
+                        ] else ...[
+                          _buildBands(context, eq: eq, controller: controller),
+                          // A/B compare: hold the button and the song plays as
+                          // the source is, so the chain built here can be heard
+                          // against the song without leaving the page.
+                          _Card(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: DsSpace.s4,
+                              children: [
+                                Text(t.music.eqCompareTitle, style: theme.typography.heading),
+                                _CompareButton(player: ref.read(musicPlayerProvider.notifier)),
+                              ],
+                            ),
+                          ),
+                          // The nodes the chain rides on, listed with the room
+                          // left to add one and the count saying how much of
+                          // that room is used.
+                          _Card(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: DsSpace.s4,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(child: Text(t.music.eqNodesTitle, style: theme.typography.heading)),
+                                    Text(
+                                      '${eq.nodes.length} / $kMusicEqMaxNodes',
+                                      style: theme.typography.caption.copyWith(color: colors.textMuted),
+                                    ),
+                                  ],
+                                ),
+                                for (final node in eq.nodes) _EqNodeRow(node: node, eq: eq, controller: controller),
+                                Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: DsButton(
+                                    variant: DsButtonVariant.secondary,
+                                    size: DsSize.sm,
+                                    leading: const DsIcon(DsIcons.plus, size: 16),
+                                    onPressed: eq.nodes.length >= kMusicEqMaxNodes
+                                        ? null
+                                        : () => unawaited(controller.addNode()),
+                                    child: Text(t.music.eqNodesAdd),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          // The loudness meter: the engine's own analysis
+                          // branch, off until asked for, with the caption that
+                          // says what the two bars are.
+                          _Card(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: DsSpace.s4,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(child: Text(t.music.eqMeterTitle, style: theme.typography.heading)),
+                                    DsSwitch(
+                                      value: eq.analysis,
+                                      semanticLabel: t.music.eqAnalysis,
+                                      onChanged: (value) => unawaited(controller.setAnalysis(value: value)),
+                                    ),
+                                  ],
+                                ),
+                                _LoudnessMeter(active: eq.analysis),
+                                Text(
+                                  t.music.eqMeterNote,
+                                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+                                ),
+                              ],
+                            ),
+                          ),
+                          // What the switches above add up to, in the engine's
+                          // own words: the honesty line belongs where the chain
+                          // is built.
+                          Text(t.music.eqChainNote, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+                        ],
                       ],
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-
-          // The enhancement effects, inline: every switch and strength the
-          // engine can actually ride, in the same rows the settings pane uses.
-          _Card(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s4,
-              children: [
-                Text(t.music.eqFxSection, style: theme.typography.heading),
-                for (final id in kMusicFxOrder) MusicFxRow(id: id, eq: eq, controller: controller),
-                for (final id in kMusicFxSpatialOrder) MusicFxRow(id: id, eq: eq, controller: controller),
-              ],
-            ),
-          ),
-
-          // The bands: the response curve and the ten handles, plus the
-          // preamp that rides before them — and the two verbs a tuning
-          // session needs where the tuning happens: shelve the curve as a
-          // preset, or fall back to flat. Neither used to live on this page;
-          // both were a trip to another surface while the song kept playing.
-          _Card(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s12,
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: Text(t.music.eqCenterBands, style: theme.typography.heading)),
-                    Text(
-                      t.music.eqCenterBandsCaption,
-                      style: theme.typography.caption.copyWith(color: colors.textMuted),
                     ),
-                  ],
-                ),
-                const MusicEqEditor(),
-                Row(
-                  children: [
-                    Expanded(child: Text(t.music.eqPreamp)),
-                    Text(
-                      // Zero reads bare, the ten-band board's own rule — a
-                      // “+0.0” boost is a number wearing a sign it has not
-                      // earned.
-                      '${eq.preampDb > 0 ? '+' : ''}${eq.preampDb.toStringAsFixed(1)} dB',
-                      style: theme.typography.caption.copyWith(color: colors.textMuted),
-                    ),
-                  ],
-                ),
-                DsSlider(
-                  value: (eq.preampDb - kMusicEqMinPreamp) / (kMusicEqMaxPreamp - kMusicEqMinPreamp),
-                  semanticLabel: t.music.eqPreamp,
-                  semanticFormatter: (value) =>
-                      '${(kMusicEqMinPreamp + value * (kMusicEqMaxPreamp - kMusicEqMinPreamp)).toStringAsFixed(1)} dB',
-                  onChanged: eq.enabled
-                      ? (value) => unawaited(
-                          controller.setPreamp(kMusicEqMinPreamp + value * (kMusicEqMaxPreamp - kMusicEqMinPreamp)),
-                        )
-                      : null,
-                ),
-                Row(
-                  spacing: DsSpace.s8,
-                  children: [
-                    Expanded(
-                      child: DsButton(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        leading: const DsIcon(DsIcons.star, size: 15),
-                        onPressed: eq.enabled ? () => unawaited(_saveCurrent(context, ref)) : null,
-                        child: Text(t.music.eqSavePreset),
-                      ),
-                    ),
-                    Expanded(
-                      child: DsButton(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        leading: const DsIcon(DsIcons.rotateCcw, size: 15),
-                        onPressed: () => unawaited(_resetEqCurve(context, controller)),
-                        child: Text(t.music.eqReset),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          // A/B compare: hold the button and the song plays as the source is,
-          // so the chain built here can be heard against the song without
-          // leaving the page for the settings.
-          _Card(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s4,
-              children: [
-                Text(t.music.eqCompareTitle, style: theme.typography.heading),
-                _CompareButton(player: ref.read(musicPlayerProvider.notifier)),
-              ],
-            ),
-          ),
-
-          // The nodes the chain rides on, listed with the room left to add one
-          // and the count saying how much of that room is used.
-          _Card(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s4,
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: Text(t.music.eqNodesTitle, style: theme.typography.heading)),
-                    Text(
-                      '${eq.nodes.length} / $kMusicEqMaxNodes',
-                      style: theme.typography.caption.copyWith(color: colors.textMuted),
-                    ),
-                  ],
-                ),
-                for (final node in eq.nodes) _EqNodeRow(node: node, eq: eq, controller: controller),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: DsButton(
-                    variant: DsButtonVariant.secondary,
-                    size: DsSize.sm,
-                    leading: const DsIcon(DsIcons.plus, size: 16),
-                    onPressed: eq.nodes.length >= kMusicEqMaxNodes ? null : () => unawaited(controller.addNode()),
-                    child: Text(t.music.eqNodesAdd),
                   ),
                 ),
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
 
-          // The loudness meter: the engine's own analysis branch, off until
-          // asked for, with the caption that says what the two bars are.
-          _Card(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s4,
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: Text(t.music.eqMeterTitle, style: theme.typography.heading)),
-                    DsSwitch(
-                      value: eq.analysis,
-                      semanticLabel: t.music.eqAnalysis,
-                      onChanged: (value) => unawaited(controller.setAnalysis(value: value)),
-                    ),
-                  ],
-                ),
-                _LoudnessMeter(active: eq.analysis),
-                Text(t.music.eqMeterNote, style: theme.typography.caption.copyWith(color: colors.textMuted)),
-              ],
-            ),
+  /// The preset gallery: every official preset plus the viewer's own, one
+  /// tap applies, the one in force carries the ring.
+  Widget _buildGallery(
+    BuildContext context, {
+    required MusicEqConfig eq,
+    required MusicEqController controller,
+    required List<MusicCustomEqPreset> custom,
+  }) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: DsSpace.s12,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(t.music.eqCenterRecommended, style: theme.typography.heading)),
+              DsLink(label: '${t.music.eqMorePresets} ›', onPressed: () => unawaited(_pickPreset(context))),
+            ],
           ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // Floor-width cards: six across on a wide shell, down to
+              // two on a phone, never squashed.
+              final cards = [
+                // Bypassed, the page reads — nothing applies: the same
+                // stance the quick sheet's preset chips keep, so one
+                // operation answers the same way from every door.
+                for (final preset in kMusicEqPresets)
+                  _GalleryCard(
+                    name: MusicEqPane.presetLabel(t, preset),
+                    tag: _GalleryCard.presetTag(t, preset.id),
+                    icon: _GalleryCard.icons[preset.id] ?? DsIcons.audioLines,
+                    tint: _GalleryCard.tints[preset.id] ?? _GalleryCard.tints['flat']!,
+                    selected: eq.presetId == preset.id,
+                    onTap: eq.enabled ? () => unawaited(controller.applyPreset(preset)) : null,
+                  ),
+                for (final mine in custom)
+                  _GalleryCard(
+                    name: mine.name,
+                    tag: t.music.eqPresetCustom,
+                    icon: DsIcons.star,
+                    tint: [colors.accent, Color.lerp(colors.accent, const Color(0xFF000000), 0.3)!],
+                    selected: eq.presetId == '$kMusicCustomPresetPrefix${mine.id}',
+                    onTap: eq.enabled ? () => unawaited(controller.applyCustomPreset(mine)) : null,
+                  ),
+              ];
+              final columns = (constraints.maxWidth / 150).floor().clamp(2, 8);
+              final rows = (cards.length / columns).ceil();
+              return Column(
+                spacing: DsSpace.s8,
+                children: [
+                  for (var row = 0; row < rows; row++)
+                    Row(
+                      spacing: DsSpace.s8,
+                      children: [
+                        // The short last row is padded with spacers, not
+                        // stretched cards: one leftover preset wearing the
+                        // width of eight reads as a different thing.
+                        for (final card in cards.skip(row * columns).take(columns)) Expanded(child: card),
+                        for (var pad = cards.length - row * columns; pad < columns; pad++) const Spacer(),
+                      ],
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
 
-          // What the switches above add up to, in the engine's own words: the
-          // honesty line belongs where the chain is built.
-          Text(t.music.eqChainNote, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+  /// The bands: the response curve and the ten handles, plus the preamp
+  /// that rides before them — and the two verbs a tuning session needs where
+  /// the tuning happens: shelve the curve as a preset, or fall back to flat.
+  Widget _buildBands(BuildContext context, {required MusicEqConfig eq, required MusicEqController controller}) {
+    final t = context.t;
+    final colors = DsTheme.colorsOf(context);
+    final theme = DsTheme.of(context);
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: DsSpace.s12,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(t.music.eqCenterBands, style: theme.typography.heading)),
+              Text(t.music.eqCenterBandsCaption, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+            ],
+          ),
+          const MusicEqEditor(),
+          Row(
+            children: [
+              Expanded(child: Text(t.music.eqPreamp)),
+              Text(
+                // Zero reads bare, the ten-band board's own rule — a
+                // “+0.0” boost is a number wearing a sign it has not
+                // earned.
+                '${eq.preampDb > 0 ? '+' : ''}${eq.preampDb.toStringAsFixed(1)} dB',
+                style: theme.typography.caption.copyWith(color: colors.textMuted),
+              ),
+            ],
+          ),
+          DsSlider(
+            value: (eq.preampDb - kMusicEqMinPreamp) / (kMusicEqMaxPreamp - kMusicEqMinPreamp),
+            semanticLabel: t.music.eqPreamp,
+            semanticFormatter: (value) =>
+                '${(kMusicEqMinPreamp + value * (kMusicEqMaxPreamp - kMusicEqMinPreamp)).toStringAsFixed(1)} dB',
+            onChanged: eq.enabled
+                ? (value) => unawaited(
+                    controller.setPreamp(kMusicEqMinPreamp + value * (kMusicEqMaxPreamp - kMusicEqMinPreamp)),
+                  )
+                : null,
+          ),
+          Row(
+            spacing: DsSpace.s8,
+            children: [
+              Expanded(
+                child: DsButton(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  leading: const DsIcon(DsIcons.star, size: 15),
+                  onPressed: eq.enabled ? () => unawaited(_saveCurrent(context, ref)) : null,
+                  child: Text(t.music.eqSavePreset),
+                ),
+              ),
+              Expanded(
+                child: DsButton(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  leading: const DsIcon(DsIcons.rotateCcw, size: 15),
+                  onPressed: () => unawaited(_resetEqCurve(context, controller)),
+                  child: Text(t.music.eqReset),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -306,6 +358,72 @@ final class MusicEqCenterPage extends ConsumerWidget {
 
   Future<void> _pickPreset(BuildContext context) async {
     await showAppDialog<Object?>(context: context, builder: (dialogContext) => const _PresetDialog());
+  }
+}
+
+/// The rail of destinations, the reference panel's own left column: the
+/// presets and the chain's switches under 音效, the ten-band board and its
+/// instruments under 均衡器. Icon over word, the seat in force carrying the
+/// accent tint — the shell's own rail grammar at room size.
+final class _EffectRail extends StatelessWidget {
+  const _EffectRail({required this.tab, required this.onChanged});
+
+  final _EqCenterTab tab;
+
+  final ValueChanged<_EqCenterTab> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final colors = DsTheme.colorsOf(context);
+    final theme = DsTheme.of(context);
+    Widget destination(_EqCenterTab value, DsIconData icon, String label) {
+      final selected = tab == value;
+      return DsPressable(
+        onPressed: selected ? null : () => onChanged(value),
+        semanticLabel: label,
+        builder: (context, states, _) {
+          final hovered = selected || states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+          return AnimatedContainer(
+            duration: PlMotion.of(context).tone,
+            curve: PlMotion.of(context).toneCurve,
+            padding: const EdgeInsets.symmetric(vertical: DsSpace.s12),
+            decoration: DsBoxDecoration(
+              color: selected
+                  ? colors.accentTint
+                  : hovered
+                  ? colors.hover
+                  : null,
+              borderRadius: BorderRadius.circular(theme.radii.control(10)),
+            ),
+            child: Column(
+              spacing: DsSpace.s4,
+              children: [
+                DsIcon(icon, size: 20, color: selected ? colors.accentText : colors.textMuted),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.caption.copyWith(color: selected ? colors.accentText : colors.text),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    }
+
+    return SizedBox(
+      width: 104,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: DsSpace.s4,
+        children: [
+          destination(_EqCenterTab.effects, DsIcons.sparkles, t.music.eqCenterRecommended),
+          destination(_EqCenterTab.equalizer, DsIcons.slidersVertical, t.music.eqCenterBands),
+        ],
+      ),
+    );
   }
 }
 

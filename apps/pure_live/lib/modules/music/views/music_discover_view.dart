@@ -1,410 +1,264 @@
 import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
+import 'package:custom_refresh_indicator/custom_refresh_indicator.dart' show CustomRefreshIndicator;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
+import 'package:pure_live/app/routing/navigation/route_names.dart' show RouteNames;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/modules/music/browse/browse/music_browse.dart'
+    show MusicAlbum, MusicRelatedArtist, musicNewAlbumsProvider;
+import 'package:pure_live/modules/music/browse/radio/music_radio.dart'
+    show musicDailyMixProvider, musicDiscoverArtistsProvider, musicRadioQueueProvider;
 import 'package:pure_live/modules/music/browse/search/music_search.dart'
-    show musicCatalogItemsProvider, musicCatalogsProvider, musicHotSearchesProvider;
-import 'package:pure_live/modules/music/library/downloads/music_downloads.dart' show musicDownloadsProvider;
-import 'package:pure_live/modules/music/library/library/music_library.dart'
-    show musicFavouritesProvider, musicRecentProvider;
-import 'package:pure_live/modules/music/library/local/music_local.dart' show musicLocalProvider;
+    show musicCatalogItemsProvider, musicCatalogsProvider;
+import 'package:pure_live/modules/music/library/library/music_library.dart' show musicRecentProvider;
 import 'package:pure_live/modules/music/library/online_playlists/music_online_playlists.dart'
-    show musicOnlinePlaylistsProvider;
-import 'package:pure_live/modules/music/library/playlists/music_playlists.dart' show musicPlaylistsProvider;
+    show musicOnlinePlaylistsProvider, musicPlaylistTagGroupsProvider;
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
-import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
-import 'package:pure_live/modules/music/sources/models/online_playlist_models.dart' show MusicPlaylistInfo;
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart'
+    show musicPlayerProvider, musicQueueStoreProvider;
+import 'package:pure_live/modules/music/sources/models/online_playlist_models.dart'
+    show MusicPlaylistInfo, MusicPlaylistTagGroup;
+import 'package:pure_live/modules/music/sources/registry/music_source.dart' show musicSourceProvider;
 import 'package:pure_live/modules/music/views/music_playlist_card.dart' show MusicPlaylistCard, musicPlaylistInfoHeight;
-import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicBrowseLoading, MusicToolAction;
+import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart'
+    show MusicAlbumCard, MusicBrowseLoading, MusicToolAction;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart' show MusicArtwork, kMusicSongIndexWidth;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart' show AdaptiveLayoutScope;
-import 'package:pure_live/shared/shared.dart' show MusicSectionHead;
+import 'package:pure_live/shared/shared.dart' show MusicSectionHead, PlMotion, avatarInitials, cachedImage;
+import 'package:pure_live/shared/widgets/pull_to_refresh.dart' show buildDsRefreshIndicator;
 
 /// The music landing page: a cohesive search hero, refined library doors with
-/// live counts, curated playlist shelf, ranked chart previews and recent listens.
+/// live counts, the plaza's own style tags, curated playlist shelf, ranked
+/// chart previews and recent listens.
 final class MusicDiscoverView extends ConsumerStatefulWidget {
-  const MusicDiscoverView({required this.onNavigate, required this.onSearch, required this.onOpenPlaylist, super.key});
+  const MusicDiscoverView({required this.onNavigate, required this.onOpenPlaylist, required this.onOpenTag, super.key});
 
   final ValueChanged<MusicView> onNavigate;
-  final ValueChanged<String> onSearch;
   final ValueChanged<MusicPlaylistInfo> onOpenPlaylist;
+
+  /// Opens the plaza on one tag: the tag's own category group and its id.
+  final void Function(String group, String tag) onOpenTag;
 
   @override
   ConsumerState<MusicDiscoverView> createState() => _MusicDiscoverViewState();
 }
 
 final class _MusicDiscoverViewState extends ConsumerState<MusicDiscoverView> {
-  final TextEditingController _search = TextEditingController();
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  void _submit(String word) {
-    if (word.trim().isEmpty) return;
-    widget.onSearch(word.trim());
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final inset = PageLayoutScope.insetOf(context);
-    final tags = ref.watch(musicHotSearchesProvider).value ?? const <String>[];
     final recent = ref.watch(musicRecentProvider);
-    return CustomScrollView(
-      key: const PageStorageKey('music-discovery'),
-      slivers: [
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-          sliver: SliverToBoxAdapter(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1120),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _DiscoverHero(controller: _search, tags: tags, onSubmit: _submit),
-                    const SizedBox(height: DsSpace.s20),
-                    _DiscoverDoors(onNavigate: widget.onNavigate),
-                    const SizedBox(height: DsSpace.s28),
-                    MusicSectionHead(
-                      title: t.music.discoverPlaylists,
-                      hint: t.music.discoverPlaylistsSubtitle,
-                      trailing: [
-                        MusicToolAction(
-                          label: t.common.more,
-                          icon: DsIcons.chevronRight,
-                          available: true,
-                          onPressed: () => widget.onNavigate(MusicView.songlists),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: DsSpace.s12),
-                    _DiscoverPlaylists(onOpen: widget.onOpenPlaylist),
-                    const SizedBox(height: DsSpace.s28),
-                    MusicSectionHead(
-                      title: t.music.discoverCharts,
-                      hint: t.music.discoverChartsSubtitle,
-                      trailing: [
-                        MusicToolAction(
-                          label: t.common.more,
-                          icon: DsIcons.chevronRight,
-                          available: true,
-                          onPressed: () => widget.onNavigate(MusicView.toplists),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: DsSpace.s12),
-                    const _DiscoverCharts(),
-                    if (recent.isNotEmpty) ...[
+    // A pull lands the page again: every shelf re-asks its own platform,
+    // each answering into the shape it already has — the shelves keep their
+    // content while the fetch is in flight, so the page never blanks.
+    return CustomRefreshIndicator(
+      onRefresh: () async {
+        ref
+          ..invalidate(musicCatalogsProvider)
+          ..invalidate(musicOnlinePlaylistsProvider)
+          ..invalidate(musicPlaylistTagGroupsProvider)
+          ..invalidate(musicDailyMixProvider)
+          ..invalidate(musicDiscoverArtistsProvider)
+          ..invalidate(musicRadioQueueProvider)
+          ..invalidate(musicNewAlbumsProvider);
+      },
+      builder: buildDsRefreshIndicator,
+      child: CustomScrollView(
+        key: const PageStorageKey('music-discovery'),
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+            sliver: SliverToBoxAdapter(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1120),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const _DiscoverGreeting(),
+                      const SizedBox(height: DsSpace.s16),
+                      const _DiscoverResume(),
+                      const SizedBox(height: DsSpace.s28),
+                      // The doors row is gone: every target it named is a
+                      // destination of the shell's own navigation, and the
+                      // reference players keep a landing page's first fold
+                      // for content, not for a second menu.
+                      const _DiscoverDaily(),
+                      const SizedBox(height: DsSpace.s28),
+                      const _DiscoverRadio(),
+                      const SizedBox(height: DsSpace.s28),
+                      _DiscoverStyles(onNavigate: widget.onNavigate, onOpenTag: widget.onOpenTag),
+                      const SizedBox(height: DsSpace.s28),
+                      const _DiscoverNew(),
+                      const SizedBox(height: DsSpace.s28),
+                      const _DiscoverNewAlbums(),
                       const SizedBox(height: DsSpace.s28),
                       MusicSectionHead(
-                        title: t.music.discoverContinue,
-                        hint: t.music.discoverContinueSubtitle,
+                        title: t.music.discoverPlaylists,
+                        hint: t.music.discoverPlaylistsSubtitle,
                         trailing: [
                           MusicToolAction(
                             label: t.common.more,
                             icon: DsIcons.chevronRight,
                             available: true,
-                            onPressed: () => widget.onNavigate(MusicView.mine),
+                            onPressed: () => widget.onNavigate(MusicView.songlists),
                           ),
                         ],
                       ),
                       const SizedBox(height: DsSpace.s12),
-                      _DiscoverRecent(songs: recent.take(6).toList()),
+                      _DiscoverPlaylists(onOpen: widget.onOpenPlaylist),
+                      const SizedBox(height: DsSpace.s28),
+                      MusicSectionHead(
+                        title: t.music.discoverCharts,
+                        hint: t.music.discoverChartsSubtitle,
+                        trailing: [
+                          MusicToolAction(
+                            label: t.common.more,
+                            icon: DsIcons.chevronRight,
+                            available: true,
+                            onPressed: () => widget.onNavigate(MusicView.toplists),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: DsSpace.s12),
+                      const _DiscoverCharts(),
+                      if (recent.isNotEmpty) ...[
+                        const SizedBox(height: DsSpace.s28),
+                        const _DiscoverArtists(),
+                        const SizedBox(height: DsSpace.s28),
+                        MusicSectionHead(
+                          title: t.music.discoverContinue,
+                          hint: t.music.discoverContinueSubtitle,
+                          trailing: [
+                            MusicToolAction(
+                              label: t.common.more,
+                              icon: DsIcons.chevronRight,
+                              available: true,
+                              onPressed: () => widget.onNavigate(MusicView.mine),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: DsSpace.s12),
+                        _DiscoverRecent(songs: recent.take(6).toList()),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The day's own opening line — the greeting the reference home answers
+/// with, the shelves following under it. No search field: the module's
+/// landing IS the search, and this page is the day's recommendations.
+final class _DiscoverGreeting extends StatelessWidget {
+  const _DiscoverGreeting();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final hour = DateTime.now().hour;
+    final greeting = hour < 5 || hour >= 23
+        ? t.music.greetingNight
+        : hour < 12
+        ? t.music.greetingMorning
+        : hour < 18
+        ? t.music.greetingAfternoon
+        : t.music.greetingEvening;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: DsSpace.s4,
+      children: [
+        Text(greeting, style: theme.typography.heading.copyWith(color: colors.text)),
+        Text(t.music.discoverToday, style: theme.typography.body.copyWith(color: colors.textMuted)),
       ],
     );
   }
 }
 
-/// Cohesive top hero: gentle accent wash over the surface card, unified
-/// left-aligned typography, embedded search bar, and pill hot-search tags.
-final class _DiscoverHero extends StatelessWidget {
-  const _DiscoverHero({required this.controller, required this.tags, required this.onSubmit});
-
-  final TextEditingController controller;
-  final List<String> tags;
-  final ValueChanged<String> onSubmit;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final compact = constraints.maxWidth < 560;
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(theme.radii.card),
-            gradient: LinearGradient(
-              begin: AlignmentDirectional.topStart,
-              end: AlignmentDirectional.bottomEnd,
-              // A wash, not a block of colour: the hero's title, its hint
-              // and the hot words all read on the page's own surface tone,
-              // and a custom accent stays a tint instead of painting the
-              // page's first fold.
-              colors: [colors.accentTint.withValues(alpha: 0.5), colors.surface],
-            ),
-            border: Border.all(color: colors.border),
-          ),
-          child: Padding(
-            padding: EdgeInsets.all(compact ? DsSpace.s16 : DsSpace.s24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s12,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: DsSpace.s4,
-                  children: [
-                    Text(
-                      t.music.discoverTitle,
-                      style: (compact ? theme.typography.heading : theme.typography.display).copyWith(
-                        color: colors.text,
-                      ),
-                    ),
-                    Text(t.music.discoverSubtitle, style: theme.typography.body.copyWith(color: colors.textMuted)),
-                  ],
-                ),
-                // The stretch above hands every child a tight width, which
-                // would ignore this cap: an Align relaxes it, so the hero
-                // search stays a hand-width measure on a wide window.
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 620),
-                    child: DsSearchField(
-                      controller: controller,
-                      placeholder: t.music.searchHint,
-                      onSubmitted: onSubmit,
-                    ),
-                  ),
-                ),
-                if (tags.isNotEmpty)
-                  Wrap(
-                    spacing: DsSpace.s6,
-                    runSpacing: DsSpace.s6,
-                    children: [
-                      for (final word in tags.take(8))
-                        DsChip(
-                          label: Text(word),
-                          selected: false,
-                          onChanged: (_) => onSubmit(word),
-                          // The hero's ground is the accent's wash, not the
-                          // page's surface: the stock chip is transparent with
-                          // a muted outline and disappears into it. The pills
-                          // take the surface as their ground, so the words
-                          // keep the same contrast they have anywhere else.
-                          style: DsChipStyle(
-                            background: colors.surface,
-                            foreground: colors.text,
-                            borderColor: colors.border,
-                          ),
-                        ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-final class _DiscoverDoors extends ConsumerWidget {
-  const _DiscoverDoors({required this.onNavigate});
+/// The plaza's own style words — the category tree's tags, the ones the
+/// 歌单 browser files under 风格 and its kin. The landing page keeps the
+/// first handful; the chip hands the tag's group and id to the browser so
+/// the plaza lands on the same shelf, chips lit, not a search that guesses.
+final class _DiscoverStyles extends ConsumerWidget {
+  const _DiscoverStyles({required this.onNavigate, required this.onOpenTag});
 
   final ValueChanged<MusicView> onNavigate;
+
+  final void Function(String group, String tag) onOpenTag;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    final colors = DsTheme.colorsOf(context);
-    final favCount = ref.watch(musicFavouritesProvider.select((list) => list.length));
-    final localCount = ref.watch(musicLocalProvider.select((state) => state.tracks.length));
-    final dlCount = ref.watch(musicDownloadsProvider.select((list) => list.length));
-    final listCount = ref.watch(musicPlaylistsProvider.select((list) => list.length));
-
-    final entries = <({String label, String? badge, DsIconData icon, Color tint, Color iconColor, MusicView target})>[
-      (
-        label: t.music.discoverFavourites,
-        badge: favCount > 0 ? t.music.songsCount(count: favCount) : null,
-        icon: DsIcons.heart,
-        tint: colors.danger.tint,
-        iconColor: colors.danger.text,
-        target: MusicView.mine,
-      ),
-      (
-        label: t.music.discoverSonglists,
-        badge: listCount > 0 ? t.music.playlistsCount(count: listCount) : null,
-        icon: DsIcons.listMusic,
-        tint: colors.accentTint,
-        iconColor: colors.accentText,
-        target: MusicView.songlists,
-      ),
-      (
-        label: t.music.discoverCharts,
-        badge: null,
-        icon: DsIcons.chartColumn,
-        tint: colors.warning.tint,
-        iconColor: colors.warning.text,
-        target: MusicView.toplists,
-      ),
-      (
-        label: t.music.discoverLocal,
-        badge: localCount > 0 ? t.music.songsCount(count: localCount) : null,
-        icon: DsIcons.folderOpen,
-        tint: colors.info.tint,
-        iconColor: colors.info.text,
-        target: MusicView.local,
-      ),
-      (
-        label: t.music.discoverDownloads,
-        badge: dlCount > 0 ? '$dlCount' : null,
-        icon: DsIcons.download,
-        tint: colors.success.tint,
-        iconColor: colors.success.text,
-        target: MusicView.downloads,
-      ),
-      (
-        label: t.music.search,
-        badge: null,
-        icon: DsIcons.search,
-        tint: colors.control,
-        iconColor: colors.text,
-        target: MusicView.library,
-      ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 900
-            ? 6
-            : constraints.maxWidth >= 560
-            ? 3
-            : 2;
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: entries.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            mainAxisSpacing: DsSpace.s12,
-            crossAxisSpacing: DsSpace.s12,
-            // Grows with the viewer's text size like the recent shelf below:
-            // a magnified label + badge pair must not overflow the tile.
-            mainAxisExtent: math.max(74, AdaptiveLayoutScope.textScalerOf(context).scale(74)),
-          ),
-          itemBuilder: (context, index) {
-            final item = entries[index];
-            return _DoorCard(
-              label: item.label,
-              badge: item.badge,
-              icon: item.icon,
-              tint: item.tint,
-              iconColor: item.iconColor,
-              onPressed: () => onNavigate(item.target),
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
-/// Restrained surface card with a soft semantic icon tile — replaces the old
-/// solid-rainbow blocks with calm, legible desktop/mobile navigation tiles.
-final class _DoorCard extends StatelessWidget {
-  const _DoorCard({
-    required this.label,
-    required this.icon,
-    required this.tint,
-    required this.iconColor,
-    required this.onPressed,
-    this.badge,
-  });
-
-  final String label;
-  final String? badge;
-  final DsIconData icon;
-  final Color tint;
-  final Color iconColor;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
-    return DsPressable(
-      onPressed: onPressed,
-      semanticLabel: label,
-      builder: (context, states, _) {
-        // Focus lights the card the way hover does — a TV remote or a
-        // keyboard walks here, and a press without a visible focus point
-        // would fire blind.
-        final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
-          decoration: DsBoxDecoration(
-            color: hovered ? colors.hover : colors.surface,
-            borderRadius: BorderRadius.circular(theme.radii.card),
-            shadows: [DsShadow.innerRing(hovered ? colors.accent.withValues(alpha: 0.35) : colors.border)],
+    final colors = DsTheme.colorsOf(context);
+    final groups = ref.watch(musicPlaylistTagGroupsProvider).value ?? const <MusicPlaylistTagGroup>[];
+    final tags = [
+      for (final group in groups)
+        for (final tag in group.tags) (group: group.name, tag: tag),
+    ];
+    // A source without the tree has no styles to name — the section keeps
+    // out of the way rather than drawing an empty head.
+    if (tags.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MusicSectionHead(
+          title: t.music.discoverStyles,
+          hint: t.music.discoverStylesSubtitle,
+          trailing: [
+            MusicToolAction(
+              label: t.common.more,
+              icon: DsIcons.chevronRight,
+              available: true,
+              onPressed: () => onNavigate(MusicView.songlists),
+            ),
+          ],
+        ),
+        const SizedBox(height: DsSpace.s12),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1120),
+            child: Wrap(
+              spacing: DsSpace.s8,
+              runSpacing: DsSpace.s8,
+              children: [
+                for (final (:group, :tag) in tags.take(kDiscoverStyleTagCount))
+                  DsChip(
+                    label: Text(tag.name),
+                    selected: false,
+                    onChanged: (_) => onOpenTag(group, tag.id),
+                    style: DsChipStyle(background: colors.surface, foreground: colors.text, borderColor: colors.border),
+                  ),
+              ],
+            ),
           ),
-          child: Row(
-            spacing: DsSpace.s12,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(theme.radii.control(10))),
-                child: Center(child: DsIcon(icon, color: iconColor, size: 19)),
-              ),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typography.body.copyWith(color: colors.text, fontWeight: FontWeight.w600),
-                    ),
-                    if (badge != null)
-                      Text(
-                        badge!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+        ),
+        SizedBox(height: theme.typography.caption.fontSize ?? 12),
+      ],
     );
   }
 }
+
+/// How many style words the landing page keeps; the plaza's own browser has
+/// the whole tree.
+const int kDiscoverStyleTagCount = 18;
 
 final class _ShelfFailure extends StatelessWidget {
   const _ShelfFailure({required this.onRetry});
@@ -684,7 +538,8 @@ final class _RankedPreviewRow extends StatelessWidget {
                 ),
               ),
               AnimatedOpacity(
-                duration: const Duration(milliseconds: 120),
+                duration: PlMotion.of(context).quick,
+                curve: PlMotion.of(context).fadeCurve,
                 opacity: rowHovered ? 1 : 0,
                 child: DsIcon(DsIcons.play, size: 14, color: colors.accentText),
               ),
@@ -773,7 +628,8 @@ final class _DiscoverRecent extends ConsumerWidget {
                             ),
                           ),
                           AnimatedOpacity(
-                            duration: const Duration(milliseconds: 120),
+                            duration: PlMotion.of(context).quick,
+                            curve: PlMotion.of(context).fadeCurve,
                             opacity: hovered ? 1 : 0,
                             child: DsIcon(DsIcons.play, size: 14, color: colors.accentText),
                           ),
@@ -785,6 +641,496 @@ final class _DiscoverRecent extends ConsumerWidget {
               },
             ),
           ),
+        );
+      },
+    );
+  }
+}
+
+/// A muted one-line note where a shelf would have stood — the house empty
+/// face: a glyph, the sentence, no button row pretending to be an error.
+final class _EmptyNote extends StatelessWidget {
+  const _EmptyNote({required this.icon, required this.message});
+
+  final DsIconData icon;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    return DsCard(
+      style: const DsCardStyle(padding: EdgeInsets.all(DsSpace.s16)),
+      child: Row(
+        spacing: DsSpace.s12,
+        children: [
+          DsIcon(icon, size: 18, color: colors.textMuted),
+          Expanded(
+            child: Text(message, style: theme.typography.body.copyWith(color: colors.textMuted)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The stored queue's way back: when the engine has no song on air but a
+/// queue still sits in its store, the landing page offers the continuation
+/// instead of making the viewer dig for it. A running player takes the bar
+/// away — the dock below the page already answers that case.
+final class _DiscoverResume extends ConsumerWidget {
+  const _DiscoverResume();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    // Only the song's identity is read, not every position tick: the page
+    // must not rebuild each second to keep the bar standing.
+    final onAir = ref.watch(musicPlayerProvider.select((state) => state.track));
+    if (onAir != null) return const SizedBox.shrink();
+    final snapshot = ref.watch(musicQueueStoreProvider).read();
+    if (snapshot == null || snapshot.tracks.isEmpty) return const SizedBox.shrink();
+    final current = snapshot.tracks[snapshot.index];
+    return DsPressable(
+      onPressed: () =>
+          unawaited(ref.read(musicPlayerProvider.notifier).playAll(snapshot.tracks, index: snapshot.index)),
+      semanticLabel: t.music.discoverResume,
+      builder: (context, states, _) {
+        final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+        return DecoratedBox(
+          decoration: DsBoxDecoration(
+            color: hovered ? colors.hover : colors.surface,
+            borderRadius: BorderRadius.circular(theme.radii.card),
+            shadows: [DsShadow.innerRing(hovered ? colors.accent.withValues(alpha: 0.35) : colors.border)],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
+            child: Row(
+              spacing: DsSpace.s12,
+              children: [
+                MusicArtwork(track: current, size: DsSize.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(
+                        t.music.discoverResume,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.body.copyWith(color: colors.text, fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        '${current.title} · ${current.artist}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.caption.copyWith(color: colors.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                DsTooltip(
+                  excludeFromSemantics: true,
+                  message: t.music.discoverResumeHint,
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: colors.accentTint,
+                      borderRadius: BorderRadius.circular(theme.radii.control(10)),
+                    ),
+                    child: Center(child: DsIcon(DsIcons.play, size: 16, color: colors.accentText)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The 每日推荐 mix: one rail of the day's hand, the artwork leading as the
+/// reference's tiles do. A listener without a library yet gets the honest
+/// note instead of an empty rail.
+final class _DiscoverDaily extends ConsumerWidget {
+  const _DiscoverDaily();
+
+  /// The rail's height: the square artwork plus its two caption lines, grown
+  /// with the system text like the page's other measured shelves.
+  double _shelfHeight(BuildContext context) => 132 + AdaptiveLayoutScope.textScalerOf(context).scale(52);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final mix = ref.watch(musicDailyMixProvider);
+    return mix.when(
+      loading: () => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MusicSectionHead(title: t.music.discoverDaily, hint: t.music.discoverDailySubtitle),
+          const SizedBox(height: DsSpace.s12),
+          SizedBox(height: _shelfHeight(context), child: const MusicBrowseLoading()),
+        ],
+      ),
+      error: (error, _) => _ShelfFailure(onRetry: () => ref.invalidate(musicDailyMixProvider)),
+      data: (tracks) {
+        if (tracks.isEmpty) return _EmptyNote(icon: DsIcons.sparkles, message: t.music.discoverDailyEmpty);
+        final player = ref.read(musicPlayerProvider.notifier);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MusicSectionHead(
+              title: t.music.discoverDaily,
+              hint: t.music.discoverDailySubtitle,
+              trailing: [
+                MusicToolAction(
+                  label: t.music.playAll,
+                  icon: DsIcons.play,
+                  available: true,
+                  onPressed: () => unawaited(player.playAll(tracks)),
+                ),
+              ],
+            ),
+            const SizedBox(height: DsSpace.s12),
+            SizedBox(
+              height: _shelfHeight(context),
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: tracks.length,
+                separatorBuilder: (_, _) => const SizedBox(width: DsSpace.s12),
+                itemBuilder: (context, index) => SizedBox(
+                  width: 132,
+                  child: _MixTile(
+                    track: tracks[index],
+                    onPlay: () => unawaited(player.playAll(tracks, index: index)),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// One mix tile: the square artwork with the title and artist under it — a
+/// flat tile, not a card, the way the reference's mixes read.
+final class _MixTile extends StatelessWidget {
+  const _MixTile({required this.track, required this.onPlay});
+
+  final audio.MusicTrack track;
+  final VoidCallback onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    return DsPressable(
+      onPressed: onPlay,
+      semanticLabel: track.title,
+      builder: (context, states, _) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: DsSpace.s6,
+          children: [
+            DsImage(
+              image: track.coverUri == null
+                  ? null
+                  : cachedImage(track.coverUri.toString(), policy: ImageCachePolicies.albumCover),
+              aspectRatio: 1,
+              semanticLabel: track.title,
+              fallback: DecoratedBox(
+                decoration: BoxDecoration(color: colors.control, borderRadius: BorderRadius.circular(4)),
+                child: Center(child: DsIcon(DsIcons.music, size: 26, color: colors.textSubtle)),
+              ),
+              style: DsImageStyle(borderRadius: BorderRadius.circular(theme.radii.card)),
+            ),
+            Text(
+              track.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.typography.body.copyWith(color: colors.text, fontWeight: FontWeight.w500),
+            ),
+            Text(
+              track.artist,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.typography.caption.copyWith(color: colors.textMuted),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// The 私人电台 banner: one accent-washed card, the radio's mark, the sentence
+/// and the start verb. The hand builds while the page stands; a library too
+/// small to deal from keeps the banner honest with the empty note.
+final class _DiscoverRadio extends ConsumerWidget {
+  const _DiscoverRadio();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final hand = ref.watch(musicRadioQueueProvider);
+    return hand.when(
+      loading: () => const _RadioBanner(busy: true),
+      error: (error, _) => _EmptyNote(icon: DsIcons.radio, message: t.music.discoverRadioEmpty),
+      data: (tracks) {
+        if (tracks.isEmpty) return _EmptyNote(icon: DsIcons.radio, message: t.music.discoverRadioEmpty);
+        return _RadioBanner(
+          busy: false,
+          onStart: () => unawaited(ref.read(musicPlayerProvider.notifier).playAll(tracks)),
+        );
+      },
+    );
+  }
+}
+
+final class _RadioBanner extends StatelessWidget {
+  const _RadioBanner({required this.busy, this.onStart});
+
+  final bool busy;
+  final VoidCallback? onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    return DecoratedBox(
+      // The reference's radio strip is a quiet card: one paint, one hairline,
+      // the colour kept for the mark and the verb.
+      decoration: DsBoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(theme.radii.card),
+        shadows: [DsShadow.innerRing(colors.border)],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(DsSpace.s16),
+        child: Row(
+          spacing: DsSpace.s12,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: colors.accentTint,
+                borderRadius: BorderRadius.circular(theme.radii.control(12)),
+              ),
+              child: Center(child: DsIcon(DsIcons.radio, size: 21, color: colors.accentText)),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(
+                    t.music.discoverRadio,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.title.copyWith(color: colors.text),
+                  ),
+                  Text(
+                    t.music.discoverRadioSubtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(color: colors.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            if (busy)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: DsSpace.s12),
+                child: DsSpinner(style: DsSpinnerStyle(size: 18)),
+              )
+            else
+              DsButton(
+                variant: DsButtonVariant.primary,
+                size: DsSize.sm,
+                onPressed: onStart,
+                child: Text(t.music.playAll),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The 新歌速递 shelf: the active source's own newest-song board, shown the
+/// way the charts preview shows its boards. A source without a new-song board
+/// keeps the section off the page — an empty board would read as the
+/// platform's fault, and a scoped one (ACG新歌榜, 综艺新歌榜) would dress a
+/// niche list up as the whole platform's new songs, so the plain names rank
+/// first and a platform that only carries scoped boards hides with the
+/// platforms that carry none.
+final class _DiscoverNew extends ConsumerWidget {
+  const _DiscoverNew();
+
+  /// The board names the module reads as 新歌: the Chinese board names the
+  /// adapters carry, and the English ones beside them.
+  static final RegExp _newBoard = RegExp('新歌|新曲|new', caseSensitive: false);
+
+  /// The genre-scoped names: they carry 新歌 but answer for a corner of the
+  /// platform, not for it.
+  static final RegExp _scopedNewBoard = RegExp('^(?:ACG|综艺|古风|网红|影视|欧美|华语|日韩|电音|抖音|说唱|民谣)[「· -]?');
+
+  /// How well [board] speaks for the whole platform's new songs: the plain
+  /// 新歌榜 first, any unscoped match next, a scoped one last.
+  static int _rank(audio.MusicCatalog board) {
+    if (board.name == '新歌榜' || board.name.toLowerCase() == 'new') return 0;
+    return _scopedNewBoard.hasMatch(board.name) ? 2 : 1;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final catalogs = ref.watch(musicCatalogsProvider);
+    return catalogs.when(
+      loading: () => const SizedBox.shrink(),
+      error: (error, _) => const SizedBox.shrink(),
+      data: (boards) {
+        final candidates = boards.where((board) => _newBoard.hasMatch(board.name)).toList()
+          ..sort((a, b) => _rank(a).compareTo(_rank(b)));
+        final board = candidates.firstOrNull;
+        if (board == null) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MusicSectionHead(title: t.music.discoverNew, hint: t.music.discoverNewSubtitle),
+            const SizedBox(height: DsSpace.s12),
+            _ChartShelf(catalog: board),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// The 新碟速递 shelf: the active source's newest albums, where the
+/// platform has a new-releases endpoint — a rail of the shared album cards,
+/// each opening its album page. A source without the endpoint keeps the
+/// section off the page, the same honesty the 新歌 shelf answers with.
+final class _DiscoverNewAlbums extends ConsumerWidget {
+  const _DiscoverNewAlbums();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final albums = ref.watch(musicNewAlbumsProvider).value ?? const <MusicAlbum>[];
+    if (albums.isEmpty) return const SizedBox.shrink();
+    final sourceId = ref.watch(musicSourceProvider.select((source) => source.id));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MusicSectionHead(title: t.music.discoverNewAlbums, hint: t.music.discoverNewAlbumsSubtitle),
+        const SizedBox(height: DsSpace.s12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: DsSpace.s16,
+            children: [
+              for (final album in albums)
+                MusicAlbumCard(
+                  album: album,
+                  onPressed: () => unawaited(context.push(RouteNames.musicAlbumFor(sourceId, album.id))),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The 为你推荐艺人 rail: the voices close to the artists the listener has
+/// been playing, one avatar tile each, leading to the artist's own page.
+final class _DiscoverArtists extends ConsumerWidget {
+  const _DiscoverArtists();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final artists = ref.watch(musicDiscoverArtistsProvider);
+    return artists.when(
+      loading: () => const SizedBox.shrink(),
+      error: (error, _) => const SizedBox.shrink(),
+      data: (found) {
+        if (found.isEmpty) return const SizedBox.shrink();
+        final sourceId = ref.watch(musicSourceProvider.select((source) => source.id));
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MusicSectionHead(title: t.music.discoverArtists, hint: t.music.discoverArtistsSubtitle),
+            const SizedBox(height: DsSpace.s12),
+            SizedBox(
+              height: 48 + AdaptiveLayoutScope.textScalerOf(context).scale(44),
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: found.length,
+                separatorBuilder: (_, _) => const SizedBox(width: DsSpace.s16),
+                itemBuilder: (context, index) => SizedBox(
+                  width: 88,
+                  child: _ArtistTile(artist: found[index], sourceId: sourceId),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// One artist tile: the platform's photo in a round, the name under it — a
+/// tap opens the artist's page on the same platform.
+final class _ArtistTile extends StatelessWidget {
+  const _ArtistTile({required this.artist, required this.sourceId});
+
+  final MusicRelatedArtist artist;
+  final String sourceId;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    return DsPressable(
+      onPressed: () =>
+          unawaited(context.push(RouteNames.musicArtistFor(sourceId, artist.name, artistId: artist.artistId))),
+      semanticLabel: artist.name,
+      builder: (context, states, _) {
+        final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+        return Column(
+          spacing: DsSpace.s6,
+          children: [
+            DsAvatar(
+              initials: avatarInitials(artist.name),
+              image: artist.avatarUri == null
+                  ? null
+                  : cachedImage(artist.avatarUri.toString(), policy: ImageCachePolicies.albumCover),
+              size: DsSize.lg,
+              toneIndex: DsAvatar.toneFor(artist.name),
+              // The tile's own measure: a rail avatar sits between the
+              // component's lg and the page's tiles.
+              style: const DsAvatarStyle(diameter: 56),
+            ),
+            Text(
+              artist.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: theme.typography.caption.copyWith(color: hovered ? colors.text : colors.textMuted),
+            ),
+          ],
         );
       },
     );
