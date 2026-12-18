@@ -166,6 +166,7 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> with 
                         // One uid one feed: the shared provider changing
                         // hands is a new grid (the areas page's own rule).
                         storageKey: 'huya-uploader-videos-${widget.uid}',
+                        preview: true,
                         videos: state.videos,
                         loading: state.loading,
                         hasMore: state.hasMore,
@@ -183,6 +184,7 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> with 
               _UploaderTab.replays => HuyaVideoGrid(
                 scrollController: _replays,
                 storageKey: 'huya-uploader-replays-${widget.uid}',
+                preview: true,
                 videos: replay.videoRows,
                 loading: replay.loading,
                 hasMore: replay.hasMore,

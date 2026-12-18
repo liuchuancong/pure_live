@@ -22,6 +22,7 @@ import 'package:pure_live/modules/huya/video/huya_video_playback.dart';
 import 'package:pure_live/modules/live/archive/playback/archive_progress.dart';
 import 'package:pure_live/modules/live/room/page/layout/chat_splitter.dart';
 import 'package:pure_live/modules/live/room/player/sleep_timer/sleep_timer.dart';
+import 'package:pure_live/modules/vod/playback/vod_shortcuts.dart' show showVodShortcuts, vodShortcutsHelpActivators;
 import 'package:pure_live/modules/vod/widgets/vod_picture_gestures.dart';
 import 'package:pure_live/modules/vod/widgets/vod_player_chrome.dart';
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart';
@@ -122,7 +123,23 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   /// The overlay bar's idle clock: it reads the station's own
   /// controlsAutoHideSeconds, whose zero is 常显.
   bool _controlsVisible = false;
-  Timer? _hideTimer;
+
+  /// The bar's idle timer, the shared shape every playback surface keeps
+  /// (`ChromeAutoHide`): armed on wake, held by the states that must keep
+  /// the bar up, fired only if those states still hold at the end.
+  late final ChromeAutoHide _autoHide = ChromeAutoHide(
+    holds: () => _isTv || !(_transport?.isPlaying ?? false),
+    delay: () => Duration(seconds: ref.read(modulePlaybackSettingsProvider(PlayerModule.huya)).controlsAutoHideSeconds),
+    onHide: () {
+      // The open picker folds with the bar: left standing it revives at
+      // the next wake, and its close-layer eats the tap that meant the
+      // pause button.
+      setState(() {
+        _controlsVisible = false;
+        _openPanel = null;
+      });
+    },
+  );
 
   /// The volume write lands after the drag rests, not on every frame.
   Timer? _volumeSaveTimer;
@@ -467,7 +484,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
         // would be reset every beat and the bar would never fold.
         final wasPlaying = _transport?.isPlaying ?? false;
         setState(() => _transport = state);
-        if (state.isPlaying && wasPlaying != state.isPlaying) _scheduleHide();
+        if (state.isPlaying && wasPlaying != state.isPlaying) _autoHide.schedule();
         if (state.isPlaying && _routeCovered) unawaited(_pauseForRoute(handle));
       },
       onError: (Object _) {
@@ -532,6 +549,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     // The keep-awake the surface build armed outlives the page otherwise:
     // no later path disables it, so a phone left on the video never dims.
     unawaited(_screenAwake.disable().catchError((Object _) {}));
+    _autoHide.dispose();
     _routePauseGeneration++;
     _routeCovered = false;
     _routeCoverDepth = 0;
@@ -835,14 +853,14 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   void _wake() {
     // A hover landing after dispose says nothing to a dead state.
     if (!mounted) return;
-    _hideTimer?.cancel();
+    _autoHide.cancel();
     if (!_controlsVisible) setState(() => _controlsVisible = true);
-    _scheduleHide();
+    _autoHide.schedule();
   }
 
   void _toggleControls() {
     if (_controlsVisible) {
-      _hideTimer?.cancel();
+      _autoHide.cancel();
       setState(() => _controlsVisible = false);
     } else {
       _wake();
@@ -856,7 +874,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     if (!_locked && _openPanel != null) setState(() => _openPanel = null);
     setState(() => _locked = !_locked);
     if (_locked) {
-      _hideTimer?.cancel();
+      _autoHide.cancel();
       return;
     }
     _wake();
@@ -867,31 +885,6 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   /// only way through the bar, and a bar that folds under a focused button
   /// strands the walk.
   bool get _isTv => ref.read(adaptiveDeviceProvider).isTv;
-
-  void _scheduleHide() {
-    // The tracker still walks the regions a leaving page owned: its exit
-    // lands here after dispose, and a dead state reads no store.
-    if (!mounted) return;
-    _hideTimer?.cancel();
-    // The TV's chrome never hides on idle (see _isTv).
-    if (_isTv) return;
-    if (!(_transport?.isPlaying ?? false)) return;
-    final seconds = ref.read(modulePlaybackSettingsProvider(PlayerModule.huya)).controlsAutoHideSeconds;
-    // The setting's zero is 常显: the bar never hides on idle while the
-    // video plays.
-    if (seconds <= 0) return;
-    _hideTimer = Timer(Duration(seconds: seconds), () {
-      if (mounted && (_transport?.isPlaying ?? false)) {
-        // The open picker folds with the bar: left standing it revives at
-        // the next wake, and its close-layer eats the tap that meant the
-        // pause button.
-        setState(() {
-          _controlsVisible = false;
-          _openPanel = null;
-        });
-      }
-    });
-  }
 
   /// Holds the display awake exactly while the video plays and the
   /// preference allows it.
@@ -1083,7 +1076,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   void _escape() {
     if (_openPanel != null) {
       setState(() => _openPanel = null);
-      _scheduleHide();
+      _autoHide.schedule();
       return;
     }
     _leave();
@@ -1333,6 +1326,14 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
           _wake();
           unawaited(_toggleMute());
         },
+      // The cheat sheet's own key: the sheet and this table read the same
+      // vod table, so every row the sheet shows is a key above — and the
+      // key that opened it closes it again.
+      if (!tv)
+        for (final activator in vodShortcutsHelpActivators())
+          activator: () => unawaited(
+            showVodShortcuts(context, tv: tv, windowFullscreen: _desktop),
+          ),
     };
 
     if (immersive) {
@@ -1375,7 +1376,13 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
               backgroundColor: colors.canvas,
               body: SafeArea(
                 bottom: false,
-                child: Focus(autofocus: true, child: _surface(context, detail.value, immersive: false)),
+                // The stage fills the sideways window edge to edge — the
+                // room's own landscape-immersive reading, not a rounded card
+                // floating in it (the video page's same fills).
+                child: Focus(
+                  autofocus: true,
+                  child: _surface(context, detail.value, immersive: false, fills: true),
+                ),
               ),
             ),
           ),
@@ -1552,7 +1559,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   /// the auto-hide clock. In the owned modes the chrome answers the mode: a
   /// fullscreen's leading pill is the way out, and the desktop's small window
   /// wears the shared chrome alone in place of the strip and the bar.
-  Widget _surface(BuildContext context, HuyaVideoDetail? detail, {required bool immersive}) {
+  Widget _surface(BuildContext context, HuyaVideoDetail? detail, {required bool immersive, bool fills = false}) {
     final t = context.t;
     final theme = DsTheme.of(context);
     final controller = _controller;
@@ -1575,12 +1582,15 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     // shared chrome does not stand in for it.
     final ownChrome = showBar && !smallWindow;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(immersive ? 0 : theme.radii.overlay),
+      // An owned mode or a stage that fills its window takes the whole box:
+      // corners belong to the page's card arrangement, not to a picture the
+      // window already frames.
+      borderRadius: BorderRadius.circular(immersive || fills ? 0 : theme.radii.overlay),
       child: ColoredBox(
         color: OnVideoColors.ground,
         child: MouseRegion(
           onHover: (_) => _wake(),
-          onExit: (_) => _scheduleHide(),
+          onExit: (_) => _autoHide.schedule(),
           child: ListenableBuilder(
             listenable: controller ?? _idle,
             builder: (context, _) {
@@ -1798,8 +1808,8 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                       child: PlayerChromeReveal(
                         shift: 12,
                         child: MouseRegion(
-                          onEnter: (_) => _hideTimer?.cancel(),
-                          onExit: (_) => _scheduleHide(),
+                          onEnter: (_) => _autoHide.cancel(),
+                          onExit: (_) => _autoHide.schedule(),
                           child: _bar(context),
                         ),
                       ),
@@ -1838,8 +1848,8 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                         barKey: _barAnchor,
                         width: 220,
                         child: MouseRegion(
-                          onEnter: (_) => _hideTimer?.cancel(),
-                          onExit: (_) => _scheduleHide(),
+                          onEnter: (_) => _autoHide.cancel(),
+                          onExit: (_) => _autoHide.schedule(),
                           child: PlayerOverlayPanel(
                             title: t.player.quality,
                             children: [
@@ -1868,8 +1878,8 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                         // card reads as the speed button's own menu.
                         hugTrigger: true,
                         child: MouseRegion(
-                          onEnter: (_) => _hideTimer?.cancel(),
-                          onExit: (_) => _scheduleHide(),
+                          onEnter: (_) => _autoHide.cancel(),
+                          onExit: (_) => _autoHide.schedule(),
                           child: PlayerOverlayPanel(
                             title: t.player.speed,
                             children: [
@@ -1897,8 +1907,8 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                         barKey: _barAnchor,
                         width: 260,
                         child: MouseRegion(
-                          onEnter: (_) => _hideTimer?.cancel(),
-                          onExit: (_) => _scheduleHide(),
+                          onEnter: (_) => _autoHide.cancel(),
+                          onExit: (_) => _autoHide.schedule(),
                           child: Builder(
                             builder: (context) {
                               final related = ref.watch(huyaRelatedProvider(widget.id));

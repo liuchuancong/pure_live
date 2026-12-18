@@ -250,6 +250,7 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
                 child: HuyaVideoGrid(
                   // A word is a new feed: the grid starts over.
                   storageKey: 'huya-search-$_word',
+                  preview: true,
                   videos: state.videos,
                   loading: state.loading,
                   hasMore: false,

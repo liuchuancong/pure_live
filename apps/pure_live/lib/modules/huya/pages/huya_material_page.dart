@@ -163,6 +163,7 @@ final class _HuyaMaterialPageState extends ConsumerState<HuyaMaterialPage> {
             child: HuyaVideoGrid(
               // A stand or a search word is a new feed: the grid starts over.
               storageKey: 'huya-material-${state.word.isEmpty ? 'hot-${state.channelId}' : 'search-${state.word}'}',
+              preview: true,
               videos: state.videos,
               loading: state.loading,
               hasMore: false,

@@ -114,6 +114,7 @@ final class HuyaVideoGrid extends ConsumerWidget {
     this.emptyTitle,
     this.emptyDescription,
     this.ranked = false,
+    this.preview = false,
     super.key,
   });
 
@@ -160,6 +161,11 @@ final class HuyaVideoGrid extends ConsumerWidget {
   /// Whether the cards wear their 1-based stand on the board.
   final bool ranked;
 
+  /// Whether the cards play their cover on a pointer's dwell — the walls'
+  /// affordance; the card's own pointer-platform judgment keeps a TV or a
+  /// touch surface out of it, and the coverless list rows never carry one.
+  final bool preview;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
@@ -202,6 +208,7 @@ final class HuyaVideoGrid extends ConsumerWidget {
             video: card.video,
             rank: card.rank == 0 ? null : card.rank,
             onOpen: () => onOpen(card.video.id),
+            preview: preview,
           ),
         );
         if (storageKey == null) return grid;

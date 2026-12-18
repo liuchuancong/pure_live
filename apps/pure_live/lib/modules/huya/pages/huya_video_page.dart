@@ -319,6 +319,7 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
         Expanded(
           child: HuyaVideoGrid(
             scrollController: widget.scrollController,
+            preview: true,
             // One feed one grid: a shelf switch is a new feed (fresh pager,
             // top of its own scroll), the areas page's own rule.
             // The toolbar's word is part of the slot: the word narrows the
@@ -572,6 +573,7 @@ final class _ChannelsView extends ConsumerWidget {
             // A channel, a stand or an order is a new feed: the pager and
             // the scroll start over (the areas page's own rule).
             storageKey: 'huya-channels-${state.groupId}-${state.channelId}-${state.order.name}',
+            preview: true,
             videos: list.videos,
             loading: list.loading,
             hasMore: list.hasMore,
@@ -672,6 +674,7 @@ final class _RankView extends ConsumerWidget {
             scrollController: scrollController,
             // A board is a new feed: the pager and the scroll start over.
             storageKey: 'huya-rank-${state.boardId}',
+            preview: true,
             videos: state.videos,
             loading: state.loading,
             hasMore: state.hasMore,
