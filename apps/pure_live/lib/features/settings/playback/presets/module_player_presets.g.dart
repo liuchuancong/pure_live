@@ -25,7 +25,11 @@ final modulePlayerPresetsProvider = ModulePlayerPresetsControllerProvider._();
 /// everywhere; from then on the scopes drift independently. A scope without
 /// a stored pick reads as balanced.
 final class ModulePlayerPresetsControllerProvider
-    extends $NotifierProvider<ModulePlayerPresetsController, Map<PlayerModuleScope, PlayerPresetId>> {
+    extends
+        $NotifierProvider<
+          ModulePlayerPresetsController,
+          Map<PlayerModuleScope, PlayerPresetId>
+        > {
   /// The recipe each playback scope plays with, persisted per scope.
   ///
   /// First boot seeds every scope from the legacy global tuning's recipe (the
@@ -54,12 +58,14 @@ final class ModulePlayerPresetsControllerProvider
   Override overrideWithValue(Map<PlayerModuleScope, PlayerPresetId> value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<Map<PlayerModuleScope, PlayerPresetId>>(value),
+      providerOverride:
+          $SyncValueProvider<Map<PlayerModuleScope, PlayerPresetId>>(value),
     );
   }
 }
 
-String _$modulePlayerPresetsControllerHash() => r'05c393d35977eabe7287a68afb71fb8dc29a35f9';
+String _$modulePlayerPresetsControllerHash() =>
+    r'05c393d35977eabe7287a68afb71fb8dc29a35f9';
 
 /// The recipe each playback scope plays with, persisted per scope.
 ///
@@ -68,16 +74,25 @@ String _$modulePlayerPresetsControllerHash() => r'05c393d35977eabe7287a68afb71fb
 /// everywhere; from then on the scopes drift independently. A scope without
 /// a stored pick reads as balanced.
 
-abstract class _$ModulePlayerPresetsController extends $Notifier<Map<PlayerModuleScope, PlayerPresetId>> {
+abstract class _$ModulePlayerPresetsController
+    extends $Notifier<Map<PlayerModuleScope, PlayerPresetId>> {
   Map<PlayerModuleScope, PlayerPresetId> build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<Map<PlayerModuleScope, PlayerPresetId>, Map<PlayerModuleScope, PlayerPresetId>>;
+    final ref =
+        this.ref
+            as $Ref<
+              Map<PlayerModuleScope, PlayerPresetId>,
+              Map<PlayerModuleScope, PlayerPresetId>
+            >;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<Map<PlayerModuleScope, PlayerPresetId>, Map<PlayerModuleScope, PlayerPresetId>>,
+              AnyNotifier<
+                Map<PlayerModuleScope, PlayerPresetId>,
+                Map<PlayerModuleScope, PlayerPresetId>
+              >,
               Map<PlayerModuleScope, PlayerPresetId>,
               Object?,
               Object?

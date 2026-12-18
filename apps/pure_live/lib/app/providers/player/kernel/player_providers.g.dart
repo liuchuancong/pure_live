@@ -243,7 +243,7 @@ final class FloatingVideoKernelProvider
 }
 
 String _$floatingVideoKernelHash() =>
-    r'05bfcf196c59cfefe390cc412e629b985e9d3ef1';
+    r'859d0a5a33dba126674e9a5a33ac7e8329377785';
 
 /// The app's one [RoomPlaybackStandby] (one per provider scope, so tests
 /// never share one).

@@ -6,11 +6,13 @@ import 'package:media_core/media_core.dart';
 import 'package:media_core_better_player/media_core_better_player.dart';
 import 'package:media_core_ijk_player/media_core_ijk_player.dart';
 import 'package:media_core_live/media_core_live.dart';
-import 'package:media_core_media_kit/media_core_media_kit.dart';
+import 'package:media_core_media_kit/media_core_media_kit.dart' hide PlayerConfiguration;
 import 'package:media_core_mediasession/media_core_mediasession.dart' show mediaSessionArtUriKey, mediaSessionArtistKey;
 import 'package:media_core_mpv_audio/media_core_mpv_audio.dart' show MpvAudioAdapterFactory;
 import 'package:pure_live/app/providers/navigation/module/module_providers.dart' show SelectedModuleController, SelectedModuleControllerProvider, selectedModuleProvider;
 import 'package:pure_live/app/providers/window/presentation/presentation_providers.dart' show presentationDriverProvider;
+import 'package:pure_live/features/settings/playback/tuning/better_player_tuning.dart'
+    show betterPlayerTuningProvider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'player_providers.g.dart';
@@ -29,6 +31,26 @@ part 'player_providers.g.dart';
 
 
 PlayerKernel playerKernel(Ref ref) => createPlayerKernel(ref);
+
+/// The Better Player registration carrying the kernel page's tunables.
+///
+/// The buffering recipe and the disk-cache switch ride the data source the
+/// adapter builds for each open, so a change reaches the next video without
+/// touching a running engine; the rotation value is read when the kernel is
+/// built — a module switch or an app start — because the engine's own
+/// player-level configuration is fixed at adapter construction.
+BetterPlayerAdapterFactory betterPlayerAdapterFactory(Ref ref) {
+  final tuning = ref.read(betterPlayerTuningProvider);
+  return BetterPlayerAdapterFactory(
+    configuration: PlayerConfiguration(rotation: tuning.rotation.toDouble()),
+    configureDataSource: (source, dataSource) => dataSource.copyWith(
+      bufferingConfiguration: ref.read(betterPlayerTuningProvider).buffering.configuration,
+      cacheConfiguration: ref.read(betterPlayerTuningProvider).cache
+          ? const CacheConfiguration(useCache: true)
+          : null,
+    ),
+  );
+}
 
 /// Builds one window's player kernel.
 ///
@@ -58,7 +80,7 @@ PlayerKernel createPlayerKernel(Ref ref) {
     if (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS) {
       kernel.registerBackend(const FlvLzcPlayerAdapterFactory().registration());
     }
-    kernel.registerBackend(const BetterPlayerAdapterFactory().registration());
+    kernel.registerBackend(betterPlayerAdapterFactory(ref).registration());
   }
   kernel.presentationDriver = ref.watch(presentationDriverProvider);
   ref.onDispose(() => unawaited(kernel.dispose()));
@@ -120,11 +142,11 @@ PlayerKernel floatingVideoKernel(Ref ref) {
     if (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS) {
       kernel.registerBackend(const FlvLzcPlayerAdapterFactory().registration());
     }
-    kernel.registerBackend(const BetterPlayerAdapterFactory().registration());
+      kernel.registerBackend(betterPlayerAdapterFactory(ref).registration());
+    }
+    ref.onDispose(() => unawaited(kernel.dispose()));
+    return kernel;
   }
-  ref.onDispose(() => unawaited(kernel.dispose()));
-  return kernel;
-}
 
 /// One live playback controller per open room: the kernel's single-slot
 /// live orchestration (line × engine sweeps, watchdogs, recovery) over

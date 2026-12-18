@@ -15,7 +15,8 @@ final floatingWindowSettingsProvider = FloatingWindowControllerProvider._();
 
 /// Owns the floating window's size.
 final class FloatingWindowControllerProvider
-    extends $NotifierProvider<FloatingWindowController, FloatingWindowSettings> {
+    extends
+        $NotifierProvider<FloatingWindowController, FloatingWindowSettings> {
   /// Owns the floating window's size.
   FloatingWindowControllerProvider._()
     : super(
@@ -37,20 +38,26 @@ final class FloatingWindowControllerProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(FloatingWindowSettings value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<FloatingWindowSettings>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<FloatingWindowSettings>(value),
+    );
   }
 }
 
-String _$floatingWindowControllerHash() => r'14537713fe188f1606d96bfcd43b3ee55c2ffcab';
+String _$floatingWindowControllerHash() =>
+    r'14537713fe188f1606d96bfcd43b3ee55c2ffcab';
 
 /// Owns the floating window's size.
 
-abstract class _$FloatingWindowController extends $Notifier<FloatingWindowSettings> {
+abstract class _$FloatingWindowController
+    extends $Notifier<FloatingWindowSettings> {
   FloatingWindowSettings build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<FloatingWindowSettings, FloatingWindowSettings>;
+    final ref =
+        this.ref as $Ref<FloatingWindowSettings, FloatingWindowSettings>;
     final element =
         ref.element
             as $ClassProviderElement<

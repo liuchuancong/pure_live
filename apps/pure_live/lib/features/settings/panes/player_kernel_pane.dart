@@ -5,17 +5,19 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/app/app.dart';
-import 'package:pure_live/app/providers/player/backend/player_backend_providers.dart';
 import 'package:pure_live/features/settings/playback/playback/playback_settings_providers.dart'
     show playbackSettingsProvider;
 import 'package:pure_live/features/settings/playback/presets/module_player_presets.dart'
     show PlayerModuleScope, availablePresetsForScope, modulePlayerPresetsProvider;
+import 'package:pure_live/features/settings/playback/tuning/better_player_tuning.dart'
+    show BetterPlayerBuffering, betterPlayerTuningProvider;
 import 'package:pure_live/features/settings/playback/tuning/player_tuning.dart';
 import 'package:pure_live/features/settings/surface/settings_child_entry.dart' show SettingsChildEntry;
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection;
 import 'package:pure_live/features/settings/surface/settings_widgets.dart'
     show SettingsChoiceRow, SettingsConfigRow, SettingsSegmentedRow;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/shared.dart' show AppModule, NavigationItem;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode, launchUrl;
 
@@ -137,9 +139,15 @@ final class _PlayerKernelPaneState extends ConsumerState<PlayerKernelPane> {
           ),
         DsListSection(
           header: Text(t.settings.settingsMore),
-          children: const [
-            SettingsChildEntry(child: SettingsSection.kernelAdvanced),
-            SettingsChildEntry(child: SettingsSection.playerGuide),
+          children: [
+            // The advanced entry names what the engine in use offers: the
+            // mpv table keeps its own wording, Better Player carries its
+            // buffering and cache rows.
+            SettingsChildEntry(
+              child: SettingsSection.kernelAdvanced,
+              description: mpv ? null : t.settings.betterPlayerAdvancedDescription,
+            ),
+            const SettingsChildEntry(child: SettingsSection.playerGuide),
           ],
         ),
       ],
@@ -147,9 +155,10 @@ final class _PlayerKernelPaneState extends ConsumerState<PlayerKernelPane> {
   }
 }
 
-/// The kernel's advanced subpage: the mpv output, sync, scaling and
-/// decoder rows and the documentation entries. The engine's streams route
-/// through the app's network proxy, so there is no player-specific one.
+/// The kernel's advanced subpage, per engine: mpv's output, sync, scaling
+/// and decoder rows, or Better Player's own buffering, cache and rotation.
+/// Both engines' streams route through the app's network proxy, so there is
+/// no player-specific one.
 final class PlayerKernelAdvancedPane extends ConsumerWidget {
   /// The advanced page's content.
   const PlayerKernelAdvancedPane({super.key});
@@ -158,19 +167,82 @@ final class PlayerKernelAdvancedPane extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final mpv = ref.watch(playerKernelBackendProvider) == PlayerKernelBackend.mpv;
-    if (!mpv) {
-      return Padding(
-        padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s20),
-        child: Text(
-          t.settings.playerAdvancedRequiresMpv,
-          style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
-        ),
-      );
-    }
-    return const Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
-      children: [_PlayerAdvancedSection()],
+      children: [
+        if (mpv) const _PlayerAdvancedSection() else const _BetterPlayerAdvancedSection(),
+        if (!mpv)
+          Padding(
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s20),
+            child: Text(
+              t.settings.betterPlayerAdvancedNote,
+              style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The Better Player kernel's own rows: the buffering recipe, the network
+/// sources' disk cache and the decoded picture's rotation. Deliberately
+/// short — the fit, the background lifecycle, the screen sleep and the
+/// fullscreen orientation are the app's own machinery, and the engine's
+/// remaining configuration either has no app-facing place or is already
+/// managed, so nothing invented is shown here.
+final class _BetterPlayerAdvancedSection extends ConsumerWidget {
+  const _BetterPlayerAdvancedSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final tuning = ref.watch(betterPlayerTuningProvider);
+    return DsListSection(
+      header: Text(t.settings.betterPlayerAdvanced),
+      children: [
+        SettingsChoiceRow<BetterPlayerBuffering>(
+          leading: const DsIcon(DsIcons.circleGauge),
+          title: t.settings.betterPlayerBuffering,
+          description: t.settings.betterPlayerBufferingDesc,
+          value: tuning.buffering,
+          options: [
+            for (final value in BetterPlayerBuffering.values)
+              DsSelectOption(
+                value: value,
+                label: switch (value) {
+                  BetterPlayerBuffering.standard => t.settings.betterPlayerBufferingStandard,
+                  BetterPlayerBuffering.lowLatency => t.settings.betterPlayerBufferingLowLatency,
+                  BetterPlayerBuffering.large => t.settings.betterPlayerBufferingLarge,
+                },
+              ),
+          ],
+          onChanged: (value) => unawaited(ref.read(betterPlayerTuningProvider.notifier).setBuffering(value)),
+        ),
+        SettingsConfigRow(
+          leading: const DsIcon(DsIcons.database),
+          title: t.settings.betterPlayerCache,
+          description: t.settings.betterPlayerCacheDesc,
+          control: DsSwitch(
+            semanticLabel: t.settings.betterPlayerCache,
+            value: tuning.cache,
+            onChanged: (value) => unawaited(ref.read(betterPlayerTuningProvider.notifier).setCache(value: value)),
+          ),
+        ),
+        SettingsChoiceRow<int>(
+          leading: const DsIcon(DsIcons.rotateCw),
+          title: t.settings.betterPlayerRotation,
+          description: t.settings.betterPlayerRotationDesc,
+          value: tuning.rotation,
+          options: const [
+            DsSelectOption(value: 0, label: '0°'),
+            DsSelectOption(value: 90, label: '90°'),
+            DsSelectOption(value: 180, label: '180°'),
+            DsSelectOption(value: 270, label: '270°'),
+          ],
+          onChanged: (value) => unawaited(ref.read(betterPlayerTuningProvider.notifier).setRotation(value)),
+        ),
+      ],
     );
   }
 }
@@ -190,6 +262,14 @@ final class _PlayerPresetSection extends ConsumerStatefulWidget {
 
 final class _PlayerPresetSectionState extends ConsumerState<_PlayerPresetSection> {
   PlayerModuleScope _scope = PlayerModuleScope.live;
+
+  @override
+  void initState() {
+    super.initState();
+    // The scope opens on the module the viewer came from: tuning the scene
+    // in use, not the live room by default.
+    _scope = _presetScopeOf(ref.read(selectedNavItemProvider));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -256,6 +336,23 @@ final class _PlayerPresetSectionState extends ConsumerState<_PlayerPresetSection
       ],
     );
   }
+}
+
+/// The preset scope the module the viewer is in tunes under: the live room
+/// and IPTV carry their own recipes, VOD and Hongguo theirs, and the other
+/// video modules (the Huya site, the music libraries) share the VOD scope.
+PlayerModuleScope _presetScopeOf(NavigationItem item) {
+  for (final entry in kModuleNavigation.entries) {
+    final belongs = entry.value.landing == item || entry.value.menu.any((row) => row.contains(item));
+    if (!belongs) continue;
+    return switch (entry.key) {
+      AppModule.live => PlayerModuleScope.live,
+      AppModule.iptv => PlayerModuleScope.iptv,
+      AppModule.hongguo => PlayerModuleScope.hongguo,
+      AppModule.vod || AppModule.huya || AppModule.music || AppModule.biliMusic => PlayerModuleScope.vod,
+    };
+  }
+  return PlayerModuleScope.live;
 }
 
 /// The reference's one-click actions (recommended setup and Android
