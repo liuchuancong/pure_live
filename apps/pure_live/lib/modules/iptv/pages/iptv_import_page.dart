@@ -134,7 +134,8 @@ final class _IptvImportPageState extends ConsumerState<IptvImportPage> {
     if (!mounted) return;
     final target = _previewKey.currentContext;
     if (target != null && target.mounted) {
-      Scrollable.ensureVisible(target, duration: const Duration(milliseconds: 240));
+      final motion = PlMotion.of(context);
+      Scrollable.ensureVisible(target, duration: motion.move, curve: motion.moveCurve);
     }
   }
 
@@ -354,6 +355,13 @@ final class _IptvImportPageState extends ConsumerState<IptvImportPage> {
     );
     final body = IptvImportPreviewBody(key: _previewKey, onRetry: _retry, onSwitchToGuide: _switchToGuide);
     final footer = IptvImportPreviewFooter(onRetry: _retry, onFinish: _finish);
+    // The preview half's stages — nothing read yet, reading, writing, done,
+    // a failed read — are short cards, and a tall pane with a top-aligned
+    // card reads as unfinished; they sit centred. The preview's own content
+    // (the parsed list) reads from the top like any list.
+    final failure = flow.step == IptvImportStep.preview &&
+        (flow.kind == IptvImportKind.guide ? flow.guide?.failure : flow.playlist?.failure) != null;
+    final stage = flow.step != IptvImportStep.preview || failure;
     return ColoredBox(
       color: colors.canvas,
       child: SafeArea(
@@ -381,19 +389,30 @@ final class _IptvImportPageState extends ConsumerState<IptvImportPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: SingleChildScrollView(
-                            padding: EdgeInsets.fromLTRB(DsSpace.s24, DsSpace.s16, inset, DsSpace.s24),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, viewport) {
+                        // Min-height, not a fixed centre: a short window
+                        // still scrolls the content it cannot hold, while
+                        // the stage cards fill the pane they are given.
+                        final minHeight = (viewport.maxHeight - DsSpace.s16 - DsSpace.s24).clamp(0.0, double.infinity);
+                        return SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(DsSpace.s24, DsSpace.s16, inset, DsSpace.s24),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(minHeight: minHeight),
                             child: Align(
-                              alignment: AlignmentDirectional.topStart,
+                              alignment: stage ? AlignmentDirectional.center : AlignmentDirectional.topStart,
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(maxWidth: LiveWindow.content),
                                 child: body,
                               ),
                             ),
                           ),
-                        ),
-                        footer,
+                        );
+                      },
+                    ),
+                  ),
+                  footer,
                       ],
                     ),
                   ),

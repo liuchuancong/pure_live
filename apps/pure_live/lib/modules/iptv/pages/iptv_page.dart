@@ -336,6 +336,13 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
     _fillViewport();
     final filter = _groupFilter;
     final onAir = ref.watch(iptvNowPlayingProvider);
+    // The embedded player is the wide window's preview pane; the switch
+    // takes it away and hands every pick to the play page's route. An
+    // embedded player already owning the window (fullscreen, PiP) keeps
+    // its pane — the switch is about the browsing shape, not about
+    // evicting a picture the viewer put up.
+    final embeddedPreview = ref.watch(iptvBrowseSettingsProvider.select((settings) => settings.embeddedPreview));
+    final t = context.t;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -358,6 +365,9 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
           child: _ChannelsList(
             channels: channels,
             scrollController: _scroll,
+            // The stacked list carries the pane's own focus node: whichever
+            // list the window shows answers the same keyboard walk.
+            focusNode: _channelListFocus,
             selected: onAir,
             onOpen: _open,
             onOpenGuide: _showGuide,
@@ -369,13 +379,35 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
         // stream. The side panes keep their places and are only hidden: a
         // removed child would shift the player to another index, and a compact
         // window that re-created the page re-opened the channel from zero.
-        final showEmbedded = fullscreen || !LiveWindow.isCompact(width);
+        // A real stage needs a real window: the three-pane only spans the
+        // widths where groups + channels + a wide picture fit side by side
+        // (the rail's own threshold). Below it the page is the list alone
+        // and a pick rides the play page's route — a half window with an
+        // empty pane beside the list read as a filler block.
+        final embeds = width >= 1080;
+        final showEmbedded = fullscreen || (embeds && embeddedPreview);
         return Padding(
           padding: fullscreen ? EdgeInsets.zero : EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: fullscreen ? 0 : DsSpace.s8,
             children: [
+              // The page's own head, the modules' shared 44px line: the page
+              // names itself and reads the facts beside it — the channel count
+              // the list shows now (a filter narrows it with the list) and the
+              // group count beside it while there is more than one. The
+              // source pickers keep their own row under it; the verbs stay
+              // with the toolbar they act on.
+              Offstage(
+                offstage: fullscreen,
+                child: ModulePageHead(
+                  title: t.iptv.channelsTitle,
+                  description: [
+                    t.iptv.channelCount(count: channels.shown),
+                    if (hasGroups) t.iptv.groupCount(count: channels.groups.length),
+                  ].join('  ·  '),
+                ),
+              ),
               Offstage(
                 offstage: fullscreen,
                 child: const Align(alignment: AlignmentDirectional.centerStart, child: _IptvSourcePickers()),
@@ -407,8 +439,9 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
                                 filter: filter,
                                 onSelectGroup: _selectGroup,
                                 onOpenGuide: _showGuide,
-                                onSelect: (channel) =>
-                                    ref.read(iptvChannelSelectionProvider.notifier).select(channel.id, play: true),
+                                onSelect: (channel) => embeddedPreview
+                                    ? ref.read(iptvChannelSelectionProvider.notifier).select(channel.id, play: true)
+                                    : _open(channel),
                                 onToggleFavourite: (channel) =>
                                     unawaited(ref.read(iptvChannelsProvider.notifier).toggleFavorite(channel.id)),
                               ),
@@ -725,10 +758,15 @@ final class _ChannelsList extends ConsumerWidget {
     required this.selected,
     required this.onOpen,
     required this.onOpenGuide,
+    this.focusNode,
   });
 
   final IptvChannelsState channels;
   final ScrollController scrollController;
+
+  /// The stacked list's focus, the three-pane column's own node: one node so
+  /// the page's keyboard walk lands on whichever list the window shows.
+  final FocusNode? focusNode;
   final String? selected;
   final ValueChanged<IptvChannel> onOpen;
   final ValueChanged<IptvChannel> onOpenGuide;
@@ -742,7 +780,7 @@ final class _ChannelsList extends ConsumerWidget {
     // column does — a search that matched nothing, a favourites scope with
     // nothing in it, a library with no channels at all.
     if (rows.isEmpty) return _channelsEmptyView(context, channels);
-    return ListView.separated(
+    final list = ListView.separated(
       controller: scrollController,
       // A new group, scope, source, search or order owns a new list: the key
       // remounts the scroll body, so the depth the old content was read at
@@ -796,6 +834,10 @@ final class _ChannelsList extends ConsumerWidget {
               );
       },
     );
+    // The stacked list carries the pane's own focus the way the three-pane
+    // column holds it: a Focus wrapper, whichever list the window shows.
+    if (focusNode == null) return list;
+    return Focus(focusNode: focusNode, child: list);
   }
 }
 
@@ -946,17 +988,13 @@ final class _PlayerIdle extends StatelessWidget {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
+    // The shared empty state, on the pane's own quiet surface: the standard
+    // icon-word-door language every other empty pane draws, not a tinted
+    // block of its own.
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(theme.radii.card),
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          // A hint of the accent over the page's own surface, not a block of
-          // blue: the idle stage is the empty third pane, and it should read
-          // as this app's canvas with a door on it.
-          colors: [colors.accentTint.withValues(alpha: 0.22), colors.surface],
-        ),
+        color: colors.surface,
         border: Border.all(color: colors.border),
       ),
       child: Center(
@@ -967,38 +1005,18 @@ final class _PlayerIdle extends StatelessWidget {
           padding: const EdgeInsets.all(DsSpace.s24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 360),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: DsSpace.s12,
-              children: [
-                Container(
-                  width: 68,
-                  height: 68,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: colors.accentTint,
-                    border: Border.all(color: colors.accent.withValues(alpha: 0.25)),
-                  ),
-                  child: Center(child: DsIcon(DsIcons.tvMinimalPlay, size: 30, color: colors.accentText)),
-                ),
-                Text(
-                  broken ? t.iptv.playerChannelMissing : t.iptv.playerIdleTitle,
-                  textAlign: TextAlign.center,
-                  style: theme.typography.title.copyWith(color: colors.text),
-                ),
-                Text(
-                  t.iptv.playerIdleHint,
-                  textAlign: TextAlign.center,
-                  style: theme.typography.body.copyWith(color: colors.textMuted),
-                ),
-                if (onQuickPlay != null) ...[
-                  const SizedBox(height: DsSpace.s4),
+            child: DsEmptyState(
+              icon: DsIcon(DsIcons.tvMinimalPlay, size: 28, color: colors.textMuted),
+              title: Text(broken ? t.iptv.playerChannelMissing : t.iptv.playerIdleTitle),
+              description: Text(t.iptv.playerIdleHint),
+              actions: [
+                if (onQuickPlay != null)
                   DsButton(
+                    size: DsSize.sm,
                     leading: const DsIcon(DsIcons.play, size: 15),
                     onPressed: onQuickPlay,
                     child: Text(t.player.play),
                   ),
-                ],
               ],
             ),
           ),

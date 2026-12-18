@@ -696,35 +696,31 @@ final class _Failure extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final network = result.status == IptvImportStatus.networkFailed;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: DsSpace.s12,
-      children: [
-        DsIcon(network ? DsIcons.wifiOff : DsIcons.circleAlert, size: 36, color: colors.danger.signal),
-        Text(iptvImportFailureWords(result, t), style: theme.typography.heading.copyWith(color: colors.text)),
-        if (result.error != null)
-          Text(
-            '${result.error}',
-            maxLines: 6,
-            overflow: TextOverflow.ellipsis,
-            style: theme.typography.caption.copyWith(color: colors.textMuted),
+    // The shared empty-state language: one icon, one sentence, the detail
+    // and the verbs under it — the bare left-aligned column read as an
+    // unfinished pane beside the tall preview stage.
+    return DsEmptyState(
+      icon: DsIcon(network ? DsIcons.wifiOff : DsIcons.circleAlert, size: 36, color: colors.danger.signal),
+      title: Text(iptvImportFailureWords(result, t)),
+      description: result.error == null
+          ? null
+          : Text(
+              '${result.error}',
+              maxLines: 6,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: DsTheme.of(context).typography.caption.copyWith(color: colors.textMuted),
+            ),
+      actions: [
+        if (result.failure == IptvImportFailure.guideFile)
+          DsButton(
+            onPressed: onSwitchToGuide,
+            leading: const DsIcon(DsIcons.calendarClock, size: 16),
+            child: Text(t.iptv.importSwitchToGuide),
           ),
-        Wrap(
-          spacing: DsSpace.s8,
-          runSpacing: DsSpace.s8,
-          children: [
-            if (result.failure == IptvImportFailure.guideFile)
-              DsButton(
-                onPressed: onSwitchToGuide,
-                leading: const DsIcon(DsIcons.calendarClock, size: 16),
-                child: Text(t.iptv.importSwitchToGuide),
-              ),
-            _CopyButton(text: _details(result, result.issues)),
-          ],
-        ),
+        _CopyButton(text: _details(result, result.issues)),
       ],
     );
   }

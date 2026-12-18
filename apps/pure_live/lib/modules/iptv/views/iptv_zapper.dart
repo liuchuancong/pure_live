@@ -16,7 +16,7 @@ import 'package:pure_live/modules/iptv/views/iptv_guide_panel.dart'
     show IptvProgrammeTimes, catchupAvailabilityOf, iptvStartOfDay, toggleIptvReminder;
 import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvChannelLogo;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
-import 'package:pure_live/shared/shared.dart' show OnVideoColors, PlayerBarButton;
+import 'package:pure_live/shared/shared.dart' show OnVideoColors, PlMotion, PlayerBarButton;
 
 /// The width of the panel's group column, and of its channel column; the
 /// day's list takes whatever the panel has left.
@@ -603,10 +603,11 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
         _reveal(_groupScroll, _groupIndex);
         final chip = _chipKeys[_groupIndex]?.currentContext;
         if (chip != null) {
+          final motion = PlMotion.of(context);
           Scrollable.ensureVisible(
             chip,
-            duration: const Duration(milliseconds: 120),
-            curve: Curves.easeOut,
+            duration: motion.move,
+            curve: motion.moveCurve,
             alignment: 0.5,
           );
         }
@@ -801,7 +802,8 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
     final target = (index * rowHeight - position.viewportDimension / 2 + rowHeight / 2)
         .clamp(0.0, math.max(0.0, position.maxScrollExtent))
         .toDouble();
-    controller.animateTo(target, duration: const Duration(milliseconds: 120), curve: Curves.easeOut);
+    final motion = PlMotion.of(context);
+    controller.animateTo(target, duration: motion.move, curve: motion.moveCurve);
   }
 }
 

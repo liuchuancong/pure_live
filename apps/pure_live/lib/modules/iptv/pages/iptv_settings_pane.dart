@@ -170,6 +170,16 @@ final class IptvBrowsePane extends ConsumerWidget {
               ),
             ),
             SettingsConfigRow(
+              leading: const DsIcon(DsIcons.tv),
+              title: t.iptv.browseEmbeddedPreview,
+              description: t.iptv.browseEmbeddedPreviewDesc,
+              control: DsSwitch(
+                semanticLabel: t.iptv.browseEmbeddedPreview,
+                value: browse.embeddedPreview,
+                onChanged: (value) => unawaited(controller.setEmbeddedPreview(value: value)),
+              ),
+            ),
+            SettingsConfigRow(
               leading: const DsIcon(DsIcons.list),
               title: t.iptv.browseProgrammeLine,
               description: t.iptv.browseProgrammeLineDesc,

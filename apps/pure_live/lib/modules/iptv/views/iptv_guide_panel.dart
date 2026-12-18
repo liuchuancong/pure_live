@@ -10,7 +10,7 @@ import 'package:pure_live/modules/iptv/library/iptv_controller.dart' show iptvLi
 import 'package:pure_live/modules/iptv/reminders/iptv_reminders.dart'
     show IptvReminder, IptvReminderToggle, iptvRemindersProvider;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
-import 'package:pure_live/shared/shared.dart' show LiveWindow;
+import 'package:pure_live/shared/shared.dart' show LiveWindow, PlMotion;
 import 'package:pure_live/shared/widgets/app_panel.dart';
 
 /// Opens the channel's guide: one day of programmes, the one on air marked
@@ -380,7 +380,8 @@ final class IptvGuideRow extends ConsumerWidget {
             constraints.maxWidth < LiveWindow.sheet || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
         final clock = IptvProgrammeTimes(start: programme.start, stop: programme.stop, live: live);
         return AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: PlMotion.of(context).tone,
+          curve: PlMotion.of(context).toneCurve,
           margin: const EdgeInsets.fromLTRB(DsSpace.s4, DsSpace.s3, DsSpace.s4, DsSpace.s3),
           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s8),
           decoration: DsBoxDecoration(

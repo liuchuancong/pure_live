@@ -25,6 +25,8 @@ import 'package:pure_live/modules/iptv/channel_selection/iptv_channel_selection.
 import 'package:pure_live/modules/iptv/library/iptv_controller.dart' show iptvChannelsProvider, iptvLibraryProvider;
 import 'package:pure_live/modules/iptv/now_playing/iptv_now_playing.dart'
     show IptvNowPlayingController, iptvNowPlayingProvider;
+import 'package:pure_live/modules/iptv/playback/iptv_shortcuts.dart'
+    show iptvDigitKeys, iptvShortcutsHelpActivators, showIptvShortcuts;
 import 'package:pure_live/modules/iptv/recent/iptv_recent.dart' show iptvRecentProvider;
 import 'package:pure_live/modules/iptv/reminders/iptv_reminders.dart' show IptvReminder, iptvRemindersProvider;
 import 'package:pure_live/modules/iptv/user_agent/iptv_user_agent.dart'
@@ -34,6 +36,7 @@ import 'package:pure_live/modules/iptv/views/iptv_guide_panel.dart'
 import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvChannelLogo;
 import 'package:pure_live/modules/iptv/views/iptv_zapper.dart' show IptvZapper;
 import 'package:pure_live/modules/live/recorder/recorder.dart';
+import 'package:pure_live/modules/live/room/page/shortcuts/room_shortcuts.dart' show NotWhileEditingActivator;
 import 'package:pure_live/modules/live/room/player/sleep_timer/sleep_timer.dart'
     show SleepTimerController, sleepTimerProvider;
 import 'package:pure_live/shared/shared.dart';
@@ -93,29 +96,6 @@ String iptvAspectLabel(Translations t, IptvAspectMode mode) => switch (mode) {
 
 /// The number keys a remote or a keyboard may send: the top row and the
 /// numeric keypad, both bound to the same digit.
-const List<(LogicalKeyboardKey, int)> _kDigitKeys = [
-  (LogicalKeyboardKey.digit0, 0),
-  (LogicalKeyboardKey.digit1, 1),
-  (LogicalKeyboardKey.digit2, 2),
-  (LogicalKeyboardKey.digit3, 3),
-  (LogicalKeyboardKey.digit4, 4),
-  (LogicalKeyboardKey.digit5, 5),
-  (LogicalKeyboardKey.digit6, 6),
-  (LogicalKeyboardKey.digit7, 7),
-  (LogicalKeyboardKey.digit8, 8),
-  (LogicalKeyboardKey.digit9, 9),
-  (LogicalKeyboardKey.numpad0, 0),
-  (LogicalKeyboardKey.numpad1, 1),
-  (LogicalKeyboardKey.numpad2, 2),
-  (LogicalKeyboardKey.numpad3, 3),
-  (LogicalKeyboardKey.numpad4, 4),
-  (LogicalKeyboardKey.numpad5, 5),
-  (LogicalKeyboardKey.numpad6, 6),
-  (LogicalKeyboardKey.numpad7, 7),
-  (LogicalKeyboardKey.numpad8, 8),
-  (LogicalKeyboardKey.numpad9, 9),
-];
-
 /// The auto-reconnect ladder after the controller has given up: the
 /// reference retries a channel that was on air eight more times, waiting
 /// 1s then backing off to a half-minute tail, and forgets the count once
@@ -1250,6 +1230,15 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     setState(() {});
   }
 
+  /// Throws away the half-typed number — Escape's first work while the OSD
+  /// stands, before the key reaches the leave verb.
+  void _clearDigits() {
+    _digitTimer?.cancel();
+    _digitTimer = null;
+    if (_digits.isEmpty) return;
+    setState(() => _digits = '');
+  }
+
   /// Looks the typed number up and switches to that channel, or says there is
   /// none — a typed number is a lookup, not a number of steps.
   Future<void> _commitDigits() async {
@@ -1670,6 +1659,60 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
         _playbackState.playing;
   }
 
+  /// The handoff both small-window entries build — the channel and the
+  /// programme the page holds now, carried with the handle's sound and
+  /// pace; expanding re-opens the same channel and programme rather than
+  /// falling back to the live stream. The replay is a parameter because
+  /// the two callers read it at different moments: the exit path must use
+  /// the page's current programme even as it is being disposed.
+  FloatingVideoHandoff _iptvHandoff({required EpgProgramme? catchup, required String backendId}) {
+    final handle = _handle!;
+    final source = handle.source!;
+    final channel = _channel!;
+    return FloatingVideoHandoff(
+      title: channel.entry.name,
+      module: AppModule.iptv,
+      live: catchup == null,
+      // A replay continues from the moment the page showed; a live line
+      // has no position to carry — its fresh handle rejoins the live edge.
+      resume: catchup == null ? Duration.zero : handle.position,
+      rate: handle.rate,
+      muted: handle.muted,
+      volume: handle.volume,
+      open: (kernel) => kernel.create(
+        source: source,
+        config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
+        preferredBackend: backendId,
+      ),
+      onClose: (position, {required reopen, duration = Duration.zero, completed = false}) {
+        if (reopen) {
+          // A live picture goes back into the channel page's own pane — the
+          // inline player the window was handed from, not a second
+          // full-screen player over it. A replay has a programme to keep,
+          // which only the page route can carry, so it reopens the page —
+          // at the moment the window had.
+          if (catchup != null) {
+            final root = rootNavigatorKey.currentContext;
+            if (root != null && root.mounted) {
+              unawaited(
+                root.push(
+                  RouteNames.iptvPlay.replaceFirst(':channelId', channel.id),
+                  extra: (channel: channel, catchupProgramme: catchup, startAt: position),
+                ),
+              );
+            }
+          } else {
+            _moduleNotifier.select(AppModule.iptv);
+            _navNotifier.select(NavigationItem.channels);
+            _selectionNotifier.select(channel.id, play: true);
+            rootNavigatorKey.currentState?.popUntil((route) => route.isFirst);
+            _paneResume.ping();
+          }
+        }
+      },
+    );
+  }
+
   /// The dispose-side share of [_enterMiniWindow]: the same handoff, built
   /// from cached fields alone, without the pop — the leave is the thing
   /// already happening.
@@ -1682,51 +1725,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     // with: the viewer may have switched programmes (or arrived live and
     // chosen a replay since), and the reopening window must say the same
     // picture the page held.
-    final catchup = _catchup;
-    final ok = await FloatingVideoWindow.show(
-      FloatingVideoHandoff(
-        title: channel.entry.name,
-        module: AppModule.iptv,
-        live: catchup == null,
-        // A replay continues from the moment the page showed; a live line
-        // has no position to carry — its fresh handle rejoins the live edge.
-        resume: catchup == null ? Duration.zero : handle.position,
-        rate: handle.rate,
-        muted: handle.muted,
-        volume: handle.volume,
-        open: (kernel) => kernel.create(
-          source: source,
-          config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
-          preferredBackend: _kernelBackendId,
-        ),
-        onClose: (position, {required reopen, duration = Duration.zero, completed = false}) {
-          if (reopen) {
-            // A live picture goes back into the channel page's own pane — the
-            // inline player the window was handed from, not a second
-            // full-screen player over it. A replay has a programme to keep,
-            // which only the page route can carry, so it reopens the page —
-            // at the moment the window had.
-            if (catchup != null) {
-              final root = rootNavigatorKey.currentContext;
-              if (root != null && root.mounted) {
-                unawaited(
-                  root.push(
-                    RouteNames.iptvPlay.replaceFirst(':channelId', channel.id),
-                    extra: (channel: channel, catchupProgramme: catchup, startAt: position),
-                  ),
-                );
-              }
-            } else {
-              _moduleNotifier.select(AppModule.iptv);
-              _navNotifier.select(NavigationItem.channels);
-              _selectionNotifier.select(channel.id, play: true);
-              rootNavigatorKey.currentState?.popUntil((route) => route.isFirst);
-              _paneResume.ping();
-            }
-          }
-        },
-      ),
-    );
+    final ok = await FloatingVideoWindow.show(_iptvHandoff(catchup: _catchup, backendId: _kernelBackendId));
     if (!ok) return;
     unawaited(silencePlayer(handle));
   }
@@ -1755,49 +1754,10 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     final source = handle?.source;
     final channel = _channel;
     if (handle == null || source == null || channel == null) return;
-    final backend = ref.read(playerKernelBackendProvider).id;
+    // The backend is read fresh — the exit path must keep its cached copy,
+    // but a live press can carry a preference the page opened under.
     final ok = await FloatingVideoWindow.show(
-      FloatingVideoHandoff(
-        title: channel.entry.name,
-        module: AppModule.iptv,
-        live: _catchup == null,
-        // A replay continues from the moment the page showed; a live line
-        // has no position to carry — its fresh handle rejoins the live edge.
-        resume: _catchup == null ? Duration.zero : handle.position,
-        rate: handle.rate,
-        muted: handle.muted,
-        volume: handle.volume,
-        open: (kernel) => kernel.create(
-          source: source,
-          config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
-          preferredBackend: backend,
-        ),
-        onClose: (position, {required reopen, duration = Duration.zero, completed = false}) {
-          if (reopen) {
-            // Live returns into the channel page's pane (the same inline
-            // return _floatOnExit hands over); a replay keeps its programme
-            // by reopening the page — at the moment the window had — which
-            // is the only route that carries it.
-            if (_catchup != null) {
-              final root = rootNavigatorKey.currentContext;
-              if (root != null && root.mounted) {
-                unawaited(
-                  root.push(
-                    RouteNames.iptvPlay.replaceFirst(':channelId', channel.id),
-                    extra: (channel: channel, catchupProgramme: _catchup, startAt: position),
-                  ),
-                );
-              }
-            } else {
-              _moduleNotifier.select(AppModule.iptv);
-              _navNotifier.select(NavigationItem.channels);
-              _selectionNotifier.select(channel.id, play: true);
-              rootNavigatorKey.currentState?.popUntil((route) => route.isFirst);
-              _paneResume.ping();
-            }
-          }
-        },
-      ),
+      _iptvHandoff(catchup: _catchup, backendId: ref.read(playerKernelBackendProvider).id),
     );
     if (!ok || !mounted) return;
     // The window now carries the sound: this page goes quiet before it pops.
@@ -2133,11 +2093,23 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     // replay keeps its own accent pill whether or not the programme line is
     // being shown.
     // The capsule names the channel; what is on stays on the programme
-    // board under the stage in a normal window — the capsule's second line
-    // belongs to the shapes that have no board beside the picture.
+    // board while a board actually sits beside (or under) the picture —
+    // keyed off the board's own visibility, not merely off the normal
+    // presentation: a folded board used to leave the capsule mute on the
+    // very window that had nothing else showing what is on. Non-normal
+    // presentations never carry a board, so their capsule keeps the line.
+    // The same facts the guide toggle reads decide it.
+    final areaWidth = AdaptiveLayoutScope.of(context).area.size.width;
+    final normal = presentation == PresentationMode.normal;
+    final canDockSidebar = channel != null && normal && areaWidth >= 720;
+    final sidebarOpen = canDockSidebar && (_guideSidebarOpen ?? (!widget.embedded && areaWidth >= 1040));
+    final stackedMobile = channel != null && normal && !widget.embedded && areaWidth < 680;
+    final stackedGuideOpen = _stackedGuideOpen ?? true;
+    final boardBesidePicture =
+        (canDockSidebar && sidebarOpen) || (stackedMobile && stackedGuideOpen);
     final subtitle = replay != null
         ? (badge: t.iptv.playingCatchup, text: replay.title, accent: true)
-        : !browse.showProgrammeLine || presentation == PresentationMode.normal
+        : !browse.showProgrammeLine || boardBesidePicture
         ? null
         : switch (slot?.title) {
             final programme? => (
@@ -2201,6 +2173,13 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
         headerVerb(DsIcons.chevronDown, t.iptv.nextChannel, () => _switchChannel(1)),
       ],
     ];
+    // The TV's full-width band carries these verbs itself — as buttons on a
+    // wide band, or folded behind the band's own more entry on a narrow one
+    // — so the more panel must not re-list what the band already shows: a
+    // remote walking the same verb twice reads as a menu that forgot its
+    // page. The embedded pane renders no band, so there the panel stays the
+    // verbs' home.
+    final bandCarriesVerbs = tv && !widget.embedded;
     // The more container — the shared panel, a side sheet on a wide window
     // and a bottom sheet on a narrow one, the room's own shape: round tiles
     // over one list of settings. It carries the verbs whose home is not a
@@ -2236,15 +2215,16 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                         ),
                       // The cast on a TV — its header band is the only other row a
                       // remote walks — and this channel's recordings.
-                      for (final verb in demoVerbs)
-                        if (verb.icon != DsIcons.timer)
-                          PlayerMoreTile(
-                            color: verb.icon == DsIcons.cast ? PlayerMoreHues.cast : PlayerMoreHues.folder,
-                            icon: verb.icon,
-                            label: verb.label,
-                            lit: verb.selected,
-                            onTap: verb.onPressed,
-                          ),
+                      if (!bandCarriesVerbs)
+                        for (final verb in demoVerbs)
+                          if (verb.icon != DsIcons.timer)
+                            PlayerMoreTile(
+                              color: verb.icon == DsIcons.cast ? PlayerMoreHues.cast : PlayerMoreHues.folder,
+                              icon: verb.icon,
+                              label: verb.label,
+                              lit: verb.selected,
+                              onTap: verb.onPressed,
+                            ),
                       if (handle != null)
                         PlayerMoreTile(
                           color: PlayerMoreHues.audio,
@@ -2273,21 +2253,26 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                   ),
                   DsListSection(
                     children: [
-                      if (guideVerb case final guide?)
-                        PlayerMoreRow(
-                          label: guide.label,
-                          leading: guide.icon,
-                          value: null,
-                          // The guide's sheet takes the container's place.
-                          onTap: () {
-                            Navigator.of(context).pop();
-                            guide.onPressed();
-                          },
-                        ),
+                      // The nav verbs too keep off the panel while the TV band
+                      // carries them (the rule the tiles above read); the
+                      // desktop's head capsule owns the guide's door, so the
+                      // row stays its menu's surface there.
+                      if (!bandCarriesVerbs)
+                        if (guideVerb case final guide?)
+                          PlayerMoreRow(
+                            label: guide.label,
+                            leading: guide.icon,
+                            value: null,
+                            // The guide's sheet takes the container's place.
+                            onTap: () {
+                              Navigator.of(context).pop();
+                              guide.onPressed();
+                            },
+                          ),
                       // A replay's way back to the live stream: its bar-side
                       // button went with the strip, so the menu carries it
                       // (the room menu's own door for a picture verb).
-                      if (replay != null)
+                      if (!bandCarriesVerbs && replay != null)
                         PlayerMoreRow(
                           label: t.iptv.backToLive,
                           leading: DsIcons.radio,
@@ -2297,7 +2282,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                             unawaited(_open());
                           },
                         ),
-                      if (channel != null)
+                      if (!bandCarriesVerbs && channel != null)
                         PlayerMoreRow(
                           label: t.player.sleep,
                           leading: DsIcons.timer,
@@ -2585,7 +2570,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
         if (!didPop) unawaited(_leave());
       },
       child: CallbackShortcuts(
-        bindings: <SingleActivator, VoidCallback>{
+        bindings: <ShortcutActivator, VoidCallback>{
           // A remote's up and down keys walk the channel list while the
           // picture stands alone, as the reference's zapping does; with the
           // bar up they belong to the bar's own focus walk, the way every
@@ -2613,7 +2598,18 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
               if (_locked) return;
               _openZapper();
             },
-          if (!_zapperOpen) const SingleActivator(LogicalKeyboardKey.escape): () => unawaited(_leave()),
+          if (!_zapperOpen)
+            const SingleActivator(LogicalKeyboardKey.escape): () {
+              // A half-typed number is Escape's first work: the OSD on the
+              // screen is the thing to dismiss, and leaving the channel
+              // under it would read as a mistake (the room's own rule — an
+              // open layer closes before the page does).
+              if (_digits.isNotEmpty) {
+                _clearDigits();
+                return;
+              }
+              unawaited(_leave());
+            },
           // Space plays and pauses, the baseline the other players already
           // bind — through the button's own verb, so a not-yet-open playback
           // opens instead of dropping the key.
@@ -2626,7 +2622,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
           // holds the keys, whose field reads the digits; the OSD must not
           // race it.
           if (!_zapperOpen)
-            for (final (key, digit) in _kDigitKeys)
+            for (final (key, digit) in iptvDigitKeys)
               SingleActivator(key): () {
                 if (_locked) return;
                 _typeDigit(digit);
@@ -2651,6 +2647,13 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                   : controller.exit(handle.id),
             );
           },
+          // The cheat sheet's own key: the sheet and these bindings read the
+          // same iptv table, so every row the sheet shows is a key above —
+          // and the key that opened it closes it again. The editing guard
+          // keeps a `?` typed into the zapper's search field a character.
+          if (!tv)
+            for (final activator in iptvShortcutsHelpActivators())
+              NotWhileEditingActivator(activator): () => unawaited(showIptvShortcuts(context)),
         },
         child: Focus(
           focusNode: _pageFocus,
@@ -3788,8 +3791,10 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
             children: [
               Expanded(child: videoPane),
               AnimatedSize(
-                duration: const Duration(milliseconds: 240),
-                curve: Curves.easeOutCubic,
+                // A panel's expand/collapse draws on the tone spring — the
+                // accordion's rule; a bouncing sidebar reads as wobble.
+                duration: PlMotion.of(context).tone,
+                curve: PlMotion.of(context).toneCurve,
                 alignment: AlignmentDirectional.centerStart,
                 child: sidebarOpen
                     ? Padding(

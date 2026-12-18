@@ -46,7 +46,7 @@ final class IptvBrowseSettingsControllerProvider
 }
 
 String _$iptvBrowseSettingsControllerHash() =>
-    r'ae4dff79ca6821ea564cdc074c5d34116fdf70c0';
+    r'ab747e9ad727eb73d2ebaa87d76906a59509b989';
 
 /// Owns the browse switches, one preference each.
 

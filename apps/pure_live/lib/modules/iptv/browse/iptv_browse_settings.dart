@@ -31,6 +31,7 @@ final class IptvBrowseSettings {
     required this.showClock,
     required this.showProgrammeLine,
     this.order = IptvChannelOrder.defaultOrder,
+    this.embeddedPreview = true,
   });
 
   /// The reference's defaults: number and clock on, the keys walking
@@ -57,6 +58,11 @@ final class IptvBrowseSettings {
   /// Whether the on-air programme is named under the channel.
   final bool showProgrammeLine;
 
+  /// Whether the channels page embeds the player on a wide window — a picked
+  /// channel playing in place instead of pushing the play page. Off, the
+  /// page is the list alone and a pick rides the play page's own route.
+  final bool embeddedPreview;
+
   /// A copy with selected switches replaced.
   IptvBrowseSettings copyWith({
     bool? showChannelNumber,
@@ -64,12 +70,14 @@ final class IptvBrowseSettings {
     bool? showClock,
     bool? showProgrammeLine,
     IptvChannelOrder? order,
+    bool? embeddedPreview,
   }) => IptvBrowseSettings(
     showChannelNumber: showChannelNumber ?? this.showChannelNumber,
     reverseChannels: reverseChannels ?? this.reverseChannels,
     showClock: showClock ?? this.showClock,
     showProgrammeLine: showProgrammeLine ?? this.showProgrammeLine,
     order: order ?? this.order,
+    embeddedPreview: embeddedPreview ?? this.embeddedPreview,
   );
 
   @override
@@ -79,10 +87,11 @@ final class IptvBrowseSettings {
       other.reverseChannels == reverseChannels &&
       other.showClock == showClock &&
       other.showProgrammeLine == showProgrammeLine &&
-      other.order == order;
+      other.order == order &&
+      other.embeddedPreview == embeddedPreview;
 
   @override
-  int get hashCode => Object.hash(showChannelNumber, reverseChannels, showClock, showProgrammeLine, order);
+  int get hashCode => Object.hash(showChannelNumber, reverseChannels, showClock, showProgrammeLine, order, embeddedPreview);
 }
 
 /// The keys the four switches are kept under.
@@ -90,6 +99,7 @@ const String kIptvShowNumberPrefsKey = 'iptv.browse.channelNumber';
 const String kIptvReverseChannelsPrefsKey = 'iptv.browse.channelReversal';
 const String kIptvShowClockPrefsKey = 'iptv.browse.clock';
 const String kIptvShowProgrammePrefsKey = 'iptv.browse.programmeLine';
+const String kIptvEmbeddedPreviewPrefsKey = 'iptv.browse.embeddedPreview';
 
 const String kIptvOrderPrefsKey = 'iptv.channel.order';
 
@@ -102,6 +112,7 @@ final Set<String> _kIptvBrowsePrefsKeys = {
   kIptvReverseChannelsPrefsKey,
   kIptvShowClockPrefsKey,
   kIptvShowProgrammePrefsKey,
+  kIptvEmbeddedPreviewPrefsKey,
   kIptvOrderPrefsKey,
 };
 
@@ -139,6 +150,7 @@ final class IptvBrowseSettingsController extends _$IptvBrowseSettingsController 
     reverseChannels: _flag(kIptvReverseChannelsPrefsKey, fallback: false),
     showClock: _flag(kIptvShowClockPrefsKey, fallback: true),
     showProgrammeLine: _flag(kIptvShowProgrammePrefsKey, fallback: true),
+    embeddedPreview: _flag(kIptvEmbeddedPreviewPrefsKey, fallback: true),
     order: _order(),
   );
 
@@ -202,6 +214,13 @@ final class IptvBrowseSettingsController extends _$IptvBrowseSettingsController 
   Future<void> setShowProgrammeLine({required bool value}) async {
     state = state.copyWith(showProgrammeLine: value);
     await _write(kIptvShowProgrammePrefsKey, value);
+  }
+
+  /// Embeds the player in the channels page, or hands every pick to the
+  /// play page's own route.
+  Future<void> setEmbeddedPreview({required bool value}) async {
+    state = state.copyWith(embeddedPreview: value);
+    await _write(kIptvEmbeddedPreviewPrefsKey, value);
   }
 
   /// Back to the reference's defaults.

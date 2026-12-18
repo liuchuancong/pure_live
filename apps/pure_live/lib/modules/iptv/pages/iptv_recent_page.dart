@@ -16,8 +16,9 @@ import 'package:pure_live/modules/iptv/now_playing/iptv_now_playing.dart' show i
 import 'package:pure_live/modules/iptv/recent/iptv_recent.dart';
 import 'package:pure_live/modules/iptv/views/iptv_group_rail.dart';
 import 'package:pure_live/modules/iptv/views/iptv_guide_panel.dart' show iptvStartOfDay;
-import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvChannelLogo, IptvNowCell, IptvOnAirEqualizer;
-import 'package:pure_live/shared/shared.dart' show ModulePageHead, NavigationItem, SectionHeader, SkeletonRows;
+import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvChannelLogo, IptvNowCell;
+import 'package:pure_live/shared/shared.dart'
+    show ModulePageHead, NavigationItem, PlOnAirEqualizer, SectionHeader, SkeletonRows;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// One watched channel and the record that says when.
@@ -339,7 +340,7 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
         mainAxisSize: MainAxisSize.min,
         spacing: DsSpace.s3,
         children: [
-          if (onAir) const IptvOnAirEqualizer(),
+          if (onAir) const PlOnAirEqualizer(size: 14),
           DsTooltip(
             // The button already speaks its own label; the tip is for the
             // pointer, not a second thing to hear.

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,7 +5,7 @@ import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_iptv/live_iptv.dart' show IptvChannel, IptvPlaylist, IptvProgrammeSlot;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/iptv/sources/iptv_sources_controller.dart';
-import 'package:pure_live/shared/shared.dart' show cachedImage;
+import 'package:pure_live/shared/shared.dart' show PlMotion, PlOnAirEqualizer, cachedImage;
 
 /// The playlist source's own picker: 全部来源, then one line per playlist
 /// with its checked state — the menu the browser's head and the guide's
@@ -322,31 +320,23 @@ final class IptvIconAction extends StatelessWidget {
       // pointer, not a second thing to hear.
       excludeFromSemantics: true,
       message: label,
-      child: DsPressable(
+      // The shared ghost icon button: the quiet square with muted ink and a
+      // hover fill was its shape all along. Loading takes the glyph's place
+      // with a spinner; a disabled row keeps its subtle ink.
+      child: DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
         semanticLabel: label,
+        loading: busy,
         onPressed: enabled ? onPressed : null,
-        builder: (context, states, _) {
-          final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-          return Container(
-            width: 32,
-            height: 32,
-            alignment: Alignment.center,
-            decoration: DsBoxDecoration(
-              color: lit && enabled ? colors.hover : null,
-              borderRadius: BorderRadius.circular(theme.radii.control(32)),
-            ),
-            child: busy
-                ? DsSpinner(semanticLabel: label, style: const DsSpinnerStyle(size: 14))
-                : DsIcon(
-                    icon,
-                    size: theme.sizes.iconSm,
-                    color: !enabled
-                        ? colors.textSubtle
-                        : color ?? (destructive ? colors.danger.signal : colors.textMuted),
-                    fill: filled ? true : null,
-                  ),
-          );
-        },
+        icon: DsIcon(
+          icon,
+          size: theme.sizes.iconSm,
+          color: !enabled
+              ? colors.textSubtle
+              : color ?? (destructive ? colors.danger.signal : colors.textMuted),
+          fill: filled ? true : null,
+        ),
       ),
     );
   }
@@ -376,67 +366,10 @@ Future<void> syncAllIptvSources(BuildContext context, WidgetRef ref) async {
   }
 }
 
-/// The on-air tally: three bars dancing, the reference's mark for the row
-/// whose channel is on the player right now.
-final class IptvOnAirEqualizer extends StatefulWidget {
-  /// A tally for the channel on air.
-  const IptvOnAirEqualizer({this.size = 14, super.key});
-
-  /// The dance box's edge.
-  final double size;
-
-  @override
-  State<IptvOnAirEqualizer> createState() => _IptvOnAirEqualizerState();
-}
-
-final class _IptvOnAirEqualizerState extends State<IptvOnAirEqualizer> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
-    ..repeat();
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = DsTheme.colorsOf(context);
-    // The bars are fixed pixels measured off the pulse, never fractions of
-    // the incoming constraints — a row's trailing slot can hand down an
-    // unbounded width, and a factor of infinity is how the last version
-    // brought the whole list's layout down.
-    final bar = widget.size / 5.0;
-    // A decoration, not a control: the dancing bars carry no meaning for a
-    // screen reader beyond the row they mark, and the pulse must not read as
-    // a focusable something.
-    return ExcludeSemantics(
-      child: AnimatedBuilder(
-        animation: _pulse,
-        builder: (context, _) {
-          final t = _pulse.value;
-          return SizedBox(
-            width: widget.size,
-            height: widget.size,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (final phase in const [0, 0.25, 0.5])
-                  Container(
-                    width: bar,
-                    height: math.max(2, widget.size * (0.35 + 0.6 * (0.5 + 0.5 * math.sin((t + phase) * math.pi * 2)))),
-                    decoration: BoxDecoration(color: colors.accent, borderRadius: BorderRadius.circular(1)),
-                  ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
+/// The on-air tally over the IPTV lists is the motion system's
+/// [PlOnAirEqualizer] — the mark the live module's rows, the IPTV channel
+/// list and the music lists share.
+///
 /// The channel row the module's own list draws: the mark, the name with its
 /// dial number, what is on now under it, the heart — and the tally where the
 /// channel is the one on air. The reference's 64px row; a click plays, or opens
@@ -519,8 +452,8 @@ final class IptvChannelTile extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4, vertical: DsSpace.s3),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOutCubic,
+          duration: PlMotion.of(context).tone,
+          curve: PlMotion.of(context).toneCurve,
           decoration: DsBoxDecoration(
             color: selected ? colors.accentTint : null,
             borderRadius: BorderRadius.circular(10),
@@ -533,7 +466,8 @@ final class IptvChannelTile extends StatelessWidget {
               spacing: DsSpace.s6,
               children: [
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
+                  duration: PlMotion.of(context).tone,
+                  curve: PlMotion.of(context).toneCurve,
                   width: 3,
                   height: selected ? 28 : 14,
                   decoration: BoxDecoration(
@@ -594,7 +528,7 @@ final class IptvChannelTile extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: DsSpace.s3,
               children: [
-                if (selected) const IptvOnAirEqualizer(),
+                if (selected) const PlOnAirEqualizer(size: 14),
                 IptvIconAction(
                   // The live room card's heart pair: heart-plus invites the
                   // first favouriting, the heart solid and red holds it.
