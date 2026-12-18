@@ -186,14 +186,17 @@ final class CompactRoomChrome extends ConsumerWidget {
     final capture = room.handle;
     final task = roomRecordingTaskOf(ref.watch(recordingTasksProvider).tasks, room.room);
     final recording = task?.state == RecordingTaskState.recording;
-    // What fits is read off the bar's own width (roomPipBarPlan): the level
-    // sits beside mute and yields where its wider slider does not fit; the
-    // pin owns the bar's bottom-right end, reserved first. Record and the
-    // audio mode live in the top-right cluster, off this bar.
+    // What fits is read off the bar's own width (roomPipBarPlan): the danmaku
+    // pair and the pin are reserved first, and the wider level slider yields
+    // where it does not fit. Record and the audio mode live in the top-right
+    // cluster, off this bar.
     final plan = roomPipBarPlan(
       barWidth: width - 2 * DsSpace.s12,
       canScreenshot: capture != null && capture.canCaptureScreenshot,
       hasPin: onTogglePin != null,
+      // The app's floating window puts its resize corner at the bottom-right:
+      // keep the bar's verbs clear of it.
+      reserveEnd: onTogglePin == null ? 44 : 0,
     );
     return _CompactChrome(
       plan: plan,
@@ -209,7 +212,13 @@ final class CompactRoomChrome extends ConsumerWidget {
       // The dot alone wherever the bar has no room for the take — and
       // whenever the bar itself is away.
       alert: recording && !visible
-          ? (context, ref) => PlayerGlassPill(
+          ? (context, ref) => Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                color: RoomChrome.scrimControl,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: RoomChrome.controlBorder),
+              ),
               child: RecordingIndicator(
                 startedAt: task?.startedAt,
                 showTimer: false,
@@ -226,10 +235,11 @@ final class CompactRoomChrome extends ConsumerWidget {
 }
 
 /// The shared small window's chrome with the room's verbs: the transport
-/// leading its bar, then mute, the level, the flying layer's switch and the
-/// display-mode switch beside it, a frame copy, the capture and the audio
-/// mode — with the window's pin at the end where the host has one. [RoomPipBarPlan] and the chrome share the same pill
-/// measure and try controls in this order.
+/// leading its bar, then mute, the flying layer's switch with the
+/// display-mode switch beside it, and the level — a frame copy, the capture
+/// and the audio mode — with the window's pin at the end where the host has
+/// one. [RoomPipBarPlan] and the chrome share the same pill measure and try
+/// controls in this order.
 final class _CompactChrome extends ConsumerWidget {
   const _CompactChrome({
     required this.plan,
@@ -299,7 +309,7 @@ final class _CompactChrome extends ConsumerWidget {
     // Play and pause: the bar's first control on a desktop's window, the
     // middle of the picture on a phone's.
     Widget transport({double? size, double? glyph}) => PlayerBarButton(
-      icon: playing ? DsIcons.pause : DsIcons.play,
+      iconAsset: playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
       label: playing ? t.player.pause : t.player.play,
       size: size,
       iconSize: glyph,
@@ -309,7 +319,7 @@ final class _CompactChrome extends ConsumerWidget {
       },
     );
 
-    final topControl = playerHasWindowHost ? math.min(control, 32).toDouble() : control;
+    final topControl = math.min(control, 32).toDouble();
     final audioToggle = PlayerBarButton(
       icon: audioOnly ? DsIcons.video : DsIcons.headphones,
       label: audioOnly ? t.player.restoreVideo : t.player.audioOnlyMode,
@@ -344,7 +354,7 @@ final class _CompactChrome extends ConsumerWidget {
         : recording
         ? RecordingIndicator(
             startedAt: task?.startedAt,
-            showTimer: width >= 420,
+            showTimer: width >= 220,
             label: t.room.stopRecording,
             onStop: () {
               onWake();
@@ -374,17 +384,31 @@ final class _CompactChrome extends ConsumerWidget {
                     unawaited(toggleRoomRecording(context, ref));
                   },
           );
+    // The room switcher joins the top-right cluster where the window can hold
+    // it; on the narrowest windows the identity already takes the space.
+    final switchControl = width >= 320 && room.room != null
+        ? PlayerBarButton(
+            icon: DsIcons.arrowLeftRight,
+            label: t.room.switchRoom,
+            size: topControl,
+            onPressed: () {
+              onWake();
+              unawaited(openRoomSwitcher(context, ref, current: room.room!));
+            },
+          )
+        : null;
 
     return PlayerPipChrome(
       width: width,
       control: control,
       visible: visible,
+      solid: true,
       onRestore: onExit,
       onClose: onClose,
       onWake: onWake,
       onDragStart: onDragStart,
       restoreLabel: exitLabel,
-      topTrailing: [?recordControl, audioToggle],
+      topTrailing: [?recordControl, audioToggle, ?switchControl],
       identity: room.room == null ? null : const _CompactIdentity(),
       leading: transport(),
       // The frame copy floats at the right-middle edge, off the bottom bar.
@@ -392,6 +416,8 @@ final class _CompactChrome extends ConsumerWidget {
           ? PlayerBarButton(
               icon: DsIcons.camera,
               label: t.player.screenshot,
+              size: 34,
+              iconSize: 18,
               onPressed: () {
                 onWake();
                 if (!capture.canCaptureScreenshot) return;
@@ -399,47 +425,25 @@ final class _CompactChrome extends ConsumerWidget {
               },
             )
           : null,
-      playPause: PlayerGlassPill(
-        child: Padding(
-          padding: const EdgeInsets.all(DsSpace.s8),
-          child: transport(size: DsTheme.of(context).sizes.lg, glyph: DsSpace.s24),
+      playPause: Container(
+        padding: const EdgeInsets.all(DsSpace.s8),
+        decoration: BoxDecoration(
+          color: RoomChrome.scrimControl,
+          shape: BoxShape.circle,
+          border: Border.all(color: RoomChrome.controlBorder),
         ),
+        child: transport(size: DsTheme.of(context).sizes.lg, glyph: DsSpace.s24),
       ),
       verbs: [
         if (plan.mute)
           PlayerPipVerb(
             child: PlayerBarButton(
-              icon: muted ? DsIcons.volumeX : DsIcons.volume2,
+              iconAsset: muted ? 'assets/icons/volume-muted.svg' : 'assets/icons/volume.svg',
               label: muted ? t.player.unmute : t.player.mute,
               onPressed: () {
                 onWake();
                 unawaited(controller.setMuted(value: !muted));
               },
-            ),
-          ),
-        // The level, the control bar's own slider: the mute pill alone
-        // names the sound without letting a small window's viewer trim it.
-        if (plan.volumeSlider && capture != null)
-          PlayerPipVerb(
-            extent: 88,
-            child: SizedBox(
-              width: 88,
-              child: DsSlider(
-                value: (room.volume * 100).clamp(0.0, 100.0),
-                max: 100,
-                // The control bar's own white: the small window's slider
-                // wears the same track and fill the room's does.
-                style: const DsSliderStyle(
-                  height: 24,
-                  trackHeight: 4,
-                  trackColor: OnVideoColors.track,
-                  fillColor: OnVideoColors.foreground,
-                  thumbColor: OnVideoColors.foreground,
-                  thumbSize: 12,
-                ),
-                onChanged: (value) => unawaited(controller.setVolume(value / 100)),
-                semanticLabel: t.player.volume,
-              ),
             ),
           ),
         if (plan.danmaku)
@@ -476,6 +480,32 @@ final class _CompactChrome extends ConsumerWidget {
                       ),
                 );
               },
+            ),
+          ),
+        // The level, the control bar's own slider: the mute pill alone
+        // names the sound without letting a small window's viewer trim it.
+        // It yields before the danmaku pair when the bar runs narrow.
+        if (plan.volumeSlider && capture != null)
+          PlayerPipVerb(
+            extent: 88,
+            child: SizedBox(
+              width: 88,
+              child: DsSlider(
+                value: (room.volume * 100).clamp(0.0, 100.0),
+                max: 100,
+                // The control bar's own white: the small window's slider
+                // wears the same track and fill the room's does.
+                style: const DsSliderStyle(
+                  height: 24,
+                  trackHeight: 4,
+                  trackColor: OnVideoColors.track,
+                  fillColor: OnVideoColors.foreground,
+                  thumbColor: OnVideoColors.foreground,
+                  thumbSize: 12,
+                ),
+                onChanged: (value) => unawaited(controller.setVolume(value / 100)),
+                semanticLabel: t.player.volume,
+              ),
             ),
           ),
       ],

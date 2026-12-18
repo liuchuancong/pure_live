@@ -672,11 +672,8 @@ final class _LogsPaneState extends ConsumerState<LogsPane> {
 
   void _toBottom() {
     if (!_scroll.hasClients) return;
-    _scroll.animateTo(
-      _scroll.position.maxScrollExtent,
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOut,
-    );
+    final motion = PlMotion.of(context);
+    _scroll.animateTo(_scroll.position.maxScrollExtent, duration: motion.move, curve: motion.moveCurve);
     setState(() => _autoScroll = true);
   }
 

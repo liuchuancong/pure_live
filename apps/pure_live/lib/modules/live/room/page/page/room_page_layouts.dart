@@ -16,158 +16,251 @@ extension _RoomPageLayouts on _RoomPageState {
   }
 
   /// Edge-to-edge theater workspace for desktop wide & tablet landscape:
-  /// full-bleed dark stage on the left, separated by a crisp 1px hairline from
-  /// the collapsible right chat/recording panel. Zero outer gutters or nested
-  /// card chrome. The capture and lock verbs float at the picture's
-  /// right-middle edge, the same spot the compact stack and the portrait room
-  /// hang them — clear of the docked column, so they ride the picture's own
-  /// edge rather than the window's.
-  Widget _buildTheaterWorkspace(BuildContext context, {required Widget player}) {
+  /// the solid topbar sits above the stage inside the left column, the
+  /// collapsible right column carries the streamer header and the chat tabs,
+  /// and the capture/lock cluster rides the picture's right-middle edge.
+  Widget _buildTheaterWorkspace(
+    BuildContext context, {
+    required Widget player,
+    required VoidCallback onLeave,
+    required VoidCallback onMore,
+  }) {
     final colors = DsTheme.colorsOf(context);
+    final device = ref.watch(adaptiveDeviceProvider);
+    final facts = AdaptiveLayoutScope.of(context);
+    final dockH = roomDockSpec(
+      formFactor: device.formFactor,
+      windowSize: facts.window.size,
+      fullscreen: false,
+      tv: false,
+    ).height;
+    final showTitle = device.isHandheld;
     final collapsed = ref.watch(chatCollapsedProvider);
     final docked = ref.watch(roomSwitcherDockedProvider);
     final current = ref.watch(roomProvider.select((room) => room.room));
     final showSwitcher = docked && current != null;
     final showColumn = !collapsed || showSwitcher;
+    const railWidth = 48.0;
     return ColoredBox(
       color: kPlayerStageColor,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final chatWidth = _theaterChatWidth(constraints.maxWidth);
-          return Stack(
-            children: [
-              Positioned.fill(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: ColoredBox(color: kPlayerStageColor, child: player),
-                    ),
-                    if (showColumn)
-                      SizedBox(
-                        width: chatWidth,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: colors.surface,
-                            border: BorderDirectional(start: BorderSide(color: colors.border)),
-                          ),
-                          child: showSwitcher
-                              ? RoomSwitcherPanel(
-                                  current: current,
-                                  onClose: ref.read(roomSwitcherDockedProvider.notifier).close,
-                                )
-                              : const RoomChatPanel(),
+      child: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final chatWidth = _theaterChatWidth(constraints.maxWidth);
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: ListenableBuilder(
+                          listenable: _controlsLock,
+                          builder: (context, _) {
+                            final locked = _controlsLock.value;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Visibility(
+                                  visible: !locked,
+                                  maintainState: true,
+                                  child: RoomTopBar(
+                                    showTitle: showTitle,
+                                    onBack: onLeave,
+                                    onMore: onMore,
+                                    onSwitchRoom: current == null
+                                        ? null
+                                        : () => unawaited(openRoomSwitcher(context, ref, current: current)),
+                                    height: dockH,
+                                    recordingAction: const RoomRecordingAction(),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: ColoredBox(color: kPlayerStageColor, child: player),
+                                ),
+                              ],
+                            );
+                          },
                         ),
                       ),
-                  ],
+                      if (showColumn)
+                        SizedBox(
+                          width: chatWidth,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: colors.surface,
+                              border: BorderDirectional(start: BorderSide(color: colors.border)),
+                            ),
+                            child: showSwitcher
+                                ? RoomSwitcherPanel(
+                                    current: current,
+                                    onClose: ref.read(roomSwitcherDockedProvider.notifier).close,
+                                  )
+                                : Column(
+                                    children: [
+                                      RoomChatHeader(
+                                        onCollapse: () {
+                                          ref.read(roomSwitcherDockedProvider.notifier).close();
+                                          unawaited(ref.read(chatCollapsedProvider.notifier).set(value: true));
+                                        },
+                                      ),
+                                      const Expanded(child: RoomChatPanel()),
+                                    ],
+                                  ),
+                          ),
+                        )
+                      else
+                        SizedBox(
+                          width: railWidth,
+                          child: RoomChatRail(
+                            onExpand: () => unawaited(ref.read(chatCollapsedProvider.notifier).set(value: false)),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              PositionedDirectional(
-                top: 0,
-                bottom: 0,
-                end: showColumn ? chatWidth + DsSpace.s8 : DsSpace.s8,
-                child: Center(child: _captureLockCluster(context)),
-              ),
-            ],
-          );
-        },
+                PositionedDirectional(
+                  top: 0,
+                  bottom: 0,
+                  end: showColumn ? chatWidth + DsSpace.s8 : railWidth + DsSpace.s8,
+                  child: Center(child: _captureLockCluster(context)),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 
-  /// Theme-adapted compact landscape stack for narrow desktop windows (<840)
-  /// and phone/tablet portrait watching landscape/square streams (R >= 1):
-  /// - Top: theme-adapted header (title, streamer, platform/area, follow;
-  ///   desktop adds a compact window chrome strip above it, mobile folds back
-  ///   into the header).
-  /// - Middle: ratio-fitted edge-to-edge video stage over black with top-right
-  ///   tool cluster (switch room, PiP, record, more) and right-mid capture/lock
-  ///   cluster.
-  /// - Bottom: theme-adapted [RoomChatPanel] taking all remaining height.
+  /// Stacked room for phone/tablet portrait (landscape/square media) and
+  /// narrow desktop windows: solid topbar, ratio-fitted stage with the dock
+  /// in flow under the picture, then the streamer header and chat panel.
+  /// Phones keep the picture clean (capture and lock live in the More
+  /// sheet); tablets keep the edge cluster at the picture's right-middle.
   Widget _buildCompactLandscapeStack(
     BuildContext context, {
-    required Widget player,
+    required Widget Function() buildPlayer,
     required double mediaAspectRatio,
-    required bool hasDesktopChrome,
-    required bool ownChrome,
     required VoidCallback onLeave,
+    required VoidCallback onMore,
   }) {
     final colors = DsTheme.colorsOf(context);
     final facts = AdaptiveLayoutScope.of(context);
     final safe = facts.area.safeArea;
     final keyboard = facts.window.keyboardHeight;
-    final preferredInfoHeight = _inlineInfoBarHeight(context);
-
+    final device = ref.watch(adaptiveDeviceProvider);
+    final phone = device.formFactor == FormFactor.phone;
+    final tablet = device.formFactor == FormFactor.tablet;
+    final handheld = device.isHandheld;
+    final collapsed = tablet && ref.watch(chatCollapsedProvider);
+    final dockSpec = roomDockSpec(
+      formFactor: device.formFactor,
+      windowSize: facts.window.size,
+      fullscreen: false,
+      tv: false,
+    );
+    final dockH = dockSpec.height;
+    final ratio = (mediaAspectRatio.isFinite && mediaAspectRatio >= 1) ? mediaAspectRatio.clamp(1.0, 2.4) : 16 / 9;
     return ColoredBox(
-      color: colors.surface,
+      color: kPlayerStageColor,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth.isFinite ? constraints.maxWidth : facts.window.size.width;
           final height = constraints.maxHeight.isFinite ? constraints.maxHeight : facts.window.size.height;
-          final budget = resolveCompactLandscapeBudget(
-            width: width,
-            height: height,
-            mediaAspectRatio: mediaAspectRatio,
-            preferredInfoHeight: preferredInfoHeight,
-            hasDesktopChrome: hasDesktopChrome,
-            safeTop: hasDesktopChrome ? 0 : safe.top,
-            keyboard: keyboard,
-          );
-          final stage = Stack(
-            children: [
-              Positioned.fill(
-                child: ColoredBox(color: kPlayerStageColor, child: player),
-              ),
-              PositionedDirectional(
-                top: 0,
-                bottom: 0,
-                end: DsSpace.s8,
-                child: Center(child: _captureLockCluster(context)),
-              ),
-            ],
-          );
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!hasDesktopChrome && safe.top > 0) SizedBox(height: safe.top),
-              if (hasDesktopChrome)
-                _CompactDarkChrome(onLeave: onLeave, ownChrome: ownChrome, showTitle: !budget.showInfoBar),
-              if (budget.showInfoBar)
-                _RoomInlineInfoBar(width: width, onLeave: hasDesktopChrome ? null : onLeave)
-              else if (!hasDesktopChrome)
-                _CompactDarkChrome(onLeave: onLeave, ownChrome: false, showTitle: true),
-              if (budget.showChatPanel) ...[
-                SizedBox(height: budget.stageHeight, child: stage),
-                Expanded(
-                  child: ColoredBox(
-                    color: colors.surface,
-                    child: Padding(
-                      padding: EdgeInsets.only(bottom: keyboard > 0 ? 0 : safe.bottom),
-                      child: const RoomChatPanel(),
+          final usable = math.max(0, height - safe.top - dockH - safe.bottom - keyboard).toDouble();
+          const chatHeaderFloor = 64.0;
+          // Enough for the tabs and an empty state or a few rows: the old 120
+          // left RoomChatPanel's tabs trading the panel down to a clipped icon.
+          const chatMinHeight = 168.0;
+          final showChat = usable >= kCompactStageMinHeight + dockH + chatHeaderFloor + chatMinHeight;
+          final idealTotal = width / ratio + dockH;
+          final maxStageTotal = showChat ? usable - chatHeaderFloor - chatMinHeight : usable;
+          final stageTotal = math.min(idealTotal, math.max(0, maxStageTotal)).toDouble();
+          return ListenableBuilder(
+            listenable: _controlsLock,
+            builder: (context, _) {
+              final locked = _controlsLock.value;
+              final showEdge = !phone || locked;
+              final topbar = RoomTopBar(
+                showTitle: handheld,
+                onBack: onLeave,
+                onMore: onMore,
+                onSwitchRoom: () {
+                  final current = ref.read(roomProvider).room;
+                  if (current != null) unawaited(openRoomSwitcher(context, ref, current: current));
+                },
+                height: dockH,
+                showAudio: !phone,
+                showPip: !phone,
+                recordingAction: const RoomRecordingAction(),
+              );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (safe.top > 0) SizedBox(height: safe.top),
+                  Visibility(visible: !locked, maintainState: true, child: topbar),
+                  SizedBox(
+                    height: stageTotal,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(child: buildPlayer()),
+                        if (showEdge)
+                          PositionedDirectional(
+                            top: 0,
+                            bottom: dockH,
+                            end: DsSpace.s8,
+                            child: Center(child: _captureLockCluster(context)),
+                          ),
+                      ],
                     ),
                   ),
-                ),
-              ] else ...[
-                // No chat this short: the stage takes exactly the picture's
-                // ratio (capped to the body) instead of the whole rest, so
-                // the video packs under the header with its own control bar
-                // at its bottom edge, and what remains below reads as the
-                // stage's quiet black — not a centered picture floating in
-                // a void with the transport stranded at the window's foot.
-                SizedBox(
-                  height: math.max(
-                    kCompactStageMinHeight,
-                    math.min(
-                      width / (mediaAspectRatio > 0 && mediaAspectRatio.isFinite ? mediaAspectRatio : 16 / 9),
-                      math.max(0, height - keyboard - kCompactStageMinHeight),
-                    ),
-                  ),
-                  child: stage,
-                ),
-                const Expanded(child: ColoredBox(color: kPlayerStageColor)),
-              ],
-              if (keyboard > 0) SizedBox(height: keyboard),
-            ],
+                  if (showChat && tablet && collapsed)
+                    Expanded(
+                      child: ColoredBox(
+                        color: colors.canvas,
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Padding(
+                            padding: EdgeInsets.only(bottom: keyboard > 0 ? 0 : safe.bottom),
+                            child: _StackedChatDock(
+                              onExpand: () => unawaited(ref.read(chatCollapsedProvider.notifier).set(value: false)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (showChat)
+                    Expanded(
+                      child: ColoredBox(
+                        color: colors.surface,
+                        child: Column(
+                          children: [
+                            RoomChatHeader(
+                              compact: true,
+                              showCollapse: tablet,
+                              collapseIcon: DsIcons.panelBottomClose,
+                              onCollapse: tablet
+                                  ? () => unawaited(ref.read(chatCollapsedProvider.notifier).set(value: true))
+                                  : null,
+                            ),
+                            Expanded(
+                              child: Padding(
+                                padding: EdgeInsets.only(bottom: keyboard > 0 ? 0 : safe.bottom),
+                                child: const RoomChatPanel(),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    const Expanded(child: ColoredBox(color: kPlayerStageColor)),
+                  if (keyboard > 0) SizedBox(height: keyboard),
+                ],
+              );
+            },
           );
         },
       ),
@@ -175,65 +268,67 @@ extension _RoomPageLayouts on _RoomPageState {
   }
 
   /// Opens the full tabbed room panel (danmaku, super chat, recording, shield)
-  /// as a modal bottom sheet from portrait immersive mode.
+  /// as a modal bottom sheet from portrait immersive mode. The official sheet
+  /// detents let it rest at the compact height, flick up to its full height
+  /// and drag down to close; the panel itself does not scroll — the tab's own
+  /// list does — so the sheet gesture is not swallowed on empty tabs.
   Future<void> _openPortraitPanelSheet(BuildContext context) {
     return showAppPanel<void>(
       context: context,
-      detents: const [0.68],
-      builder: (sheetContext) {
-        final height = math.min(540, MediaQuery.sizeOf(sheetContext).height * 0.62).toDouble();
-        return AppPanel(
-          title: Text(sheetContext.t.room.chatTitle),
-          child: SizedBox(height: height, child: const RoomChatPanel()),
+      detents: const [0.68, 1],
+      builder: (sheetContext) => AppPanel(
+        title: Text(sheetContext.t.room.chatTitle),
+        minChildHeight: 0,
+        scrollable: false,
+        child: const RoomChatPanel(),
+      ),
+    );
+  }
+
+  /// The capture and lock verbs as one white-on-black square cluster at the
+  /// picture's right-middle edge; the vertical room adds its chat door above
+  /// the screenshot verb.
+  Widget _captureLockCluster(BuildContext context, {bool chatDoor = false}) {
+    final handle = ref.watch(roomProvider.select((state) => state.handle));
+    return ListenableBuilder(
+      listenable: _controlsLock,
+      builder: (context, _) {
+        final locked = _controlsLock.value;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            if (chatDoor && !locked)
+              RoomOverlaySquareButton(
+                icon: DsIcons.messageCircle,
+                label: context.t.room.chatTitle,
+                onPressed: () => unawaited(_openPortraitPanelSheet(context)),
+              ),
+            if (handle?.canCaptureScreenshot ?? false)
+              RoomOverlaySquareButton(
+                icon: DsIcons.camera,
+                label: context.t.player.screenshot,
+                onPressed: () {
+                  final capture = ref.read(roomProvider).handle;
+                  if (capture != null) unawaited(takeRoomScreenshot(context, ref, capture));
+                },
+              ),
+            RoomOverlaySquareButton(
+              icon: locked ? DsIcons.unlock : DsIcons.lock,
+              label: locked ? context.t.room.unlockControls : context.t.room.lockControls,
+              selected: locked,
+              onPressed: _controlsLock.toggle,
+            ),
+          ],
         );
       },
     );
   }
 
-  /// The two verbs the more container used to bury — the frame copy and the
-  /// controls lock — as one cluster floating at the picture's right-middle
-  /// edge, where the pointer reaches them without visiting any bar or sheet.
-  /// The lock's own state turns its glyph, so the pill answers without
-  /// reopening anything. The portrait room, the compact landscape stack and
-  /// the theater workspace all carry it; their more containers list neither
-  /// row again.
-  Widget _captureLockCluster(BuildContext context) {
-    final handle = ref.watch(roomProvider.select((state) => state.handle));
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: DsSpace.s4,
-      children: [
-        if (handle?.canCaptureScreenshot ?? false)
-          PlayerGlassPill(
-            child: PlayerBarButton(
-              icon: DsIcons.camera,
-              label: context.t.player.screenshot,
-              onPressed: () {
-                final capture = ref.read(roomProvider).handle;
-                if (capture != null) unawaited(takeRoomScreenshot(context, ref, capture));
-              },
-            ),
-          ),
-        ListenableBuilder(
-          listenable: _controlsLock,
-          builder: (context, _) {
-            final locked = _controlsLock.value;
-            return PlayerGlassPill(
-              child: PlayerBarButton(
-                icon: locked ? DsIcons.unlock : DsIcons.lock,
-                label: locked ? context.t.room.unlockControls : context.t.room.lockControls,
-                selected: locked,
-                onPressed: _controlsLock.toggle,
-              ),
-            );
-          },
-        ),
-      ],
-    );
-  }
-
-  /// Full-bleed portrait immersive layout for true portrait streams (R < 1)
-  /// and explicit portrait fullscreen.
+  /// Full-bleed immersive layout for portrait/narrow viewports (height >=
+  /// width) and explicit portrait fullscreen. Portrait frames fill the stage;
+  /// landscape/square frames sit over blurred ambient art while the same
+  /// solid overlay bars, identity row, edge cluster and chat sheet frame them.
   Widget _buildPortraitImmersive(
     BuildContext context, {
     required Widget Function({
@@ -241,6 +336,9 @@ extension _RoomPageLayouts on _RoomPageState {
       bool controlBarShade,
       double controlBarStartInset,
       double topBandInset,
+      Widget? topChrome,
+      Widget? edgeChrome,
+      Widget? overlay,
     })
     buildPlayer,
     required bool canSwipeRooms,
@@ -251,17 +349,26 @@ extension _RoomPageLayouts on _RoomPageState {
     final facts = AdaptiveLayoutScope.of(context);
     final safe = facts.area.safeArea;
     final keyboard = facts.window.keyboardHeight;
-    // The chat door parks on the control bar's own line, at the very
-    // bottom-left — no band of its own above the bar, so the flying talk
-    // keeps every pixel a send bar used to hold.
     final captionHeight = ownChrome ? 32.0 : 0.0;
-    final info = _ReferenceRoomInfo(onLeave: onLeave, onMore: onMore, overlay: true);
+    final dockH = roomDockSpec(
+      formFactor: ref.watch(adaptiveDeviceProvider).formFactor,
+      windowSize: facts.window.size,
+      fullscreen: false,
+      tv: false,
+    ).height;
+    final info = _ReferenceRoomInfo(onLeave: onLeave, onMore: onMore, overlay: true, height: dockH);
+    final hasChat = ref.watch(roomChatProvider.select((messages) => messages.isNotEmpty));
+    final danmakuVisible = ref.watch(playbackSettingsProvider.select((settings) => settings.danmakuVisible));
+    final displayMode = ref.watch(playbackSettingsProvider.select((settings) => settings.danmakuDisplayMode));
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final available = math.max(0, constraints.maxHeight - keyboard).toDouble();
+        final stripVisible = !_cleanScreen && hasChat && danmakuVisible && displayMode == DanmakuDisplayMode.bottom;
         final messagesRoom = math.max(0, available - _kControlBarFloor - safe.bottom).toDouble();
-        final messagesHeight = math.min(messagesRoom, math.min(220, math.max(56, messagesRoom * 0.26))).toDouble();
+        final messagesHeight = stripVisible
+            ? math.min(messagesRoom, math.min(220, math.max(56, messagesRoom * 0.26))).toDouble()
+            : 0.0;
         final bottomHeight = messagesHeight + _kControlBarFloor + safe.bottom;
         final topSafeBand = safe.top + captionHeight;
         final danmakuPadding = _cleanScreen
@@ -271,6 +378,71 @@ extension _RoomPageLayouts on _RoomPageState {
                 bottom: math.min(constraints.maxHeight * 0.55, bottomHeight + keyboard + DsSpace.s8),
               );
 
+        final topChrome = _cleanScreen
+            ? null
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  PositionedDirectional(
+                    top: 0,
+                    start: 0,
+                    end: 0,
+                    child: ColoredBox(
+                      color: RoomChrome.sidebar,
+                      child: Padding(
+                        padding: EdgeInsets.only(top: safe.top),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (ownChrome)
+                              const SizedBox(
+                                height: 32,
+                                child: Row(
+                                  children: [
+                                    Expanded(child: WindowDragArea(child: SizedBox.expand())),
+                                    WindowCaptionControls(height: 32, ink: OnVideoColors.foreground),
+                                    SizedBox(width: DsSpace.s4),
+                                  ],
+                                ),
+                              ),
+                            info,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+        final edgeChrome = _cleanScreen
+            ? null
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  PositionedDirectional(
+                    top: 0,
+                    bottom: 0,
+                    end: DsSpace.s8,
+                    child: Center(child: _captureLockCluster(context, chatDoor: true)),
+                  ),
+                ],
+              );
+        final strip = stripVisible
+            ? PositionedDirectional(
+                start: 0,
+                end: 0,
+                bottom: keyboard,
+                height: bottomHeight,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Expanded(child: RoomDanmakuStrip(onVideo: true)),
+                    const SizedBox(height: _kControlBarFloor),
+                    SizedBox(height: safe.bottom),
+                  ],
+                ),
+              )
+            : null;
         return ColoredBox(
           color: kPlayerStageColor,
           child: Stack(
@@ -279,81 +451,17 @@ extension _RoomPageLayouts on _RoomPageState {
               Positioned.fill(
                 child: buildPlayer(
                   danmakuPadding: danmakuPadding,
-                  // The control bar's start slot stays reserved: the chat
-                  // door parks on the bar's own line (below), and the
-                  // transport steps right of it.
-                  controlBarStartInset: _kChatDoorBarSlot,
-                  // The floating overlays the surface hangs (the recording
-                  // pill, the stats panel) must clear the info row below.
+                  // The floating overlays the surface hangs must clear the info
+                  // row below.
                   topBandInset: captionHeight + _kPortraitImmersiveOverlayBand,
+                  topChrome: topChrome,
+                  edgeChrome: edgeChrome,
+                  // The chat strip rides the surface's own overlay layer, under
+                  // the dock and its panels: a fit or quality panel opened from
+                  // the dock stays above the list and keeps its pointer.
+                  overlay: strip,
                 ),
               ),
-              if (!_cleanScreen)
-                PositionedDirectional(
-                  start: 0,
-                  end: 0,
-                  bottom: keyboard,
-                  height: bottomHeight,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Expanded(child: RoomDanmakuStrip(onVideo: true)),
-                      const SizedBox(height: _kControlBarFloor),
-                      SizedBox(height: safe.bottom),
-                    ],
-                  ),
-                ),
-              // The chat door on the bar's own line, at the very
-              // bottom-left: the button a thumb lands on without leaving the
-              // window's foot, the transport having stepped right of it.
-              if (!_cleanScreen)
-                PositionedDirectional(
-                  bottom: safe.bottom + DsSpace.s6,
-                  start: DsSpace.s8,
-                  child: PlayerGlassPill(
-                    child: PlayerBarButton(
-                      icon: DsIcons.messageSquare,
-                      label: context.t.room.chatTitle,
-                      onPressed: () => unawaited(_openPortraitPanelSheet(context)),
-                    ),
-                  ),
-                ),
-              // The capture and lock verbs float at the picture's
-              // right-middle edge (see [_captureLockCluster]).
-              if (!_cleanScreen)
-                PositionedDirectional(
-                  top: 0,
-                  bottom: 0,
-                  end: DsSpace.s8,
-                  child: Center(child: _captureLockCluster(context)),
-                ),
-              if (!_cleanScreen)
-                PositionedDirectional(
-                  start: 0,
-                  end: 0,
-                  top: 0,
-                  child: Padding(
-                    padding: EdgeInsets.only(top: safe.top),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (ownChrome)
-                          const SizedBox(
-                            height: 32,
-                            child: Row(
-                              children: [
-                                Expanded(child: WindowDragArea(child: SizedBox.expand())),
-                                WindowCaptionControls(height: 32, ink: OnVideoColors.foreground),
-                                SizedBox(width: DsSpace.s4),
-                              ],
-                            ),
-                          ),
-                        info,
-                      ],
-                    ),
-                  ),
-                ),
               if (_cleanScreen)
                 PositionedDirectional(
                   start: DsSpace.s12,
@@ -373,7 +481,7 @@ extension _RoomPageLayouts on _RoomPageState {
                 PositionedDirectional(
                   start: DsSpace.s12,
                   end: DsSpace.s12,
-                  bottom: keyboard + messagesHeight + _kControlBarFloor + DsSpace.s8,
+                  bottom: keyboard + safe.bottom + messagesHeight + _kControlBarFloor + DsSpace.s8,
                   child: const IgnorePointer(child: _PortraitSwipeHint()),
                 ),
             ],
@@ -384,10 +492,9 @@ extension _RoomPageLayouts on _RoomPageState {
   }
 
   /// True 100% full-bleed cinema landscape layout for phones/tablets held
-  /// sideways (height < 480, width > height): zero permanent top or bottom
-  /// black bars squeezing the stream, auto-hiding gradient bars, and an
-  /// optional collapsible translucent right chat/recording drawer with full
-  /// top-bar, control-bar and danmaku end-inset synchronization.
+  /// sideways: auto-hiding solid dock, the top-left room bar with follow,
+  /// the top-right chat door only, the right-middle capture/lock edge and an
+  /// optional right chat overlay drawer.
   Widget _buildCinemaLandscape(
     BuildContext context, {
     required Widget Function({
@@ -399,61 +506,52 @@ extension _RoomPageLayouts on _RoomPageState {
     })
     buildPlayer,
   }) {
-    final t = context.t;
     final facts = AdaptiveLayoutScope.of(context);
     final safe = facts.area.safeArea;
+    final device = ref.watch(adaptiveDeviceProvider);
+    final dockH = roomDockSpec(
+      formFactor: device.formFactor,
+      windowSize: facts.window.size,
+      fullscreen: false,
+      tv: false,
+    ).height;
     return ColoredBox(
       color: kPlayerStageColor,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth.isFinite ? constraints.maxWidth : facts.window.size.width;
-          final chatWidth = (width * 0.36).clamp(240.0, 320.0);
+          final chatWidth = (width * 0.42).clamp(280.0, 336.0);
           final drawerOpen = _landscapeChatOpen && width >= 540;
-          final chatToggle = PlayerGlassPill(
-            child: PlayerBarButton(
-              icon: drawerOpen ? DsIcons.panelRightClose : DsIcons.panelRightOpen,
-              label: drawerOpen ? t.room.collapseChat : t.room.expandChat,
-              selected: drawerOpen,
-              onPressed: () => setState(() => _landscapeChatOpen = !_landscapeChatOpen),
-            ),
+          final chatButton = RoomOverlayChatButton(
+            small: true,
+            onPressed: () => setState(() => _landscapeChatOpen = !_landscapeChatOpen),
           );
           final drawer = drawerOpen
               ? PositionedDirectional(
-                  top: 0,
-                  bottom: 0,
-                  end: 0,
-                  child: SizedBox(
-                    width: chatWidth,
-                    child: RoomGlassCard(
-                      child: Padding(
-                        padding: EdgeInsets.only(top: safe.top, bottom: safe.bottom, right: safe.right),
-                        child: RoomChatPanel(
-                          translucent: true,
-                          trailing: DsButton.icon(
-                            variant: DsButtonVariant.ghost,
-                            size: DsSize.sm,
-                            onPressed: () => setState(() => _landscapeChatOpen = false),
-                            icon: const DsIcon(DsIcons.panelRightClose),
-                            semanticLabel: t.room.collapseChat,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  top: safe.top + 12,
+                  bottom: safe.bottom + dockH + 12,
+                  end: safe.right + 12,
+                  width: chatWidth,
+                  child: _RoomChatOverlay(onClose: () => setState(() => _landscapeChatOpen = false)),
                 )
               : null;
-
+          final edge = PositionedDirectional(
+            top: 0,
+            bottom: 0,
+            end: safe.right + (drawerOpen ? chatWidth + 20 : 8),
+            child: Center(child: _captureLockCluster(context)),
+          );
           return buildPlayer(
-            topBarEndInset: drawerOpen ? chatWidth + DsSpace.s12 : safe.right + DsSpace.s12,
-            controlBarEndInset: drawerOpen ? chatWidth : safe.right,
+            topBarEndInset: drawerOpen ? chatWidth + safe.right + 24 : safe.right + 12,
+            controlBarEndInset: 0,
             danmakuPadding: EdgeInsetsDirectional.only(
               top: safe.top + DsSpace.s8,
-              bottom: safe.bottom + DsSpace.s8,
+              bottom: safe.bottom + dockH + DsSpace.s8,
               start: safe.left,
-              end: drawerOpen ? chatWidth + DsSpace.s8 : safe.right,
+              end: drawerOpen ? chatWidth + safe.right + DsSpace.s8 : safe.right + DsSpace.s8,
             ),
-            topTrailingExtra: chatToggle,
-            overlay: drawer,
+            topTrailingExtra: drawerOpen ? const SizedBox.shrink() : chatButton,
+            overlay: Stack(fit: StackFit.expand, children: [edge, ?drawer]),
           );
         },
       ),
@@ -594,15 +692,15 @@ extension _RoomPageLayouts on _RoomPageState {
   }
 }
 
-/// Top room identity overlay for portrait immersive rooms: back button,
-/// avatar, room title (primary) over streamer name (secondary), compact follow
-/// action, and presentation tools.
+/// Solid 44 px top bar of the portrait immersive room: back, avatar, streamer
+/// over room title, follow, recording (clock while writing), PiP and More.
 final class _ReferenceRoomInfo extends ConsumerWidget {
-  const _ReferenceRoomInfo({required this.onLeave, required this.onMore, required this.overlay});
+  const _ReferenceRoomInfo({required this.onLeave, required this.onMore, required this.overlay, this.height = 44});
 
   final VoidCallback onLeave;
   final VoidCallback onMore;
   final bool overlay;
+  final double height;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -612,19 +710,19 @@ final class _ReferenceRoomInfo extends ConsumerWidget {
     final detail = ref.watch(roomProvider.select((room) => room.room));
     final anchor = (detail?.anchor?.name ?? '').trim();
     final roomTitle = (detail?.content.title ?? '').trim();
-    final primaryTitle = roomTitle.isEmpty ? anchor : roomTitle;
-    final subtitle = anchor.isEmpty || anchor == primaryTitle ? null : anchor;
+    final primaryTitle = anchor.isEmpty ? roomTitle : anchor;
+    final subtitle = roomTitle.isEmpty || roomTitle == primaryTitle ? null : roomTitle;
     final avatar = (detail?.anchor?.avatarUrl ?? detail?.content.coverUrl ?? '').trim();
     final key = detail?.ref.identityKey ?? '';
     final followed =
         detail != null &&
         ref.watch(followsRoomProvider.select((follows) => follows.any((room) => room.ref.identityKey == key)));
+    final presentation = ref.watch(roomPresentationProvider);
+    final phone = ref.watch(adaptiveDeviceProvider).formFactor == FormFactor.phone;
+    final pipAvailable = detail != null && !phone && ref.read(roomPresentationProvider.notifier).pipAvailable();
     final stageWidth = AdaptiveLayoutScope.of(context).area.size.width;
-    final narrow = stageWidth < kPlaybackCompactBreakpoint;
     final back = overlay
-        ? PlayerGlassPill(
-            child: PlayerBarButton(icon: DsIcons.chevronLeft, label: t.common.back, onPressed: onLeave),
-          )
+        ? RoomTopActionButton(icon: DsIcons.arrowLeft, label: t.common.back, size: 34, iconSize: 20, onPressed: onLeave)
         : DsButton.icon(
             variant: DsButtonVariant.ghost,
             size: DsSize.sm,
@@ -632,10 +730,6 @@ final class _ReferenceRoomInfo extends ConsumerWidget {
             semanticLabel: t.common.back,
             onPressed: onLeave,
           );
-    // The word is the invitation: a bare heart reads as a bookmark whether
-    // it is kept or not, and the two characters cost less room than the
-    // confusion. Only a truly tiny stage folds back to the glyph alone —
-    // and the fold is where the pointer needs the tip.
     final worded = stageWidth >= _kFollowWordFloor;
     final followControl = DsPressable(
       semanticLabel: followed ? t.room.unfollow : t.room.follow,
@@ -643,13 +737,10 @@ final class _ReferenceRoomInfo extends ConsumerWidget {
       builder: (context, states, _) {
         final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         return Container(
-          height: theme.sizes.sm,
+          height: 30,
           alignment: AlignmentDirectional.center,
           padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8),
           decoration: BoxDecoration(
-            // An open invitation wears the accent; a kept one steps
-            // back onto the glass the other tools share, a hairline
-            // holding its shape on a bright frame.
             color: followed ? OnVideoColors.inkHover : colors.accent,
             borderRadius: BorderRadius.circular(DsRadii.pill),
             border: Border.all(
@@ -683,30 +774,53 @@ final class _ReferenceRoomInfo extends ConsumerWidget {
         );
       },
     );
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s4, DsSpace.s8, DsSpace.s6),
+    final pipButton = detail != null && pipAvailable
+        ? RoomTopActionButton(
+            icon: presentation == PresentationMode.pip ? DsIcons.pictureInPicture2 : DsIcons.pictureInPicture,
+            label: presentation == PresentationMode.pip ? t.player.pipOff : t.player.pipOn,
+            selected: presentation == PresentationMode.pip,
+            size: 34,
+            iconSize: 20,
+            onPressed: () => unawaited(toggleRoomPip(context, ref)),
+          )
+        : null;
+    final moreButton = RoomTopActionButton(
+      icon: DsIcons.ellipsis,
+      label: t.common.more,
+      size: 34,
+      iconSize: 20,
+      onPressed: onMore,
+    );
+    final switchButton = detail != null && stageWidth >= 400
+        ? RoomTopActionButton(
+            icon: DsIcons.arrowLeftRight,
+            label: t.room.switchRoom,
+            size: 34,
+            iconSize: 20,
+            onPressed: () => unawaited(openRoomSwitcher(context, ref, current: detail)),
+          )
+        : null;
+    return Container(
+      height: height,
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: RoomChrome.border)),
+      ),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 6),
       child: Row(
-        spacing: DsSpace.s8,
+        spacing: 4,
         children: [
           back,
           Expanded(
             child: DsPressable(
-              // No label here: a label makes DsPressable exclude the whole
-              // subtree (the identity bar's rule), and the anchor name and
-              // title are exactly what this caption is for — they merge
-              // into the press and speak for it.
               onPressed: detail == null ? null : () => unawaited(showRoomDetails(context)),
               builder: (context, _, _) => Row(
                 mainAxisSize: MainAxisSize.min,
-                spacing: DsSpace.s8,
+                spacing: 8,
                 children: [
                   DsAvatar(
                     initials: avatarInitials(anchor.isEmpty ? primaryTitle : anchor),
                     image: avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
                     size: DsSize.sm,
-                    // The title text beside the avatar speaks for itself;
-                    // the anchor name only rides the label when it is a
-                    // different word.
                     semanticLabel: anchor.isEmpty || anchor == primaryTitle ? null : anchor,
                   ),
                   Flexible(
@@ -719,14 +833,14 @@ final class _ReferenceRoomInfo extends ConsumerWidget {
                           primaryTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.typography.bodyStrong.copyWith(color: OnVideoColors.foreground),
+                          style: theme.typography.bodyStrong.copyWith(color: RoomChrome.ink),
                         ),
                         if (overlay && subtitle != null)
                           Text(
                             subtitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.typography.caption.copyWith(color: OnVideoColors.inkMuted),
+                            style: theme.typography.caption.copyWith(color: RoomChrome.inkMuted),
                           ),
                       ],
                     ),
@@ -736,8 +850,6 @@ final class _ReferenceRoomInfo extends ConsumerWidget {
             ),
           ),
           if (detail != null && !worded)
-            // The folded glyph's only name is its semantic label; the tip is
-            // for the pointer beside the other hovered tools.
             DsTooltip(
               message: followed ? t.room.unfollow : t.room.follow,
               excludeFromSemantics: true,
@@ -745,7 +857,10 @@ final class _ReferenceRoomInfo extends ConsumerWidget {
             )
           else if (detail != null)
             followControl,
-          PlayerTopTools(onMore: onMore, narrow: narrow),
+          const RoomRecordingAction(),
+          ?pipButton,
+          ?switchButton,
+          moreButton,
         ],
       ),
     );
@@ -765,7 +880,127 @@ const double _kPortraitImmersiveOverlayBand = 60;
 /// word (关注 / 已关注) beside the heart — below it the glyph alone.
 const double _kFollowWordFloor = 340;
 
-/// The width of the bar line the portrait chat door occupies at the very
-/// bottom-left: the pill's own extent, which the control bar's transport
-/// steps right of.
-const double _kChatDoorBarSlot = 52;
+/// The rounded chat overlay used by the cinema landscape drawer and the
+/// fullscreen room. The host is the app's themed surface, matching the
+/// windowed chat column beside the stage.
+final class _RoomChatOverlay extends StatelessWidget {
+  const _RoomChatOverlay({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = DsTheme.colorsOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(DsRadii.standard.overlay),
+        border: Border.all(color: colors.border),
+        boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 8))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(DsRadii.standard.overlay),
+        child: Column(
+          children: [
+            RoomChatHeader(compact: true, showFollow: false, onCollapse: onClose),
+            const Expanded(child: RoomChatPanel(translucent: true)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The fullscreen chat drawer anchored at the picture's end edge, above the
+/// dock and clear of the edge cluster.
+final class _FullscreenChatOverlay extends StatelessWidget {
+  const _FullscreenChatOverlay({
+    required this.width,
+    required this.top,
+    required this.bottom,
+    required this.end,
+    required this.onClose,
+  });
+
+  final double width;
+  final double top;
+  final double bottom;
+  final double end;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return PositionedDirectional(
+      top: top,
+      bottom: bottom,
+      end: end,
+      width: width,
+      child: _RoomChatOverlay(onClose: onClose),
+    );
+  }
+}
+
+/// The tablet portrait room's collapsed chat dock: the talk's count, the room
+/// line and the way to unfold the column again.
+final class _StackedChatDock extends ConsumerWidget {
+  const _StackedChatDock({required this.onExpand});
+
+  final VoidCallback onExpand;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final detail = ref.watch(roomProvider.select((state) => state.room));
+    final count = ref.watch(roomChatProvider.select((messages) => messages.length));
+    final anchor = (detail?.anchor?.name ?? '').trim();
+    final audience = detail == null
+        ? null
+        : audienceFigureOf(detail, ref.watch(audienceMetricProvider), policy: ref.watch(audiencePolicyProvider));
+    final sub = [if (anchor.isNotEmpty) anchor, if (audience != null) AudienceFormat.format(audience)].join(' · ');
+    return Container(
+      height: 64,
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 12, 0),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(top: BorderSide(color: colors.border)),
+      ),
+      child: Row(
+        spacing: 10,
+        children: [
+          DsIcon(DsIcons.messageCircle, size: 20, color: colors.textMuted),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 1,
+              children: [
+                Text(
+                  count > 0 ? '${t.room.chatTitle} · ${t.room.newMessagesCount(count: count)}' : t.room.chatTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.bodyStrong.copyWith(color: colors.text),
+                ),
+                if (sub.isNotEmpty)
+                  Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(color: colors.textMuted),
+                  ),
+              ],
+            ),
+          ),
+          DsButton(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            leading: const DsIcon(DsIcons.chevronUp, size: 16),
+            onPressed: onExpand,
+            child: Text(t.room.expandChat),
+          ),
+        ],
+      ),
+    );
+  }
+}

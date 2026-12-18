@@ -15,6 +15,7 @@ import 'package:pure_live/modules/live/shield/count/room_shield_count.dart';
 import 'package:pure_live/modules/live/shield/filter/danmaku_filter_settings.dart';
 import 'package:pure_live/modules/live/shield/panel/shield_entry_wall.dart';
 import 'package:pure_live/modules/live/shield/repository/shield_repository.dart';
+import 'package:pure_live/shared/motion/pl_motion.dart';
 
 /// Sub-panes inside the live room's shield tab: keywords open immediately so
 /// adding a word never hides behind a collapsed fold, with blocked users and
@@ -109,7 +110,8 @@ final class _RoomShieldPanelState extends ConsumerState<RoomShieldPanel> {
         Expanded(
           child: AnimatedOpacity(
             opacity: masterOn ? 1 : 0.56,
-            duration: const Duration(milliseconds: 160),
+            duration: PlMotion.of(context).tone,
+            curve: PlMotion.of(context).toneCurve,
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s12, DsSpace.s12, DsSpace.s16),
               child: switch (_tab) {

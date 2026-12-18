@@ -1,8 +1,8 @@
-import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/services.dart' show HardwareKeyboard, KeyEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/shared/widgets/app_dialog.dart';
+import 'package:pure_live/shared/player/shortcuts/player_shortcuts_sheet.dart'
+    show PlayerShortcutRow, showPlayerShortcuts;
 
 /// A room key that stands down while the viewer types. The chat composer
 /// sits inside the page's shortcut subtree, and a bare letter the bindings
@@ -154,94 +154,15 @@ List<RoomShortcutBinding> roomShortcutBindings(
     ),
 ];
 
-/// The legend on a key cap: the key's own letter or glyph, with the two keys
-/// whose default legends are blank or a word named in the viewer's language.
-String roomShortcutKeyLabel(SingleActivator activator, Translations t) {
-  final key = activator.trigger;
-  if (key == LogicalKeyboardKey.space) return t.room.keySpace;
-  if (key == LogicalKeyboardKey.escape) return t.room.keyEscape;
-  if (key == LogicalKeyboardKey.arrowUp) return '↑';
-  if (key == LogicalKeyboardKey.arrowDown) return '↓';
-  if (key == LogicalKeyboardKey.f11) return 'F11';
-  if (key == LogicalKeyboardKey.question || key == LogicalKeyboardKey.slash) return '?';
-  return key.keyLabel;
-}
-
 /// The keyboard cheat sheet: the keys this room answers to right now, one row
-/// each. Opened by `?` and by the room menu.
-Future<void> showRoomShortcuts(BuildContext context, List<RoomShortcutBinding> bindings) => showAppDialog<void>(
-  context: context,
-  builder: (_) => _RoomShortcutsDialog(bindings: bindings),
-);
-
-final class _RoomShortcutsDialog extends StatelessWidget {
-  const _RoomShortcutsDialog({required this.bindings});
-
-  final List<RoomShortcutBinding> bindings;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    void close() => Navigator.of(context).pop();
-    return CallbackShortcuts(
-      // The route handles Escape; the key that opened the sheet closes it too.
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.question): close,
-        const SingleActivator(LogicalKeyboardKey.slash, shift: true): close,
-      },
-      child: AppDialog(
-        title: Text(t.room.shortcutsHelp),
-        description: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: DsSpace.s8,
-          children: [
-            Text(t.room.shortcutsHint),
-            for (final binding in bindings) _RoomShortcutRow(binding: binding),
-          ],
-        ),
-        actions: [DsButton(onPressed: close, child: Text(t.common.close))],
-      ),
-    );
-  }
-}
-
-final class _RoomShortcutRow extends StatelessWidget {
-  const _RoomShortcutRow({required this.binding});
-
-  final RoomShortcutBinding binding;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    return Row(
-      children: [
-        _KeyCap(label: roomShortcutKeyLabel(binding.keys.first, t)),
-        const SizedBox(width: DsSpace.s12),
-        Expanded(child: Text(binding.label)),
-      ],
-    );
-  }
-}
-
-final class _KeyCap extends StatelessWidget {
-  const _KeyCap({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    return Container(
-      constraints: BoxConstraints(minWidth: theme.sizes.xs, minHeight: theme.sizes.xs),
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s3),
-      decoration: BoxDecoration(
-        color: colors.control,
-        borderRadius: BorderRadius.circular(theme.radii.control(theme.sizes.xs)),
-        border: Border.all(color: colors.borderControl),
-      ),
-      child: Text(label, style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.text))),
-    );
-  }
+/// each. Opened by `?` and by the room menu; the sheet itself is the shared
+/// players' one, this table's rows handed to it.
+Future<void> showRoomShortcuts(BuildContext context, List<RoomShortcutBinding> bindings) {
+  final t = context.t;
+  return showPlayerShortcuts(
+    context,
+    title: t.room.shortcutsHelp,
+    hint: t.room.shortcutsHint,
+    rows: [for (final binding in bindings) PlayerShortcutRow(keys: binding.keys, label: binding.label)],
+  );
 }

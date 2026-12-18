@@ -702,7 +702,8 @@ final class _SwitcherCard extends ConsumerWidget {
       builder: (context, states, _) {
         final hot = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         return AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
+          duration: PlMotion.of(context).tone,
+          curve: PlMotion.of(context).toneCurve,
           decoration: BoxDecoration(
             color: hot ? colors.control : colors.surface,
             borderRadius: BorderRadius.circular(theme.radii.card),
@@ -849,7 +850,8 @@ final class _SwitcherRow extends ConsumerWidget {
       builder: (context, states, _) {
         final hot = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         return AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
+          duration: PlMotion.of(context).tone,
+          curve: PlMotion.of(context).toneCurve,
           padding: const EdgeInsets.all(DsSpace.s8),
           decoration: BoxDecoration(
             color: hot ? colors.control : colors.surface,

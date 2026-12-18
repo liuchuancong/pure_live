@@ -86,7 +86,16 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
   /// The overlay chrome's idle clock: it reads the station's own
   /// controlsAutoHideSeconds, whose zero is 常显.
   bool _controlsVisible = false;
-  Timer? _hideTimer;
+
+  /// The chrome's idle timer, the shared shape every playback surface keeps
+  /// (`ChromeAutoHide`): armed on wake, held by the states that must keep
+  /// the chrome up, fired only if those states still hold at the end.
+  late final ChromeAutoHide _autoHide = ChromeAutoHide(
+    holds: () => _isTv || _partsOpen || _openPanel != null || !(_transport?.isPlaying ?? false),
+    delay: () =>
+        Duration(seconds: ref.read(modulePlaybackSettingsProvider(PlayerModule.archive)).controlsAutoHideSeconds),
+    onHide: () => setState(() => _controlsVisible = false),
+  );
 
   /// The watching lock, the room's own rule: locked, the strip, the bar and
   /// the picture's gestures all stand down, and the unlock pill on the
@@ -465,7 +474,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
         if (_controlsVisible || wasPlaying != state.isPlaying) {
           setState(() {});
         }
-        if (state.isPlaying && wasPlaying != state.isPlaying) _scheduleHide();
+        if (state.isPlaying && wasPlaying != state.isPlaying) _autoHide.schedule();
       },
       onError: (Object _) {
         // A dead transport stream would strand the chrome on its last
@@ -577,6 +586,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
 
     _volumeHudTimer?.cancel();
     _keySeekTimer?.cancel();
+    _autoHide.dispose();
     // A pending save reads `ref`, which is dead by now.
     _volumeSave?.cancel();
     // The awake lock is the app's global: the sibling players release it on
@@ -800,14 +810,14 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
   void _wake() {
     // A hover landing after dispose says nothing to a dead state.
     if (!mounted) return;
-    _hideTimer?.cancel();
+    _autoHide.cancel();
     if (!_controlsVisible) setState(() => _controlsVisible = true);
-    _scheduleHide();
+    _autoHide.schedule();
   }
 
   void _toggleControls() {
     if (_controlsVisible) {
-      _hideTimer?.cancel();
+      _autoHide.cancel();
       setState(() => _controlsVisible = false);
     } else {
       _wake();
@@ -821,7 +831,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     if (!_locked && _partsOpen) setState(() => _partsOpen = false);
     setState(() => _locked = !_locked);
     if (_locked) {
-      _hideTimer?.cancel();
+      _autoHide.cancel();
       return;
     }
     _wake();
@@ -832,25 +842,6 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
   /// only way through the bar, and a bar that folds under a focused button
   /// strands the walk.
   bool get _isTv => ref.read(adaptiveDeviceProvider).isTv;
-
-  void _scheduleHide() {
-    // The tracker still walks the regions a leaving page owned: its exit
-    // lands here after dispose, and a dead state reads no store.
-    if (!mounted) return;
-    _hideTimer?.cancel();
-    // The TV's chrome never hides on idle (see _isTv).
-    if (_isTv) return;
-    if (_partsOpen || _openPanel != null || !(_transport?.isPlaying ?? false)) return;
-    final seconds = ref.read(modulePlaybackSettingsProvider(PlayerModule.archive)).controlsAutoHideSeconds;
-    // The setting's zero is 常显: the chrome never hides on idle while the
-    // recording plays.
-    if (seconds <= 0) return;
-    _hideTimer = Timer(Duration(seconds: seconds), () {
-      if (mounted && !_partsOpen && _openPanel == null && (_transport?.isPlaying ?? false)) {
-        setState(() => _controlsVisible = false);
-      }
-    });
-  }
 
   /// Holds the display awake exactly while the recording plays and the
   /// preference allows it.
@@ -1079,7 +1070,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
           _openPanel = null;
         }
       });
-      _scheduleHide();
+      _autoHide.schedule();
       return;
     }
     final handle = _handle;
@@ -1315,7 +1306,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
       });
       // An open card was holding the chrome up; put away, the clock it
       // stopped runs again.
-      _scheduleHide();
+      _autoHide.schedule();
     });
     final presentation = ref.watch(roomPresentationProvider);
     final presentationController = ref.read(roomPresentationProvider.notifier);
@@ -1427,7 +1418,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
         smallWindow && ref.watch(playbackSettingsProvider.select((settings) => settings.windowsPipAlwaysOnTop));
     return MouseRegion(
       onHover: (_) => _wake(),
-      onExit: (_) => _scheduleHide(),
+      onExit: (_) => _autoHide.schedule(),
       child: ListenableBuilder(
         listenable: controller ?? _idle,
         builder: (context, _) {
@@ -1566,8 +1557,8 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                   visible: barUp,
                   slideFrom: const Offset(0, 0.08),
                   child: MouseRegion(
-                    onEnter: (_) => _hideTimer?.cancel(),
-                    onExit: (_) => _scheduleHide(),
+                    onEnter: (_) => _autoHide.cancel(),
+                    onExit: (_) => _autoHide.schedule(),
                     child: _bar(context, partsOnBar: immersive || partsOnBar),
                   ),
                 ),
@@ -1660,8 +1651,8 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                     barKey: _barAnchor,
                     width: 300,
                     child: MouseRegion(
-                      onEnter: (_) => _hideTimer?.cancel(),
-                      onExit: (_) => _scheduleHide(),
+                      onEnter: (_) => _autoHide.cancel(),
+                      onExit: (_) => _autoHide.schedule(),
                       child: PlayerOverlayPanel(title: context.t.room.replayParts, children: [_partGrid(controller)]),
                     ),
                   ),
@@ -1683,8 +1674,8 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                     barKey: _barAnchor,
                     width: 220,
                     child: MouseRegion(
-                      onEnter: (_) => _hideTimer?.cancel(),
-                      onExit: (_) => _scheduleHide(),
+                      onEnter: (_) => _autoHide.cancel(),
+                      onExit: (_) => _autoHide.schedule(),
                       child: PlayerOverlayPanel(
                         title: context.t.room.replayQuality,
                         children: [
@@ -1713,8 +1704,8 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                     // as the speed button's own menu.
                     hugTrigger: true,
                     child: MouseRegion(
-                      onEnter: (_) => _hideTimer?.cancel(),
-                      onExit: (_) => _scheduleHide(),
+                      onEnter: (_) => _autoHide.cancel(),
+                      onExit: (_) => _autoHide.schedule(),
                       child: PlayerOverlayPanel(
                         title: context.t.player.speed,
                         children: [
@@ -1741,8 +1732,8 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                     barKey: _barAnchor,
                     width: 300,
                     child: MouseRegion(
-                      onEnter: (_) => _hideTimer?.cancel(),
-                      onExit: (_) => _scheduleHide(),
+                      onEnter: (_) => _autoHide.cancel(),
+                      onExit: (_) => _autoHide.schedule(),
                       // The list breathes with the controller's own
                       // revision: a comment landing re-reads the history
                       // without the page rebuilding.
@@ -1774,8 +1765,8 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                     barKey: _barAnchor,
                     width: 280,
                     child: MouseRegion(
-                      onEnter: (_) => _hideTimer?.cancel(),
-                      onExit: (_) => _scheduleHide(),
+                      onEnter: (_) => _autoHide.cancel(),
+                      onExit: (_) => _autoHide.schedule(),
                       child: PlayerOverlayPanel(
                         title: context.t.settings.navDanmaku,
                         width: 280,

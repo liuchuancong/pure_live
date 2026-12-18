@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flame_barrage/flame_barrage.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:live_cache/live_cache.dart';
 import 'package:live_device/live_device.dart';
+import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:live_sites/live_sites.dart';
 import 'package:media_core/media_core.dart' hide PlayerSurface;
 import 'package:pure_live/app/app.dart';
@@ -22,9 +24,11 @@ import 'package:pure_live/modules/live/recorder/recorder.dart';
 import 'package:pure_live/modules/live/room/chat/messages/room_chat.dart';
 import 'package:pure_live/modules/live/room/chat/messages/room_message_actions.dart';
 import 'package:pure_live/modules/live/room/controller/room_controller.dart';
+import 'package:pure_live/modules/live/room/page/chrome/room_chrome.dart';
 import 'package:pure_live/modules/live/room/page/details/audio_only_cover.dart';
 import 'package:pure_live/modules/live/room/page/follow/room_follow.dart';
 import 'package:pure_live/modules/live/room/page/layout/room_bar_plan.dart';
+import 'package:pure_live/modules/live/room/page/layout/room_layout_mode.dart' show RoomLayoutMode, RoomLayoutScope;
 import 'package:pure_live/modules/live/room/page/screenshot/room_screenshot.dart';
 import 'package:pure_live/modules/live/room/page/status/room_status.dart';
 import 'package:pure_live/modules/live/room/panels/room_panel.dart';
@@ -38,17 +42,13 @@ part 'player_surface_pip.dart';
 part 'player_surface_stage.dart';
 part 'player_surface_top_bar.dart';
 
-/// Which layer owns an enabled danmaku stream. Full-size pages keep their
-/// flying layer unless the page explicitly places messages below the picture;
-/// compact windows follow the saved display mode themselves.
-({bool flying, bool bottom}) resolveRoomDanmakuVisibility({
-  required bool enabled,
-  required bool compact,
-  required bool pageShowsBottom,
-  required DanmakuDisplayMode mode,
-}) {
-  final bottom = enabled && mode == DanmakuDisplayMode.bottom && (compact || pageShowsBottom);
-  return (flying: enabled && !bottom, bottom: bottom);
+/// Which layer owns an enabled danmaku stream. Every scene follows the saved
+/// display mode: the scrolling overlay over the picture, or the bottom list
+/// instead of it.
+({bool flying, bool bottom}) resolveRoomDanmakuVisibility({required bool enabled, required DanmakuDisplayMode mode}) {
+  if (!enabled) return (flying: false, bottom: false);
+  final bottom = mode == DanmakuDisplayMode.bottom;
+  return (flying: !bottom, bottom: bottom);
 }
 
 /// Opens the creator's replay catalog from the room: the covered decoder
@@ -253,6 +253,9 @@ final class PlayerSurface extends ConsumerStatefulWidget {
     this.topBarEndInset = DsSpace.s12,
     this.hud,
     this.onFullscreen,
+    this.flowDock = false,
+    this.topChrome,
+    this.edgeChrome,
     super.key,
   });
 
@@ -320,8 +323,9 @@ final class PlayerSurface extends ConsumerStatefulWidget {
   /// danmaku switch answers for the pills.
   final bool flyingDanmaku;
 
-  /// Whether the page already places danmaku below the picture. The surface
-  /// then leaves the flying layer off so a message never appears in both places.
+  /// Whether the page mounts the bottom danmaku list itself (the portrait
+  /// layout's overlay strip). The surface then skips its own bottom list layer
+  /// so the same messages never draw twice.
   final bool danmakuBelowPicture;
 
   /// Whether the bottom bar paints its own deep shade. The portrait room
@@ -418,13 +422,38 @@ final class PlayerSurface extends ConsumerStatefulWidget {
   /// here; without it both fall back to the presentation's own toggle.
   final VoidCallback? onFullscreen;
 
+  /// Whether the dock sits in normal flow under the picture (the stacked
+  /// phone/tablet shapes): its height is reserved out of the picture area so
+  /// the dock never covers the frame.
+  final bool flowDock;
+
+  /// Page layers that ride the picture's own chrome visibility: the portrait
+  /// room's top identity row and its right-edge chat/capture/lock cluster.
+  final Widget? topChrome;
+  final Widget? edgeChrome;
+
   @override
   ConsumerState<PlayerSurface> createState() => _PlayerSurfaceState();
 }
 
 final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
   bool _controlsVisible = true;
-  Timer? _hideTimer;
+
+  /// The bars' idle clock: armed on every wake, held by the states that
+  /// must keep the bars up, fired only if those states still hold at the
+  /// delay's end. The delay is the viewer's own (the 画面与浮窗 setting);
+  /// its zero is 常显 — the clock never arms.
+  late final ChromeAutoHide _autoHide = ChromeAutoHide(
+    holds: () =>
+        _panelOpen ||
+        _danmakuSettingsOpen ||
+        !ref.read(roomProvider).playback.playing ||
+        widget.keepControls ||
+        _controlsFocus.hasFocus ||
+        (_compact && _pointerInside),
+    delay: () => Duration(seconds: ref.read(playbackSettingsProvider).controlsAutoHideSeconds),
+    onHide: () => setState(() => _controlsVisible = false),
+  );
 
   bool get _locked => widget.controlsLock?.value ?? false;
 
@@ -551,7 +580,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     widget.hud?._attach(_showAdjust);
     _controlsFocus.addListener(_onControlsFocus);
     widget.controlsLock?.addListener(_onLockChanged);
-    _scheduleHide();
+    _autoHide.schedule();
     unawaited(_syncBrightness());
   }
 
@@ -591,7 +620,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     // it is gone, and the panel would have nothing left to close it.
     if (oldWidget.flyingDanmaku && !widget.flyingDanmaku && _danmakuSettingsOpen) {
       _danmakuSettingsOpen = false;
-      _scheduleHide();
+      _autoHide.schedule();
     }
   }
 
@@ -599,7 +628,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
   void dispose() {
     widget.controlsLock?.removeListener(_onLockChanged);
     widget.hud?._detach(_showAdjust);
-    _hideTimer?.cancel();
+    _autoHide.dispose();
     _volumeHudTimer?.cancel();
     _switchDebounce?.cancel();
     _scopeFocus.dispose();
@@ -617,7 +646,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
       return;
     }
     // The remote left the bars: let them settle away as before.
-    _scheduleHide();
+    _autoHide.schedule();
   }
 
   // -- The stream's catalogues ----------------------------------------------
@@ -640,7 +669,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
   /// restarts its timer instead of rebuilding the surface.
   void _wake() {
     if (mounted && !_controlsVisible) setState(() => _controlsVisible = true);
-    _scheduleHide();
+    _autoHide.schedule();
   }
 
   /// Whether this surface is a window the app lays out itself at compact
@@ -657,9 +686,9 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
   /// and so does a viewer who asked for the controls to stay.
   void _leaveCompact() {
     // MouseTracker can deliver the exit after dispose (the same race
-    // _scheduleHide guards below); a dead state reads no store.
+    // _autoHide's dispose guards); a dead state reads no store.
     if (!mounted) return;
-    _hideTimer?.cancel();
+    _autoHide.cancel();
     if (ref.read(playbackSettingsProvider).controlsAutoHideSeconds <= 0) return;
     if (!ref.read(roomProvider).playback.playing) return;
     if (_controlsVisible) setState(() => _controlsVisible = false);
@@ -671,7 +700,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
   /// its to keep until it leaves.
   void _compactTap(PointerDeviceKind kind) {
     if (kind == PointerDeviceKind.touch && _controlsVisible) {
-      _hideTimer?.cancel();
+      _autoHide.cancel();
       setState(() => _controlsVisible = false);
       return;
     }
@@ -684,9 +713,9 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     if (_panelOpen == open) return;
     _panelOpen = open;
     if (open) {
-      _hideTimer?.cancel();
+      _autoHide.cancel();
     } else {
-      _scheduleHide();
+      _autoHide.schedule();
     }
   }
 
@@ -699,46 +728,16 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
       _danmakuSettingsOpen = opening;
       if (opening) {
         _controlsVisible = true;
-        _hideTimer?.cancel();
+        _autoHide.cancel();
       }
     });
-    if (!opening) _scheduleHide();
+    if (!opening) _autoHide.schedule();
   }
 
   void _closeDanmakuSettings() {
     if (!_danmakuSettingsOpen) return;
     setState(() => _danmakuSettingsOpen = false);
-    _scheduleHide();
-  }
-
-  void _scheduleHide() {
-    // The tracker still walks the regions a leaving page owned: its exit
-    // lands here after dispose, and a dead state reads no store.
-    if (!mounted) return;
-    _hideTimer?.cancel();
-    if (_panelOpen || _danmakuSettingsOpen) return;
-    if (!ref.read(roomProvider).playback.playing) return;
-    // A TV room keeps its bars: with no pointer there is no way to wake a
-    // hidden bar, and the focused control would go with it.
-    if (widget.keepControls || _controlsFocus.hasFocus) return;
-    // The compact window's chrome stays while the pointer is over it: there
-    // is no idle there, only the pointer leaving (see onExit). A touch screen
-    // has no pointer inside — its tap is what showed the chrome, and the
-    // idle below is what puts it away again.
-    if (_compact && _pointerInside) return;
-    // The viewer's own delay (the 画面与浮窗 setting); zero is 常显, no
-    // timer at all.
-    final seconds = ref.read(playbackSettingsProvider).controlsAutoHideSeconds;
-    if (seconds <= 0) return;
-    _hideTimer = Timer(Duration(seconds: seconds), () {
-      if (mounted &&
-          ref.read(roomProvider).playback.playing &&
-          !_panelOpen &&
-          !_danmakuSettingsOpen &&
-          !_controlsFocus.hasFocus) {
-        setState(() => _controlsVisible = false);
-      }
-    });
+    _autoHide.schedule();
   }
 
   void _toggleControls() {
@@ -749,7 +748,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
       return;
     }
     if (_controlsVisible) {
-      _hideTimer?.cancel();
+      _autoHide.cancel();
       _hidePicker();
       setState(() => _controlsVisible = false);
     } else {
@@ -768,7 +767,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     if (!mounted) return;
     if (_locked) _hidePicker();
     setState(() {});
-    _scheduleHide();
+    _autoHide.schedule();
   }
 
   @override
@@ -800,18 +799,20 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     final danmakuFamily = resolvedFontFamily(style.fontFamily);
     final playback = ref.watch(playbackSettingsProvider);
     final presentation = ref.watch(roomPresentationProvider);
+    final device = ref.watch(adaptiveDeviceProvider);
+    final dockSpec = roomDockSpec(
+      formFactor: device.formFactor,
+      windowSize: AdaptiveLayoutScope.of(context).window.size,
+      fullscreen: presentation == PresentationMode.fullscreen || presentation == PresentationMode.windowFullscreen,
+      tv: widget.tv,
+    );
     // The compact, bare surface belongs to a picture-in-picture window this
     // app lays out (the desktop one). A phone's system window leaves the page
     // — and this surface — exactly as it was.
     final mini = _compact;
     final danmakuEnabled =
         widget.flyingDanmaku && playback.danmakuVisible && (!mini || playback.miniDanmakuVisible) && !room.audioOnly;
-    final danmaku = resolveRoomDanmakuVisibility(
-      enabled: danmakuEnabled,
-      compact: mini,
-      pageShowsBottom: widget.danmakuBelowPicture,
-      mode: playback.danmakuDisplayMode,
-    );
+    final danmaku = resolveRoomDanmakuVisibility(enabled: danmakuEnabled, mode: playback.danmakuDisplayMode);
     final bottomDanmaku = danmaku.bottom;
     final showDanmaku = danmaku.flying;
     final longPressInteraction = showDanmaku && ref.watch(danmakuLongPressInteractionProvider);
@@ -837,8 +838,11 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
         picture.kind == RoomPictureKind.entering;
     // Locked, no bar is drawn: the lock's whole word is that the picture is
     // not to be adjusted, and a bar that stayed up under the lock would offer
-    // the adjustments anyway.
-    final showBar = handle != null && barOverPicture && !_locked && (_controlsVisible || !playing);
+    // the adjustments anyway. The in-flow stacked dock stays put like the
+    // page's own bar, so the picture keeps its reserved height.
+    final flowDock = widget.flowDock && !mini;
+    final showBar = handle != null && !_locked && (flowDock || (barOverPicture && (_controlsVisible || !playing)));
+    final dockReserve = flowDock && !_locked ? dockSpec.height : 0.0;
     // The pointer's own rule, both shapes alike: it hides only once the
     // chrome has hid itself on an idle, playing picture. A page still
     // loading — no handle yet, a state card up, the controls never shown —
@@ -854,9 +858,9 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     final capsuleIdentity = !widget.tv && (widget.showCapsule ?? (widget.immersive || widget.portraitFullscreen));
     ref.listen(roomProvider.select((state) => state.playback.playing), (previous, next) {
       if (next) {
-        _scheduleHide();
+        _autoHide.schedule();
       } else if (mounted) {
-        _hideTimer?.cancel();
+        _autoHide.cancel();
         setState(() => _controlsVisible = true);
       }
     });
@@ -900,31 +904,38 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                 if (_compact) {
                   _leaveCompact();
                 } else {
-                  _scheduleHide();
+                  _autoHide.schedule();
                 }
               },
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (player == null)
-                    const ColoredBox(color: kPlayerStageColor, child: SizedBox.expand())
-                  else if (room.audioOnly && room.room != null)
-                    AudioOnlyCover(room: room.room!)
-                  else
-                    // The room's art fills the bars only under the contain fit, the
-                    // one that keeps the whole frame and leaves bars to fill; the
-                    // small window is cut to the frame's own shape by its driver.
-                    _AmbientPicture(
-                      player: player,
-                      art: widget.ambient && playback.fit == PlaybackFit.contain && !mini
-                          ? _ambientArtOf(roomInfo)
-                          : '',
-                      child: MediaPlayerView(handle: player, fit: playback.fit.boxFit),
-                    ),
+                  Padding(
+                    padding: EdgeInsets.only(bottom: dockReserve),
+                    child: player == null
+                        ? const ColoredBox(color: kPlayerStageColor, child: SizedBox.expand())
+                        : Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              // The picture stays mounted through audio-only
+                              // mode: the cover hides it instead of removing
+                              // the view, so toggling never re-attaches the
+                              // decoder or re-opens the stream.
+                              _AmbientPicture(
+                                player: player,
+                                art: widget.ambient && playback.fit == PlaybackFit.contain && !mini
+                                    ? _ambientArtOf(roomInfo)
+                                    : '',
+                                child: MediaPlayerView(handle: player, fit: playback.fit.boxFit),
+                              ),
+                              if (room.audioOnly && room.room != null) AudioOnlyCover(room: room.room!),
+                            ],
+                          ),
+                  ),
                   if (barrage case final engine? when showDanmaku)
                     PositionedDirectional(
                       top: widget.danmakuPadding.top,
-                      bottom: widget.danmakuPadding.bottom,
+                      bottom: widget.danmakuPadding.bottom + dockReserve,
                       start: widget.danmakuPadding.start,
                       end: widget.danmakuPadding.end,
                       child: IgnorePointer(
@@ -962,9 +973,8 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                   // The compact window's bottom mode keeps the transport clear:
                   // recent messages sit above the chrome instead of flying over
                   // the picture, and never grow past a third of a short window.
-                  // One continuous shade runs behind the strip and the bar
-                  // below it, so the veil deepens toward the window's bottom
-                  // with no seam between the two layers.
+                  // The list floats on the picture with no plate or veil, the
+                  // solid bottom bar below carries the compact chrome.
                   if (mini && bottomDanmaku)
                     PositionedDirectional(
                       start: 0,
@@ -974,16 +984,13 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             final stripHeight = math.min(84, constraints.maxHeight * .28).toDouble();
-                            return DecoratedBox(
-                              decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.down)),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  SizedBox(height: stripHeight, child: const RoomDanmakuStrip(onVideo: true)),
-                                  const SizedBox(height: 64),
-                                ],
-                              ),
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(height: stripHeight, child: const RoomDanmakuStrip(onVideo: true)),
+                                const SizedBox(height: 64),
+                              ],
                             );
                           },
                         ),
@@ -1000,151 +1007,155 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                   // frozen player. The way back to play is the bar's own button,
                   // which stays up for as long as the pause does.
                   if (barOverPicture)
-                    Listener(
-                      onPointerSignal: (event) {
-                        // The lock and the open catalogue both own the wheel:
-                        // scrolling over a quality card must not turn the
-                        // volume under it — nor over the danmaku settings,
-                        // whose sliders would slide with it.
-                        if (_locked || _panelOpen || _danmakuSettingsOpen) return;
-                        if (event is PointerScrollEvent && event.scrollDelta.dy != 0) {
-                          _wheelVolume(event.scrollDelta.dy);
-                        }
-                      },
-                      onPointerDown: _holdDanmaku,
-                      onPointerMove: _releaseDanmakuOnMove,
-                      onPointerCancel: (_) => _releaseDanmaku(),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapUp: mini ? (details) => _compactTap(details.kind) : (_) => unawaited(_onPictureTap()),
-                        // A right press is the window-fullscreen toggle — in
-                        // from the page, out again on the next one; the same
-                        // verb the bar's button and the caption carry.
-                        onSecondaryTapUp: (_) {
-                          _releaseDanmaku();
-                          if (_locked || mini) return;
-                          // The right press dismisses the overlays the same
-                          // single click would — a settings panel left up
-                          // would ride onto the fullscreen presentation with
-                          // its barrier still eating clicks.
-                          _hidePicker();
-                          _closeDanmakuSettings();
-                          final committed = ref.read(roomProvider).handle?.id;
-                          if (committed == null) return;
-                          unawaited(ref.read(roomPresentationProvider.notifier).toggleWindowFullscreen(committed));
-                        },
-                        // With the switch off no long-press recognizer is registered,
-                        // so it never holds back a drag.
-                        onLongPressStart: longPressInteraction ? (_) => unawaited(_onPictureLongPress()) : null,
-                        // A long press cancels the tap first; releasing here would
-                        // drop the message before _onPictureLongPress can take it.
-                        onLongPressCancel: _releaseDanmaku,
-                        onDoubleTap: () {
-                          _releaseDanmaku();
-                          if (_locked) return;
-                          if (mini) {
-                            widget.onLeave();
-                            return;
+                    Positioned.fill(
+                      bottom: dockReserve,
+                      child: Listener(
+                        onPointerSignal: (event) {
+                          // The lock and the open catalogue both own the wheel:
+                          // scrolling over a quality card must not turn the
+                          // volume under it — nor over the danmaku settings,
+                          // whose sliders would slide with it.
+                          if (_locked || _panelOpen || _danmakuSettingsOpen) return;
+                          if (event is PointerScrollEvent && event.scrollDelta.dy != 0) {
+                            _wheelVolume(event.scrollDelta.dy);
                           }
-                          // The fullscreen button's own verb: the reference's double
-                          // tap, its button and F are one toggle — the page's
-                          // shape-aware one when it hands one over — and play and
-                          // pause keep the bar's button. A catalogue left open would
-                          // only float over the picture in its new box, so the double
-                          // tap puts it away the way a single tap would.
-                          _hidePicker();
-                          if (widget.onFullscreen case final onFullscreen?) {
-                            onFullscreen();
-                            return;
-                          }
-                          final committed = ref.read(roomProvider).handle?.id;
-                          if (committed == null) return;
-                          unawaited(ref.read(roomPresentationProvider.notifier).toggleFullscreen(committed));
                         },
-                        // The compact window is dragged by its picture: it has no
-                        // caption of its own to grab. The main window is not — its
-                        // title band is the handle (see _roomAppBar), which frees the
-                        // whole picture for the two adjustment halves below.
-                        onPanStart: mini
-                            ? (_) {
-                                final window = ref.read(windowsPipWindowProvider);
-                                if (window != null) unawaited(window.startDragging());
-                              }
-                            : null,
-                        // Where the finger went down decides what the drag is (see
-                        // _pictureDragAt); by its start it has already moved.
-                        onVerticalDragDown: mini ? null : (details) => _dragDown = details,
-                        onVerticalDragStart: mini
-                            ? null
-                            : (details) {
-                                _releaseDanmaku();
-                                final drag = _pictureDragAt(_dragDown, details);
-                                _pictureDrag = drag;
-                                switch (drag) {
-                                  case _PictureDrag.adjust:
-                                    final width =
-                                        context.size?.width ?? AdaptiveLayoutScope.of(context).area.size.width;
-                                    _beginPictureDrag(details.localPosition.dx, width);
-                                  case _PictureDrag.switchRoom:
-                                    _portraitSwipeDy = 0;
-                                  case _PictureDrag.restore:
-                                    _restoreTravel = 0;
-                                  case null:
-                                    // Locked, or the system's edge: the drag is not
-                                    // the picture's.
-                                    break;
+                        onPointerDown: _holdDanmaku,
+                        onPointerMove: _releaseDanmakuOnMove,
+                        onPointerCancel: (_) => _releaseDanmaku(),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapUp: mini ? (details) => _compactTap(details.kind) : (_) => unawaited(_onPictureTap()),
+                          // A right press is the window-fullscreen toggle — in
+                          // from the page, out again on the next one; the same
+                          // verb the bar's button and the caption carry.
+                          onSecondaryTapUp: (_) {
+                            _releaseDanmaku();
+                            if (_locked || mini) return;
+                            // The right press dismisses the overlays the same
+                            // single click would — a settings panel left up
+                            // would ride onto the fullscreen presentation with
+                            // its barrier still eating clicks.
+                            _hidePicker();
+                            _closeDanmakuSettings();
+                            final committed = ref.read(roomProvider).handle?.id;
+                            if (committed == null) return;
+                            unawaited(ref.read(roomPresentationProvider.notifier).toggleWindowFullscreen(committed));
+                          },
+                          // With the switch off no long-press recognizer is registered,
+                          // so it never holds back a drag.
+                          onLongPressStart: longPressInteraction ? (_) => unawaited(_onPictureLongPress()) : null,
+                          // A long press cancels the tap first; releasing here would
+                          // drop the message before _onPictureLongPress can take it.
+                          onLongPressCancel: _releaseDanmaku,
+                          onDoubleTap: () {
+                            _releaseDanmaku();
+                            if (_locked) return;
+                            if (mini) {
+                              widget.onLeave();
+                              return;
+                            }
+                            // The fullscreen button's own verb: the reference's double
+                            // tap, its button and F are one toggle — the page's
+                            // shape-aware one when it hands one over — and play and
+                            // pause keep the bar's button. A catalogue left open would
+                            // only float over the picture in its new box, so the double
+                            // tap puts it away the way a single tap would.
+                            _hidePicker();
+                            if (widget.onFullscreen case final onFullscreen?) {
+                              onFullscreen();
+                              return;
+                            }
+                            final committed = ref.read(roomProvider).handle?.id;
+                            if (committed == null) return;
+                            unawaited(ref.read(roomPresentationProvider.notifier).toggleFullscreen(committed));
+                          },
+                          // The compact window is dragged by its picture: it has no
+                          // caption of its own to grab. The main window is not — its
+                          // title band is the handle (see _roomAppBar), which frees the
+                          // whole picture for the two adjustment halves below.
+                          onPanStart: mini
+                              ? (_) {
+                                  final window = ref.read(windowsPipWindowProvider);
+                                  if (window != null) unawaited(window.startDragging());
                                 }
-                              },
-                        onVerticalDragUpdate: mini
-                            ? null
-                            : (details) {
-                                switch (_pictureDrag) {
-                                  case _PictureDrag.adjust:
-                                    _dragPictureBy(details.delta.dy);
-                                  case _PictureDrag.switchRoom:
-                                    _portraitSwipeDy += details.delta.dy;
-                                  case _PictureDrag.restore:
-                                    _restoreTravel = (_restoreTravel - details.delta.dy).clamp(0.0, double.infinity);
-                                  case null:
-                                    break;
-                                }
-                              },
-                        onVerticalDragEnd: mini
-                            ? null
-                            : (details) {
-                                final drag = _pictureDrag;
-                                _pictureDrag = null;
-                                _dragDown = null;
-                                final velocity = details.primaryVelocity ?? 0;
-                                switch (drag) {
-                                  case _PictureDrag.switchRoom:
-                                    final dy = _portraitSwipeDy + velocity * 0.08;
-                                    _portraitSwipeDy = 0;
-                                    if (dy.abs() < 80) return;
-                                    widget.onPortraitSwipe?.call(dy < 0 ? 1 : -1);
-                                  case _PictureDrag.restore:
-                                    final upward = _restoreTravel;
-                                    _restoreTravel = 0;
-                                    if (_swipeRestoresPanel(upward: upward, velocity: velocity)) {
-                                      widget.onPortraitRestore?.call();
-                                    }
-                                  case _PictureDrag.adjust || null:
-                                    break;
-                                }
-                              },
-                        onVerticalDragCancel: mini
-                            ? null
-                            : () {
-                                _pictureDrag = null;
-                                _dragDown = null;
-                                _portraitSwipeDy = 0;
-                                _restoreTravel = 0;
-                              },
-                        child: const SizedBox.expand(),
+                              : null,
+                          // Where the finger went down decides what the drag is (see
+                          // _pictureDragAt); by its start it has already moved.
+                          onVerticalDragDown: mini ? null : (details) => _dragDown = details,
+                          onVerticalDragStart: mini
+                              ? null
+                              : (details) {
+                                  _releaseDanmaku();
+                                  final drag = _pictureDragAt(_dragDown, details);
+                                  _pictureDrag = drag;
+                                  switch (drag) {
+                                    case _PictureDrag.adjust:
+                                      final width =
+                                          context.size?.width ?? AdaptiveLayoutScope.of(context).area.size.width;
+                                      _beginPictureDrag(details.localPosition.dx, width);
+                                    case _PictureDrag.switchRoom:
+                                      _portraitSwipeDy = 0;
+                                    case _PictureDrag.restore:
+                                      _restoreTravel = 0;
+                                    case null:
+                                      // Locked, or the system's edge: the drag is not
+                                      // the picture's.
+                                      break;
+                                  }
+                                },
+                          onVerticalDragUpdate: mini
+                              ? null
+                              : (details) {
+                                  switch (_pictureDrag) {
+                                    case _PictureDrag.adjust:
+                                      _dragPictureBy(details.delta.dy);
+                                    case _PictureDrag.switchRoom:
+                                      _portraitSwipeDy += details.delta.dy;
+                                    case _PictureDrag.restore:
+                                      _restoreTravel = (_restoreTravel - details.delta.dy).clamp(0.0, double.infinity);
+                                    case null:
+                                      break;
+                                  }
+                                },
+                          onVerticalDragEnd: mini
+                              ? null
+                              : (details) {
+                                  final drag = _pictureDrag;
+                                  _pictureDrag = null;
+                                  _dragDown = null;
+                                  final velocity = details.primaryVelocity ?? 0;
+                                  switch (drag) {
+                                    case _PictureDrag.switchRoom:
+                                      final dy = _portraitSwipeDy + velocity * 0.08;
+                                      _portraitSwipeDy = 0;
+                                      if (dy.abs() < 80) return;
+                                      widget.onPortraitSwipe?.call(dy < 0 ? 1 : -1);
+                                    case _PictureDrag.restore:
+                                      final upward = _restoreTravel;
+                                      _restoreTravel = 0;
+                                      if (_swipeRestoresPanel(upward: upward, velocity: velocity)) {
+                                        widget.onPortraitRestore?.call();
+                                      }
+                                    case _PictureDrag.adjust || null:
+                                      break;
+                                  }
+                                },
+                          onVerticalDragCancel: mini
+                              ? null
+                              : () {
+                                  _pictureDrag = null;
+                                  _dragDown = null;
+                                  _portraitSwipeDy = 0;
+                                  _restoreTravel = 0;
+                                },
+                          child: const SizedBox.expand(),
+                        ),
                       ),
                     ),
                   if (_volumeHud case final volume?)
                     Positioned.fill(
+                      bottom: dockReserve,
                       child: Center(
                         // The glyph names the figure, so a drag on the left half
                         // never reads as the volume it is not.
@@ -1152,82 +1163,129 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                       ),
                     ),
                   if (picture.kind != RoomPictureKind.none)
-                    Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        // The reference draws the room's own cover behind a picture
-                        // that is not there: an offline room reads as *that room*, not
-                        // as a black screen with a sentence on it.
-                        if (picture.dim == RoomPictureDim.cover && roomInfo != null) _RoomCoverBackdrop(room: roomInfo),
-                        // A card that offers no verb must not eat the pointer: the
-                        // pause's own word is not a control, and the picture's tap,
-                        // double tap and drags have to reach the gesture layer
-                        // under it. A card that does carry buttons keeps its scrim.
-                        IgnorePointer(
-                          ignoring: picture.actions.isEmpty,
-                          child: ColoredBox(
-                            color: _veilOf(
-                              picture.dim,
-                              withCover: picture.dim == RoomPictureDim.cover && roomInfo != null,
-                            ),
-                          ),
-                        ),
-                        Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: DsSpace.s12,
-                            children: [
-                              if (picture.busy)
-                                const DsSpinner(style: DsSpinnerStyle(size: 20, color: _onVideoSubtle))
-                              else if (_pictureMarkOf(picture.kind) case final mark?)
-                                Container(
-                                  width: 64,
-                                  height: 64,
-                                  alignment: Alignment.center,
-                                  decoration: DsBoxDecoration(
-                                    color: OnVideoColors.inkSubtle.withValues(alpha: 0.14),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: DsIcon(mark, size: 28, color: _onVideoMuted),
+                    Positioned.fill(
+                      bottom: dockReserve,
+                      // The flight's landing: the state layer the room's cover
+                      // becomes. The slot only anchors the ghost's rect — the
+                      // layer's own content (backdrop, veil, state card) keeps
+                      // drawing, since a live picture cannot be hidden for a
+                      // landing; the ghost hands over to it by fading.
+                      child: PlSharedElementTarget(
+                        tag: roomInfo == null ? null : 'room:${roomInfo.identityKey}',
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            // The reference draws the room's own cover behind a picture
+                            // that is not there: an offline room reads as *that room*, not
+                            // as a black screen with a sentence on it.
+                            if (picture.dim == RoomPictureDim.cover && roomInfo != null)
+                              _RoomCoverBackdrop(room: roomInfo),
+                            // A card that offers no verb must not eat the pointer: the
+                            // pause's own word is not a control, and the picture's tap,
+                            // double tap and drags have to reach the gesture layer
+                            // under it. A card that does carry buttons keeps its scrim.
+                            IgnorePointer(
+                              ignoring: picture.actions.isEmpty,
+                              child: ColoredBox(
+                                color: _veilOf(
+                                  picture.dim,
+                                  withCover: picture.dim == RoomPictureDim.cover && roomInfo != null,
                                 ),
-                              Text(
-                                picture.title,
-                                textAlign: TextAlign.center,
-                                style: DsTheme.of(context).typography.title.copyWith(color: _onVideo),
                               ),
-                              if (picture.reason case final reason?)
-                                ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 520),
-                                  child: Text(
-                                    reason,
-                                    textAlign: TextAlign.center,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: DsTheme.of(context).typography.caption.copyWith(color: _onVideoMuted),
-                                  ),
-                                ),
-                              if (picture.actions.isNotEmpty)
-                                Wrap(
-                                  spacing: DsSpace.s8,
-                                  runSpacing: DsSpace.s8,
-                                  alignment: WrapAlignment.center,
-                                  children: [
-                                    for (final (index, action) in picture.actions.indexed)
-                                      PictureActionButton(
-                                        action: action,
-                                        autofocus: widget.autofocusFirstControl && index == 0,
+                            ),
+                            Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: DsSpace.s12,
+                                children: [
+                                  if (picture.busy)
+                                    const DsSpinner(style: DsSpinnerStyle(size: 20, color: _onVideoSubtle))
+                                  else if (_pictureMarkOf(picture.kind) case final mark?)
+                                    Container(
+                                      width: 64,
+                                      height: 64,
+                                      alignment: Alignment.center,
+                                      decoration: DsBoxDecoration(
+                                        color: OnVideoColors.inkSubtle.withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(20),
                                       ),
-                                  ],
-                                ),
-                            ],
-                          ),
+                                      child: DsIcon(mark, size: 28, color: _onVideoMuted),
+                                    ),
+                                  Text(
+                                    picture.title,
+                                    textAlign: TextAlign.center,
+                                    style: DsTheme.of(context).typography.title.copyWith(color: _onVideo),
+                                  ),
+                                  if (picture.reason case final reason?)
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(maxWidth: 520),
+                                      child: Text(
+                                        reason,
+                                        textAlign: TextAlign.center,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: DsTheme.of(context).typography.caption.copyWith(color: _onVideoMuted),
+                                      ),
+                                    ),
+                                  if (picture.actions.isNotEmpty)
+                                    Wrap(
+                                      spacing: DsSpace.s8,
+                                      runSpacing: DsSpace.s8,
+                                      alignment: WrapAlignment.center,
+                                      children: [
+                                        for (final (index, action) in picture.actions.indexed)
+                                          PictureActionButton(
+                                            action: action,
+                                            autofocus: widget.autofocusFirstControl && index == 0,
+                                          ),
+                                      ],
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   // The page's own layer: a chat that floats over the picture sits
                   // under the bars and panels, so choosing a quality while it is
                   // open still shows the catalogue.
+                  if (!mini && bottomDanmaku && !widget.danmakuBelowPicture)
+                    Positioned.fill(
+                      child: Padding(
+                        padding: EdgeInsetsDirectional.only(
+                          bottom:
+                              widget.bottomInset +
+                              keyboardLift +
+                              (flowDock ? dockReserve : dockSpec.height) +
+                              DsSpace.s8,
+                          end: widget.controlBarEndInset,
+                        ),
+                        child: Align(
+                          alignment: AlignmentDirectional.bottomCenter,
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final stripHeight = math.min(160, constraints.maxHeight * 0.32).toDouble();
+                              if (stripHeight < 40) return const SizedBox.shrink();
+                              return SizedBox(
+                                height: stripHeight,
+                                width: double.infinity,
+                                child: const RoomDanmakuStrip(onVideo: true),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
                   ?widget.overlay,
+                  if (widget.topChrome case final topChrome?)
+                    Positioned.fill(
+                      child: PlayerOverlayVisibility(visible: !mini && !_locked && chromeVisible, child: topChrome),
+                    ),
+                  if (widget.edgeChrome case final edgeChrome?)
+                    Positioned.fill(
+                      child: PlayerOverlayVisibility(visible: !mini && (_locked || chromeVisible), child: edgeChrome),
+                    ),
                   // The top band: the room's identity on the left and the tool
                   // cluster on the right, laid out in one row so the two can
                   // never stand on one another. The inline room's identity is
@@ -1240,7 +1298,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                   // holds the session verbs — the small window, the recorder
                   // and the room's more container — in one glass pill, text
                   // chips on a narrow picture.
-                  if (widget.showTopBar && !mini && !widget.tv && (showBar || _locked))
+                  if (widget.showTopBar && !mini && !widget.tv && showBar)
                     PositionedDirectional(
                       top: widget.topInset,
                       start: 0,
@@ -1250,13 +1308,15 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             final stageWidth = constraints.maxWidth;
-                            final cluster = _TopToolCluster(
-                              room: room,
-                              onWake: _wake,
-                              onMore: widget.onMore,
-                              narrow: stageWidth < 460,
-                              locked: _locked,
-                            );
+                            final cluster = capsuleIdentity
+                                ? null
+                                : _TopToolCluster(
+                                    room: room,
+                                    onWake: _wake,
+                                    onMore: widget.onMore,
+                                    narrow: stageWidth < 460,
+                                    locked: _locked,
+                                  );
                             // A desktop window that shows a capsule shape has no
                             // strip of its own: the page fills the window, so the
                             // shell's caption stands down (see
@@ -1274,13 +1334,25 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                             // door: the caption strip above already carries the
                             // way out, and the system fullscreen keeps the
                             // arrow — there it is the only way back.
+                            final showOverlayBack =
+                                capsuleIdentity &&
+                                presentation == PresentationMode.normal &&
+                                !widget.portraitFullscreen;
                             final identity = capsuleIdentity
-                                ? _ImmersiveCapsule(
-                                    room: room,
-                                    onWake: _wake,
-                                    onBack: widget.onLeave,
-                                    showBack: presentation != PresentationMode.windowFullscreen,
-                                    dense: roomCapsulePlan(stageWidth: stageWidth).dense,
+                                ? Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (showOverlayBack)
+                                        Padding(
+                                          padding: const EdgeInsetsDirectional.only(end: 8),
+                                          child: RoomOverlaySquareButton(
+                                            icon: DsIcons.arrowLeft,
+                                            label: context.t.common.back,
+                                            onPressed: widget.onLeave,
+                                          ),
+                                        ),
+                                      const Flexible(child: RoomOverlayRoomBar()),
+                                    ],
                                   )
                                 : widget.showTopBack
                                 ? PlayerGlassPill(
@@ -1301,12 +1373,43 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                               ),
                               child: Align(alignment: AlignmentDirectional.centerStart, child: identity),
                             );
-                            final trailingRow = widget.topTrailingExtra == null
-                                ? cluster
+                            final trailingRow = capsuleIdentity
+                                ? Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: DsSpace.s8,
+                                    children: [
+                                      const RoomRecordingAction(scrim: true),
+                                      ?widget.topTrailingExtra,
+                                      if (room.room != null && stageWidth >= 480)
+                                        RoomOverlaySquareButton(
+                                          icon: DsIcons.arrowLeftRight,
+                                          label: context.t.room.switchRoom,
+                                          size: 34,
+                                          iconSize: 20,
+                                          onPressed: () {
+                                            _wake();
+                                            unawaited(openRoomSwitcher(context, ref, current: room.room!));
+                                          },
+                                        ),
+                                      if (widget.onMore != null)
+                                        RoomOverlaySquareButton(
+                                          icon: DsIcons.ellipsis,
+                                          label: context.t.common.more,
+                                          size: 34,
+                                          iconSize: 20,
+                                          onPressed: () {
+                                            _wake();
+                                            widget.onMore!();
+                                          },
+                                        ),
+                                    ],
+                                  )
+                                : widget.topTrailingExtra == null
+                                ? cluster!
                                 : Row(
                                     mainAxisSize: MainAxisSize.min,
                                     spacing: DsSpace.s8,
-                                    children: [widget.topTrailingExtra!, cluster],
+                                    children: [widget.topTrailingExtra!, cluster!],
                                   );
                             return Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1381,27 +1484,15 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                   // still filling must not need a mouse wiggle to answer, and the
                   // strip's own copy hides with the bar. This is the quiet-hours
                   // version of it — the same control, so tapping it stops.
-                  if (recording && !showBar && !mini)
+                  // While a take is writing and the immersive chrome has
+                  // settled away, its clock stays at the top-right corner.
+                  if (!mini && !widget.tv && capsuleIdentity)
                     PositionedDirectional(
-                      // The left corner: the right one belongs to the stats panel
-                      // when that is open, and two glass pills stacked in one
-                      // corner read as a bug. With the bar away, nothing drawn by
-                      // the surface lives here — but a layout that keeps its own
-                      // band above the picture (the portrait immersive info row)
-                      // does, so [topBandInset] puts the pill below it instead of
-                      // under the row's own back button.
-                      top: widget.topInset + widget.topBandInset + DsSpace.s8,
-                      start: DsSpace.s12,
-                      child: PlayerGlassPill(
-                        child: RecordingIndicator(
-                          startedAt: liveCapture?.startedAt,
-                          label: context.t.room.stopRecording,
-                          tv: widget.tv,
-                          // Locked, it is a mark and not a switch: the figures
-                          // stay, the accidental tap that would end the take does
-                          // not. The verb is back in the bar the moment unlocks.
-                          onStop: _locked ? null : () => unawaited(toggleRoomRecording(context, ref)),
-                        ),
+                      top: widget.topInset + DsSpace.s12,
+                      end: widget.topBarEndInset,
+                      child: PlayerOverlayVisibility(
+                        visible: recording && !_locked && !chromeVisible,
+                        child: const RoomRecordingAction(scrim: true),
                       ),
                     ),
                   // The compact window's own chrome (CompactRoomChrome): the
@@ -1445,6 +1536,19 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                         ),
                       ),
                     ),
+                  if (flowDock && handle == null && !_locked)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: widget.bottomInset + keyboardLift,
+                      child: Container(
+                        height: dockSpec.height,
+                        decoration: const BoxDecoration(
+                          color: RoomChrome.sidebar,
+                          border: Border(top: BorderSide(color: RoomChrome.border)),
+                        ),
+                      ),
+                    ),
                   if (showBar && !mini)
                     Positioned(
                       bottom: widget.bottomInset + keyboardLift,
@@ -1453,8 +1557,8 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                       child: PlayerChromeReveal(
                         shift: 12,
                         child: MouseRegion(
-                          onEnter: (_) => _hideTimer?.cancel(),
-                          onExit: (_) => _scheduleHide(),
+                          onEnter: (_) => _autoHide.cancel(),
+                          onExit: (_) => _autoHide.schedule(),
                           // The bar stands over the gesture layer and keeps the pointer
                           // from it, yet it is the floor of the portrait full screen's
                           // restore band: the swipe up is listened for here as well.
@@ -1466,13 +1570,15 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                               onWake: _wake,
                               onDanmakuSettings: _toggleDanmakuSettings,
                               danmakuSettingsAnchor: _danmakuSettingsAnchor,
+                              danmakuSettingsOpen: _danmakuSettingsOpen,
+                              overlayDock: !flowDock && widget.immersive && !widget.portraitFullscreen,
                               flyingDanmaku: widget.flyingDanmaku,
-                              streamPickers: ({required labelled, required catalogues}) => _StreamPickerRow(
+                              streamPickers: ({required catalogues, required spec}) => _StreamPickerRow(
                                 room: room,
                                 open: _openPicker,
                                 anchors: _pickerAnchors,
-                                labelled: labelled,
                                 catalogues: catalogues,
+                                spec: spec,
                                 onToggle: _togglePicker,
                               ),
                               autofocusPlay: widget.autofocusFirstControl,
@@ -1489,7 +1595,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                   // its bottom edge: a live stream has no played share, so the
                   // line is the faint track alone — an affordance to wake the
                   // chrome from that thickens under the pointer first.
-                  else if (playing && !mini && handle != null && !_locked)
+                  else if (playing && !mini && handle != null && !_locked && !widget.portraitFullscreen)
                     Positioned(
                       bottom: widget.bottomInset + keyboardLift,
                       left: 0,

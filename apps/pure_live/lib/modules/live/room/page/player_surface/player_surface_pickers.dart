@@ -9,8 +9,8 @@ final class _StreamPickerRow extends ConsumerWidget {
     required this.room,
     required this.open,
     required this.anchors,
-    required this.labelled,
     required this.catalogues,
+    required this.spec,
     required this.onToggle,
   });
 
@@ -22,12 +22,12 @@ final class _StreamPickerRow extends ConsumerWidget {
   /// Each picker's box: the card opens over the button that raised it.
   final Map<_Picker, GlobalKey> anchors;
 
-  /// Whether the current choice's words fit beside the glyph.
-  final bool labelled;
-
-  /// Which catalogues this strip carries; the others are rows of the more
-  /// container, so a bar that is too narrow for them loses no verb.
+  /// Which catalogues this strip carries; the phone dock keeps fit alone
+  /// (quality and line live in its More sheet).
   final RoomBarCatalogues catalogues;
+
+  /// The dock measurements for this shape.
+  final RoomDockSpec spec;
 
   final ValueChanged<_Picker> onToggle;
 
@@ -39,112 +39,32 @@ final class _StreamPickerRow extends ConsumerWidget {
     final line = lines.isEmpty ? null : lines[lineIndex];
     final quality = room.quality ?? (room.qualities.isEmpty ? null : room.qualities.first);
     final fit = ref.watch(playbackSettingsProvider).fit;
-    final tv = PlayerBarTier.tvOf(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: tv ? DsSpace.s8 : DsSpace.s4,
+      spacing: 2,
       children: [
         if (catalogues.hasQuality && quality != null)
-          _button(
-            context,
-            picker: _Picker.quality,
-            icon: DsIcons.hd,
-            label: quality.displayLabel,
-            semanticLabel: t.room.quality,
-          ),
+          _button(picker: _Picker.quality, label: quality.displayLabel, semanticLabel: t.room.quality),
         if (catalogues.hasLine && line != null)
-          _button(
-            context,
-            picker: _Picker.line,
-            icon: DsIcons.route,
-            label: _lineShortLabel(t, line, lineIndex),
-            semanticLabel: t.player.line,
-          ),
+          _button(picker: _Picker.line, label: _lineShortLabel(t, line, lineIndex), semanticLabel: t.player.line),
         if (catalogues.hasFit)
-          _button(
-            context,
-            picker: _Picker.fit,
-            icon: DsIcons.aspectRatio,
-            label: fitLabels(t)[fit.index],
-            semanticLabel: t.settings.fit,
-          ),
+          _button(picker: _Picker.fit, label: fitLabels(t)[fit.index], semanticLabel: t.settings.fit),
       ],
     );
   }
 
-  /// One picker: the glyph, the current choice's words when there is room, and
-  /// the chevron that points the way the card opens — up, over the bar.
-  Widget _button(
-    BuildContext context, {
-    required _Picker picker,
-    required DsIconData icon,
-    required String label,
-    required String semanticLabel,
-  }) {
-    final theme = DsTheme.of(context);
-    final tv = PlayerBarTier.tvOf(context);
+  /// One picker: always the current choice's words and the chevron that
+  /// points the way the card opens — up, over the dock.
+  Widget _button({required _Picker picker, required String label, required String semanticLabel}) {
     final isOpen = open == picker;
-    final side = tv ? theme.sizes.lg : theme.sizes.sm;
     return KeyedSubtree(
       key: anchors[picker],
-      child: MouseRegion(
-        // The whole current value rides the tooltip: the words beside the
-        // glyph truncate, and the glyph-only pass carries none of it. The
-        // label speaks verb and value together and the tip stays pointer-only
-        // (the multiview toolbar's layout picker is the sibling shape).
-        child: DsTooltip(
-          message: label,
-          excludeFromSemantics: true,
-          child: DsPressable(
-            semanticLabel: label.isEmpty || label == semanticLabel ? semanticLabel : '$semanticLabel: $label',
-            onPressed: () => onToggle(picker),
-            builder: (context, states, _) {
-              final focused = states.contains(WidgetState.focused);
-              final lit = isOpen || states.contains(WidgetState.hovered) || focused;
-              final corners = theme.radii.controlCorners(null, side);
-              return Container(
-                height: side,
-                padding: EdgeInsets.symmetric(
-                  horizontal: tv
-                      ? DsSpace.s12
-                      : labelled
-                      ? DsSpace.s8
-                      : DsSpace.s6,
-                ),
-                decoration: DsBoxDecoration(color: lit ? _onVideoHover : null, borderRadius: corners),
-                foregroundDecoration: tv && focused
-                    ? BoxDecoration(
-                        border: Border.all(color: OnVideoColors.foreground, width: 2),
-                        borderRadius: corners,
-                      )
-                    : null,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: DsSpace.s4,
-                  children: [
-                    // With room for words the glyph steps aside: 「原画
-                    // 1080P60 ⌄」 reads as the reference draws it.
-                    if (!labelled)
-                      DsIcon(icon, size: tv ? theme.sizes.iconLg : theme.sizes.iconSm, color: _onVideoMuted),
-                    if (labelled)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: tv ? 128 : 96),
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          // A TV reads from across the room: the value takes
-                          // the control-label size instead of the caption.
-                          style: (tv ? theme.typography.label : theme.typography.caption).copyWith(color: _onVideo),
-                        ),
-                      ),
-                    DsIcon(isOpen ? DsIcons.chevronDown : DsIcons.chevronUp, size: tv ? 14 : 12, color: _onVideoMuted),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
+      child: RoomDockPickerButton(
+        label: label,
+        open: isOpen,
+        semanticLabel: semanticLabel,
+        spec: spec,
+        onPressed: () => onToggle(picker),
       ),
     );
   }

@@ -393,8 +393,8 @@ final class _ChatHoverState extends State<_ChatHover> {
         if (mounted) setState(() => _hovered = false);
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOut,
+        duration: PlMotion.of(context).tone,
+        curve: PlMotion.of(context).toneCurve,
         decoration: BoxDecoration(
           color: _hovered
               ? widget.onVideo

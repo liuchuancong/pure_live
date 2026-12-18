@@ -414,6 +414,15 @@ final class _GridTileState extends State<_GridTile> with CoverPreviewDwell<_Grid
     );
   }
 
+  /// Opens the room, staging the cover's flight first: the snapshot has to
+  /// be taken in the same tap as the push, while the cover is still on
+  /// screen. Without flights in this app (or under reduce motion / on TV)
+  /// the capture is a no-op and this is the plain open.
+  void _openWithFlight() {
+    capturePlFlight(context, tag: 'room:${widget.room.identityKey}');
+    widget.onOpen!();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
@@ -436,9 +445,27 @@ final class _GridTileState extends State<_GridTile> with CoverPreviewDwell<_Grid
         visibility.shows(RoomCardElement.platformBadge) &&
         (widget.platformName.isNotEmpty || widget.platformIcon != null);
     final pill = _StatePill(text: context.t.settings.roomCardReplay);
+    final showsCornerTrailing =
+        widget.removeButton != null || (widget.followed && widget.showFollowState) || widget.showsState;
+    final cornerTrailing = showsCornerTrailing
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: DsSpace.s6,
+            children: [
+              // The heart is the followed state, not an offer: an unfollowed
+              // room says nothing here. It arrives with attention; the state
+              // pill holds the corner so the resident piece never moves.
+              if (widget.removeButton != null)
+                _reveal(widget.removeButton!)
+              else if (widget.followed && widget.showFollowState)
+                _reveal(_FollowButton(onPressed: widget.onFollow)),
+              if (widget.showsState) Flexible(child: pill),
+            ],
+          )
+        : null;
     final colors = DsTheme.colorsOf(context);
     return DsCard(
-      onPressed: widget.onOpen,
+      onPressed: widget.onOpen == null ? null : _openWithFlight,
       statesController: _states,
       style: DsCardStyle(
         padding: EdgeInsets.zero,
@@ -471,19 +498,28 @@ final class _GridTileState extends State<_GridTile> with CoverPreviewDwell<_Grid
                         listenable: _states,
                         builder: (context, child) => AnimatedScale(
                           scale: _hoverOrFocus ? 1.03 : 1.0,
-                          duration: const Duration(milliseconds: 260),
-                          curve: Curves.easeOutCubic,
+                          duration: PlMotion.of(context).move,
+                          curve: PlMotion.of(context).moveCurve,
                           child: child,
                         ),
-                        child: DsImage(
+                        child: PlSharedElementSource(
+                          // The flight's source: on open the cover detaches
+                          // from here and lands in the room's picture, and
+                          // popping returns it. The tag is the room's own
+                          // identity, the same key the follow list holds it
+                          // under.
+                          tag: 'room:${widget.room.identityKey}',
                           image: widget.image,
-                          aspectRatio: kRoomCardCoverRatio,
-                          // The info block's title text already reads; labelling
-                          // the picture with it too would say the line twice.
-                          semanticLabel: showsTitle ? null : widget.title,
-                          fallback: CoverFallback(title: widget.title),
-                          style: DsImageStyle(
-                            borderRadius: BorderRadius.vertical(top: Radius.circular(theme.radii.card)),
+                          child: DsImage(
+                            image: widget.image,
+                            aspectRatio: kRoomCardCoverRatio,
+                            // The info block's title text already reads; labelling
+                            // the picture with it too would say the line twice.
+                            semanticLabel: showsTitle ? null : widget.title,
+                            fallback: CoverFallback(title: widget.title),
+                            style: DsImageStyle(
+                              borderRadius: BorderRadius.vertical(top: Radius.circular(theme.radii.card)),
+                            ),
                           ),
                         ),
                       ),
@@ -499,50 +535,35 @@ final class _GridTileState extends State<_GridTile> with CoverPreviewDwell<_Grid
                       // corner pieces, so the card's facts keep reading over the
                       // moving picture.
                       if (widget.livePreview && coverPreviewing) Positioned.fill(child: buildCoverPreview()),
-                      // The platform keeps the corner the state used to take:
-                      // its mark and brand read at a glance, larger than the
-                      // meta line ever had room for.
-                      if (showsPlatform)
+                      // The top corners share one row: the platform keeps its
+                      // whole mark and name, and the room's corner verbs yield
+                      // the space they need only when one is actually there.
+                      if (showsPlatform || cornerTrailing != null)
                         PositionedDirectional(
                           top: DsSpace.s8,
                           start: DsSpace.s8,
-                          // Capped like the corner chips below: on a phone's
-                          // two-column card a long platform name would paint
-                          // over the resident corner row — a Stack child is
-                          // never negotiated, so the mark bounds itself.
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: width * 0.4),
-                            child: _PlatformMark(icon: widget.platformIcon, name: widget.platformName),
-                          ),
-                        ),
-                      PositionedDirectional(
-                        top: DsSpace.s8,
-                        end: DsSpace.s8,
-                        // Capped like the platform mark across the corner: at a
-                        // large text scale the caption pill grows past the room
-                        // left of the mark and would paint over it — a Stack
-                        // child is never negotiated, so the corner bounds
-                        // itself and the pill (the flexible piece) shrinks on
-                        // its own ellipsis; the heart stays whole.
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: width * 0.4),
+                          end: DsSpace.s8,
                           child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: DsSpace.s6,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // The heart is the followed state, not an offer:
-                              // an unfollowed room says nothing here. It arrives
-                              // with attention; the state pill holds the corner
-                              // so the resident piece never moves.
-                              if (widget.removeButton != null)
-                                _reveal(widget.removeButton!)
-                              else if (widget.followed && widget.showFollowState)
-                                _reveal(_FollowButton(onPressed: widget.onFollow)),
-                              if (widget.showsState) Flexible(child: pill),
+                              Expanded(
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: showsPlatform
+                                      ? _PlatformMark(icon: widget.platformIcon, name: widget.platformName)
+                                      : const SizedBox.shrink(),
+                                ),
+                              ),
+                              if (cornerTrailing != null) ...[
+                                const SizedBox(width: DsSpace.s8),
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(maxWidth: width * 0.45),
+                                  child: cornerTrailing,
+                                ),
+                              ],
                             ],
                           ),
                         ),
-                      ),
                       if (showsType || showsAudience || widget.cornerNote != null)
                         PositionedDirectional(
                           start: DsSpace.s8,
@@ -571,7 +592,10 @@ final class _GridTileState extends State<_GridTile> with CoverPreviewDwell<_Grid
                                 RoomCoverChip(
                                   text: AudienceFormat.format(widget.figure),
                                   icon: DsIcons.flame,
-                                  maxWidth: width * 0.3,
+                                  // The category already yields its slot while a
+                                  // figure rides the cover, so the chip has the
+                                  // whole bottom edge and never needs an ellipsis.
+                                  maxWidth: width - DsSpace.s16,
                                   style: theme.typography.numeric(
                                     theme.typography.caption.copyWith(
                                       color: OnVideoColors.foreground,

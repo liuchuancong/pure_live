@@ -5,6 +5,7 @@ import 'package:flame_barrage/flame_barrage.dart';
 import 'package:flutter/foundation.dart'
     show BindingBase, TargetPlatform, defaultTargetPlatform, kDebugMode, kIsWeb, visibleForTesting;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // The adapters' verdict type: the open's reads return it, so a violating
 // throw can be caught into the same shape.
@@ -57,11 +58,10 @@ const int kRoomGiftLinesPerSecond = 10;
 /// is (the reference's `maskedChatsForExpiredLogin`).
 const int kRoomMaskedChatsForExpiredLogin = 3;
 
-/// How often an open room's display state is re-read (the reference's
-/// sixty-second detail read): long enough that a watched room never costs a
-/// platform request more than once a minute, short enough that a broadcast
-/// which ended is named before the viewer notices the picture froze.
-const Duration kRoomDetailRefreshEvery = Duration(minutes: 1);
+/// How often an open room's display state is re-read. Sparse enough that a
+/// watched room does not keep calling the platform, while a title, cover,
+/// audience or broadcast that changed still arrives without a manual refresh.
+const Duration kRoomDetailRefreshEvery = Duration(minutes: 5);
 
 /// How the room's chat connection stands, as the chat column reads it.
 ///
@@ -592,8 +592,6 @@ final class _BridgeTransport implements DanmakuTransport {
 /// D07.1) — and at most [kRoomGiftLinesPerSecond] new gift lines start a
 /// second, a valuable one getting its line all the same.
 @Riverpod(keepAlive: true, name: 'roomChatProvider')
-
-
 final class RoomChatController extends _$RoomChatController {
   /// The combos' replacements and the removals' tests remembered for the
   /// lists that hold older lines; the least recent goes first.
@@ -951,8 +949,6 @@ final class RoomOpenRecordController extends _$RoomOpenRecordController {
 /// danmaku session down, and starts over. The room's identity is not the
 /// provider's identity: it is just the room being watched.
 @Riverpod(keepAlive: true, name: 'roomProvider', dependencies: [roomPlaybackStandby])
-
-
 final class RoomController extends _$RoomController {
   LivePlaybackController? _playback;
   RoomPlaybackSession? _session;
@@ -979,8 +975,12 @@ final class RoomController extends _$RoomController {
   /// this room was opened from; cancelled with the room.
   StreamSubscription<void>? _cookieRefusals;
 
-  /// The open room's minute re-read; cancelled with the room.
+  /// The open room's periodic detail re-read; cancelled with the room.
   Timer? _detailRefresh;
+
+  /// Whether a detail refresh is already in flight, so overlapping periodic or
+  /// scheduler asks share one platform read.
+  bool _roomRefreshInFlight = false;
 
   /// The timer that re-reads the plan when the platform's own address lease
   /// says it has to be rebuilt. See [RoomController._armLeaseRenewal].
@@ -1559,13 +1559,26 @@ final class RoomController extends _$RoomController {
   /// the room's identity; a platform without a refresh read replays the
   /// detail request only when nothing is playing.
   ///
-  /// [manual] is the viewer's own press. The minute-by-minute re-read passes
-  /// false, and that changes two things: one network turn that did not answer
-  /// must not put a failure overlay over a stream that is still playing, and a
-  /// tick must never rebuild the player. A background read that fell through to
-  /// [open] would start playback on its own, once a minute, in a room the viewer
-  /// is only watching.
+  /// [manual] is the viewer's own press. Periodic re-reads pass false and are
+  /// skipped while the app is backgrounded, an open is in flight, or no
+  /// playback exists — they never put an error overlay on a playing stream or
+  /// rebuild the player, and they never stack calls on top of each other.
   Future<void> refreshRoom({bool manual = true}) async {
+    if (_roomRefreshInFlight) return;
+    if (!manual) {
+      final lifecycle = WidgetsBinding.instance.lifecycleState;
+      if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
+      if (_openTiming != null || state.handle == null) return;
+    }
+    _roomRefreshInFlight = true;
+    try {
+      await _refreshRoomNow(manual: manual);
+    } finally {
+      _roomRefreshInFlight = false;
+    }
+  }
+
+  Future<void> _refreshRoomNow({required bool manual}) async {
     final room = state.room;
     final platform = _requestedPlatform;
     final roomId = _requestedRoomId;
@@ -1644,12 +1657,13 @@ final class RoomController extends _$RoomController {
     );
   }
 
-  /// The minute-by-minute re-read of the open room's figures, status and text.
+  /// The periodic re-read of the open room's figures, status and text.
   ///
   /// A room left open on a desktop is watched, not visited: without this the
   /// title, the cover and the audience a platform rewrites mid-broadcast stay
   /// as they were when the room was entered, and a streamer who stopped is only
-  /// learned when the viewer asks.
+  /// learned when the viewer asks. The cadence is sparse and the tick stands
+  /// down while backgrounded, opening, or without a committed stream.
   void _armDetailRefresh() {
     _detailRefresh?.cancel();
     _detailRefresh = Timer.periodic(kRoomDetailRefreshEvery, (_) => unawaited(refreshRoom(manual: false)));
@@ -1711,14 +1725,21 @@ final class RoomController extends _$RoomController {
   }
 
   /// Switches audio-only mode now and for every replacement engine.
+  ///
+  /// Audio-only is a presentation over the running stream: the surface keeps
+  /// the picture mounted under its cover, so the engine keeps its video track
+  /// and object alive and the switch never re-opens the line or re-attaches
+  /// the decoder. Only restoring video nudges a handle an older mode may have
+  /// left restricted.
   Future<void> setAudioOnly({required bool value}) async {
     if (_audioOnly == value) return;
     _audioOnly = value;
     state = _with(audioOnly: value);
+    if (value) return;
     final handle = state.handle;
     if (handle == null) return;
     try {
-      await handle.setAudioOnly(audioOnly: value);
+      await handle.setAudioOnly(audioOnly: false);
     } on Object {
       // A refused mode is not a playback failure; the cover still follows.
     }
@@ -1846,7 +1867,6 @@ final class RoomController extends _$RoomController {
     try {
       await handle.setVolume(_volume);
       await handle.setMute(muted: _muted || _globalMute);
-      await handle.setAudioOnly(audioOnly: _audioOnly);
     } on Object {
       // A preference the engine refused is not a playback failure.
     }

@@ -8,19 +8,22 @@ import 'package:pure_live/shared/player/layout/playback_layout.dart'
 /// The structural composition of the live room page, determined jointly by
 /// device form factor, container geometry and true media aspect ratio.
 enum RoomLayoutMode {
-  /// Desktop wide & tablet landscape (width >= 840): unified theater header,
-  /// edge-to-edge stage and a collapsible right chat column with a 1px divider.
+  /// Desktop and tablet landscape at any width where the workspace holds its
+  /// columns (width >= 840, and landscape windows from 600): unified theater
+  /// header, edge-to-edge stage and a collapsible right chat column with a
+  /// 1px divider.
   theaterWorkspace,
 
-  /// Desktop narrow (width < 840) & phone/tablet portrait with landscape/square
+  /// Desktop narrow portrait and phone/tablet portrait with landscape/square
   /// media (R >= 1): seamless dark top chrome (on desktop), ratio-fitted
   /// edge-to-edge stage, dedicated inline streamer info bar, and edge-to-edge
   /// chat/recording panel below.
   compactLandscapeStack,
 
-  /// Portrait media (R < 1) on narrow/portrait viewports or explicit portrait
-  /// fullscreen: full-bleed portrait stage with floating glass identity capsule,
-  /// recent message gradient strip, unique composer and full-panel sheet trigger.
+  /// Full-bleed immersive stage for portrait/narrow viewports (height >=
+  /// width) and explicit portrait fullscreen: portrait streams fill it;
+  /// landscape and square streams sit over their blurred ambient art with the
+  /// same overlay bars, identity row, message/chat sheet and clean screen.
   portraitImmersive,
 
   /// Phone/tablet held sideways in short height (height < 480, width > height):
@@ -75,10 +78,17 @@ RoomLayoutMode resolveRoomLayoutMode({
     return RoomLayoutMode.theaterWorkspace;
   }
 
-  final isPortraitMedia = mediaAspectRatio > 0 && mediaAspectRatio.isFinite && mediaAspectRatio < 1;
-  if (isPortraitMedia && height >= width) {
-    return RoomLayoutMode.portraitImmersive;
+  // A landscape window left of the wide tier still fits the workspace: the
+  // chat keeps a full-height column beside the stage instead of being
+  // squeezed under the picture, where only a sliver of its panel survives.
+  if (width > height && width >= kPlaybackCompactBreakpoint) {
+    return RoomLayoutMode.theaterWorkspace;
   }
+
+  // Every portrait-shaped window takes the immersive stage — a portrait
+  // frame fills it, a landscape/square frame sits over its ambient art with
+  // the same overlay chrome instead of a separate info bar and chat panel.
+  if (height >= width) return RoomLayoutMode.portraitImmersive;
 
   return RoomLayoutMode.compactLandscapeStack;
 }

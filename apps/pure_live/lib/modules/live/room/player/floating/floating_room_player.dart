@@ -14,7 +14,8 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/room/chat/messages/room_chat.dart' show RoomDanmakuStrip;
 import 'package:pure_live/modules/live/room/controller/room_controller.dart' show barrageProvider, roomProvider;
 import 'package:pure_live/modules/live/room/page/details/audio_only_cover.dart' show AudioOnlyCover;
-import 'package:pure_live/modules/live/room/page/player_surface/player_surface.dart' show CompactRoomChrome, resolveRoomDanmakuVisibility;
+import 'package:pure_live/modules/live/room/page/player_surface/player_surface.dart'
+    show CompactRoomChrome, resolveRoomDanmakuVisibility;
 import 'package:pure_live/shared/shared.dart';
 
 /// The app-level floating live-room player (the reference's `floatPlay`).
@@ -367,12 +368,7 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
     final danmakuFamily = resolvedFontFamily(style.fontFamily);
     final barrage = ref.watch(barrageProvider);
     final danmakuEnabled = playback.danmakuVisible && playback.miniDanmakuVisible && !audioOnly;
-    final danmaku = resolveRoomDanmakuVisibility(
-      enabled: danmakuEnabled,
-      compact: true,
-      pageShowsBottom: false,
-      mode: playback.danmakuDisplayMode,
-    );
+    final danmaku = resolveRoomDanmakuVisibility(enabled: danmakuEnabled, mode: playback.danmakuDisplayMode);
     final bottomDanmaku = danmaku.bottom;
     final showDanmaku = danmaku.flying && barrage != null;
     final ratio = detected > 0 && detected.isFinite ? detected.clamp(0.5, 2.4) : 16 / 9;
@@ -441,10 +437,11 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (audioOnly)
-                      AudioOnlyCover(room: liveRoom)
-                    else
-                      MediaPlayerView(handle: handle, fit: playback.fit.boxFit),
+                    // The picture stays mounted through audio-only mode: the
+                    // cover hides it instead of swapping the view out, so the
+                    // engine keeps the same surface and stream.
+                    MediaPlayerView(handle: handle, fit: playback.fit.boxFit),
+                    if (audioOnly) AudioOnlyCover(room: liveRoom),
                     if (showDanmaku)
                       Positioned.fill(
                         child: IgnorePointer(
@@ -472,26 +469,23 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
                         end: 0,
                         bottom: 0,
                         child: IgnorePointer(
-                          // One continuous shade behind the strip and the bar
-                          // below it: the veil deepens toward the window's
-                          // bottom with no seam between the two layers.
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.down)),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SizedBox(
-                                  height: math.min(84, height * .28),
-                                  child: const RoomDanmakuStrip(onVideo: true),
-                                ),
-                                // The compact transport bar's own band under the
-                                // strip: control footprint plus its vertical
-                                // paddings as the tier renders it today (the
-                                // 44 drag band below is owned the same way).
-                                const SizedBox(height: 64),
-                              ],
-                            ),
+                          // The list floats on the picture with no plate or
+                          // veil: the solid bottom bar below carries the room's
+                          // own panel, exactly as the portrait dock does.
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                height: math.min(84, height * .28),
+                                child: const RoomDanmakuStrip(onVideo: true),
+                              ),
+                              // The compact transport bar's own band under the
+                              // strip: control footprint plus its vertical
+                              // paddings as the tier renders it today (the
+                              // 44 drag band below is owned the same way).
+                              const SizedBox(height: 64),
+                            ],
                           ),
                         ),
                       ),

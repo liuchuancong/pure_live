@@ -15,6 +15,9 @@ final class RoomDanmakuStrip extends ConsumerWidget {
     final lines = chat
         .where((message) => message.type != LiveMessageType.superChat && !isStandaloneBadgeEcho(message))
         .toList(growable: false);
+    // On the picture an empty strip is noise: hide it instead of drawing an
+    // empty-state line over the video.
+    if (onVideo && lines.isEmpty) return const SizedBox.shrink();
     final colors = DsTheme.colorsOf(context);
     final emptyStyle = DsTheme.of(context).typography.caption
         .copyWith(color: onVideo ? OnVideoColors.inkMuted : colors.textMuted);

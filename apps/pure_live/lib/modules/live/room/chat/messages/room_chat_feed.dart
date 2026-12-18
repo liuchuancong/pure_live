@@ -10,20 +10,19 @@ part of 'room_chat.dart';
 /// failure state is a title, the platform's own reason — an exception line that
 /// can run long — and a button. Under a plain `Center` that stack overflowed by
 /// 343 px and lost its retry button off the bottom of the panel; nothing here
-/// may be dropped, so the area gives way to scrolling instead of clipping.
+/// may be dropped, so the area gives way to scrolling instead of clipping. The
+/// scroll view hugs the content rather than filling the area, so a drag on the
+/// empty surround still reaches the host sheet's own drag handle.
 Widget _chatStateArea({required Widget child}) {
-  return LayoutBuilder(
-    builder: (context, constraints) {
-      const padding = DsSpace.s12;
-      final minHeight = constraints.hasBoundedHeight ? constraints.maxHeight - padding * 2 : 0.0;
-      return SingleChildScrollView(
-        padding: const EdgeInsets.all(padding),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: minHeight > 0 ? minHeight : 0),
-          child: Center(child: child),
-        ),
-      );
-    },
+  // The host scrolls this inline state only when it truly overflows; it is
+  // not a scrollable list, so it never paints a scrollbar of its own.
+  return Builder(
+    builder: (context) => ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: Center(
+        child: SingleChildScrollView(padding: const EdgeInsets.all(DsSpace.s12), child: child),
+      ),
+    ),
   );
 }
 

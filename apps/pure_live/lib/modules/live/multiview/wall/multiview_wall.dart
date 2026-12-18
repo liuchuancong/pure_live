@@ -471,6 +471,7 @@ final class _PaneTile extends ConsumerWidget {
                   shadows: shadows,
                 ),
                 child: _emptyContent(
+                  context: context,
                   t: t,
                   colors: colors,
                   theme: theme,
@@ -700,6 +701,7 @@ final class _PaneTile extends ConsumerWidget {
   }
 
   Widget _emptyContent({
+    required BuildContext context,
     required Translations t,
     required DsColors colors,
     required DsThemeData theme,
@@ -724,7 +726,8 @@ final class _PaneTile extends ConsumerWidget {
                 spacing: DsSpace.s8,
                 children: [
                   AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
+                    duration: PlMotion.of(context).tone,
+                    curve: PlMotion.of(context).toneCurve,
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(

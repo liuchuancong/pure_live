@@ -8,6 +8,7 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/shield/filter/danmaku_filter_settings.dart';
 import 'package:pure_live/modules/live/shield/panel/shield_entry_list.dart';
 import 'package:pure_live/modules/live/shield/repository/shield_repository.dart';
+import 'package:pure_live/shared/motion/pl_motion.dart';
 
 /// The danmaku filter's settings pane: an overview master card summarizing
 /// active rules and lists, followed by segmented rule groups — content &
@@ -94,7 +95,8 @@ final class _ShieldPaneState extends ConsumerState<ShieldPane> {
         ),
         AnimatedOpacity(
           opacity: rules.enabled ? 1 : 0.62,
-          duration: const Duration(milliseconds: 160),
+          duration: PlMotion.of(context).tone,
+          curve: PlMotion.of(context).toneCurve,
           child: switch (_group) {
             _ShieldGroup.content => _content(context),
             _ShieldGroup.keywords => ShieldEntryList(

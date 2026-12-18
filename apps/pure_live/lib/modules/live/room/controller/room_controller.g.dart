@@ -388,7 +388,7 @@ final class RoomControllerProvider
   }
 }
 
-String _$roomControllerHash() => r'b85809c3ac260b9063b5e0aee4bb46232f95d875';
+String _$roomControllerHash() => r'd5f6814567e0bc9434637cb8a2169d37f2c19afc';
 
 /// One open live room: its detail, its play plan, the playback over
 /// media_core's live controller, and the danmaku session beside it.

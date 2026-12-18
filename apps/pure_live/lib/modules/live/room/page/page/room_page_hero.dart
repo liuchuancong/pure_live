@@ -38,13 +38,14 @@ final class _PortraitSwipeHintState extends State<_PortraitSwipeHint> {
 
   @override
   Widget build(BuildContext context) {
-    // The fade is the whole animation; with reduce-motion on, the pill is
-    // simply gone when its seconds are up.
-    final still = MediaQuery.disableAnimationsOf(context);
+    // The fade is the whole animation, so it reads as a tone dismissal: the
+    // theme's tone spring shortened by the exit factor — and under reduce
+    // motion the fade stays, the house language's answer there.
+    final motion = DsTheme.motionOf(context);
     return AnimatedOpacity(
       opacity: _visible ? 1 : 0,
-      duration: still ? Duration.zero : const Duration(milliseconds: 260),
-      curve: Curves.easeOut,
+      duration: motion.exit(motion.toneDuration),
+      curve: motion.toneCurve.flipped,
       child: Center(
         child: PlayerGlassPill(
           child: Padding(

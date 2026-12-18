@@ -66,7 +66,7 @@ const double _air = 16;
 
 /// The width from which the room's bar is the wide tier: the volume slider
 /// beside the mute pill, the window fullscreen beside the fullscreen button.
-const double _wide = 720;
+const double _wide = 900;
 
 /// One reading of the room's full bar — the page, the window fullscreen and the
 /// system fullscreen all lay the same bar.
@@ -225,15 +225,23 @@ const double _pipSlider = 88;
 /// padding. [canScreenshot] gates the floating frame copy, not this bar.
 /// [hasPin] is the desktop's compact window, the one host with a z-order of
 /// its own; the app's floating window sits above the page whatever.
-RoomPipBarPlan roomPipBarPlan({required double barWidth, required bool canScreenshot, required bool hasPin}) {
+RoomPipBarPlan roomPipBarPlan({
+  required double barWidth,
+  required bool canScreenshot,
+  required bool hasPin,
+  double reserveEnd = 0,
+}) {
   // The pin is reserved first: bottom-right is its corner, whatever else the
-  // bar carries. Record and the audio mode live top-right and the frame copy
-  // floats right-middle, so only the playback verbs are budgeted here.
+  // bar carries. The in-app floating window has no pin — its resize corner
+  // owns that slot — so its footprint is kept clear by [reserveEnd]. Record
+  // and the audio mode live top-right and the frame copy floats right-middle,
+  // so only the playback verbs are budgeted here.
+  final usable = barWidth - (hasPin ? 0 : reserveEnd);
   var taken = 0.0;
   bool take(double content) {
     final pill = playerPipPillExtent(_control, extent: content);
     final room = taken == 0 ? pill : playerPipGap + pill;
-    if (taken + room > barWidth) return false;
+    if (taken + room > usable) return false;
     taken += room;
     return true;
   }
@@ -241,11 +249,14 @@ RoomPipBarPlan roomPipBarPlan({required double barWidth, required bool canScreen
   if (hasPin) take(_control);
   final play = take(_control);
   final mute = take(_control);
-  final volumeSlider = take(_pipSlider);
+  // The danmaku pair goes before the wider slider: the mode switch is the
+  // room's only way to flip scrolling/list in a small window, while the
+  // level still has the mute pill beside it.
   final danmaku = take(_control);
   // The mode switch rides beside the layer's switch: no layer on the bar,
   // no mode to offer.
   final danmakuMode = danmaku && take(_control);
+  final volumeSlider = take(_pipSlider);
   return RoomPipBarPlan(
     play: play,
     mute: mute,

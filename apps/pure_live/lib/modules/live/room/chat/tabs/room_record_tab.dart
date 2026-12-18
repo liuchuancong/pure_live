@@ -12,6 +12,7 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/recorder/recorder.dart';
 import 'package:pure_live/modules/live/room/controller/room_controller.dart' show roomProvider;
 import 'package:pure_live/modules/live/room/page/player_surface/player_surface.dart' show toggleRoomRecording;
+import 'package:pure_live/shared/motion/pl_motion.dart';
 import 'package:pure_live/shared/player/recording/recording_indicator.dart' show RecordingIndicator;
 import 'package:pure_live/shared/record/record_display.dart' show recorderWarningText;
 import 'package:pure_live/shared/shared.dart' show AppPanel, localizedSiteName, showAppPanel;
@@ -64,7 +65,7 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
   // 60fps ticker any more than it buys the one-second timer.
   late final AnimationController _pulse = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1200),
+    duration: PlLoops.recordBreath,
     lowerBound: 0.35,
   );
 
@@ -76,11 +77,14 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
   }
 
   /// Runs the one-second repaint only while a take is being captured; a waiting
-  /// or finished room has nothing to count and buys no timer.
+  /// or finished room has nothing to count and buys no timer. The breath
+  /// itself stands still under reduce motion — the dot holds lit instead of
+  /// pulsing for a viewer who asked it not to.
   void _syncTicker({required bool running}) {
-    if (running == _ticking) return;
-    _ticking = running;
-    if (running) {
+    final animate = running && !DsTheme.motionOf(context).reduced;
+    if (animate == _ticking) return;
+    _ticking = animate;
+    if (animate) {
       _pulse.repeat(reverse: true);
     } else {
       _pulse.stop();
