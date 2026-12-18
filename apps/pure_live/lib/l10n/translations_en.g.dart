@@ -652,8 +652,6 @@ class _Translations$common$en extends Translations$common$zh_CN {
 	@override String get stageStyleToggle => 'Switch cover style';
 	@override String get layoutGrid => 'Card layout';
 	@override String get layoutList => 'List layout';
-	@override String get backToTop => 'Back to top';
-	@override String get backToBottom => 'Back to bottom';
 	@override String durationMin({required Object n}) => '${n} min';
 	@override String durationHour({required Object n}) => '${n} hr';
 	@override String get more => 'More';
@@ -662,6 +660,8 @@ class _Translations$common$en extends Translations$common$zh_CN {
 	@override String get newWindow => 'New window';
 	@override String get miniWindow => 'Mini window';
 	@override String get backToVideo => 'Back to video';
+	@override String get backToTop => 'Back to top';
+	@override String get backToBottom => 'Back to end';
 	@override String get show => 'Show';
 	@override String get save => 'Save';
 	@override String get copied => 'Copied';
@@ -897,6 +897,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get speedHolding => '2.0x · swipe up to lock';
 	@override String get speedLocked => '2.0x locked · hold and swipe down to unlock';
 	@override String get speedLockedToast => '2.0x locked';
+	@override String speedSwitched({required Object rate}) => 'Speed switched to ${rate}';
 	@override String get speedUnlockedToast => 'Speed unlocked';
 	@override String get firstEpisode => 'This is the first episode';
 	@override String get lastEpisode => 'This is the last episode';
@@ -911,6 +912,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get boardAi => 'AI drama';
 	@override String get navHome => 'Home';
 	@override String get navFind => 'Find';
+	@override String get navLatest => 'New';
 	@override String get navFavorites => 'Favorites';
 	@override String get navHistory => 'History';
 	@override String get navReservations => 'Reservations';
@@ -993,6 +995,8 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get accountPhoneToggle => 'Use a phone number';
 	@override String get accountQrToggle => 'Scan a code';
 	@override String allEpisodesCount({required Object count}) => 'All ${count} ep.';
+	@override String get feedWatchFull => 'Watch the full drama';
+	@override String get feedWatchFullscreen => 'Watch fullscreen';
 	@override String get filterReset => 'Reset';
 	@override String get filterNone => 'All';
 	@override String get rankSource => 'Hongguo public board';
@@ -1002,6 +1006,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get rankReading => 'Reading…';
 	@override String get rankEmptyTopic => 'Nothing on this board under that topic';
 	@override String rankSeriesCount({required Object count}) => '${count} titles';
+	@override String rankUpdated({required Object time}) => 'Updated at ${time}';
 	@override String get refresh => 'Refresh';
 	@override String get suggestOff => 'Suggestions are unavailable — search directly';
 	@override String get searchHistory => 'Recent';
@@ -1059,6 +1064,8 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get reviewsEmpty => 'No reviews yet';
 	@override String rating({required Object score}) => 'Rated ${score}';
 	@override String ratingCount({required Object count}) => '${count} ratings';
+	@override String get statRating => 'Rating';
+	@override String get statHot => 'Heat';
 	@override String get finished => 'Ended';
 	@override String hot({required Object value}) => 'Heat ${value}';
 	@override String get downloadQuality => 'Download quality';
@@ -1298,6 +1305,7 @@ class _Translations$iptv$en extends Translations$iptv$zh_CN {
 	@override String get autoUpdate => 'Auto update';
 	@override String get autoUpdateHint => 'While the app is running, remote sources with auto update on refresh at this interval.';
 	@override String get sourcesTitle => 'Subscription sources';
+	@override String get channelsTitle => 'Channels';
 	@override String sourcesSummary({required int playlists, required int guides}) => '${playlists} playlists · ${guides} guides';
 	@override String get sourcesSection => 'Sources';
 	@override String get sourcesSearch => 'Search sources…';
@@ -1328,6 +1336,7 @@ class _Translations$iptv$en extends Translations$iptv$zh_CN {
 	@override String get autoUpdateNoRemote => 'No network guide to update';
 	@override String get select => 'Choose';
 	@override String channelCount({required int count}) => '${count} channels';
+	@override String groupCount({required int count}) => '${count} groups';
 	@override String get delete => 'Delete';
 	@override String deleted({required String name}) => 'Deleted “${name}”';
 	@override String get deleteFailed => 'Delete failed. Please try again.';
@@ -1406,6 +1415,8 @@ class _Translations$iptv$en extends Translations$iptv$zh_CN {
 	@override String get browseClockDesc => 'Draws the current clock beside the title while a channel plays.';
 	@override String get browseProgrammeLine => 'Show the current programme';
 	@override String get browseProgrammeLineDesc => 'Shows the current or next programme under the channel name.';
+	@override String get browseEmbeddedPreview => 'Video preview';
+	@override String get browseEmbeddedPreviewDesc => 'On a wide window the channels page embeds the player, so a picked channel plays in place. Off, the page is the list alone and a pick opens the play page.';
 	@override String get browseReset => 'Reset to defaults';
 	@override String get browseResetDesc => 'Restore the zapping and display settings to their defaults.';
 	@override String get groupsEmpty => 'No groups yet — import a playlist first.';
@@ -1424,6 +1435,7 @@ class _Translations$iptv$en extends Translations$iptv$zh_CN {
 	@override String get favouritesEmptyTitle => 'No favourite channels yet';
 	@override String get favouritesEmptyDescription => 'Tap the favourite mark in the channel list and it appears here.';
 	@override String get zapperTitle => 'Channels';
+	@override String get shortcutOpenZapper => 'Open the channel panel';
 	@override String get zapperOpen => 'Channel panel';
 	@override String get zapperGroups => 'Groups';
 	@override String get zapperChannels => 'Channels';
@@ -1722,6 +1734,8 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get uiResetDesc => 'Show every interface element turned off above again';
 	@override String get searchTypeGroup => 'Search type';
 	@override String get searchTypeSongs => 'Songs';
+	@override String get searchTypeAlbums => 'Albums';
+	@override String get searchTypeArtists => 'Artists';
 	@override String get searchTypeSonglists => 'Songlists';
 	@override String get searchSourceAll => 'All sources';
 	@override String get sourceNameType => 'Source names';
@@ -1777,8 +1791,8 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get skipOnError => 'Skip a failing source';
 	@override String get skipOnErrorDesc => 'Moves to the next source when one cannot answer, instead of stopping.';
 	@override String get playbackFailedTitle => 'The song could not play';
-	@override String get autoplay => 'Resume on open';
-	@override String get autoplayDesc => 'Continues the last queue when the music module opens.';
+	@override String get autoplay => 'Autoplay on launch';
+	@override String get autoplayDesc => 'Picks the last queue back up at its saved position and keeps playing when the app starts.';
 	@override String get rememberProgress => 'Remember playback position';
 	@override String get rememberProgressDesc => 'A song you open again resumes where it last stopped.';
 	@override String get autoCleanPlayedList => 'Auto-clean played list';
@@ -1891,6 +1905,22 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get artistEmptyTitle => 'No songs or albums for this artist';
 	@override String get artistEmptyDescription => 'The platform gave nothing for this artist.';
 	@override String get artistSongsEmpty => 'The platform listed no songs for this artist';
+	@override String get relatedArtists => 'Related artists';
+	@override String get similarTracks => 'Similar songs';
+	@override String get similarPageTitle => 'Similar songs';
+	@override String get similarListHead => 'Similar songs';
+	@override String get similarLoadFailed => 'Similar songs failed to load';
+	@override String get similarEmptyTitle => 'No similar songs found';
+	@override String get similarEmptyDescription => 'The platform offered nothing close to this song.';
+	@override String get dedupeTitle => 'Duplicate songs';
+	@override String get dedupeEntry => 'Find duplicates';
+	@override String get dedupeEmptyTitle => 'No duplicate songs';
+	@override String get dedupeEmptyDescription => 'No song appears twice across the favourites and playlists.';
+	@override String get dedupeRemove => 'Remove';
+	@override String dedupeKeepFirst({required Object count}) => 'Keep the first, remove ${count}';
+	@override String get lockScreenSection => 'Lock screen';
+	@override String get lockScreenLyrics => 'Lock-screen lyrics';
+	@override String get lockScreenLyricsDesc => 'Follow the song\'s words on the iPhone lock screen and Dynamic Island (iOS 16.1+).';
 	@override String albumsCount({required Object count}) => '${count} albums';
 	@override String get dislike => 'Not interested';
 	@override String get undislike => 'Remove from disliked';
@@ -2023,6 +2053,12 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String localFolderFailed({required Object error}) => 'Cannot add the folder: ${error}';
 	@override String get playbackRate => 'Playback speed';
 	@override String get preservesPitch => 'Pitch compensation';
+	@override String get transitionFade => 'Fade transitions';
+	@override String get transitionFadeDesc => 'Songs fade out as they end and the next one rises from silence; a pause or a resume takes a short breath. Off cuts hard.';
+	@override String get fadeOff => 'Off';
+	@override String fadeSeconds({required Object count}) => '${count} seconds';
+	@override String get loudnessNormalize => 'Loudness normalization';
+	@override String get loudnessNormalizeDesc => 'Evens out the loudness across songs, so a quiet recording no longer needs a louder volume. Independent of the sound-effect switch.';
 	@override String get sleepTimer => 'Sleep timer';
 	@override String get sleepOff => 'Off';
 	@override String sleepMinutes({required Object count}) => '${count} minutes';
@@ -2464,6 +2500,112 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get songlistSearchUnsupportedDesc => 'The current source has no songlist search — try another source.';
 	@override String get onlineEmptyDesc => 'Try another tag, or check back later.';
 	@override String get listSearchEmptyDesc => 'Try another word, or clear the box to see the whole playlist.';
+	@override String get songArtistUnknown => 'Unknown artist';
+	@override String get localTabSongs => 'Songs';
+	@override String get localTabAlbums => 'Albums';
+	@override String get localTabArtists => 'Artists';
+	@override String get localTabGenres => 'Genres';
+	@override String get localTabFolders => 'Folders';
+	@override String get catalogAlbumsEmptyTitle => 'No albums to group yet';
+	@override String get catalogAlbumsEmptyDescription => 'Once files carry album tags, they file here by album.';
+	@override String get catalogArtistsEmptyTitle => 'No artists to group yet';
+	@override String get catalogArtistsEmptyDescription => 'Once files carry artist tags, they file here by artist.';
+	@override String get catalogGenresEmptyTitle => 'No genres to group yet';
+	@override String get catalogGenresEmptyDescription => 'Once files carry genre tags, they file here by genre.';
+	@override String get collectionMissing => 'This collection is no longer in the library';
+	@override String get collectionMissingDescription => 'Moving the files away or clearing the collection takes its shelf with it.';
+	@override String get genrePageTitle => 'Genre';
+	@override String get folderPageTitle => 'Folder';
+	@override String get discoverStyles => 'Styles & moods';
+	@override String get discoverStylesSubtitle => 'The source\'s own categories — a tap opens the plaza on that shelf';
+	@override String artistHotMore({required Object count}) => 'Show all ${count}';
+	@override String get artistHotLess => 'Show the hot ten only';
+	@override String get smartPageTitle => 'Smart playlist';
+	@override String get smartCreate => 'Smart playlist';
+	@override String get smartEdit => 'Edit rules';
+	@override String get smartDelete => 'Delete smart playlist';
+	@override String smartDeleteDescription({required Object name}) => '"${name}" is only a set of rules — no song files are touched.';
+	@override String get smartDeleteDone => 'Smart playlist deleted';
+	@override String get smartMissing => 'This smart playlist has been deleted';
+	@override String get smartSectionTitle => 'Smart playlists';
+	@override String get smartNameHint => 'Name the playlist';
+	@override String get smartNameRequired => 'Give the playlist a name first';
+	@override String get smartRulesRequired => 'At least one complete rule is needed';
+	@override String get smartWriteFailed => 'The write failed — try again';
+	@override String get smartMatchAll => 'Match all';
+	@override String get smartMatchAny => 'Match any';
+	@override String get smartAddRule => 'Add a rule';
+	@override String get smartRemoveRule => 'Remove this rule';
+	@override String get smartKindLabel => 'Rule kind';
+	@override String get smartRuleText => 'Contains text';
+	@override String get smartRuleLiked => 'Collected';
+	@override String get smartRuleDuration => 'Duration range';
+	@override String get smartRuleSource => 'From source';
+	@override String get smartFieldLabel => 'Field';
+	@override String get smartFieldTitle => 'Title';
+	@override String get smartFieldArtist => 'Artist';
+	@override String get smartFieldAlbum => 'Album';
+	@override String get smartFieldGenre => 'Genre';
+	@override String get smartTextHint => 'Text to look for';
+	@override String get smartDurationAny => 'Any';
+	@override String get smartDurationMin => 'Shortest';
+	@override String get smartDurationMax => 'Longest';
+	@override String smartMinutes({required Object count}) => '${count} min';
+	@override String smartSummary({required Object match, required Object count}) => '${match} · ${count} rules';
+	@override String smartRulesCount({required Object count}) => '${count} rules';
+	@override String get discoverResume => 'Resume playback';
+	@override String get discoverResumeHint => 'Pick up the song you left mid-way';
+	@override String get discoverDaily => 'Daily mix';
+	@override String get discoverDailySubtitle => 'Drawn from your favourites and recent plays, refreshed daily';
+	@override String get discoverDailyEmpty => 'Collect or play a few songs and the mix grows to know you.';
+	@override String get discoverRadio => 'Private radio';
+	@override String get discoverRadioSubtitle => 'Endless listening drawn from your library';
+	@override String get discoverRadioEmpty => 'Collect a few songs and the radio can start.';
+	@override String get discoverNew => 'New releases';
+	@override String get discoverNewSubtitle => 'The source’s newest-song boards, hot off the release line';
+	@override String get discoverArtists => 'Artists for you';
+	@override String get discoverArtistsSubtitle => 'Kindred voices of the artists you play';
+	@override String selectionMineRemoveDesc({required Object name}) => 'The selected songs will be removed from ${name}.';
+	@override String selectionFavourited({required Object count}) => 'Added ${count} songs to favourites';
+	@override String get selectionFavouritedNone => 'Every selected song is already in favourites';
+	@override String get exportAllMenu => 'Export all';
+	@override String get exportTextAll => 'Export playlists as text';
+	@override String get exportCsvAll => 'Export playlists as CSV';
+	@override String get exportTextEach => 'Export one text file per playlist';
+	@override String get exportCsvEach => 'Export one CSV per playlist';
+	@override String get exportCsvHeader => 'Title,Artist,Album';
+	@override String get playlistExportEachDone => 'Each playlist was saved as its own file';
+	@override String get sortRelevance => 'Relevance';
+	@override String get folderUp => 'Up one level';
+	@override String folderCounts({required Object tracks, required Object folders}) => '${tracks} songs · ${folders} folders';
+	@override String get allAlbums => 'All albums';
+	@override String get yearUnknown => 'Unknown year';
+	@override String get albumsLoadFailed => 'Could not load the albums';
+	@override String downloadQueuedBatch({required Object count}) => '${count} queued for download';
+	@override String get downloadNoneQueued => 'No new download tasks';
+	@override String get sourcesBuiltin => 'Built-in platforms';
+	@override String get sourcesBuiltinDesc => 'Turn platforms on or off and drag to order them; a switched-off platform leaves search, discover and the source walk, but still fills in lyrics.';
+	@override String get sourceProbeRun => 'Test this source';
+	@override String get sourceProbeTesting => 'Testing…';
+	@override String sourceProbeOk({required Object latency}) => 'OK · ${latency}ms';
+	@override String sourceProbeFailed({required Object error}) => 'Failed · ${error}';
+	@override String get sourceLastEnabled => 'Keep at least one platform on';
+	@override String get discoverNewAlbums => 'New albums';
+	@override String get discoverNewAlbumsSubtitle => 'The albums the platform released last';
+	@override String get sortByDefault => 'Default order';
+	@override String get sortByAdded => 'By date added';
+	@override String get localFilterHint => 'Filter songs…';
+	@override String get searchSection => 'Search';
+	@override String get searchHistoryLimit => 'Search history limit';
+	@override String get searchHistoryLimitDesc => 'How many recent searches to keep; off stops recording new ones';
+	@override String get searchHistoryOff => 'Off';
+	@override String get searchPageSize => 'Rows per page';
+	@override String get searchPageSizeDesc => 'How many result rows one page of the search answers';
+	@override String get greetingMorning => 'Good morning';
+	@override String get greetingAfternoon => 'Good afternoon';
+	@override String get greetingEvening => 'Good evening';
+	@override String get greetingNight => 'Up late again';
+	@override String get discoverToday => 'Today for you';
 }
 
 // Path: navigation
@@ -2487,6 +2629,7 @@ class _Translations$navigation$en extends Translations$navigation$zh_CN {
 	@override String get settings => 'Settings';
 	@override String get vodRegions => 'Regions';
 	@override String get vodDownloads => 'Downloads';
+	@override String get musicDiscover => 'Discover';
 	@override String get musicSonglist => 'Songlists';
 	@override String get musicToplist => 'Charts';
 	@override String get musicLibrary => 'My lists';
@@ -2543,6 +2686,7 @@ class _Translations$player$en extends Translations$player$zh_CN {
 	@override String get cast => 'Cast';
 	@override String get audioOnlyMode => 'Audio mode';
 	@override String get moreSettings => 'Settings';
+	@override String get playerSettings => 'Player settings';
 	@override String get restoreVideo => 'Restore video';
 	@override String get windowFullscreenOn => 'Window fullscreen';
 	@override String get windowFullscreenOff => 'Leave window fullscreen';
@@ -3252,6 +3396,18 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get qualityAudioDescription => 'Default resolution, volume and background playback.';
 	@override String get kernelAdvancedTitle => 'Kernel advanced settings';
 	@override String get kernelAdvancedDescription => 'Output, sync and decoder tuning; mpv only.';
+	@override String get betterPlayerAdvanced => 'Better Player advanced options';
+	@override String get betterPlayerAdvancedDescription => 'Buffering, cache and picture rotation — the Better Player kernel\'s own options.';
+	@override String get betterPlayerAdvancedNote => 'Changes reach videos opened afterwards; the rotation applies after re-entering the module.';
+	@override String get betterPlayerBuffering => 'Buffering';
+	@override String get betterPlayerBufferingDesc => 'How much is buffered before play resumes: low latency shows the picture sooner, a large buffer rides through network dips.';
+	@override String get betterPlayerBufferingStandard => 'Standard';
+	@override String get betterPlayerBufferingLowLatency => 'Low latency';
+	@override String get betterPlayerBufferingLarge => 'Large buffer';
+	@override String get betterPlayerCache => 'Video cache';
+	@override String get betterPlayerCacheDesc => 'Caches the watched stream\'s fragments, so replays and seeks back skip the download.';
+	@override String get betterPlayerRotation => 'Picture rotation';
+	@override String get betterPlayerRotationDesc => 'Fixes sources whose picture arrives turned.';
 	@override String get webdavSyncTitle => 'WebDAV drive';
 	@override String get webdavSyncDescription => 'Files and backups across WebDAV accounts.';
 	@override String get closeExitGroup => 'Close & exit';
@@ -4914,6 +5070,11 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 
 	// Translations
 	@override String get searchHint => 'Search Bilibili videos';
+	@override String get downloadAllParts => 'Download all parts';
+	@override String downloadAllConfirmDesc({required Object count}) => 'Queue all ${count} parts of this video at the current quality.';
+	@override String downloadAllQueued({required Object count}) => '${count} parts joined the download queue';
+	@override String downloadAllFailed({required Object count}) => '${count} parts could not join the queue';
+	@override String get suggestTitle => 'Search suggestions';
 	@override String get idleTitle => 'Search for videos';
 	@override String get idleDescription => 'Type a keyword to search Bilibili videos.';
 	@override String get noResultsTitle => 'No videos found';
@@ -4945,6 +5106,27 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get regionFashion => 'Fashion & Beauty';
 	@override String get regionSports => 'Sports';
 	@override String get regionAnimals => 'Animals';
+	@override String get rankings => 'Rankings';
+	@override String get rankingAll => 'All';
+	@override String get rankingAnimation => 'Animation';
+	@override String get rankingGame => 'Gaming';
+	@override String get rankingGuichu => 'Guichu';
+	@override String get rankingMusic => 'Music';
+	@override String get rankingDance => 'Dance';
+	@override String get rankingFilm => 'Film & TV';
+	@override String get rankingKnowledge => 'Knowledge';
+	@override String get rankingLife => 'Lifestyle';
+	@override String get rankingFashion => 'Fashion';
+	@override String get rankingEntertainment => 'Entertainment';
+	@override String get rankingDocumentary => 'Documentary';
+	@override String get rankingMovie => 'Movies';
+	@override String get rankingTv => 'TV Series';
+	@override String get rankingEmptyDescription => 'This board has no videos right now.';
+	@override String get collections => 'Collections';
+	@override String collectionUpdated({required String date}) => 'Updated ${date}';
+	@override String get collectionEmptyTitle => 'No collections yet';
+	@override String get collectionEmptyDescription => 'The collections they created appear here.';
+	@override String get collectionFailed => 'The collections did not load';
 	@override String get search => 'Search';
 	@override String get home => 'Home';
 	@override String get personal => 'Personal';
@@ -5073,6 +5255,14 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get personalToView => 'Watch later';
 	@override String get personalHistory => 'History';
 	@override String get personalFavourites => 'Favourites';
+	@override String get personalSavedSource => 'My saved';
+	@override String get savedRemove => 'Remove from saved';
+	@override String get savedRemoveFailed => 'Could not remove';
+	@override String get shortcutSeekBack => 'Seek back';
+	@override String get shortcutSeekForward => 'Seek forward';
+	@override String get shortcutSpeedDown => 'Slower';
+	@override String get shortcutSpeedUp => 'Faster';
+	@override String get shortcutWindowFullscreen => 'Windowed fullscreen';
 	@override String get personalFollowing => 'Following';
 	@override String get followingBangumi => 'Anime';
 	@override String get followingCinema => 'Cinema';
@@ -5081,6 +5271,8 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get signInNeededDescription => 'This list lives on your Bilibili account.';
 	@override String get toViewEmptyTitle => 'Watch later is empty';
 	@override String get toViewEmptyDescription => 'Videos you mark as watch later on Bilibili appear here.';
+	@override String get toViewRemove => 'Remove from watch later';
+	@override String get toViewRemoveFailed => 'The row stayed — try again shortly';
 	@override String get followingEmptyTitle => 'Nothing followed yet';
 	@override String get followingEmptyDescription => 'The anime and cinema you follow on Bilibili appear here.';
 	@override String get comments => 'Comments';
@@ -5157,6 +5349,39 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get playerActionFailed => 'The player action did not finish — try again';
 	@override String get subtitleFailed => 'Could not load the subtitle track';
 	@override String get downloadSourceSeparated => 'This quality is a separated audio/video stream; pick another quality to download';
+	@override String get local => 'Local videos';
+	@override String get localHint => 'Add folders to gather this device\'s videos into the library.';
+	@override String localFiles({required int count, required String size}) => '${count} videos · ${size}';
+	@override String localFolders({required int count}) => '${count} folders';
+	@override String get localAllFolders => 'All folders';
+	@override String get localDownloadDirectory => 'Download folder';
+	@override String get localAddFolder => 'Add folder';
+	@override String get localRescan => 'Rescan';
+	@override String get localRemoveFolder => 'Remove folder';
+	@override String get localRemoveFolderDesc => 'The folder leaves the library; the files stay on disk.';
+	@override String get localEmptyTitle => 'No videos yet';
+	@override String get localEmptyDescription => 'Add a folder to scan this device\'s video files.';
+	@override String get localFailed => 'The scan failed';
+	@override String get localSort => 'Sort';
+	@override String get localSortRecent => 'Recently modified';
+	@override String get localSortName => 'By name';
+	@override String get localSortSize => 'By size';
+	@override String get localSelect => 'Select';
+	@override String get localSelectCancel => 'Exit selection';
+	@override String get localSelectSingle => 'Single';
+	@override String get localSelectRange => 'Range';
+	@override String localSelectCount({required int count}) => '${count} selected';
+	@override String get localSelectAll => 'Select all';
+	@override String get localSelectClear => 'Clear selection';
+	@override String get localPlayAll => 'Play all';
+	@override String get localPlaySelected => 'Play selected';
+	@override String localDeleteConfirmTitle({required int count}) => 'Delete ${count} video files?';
+	@override String get localDeleteConfirmDesc => 'The files leave the disk for good; this cannot be undone.';
+	@override String localDeleteDone({required int count}) => 'Deleted ${count} files';
+	@override String get localDeleteFailed => 'The file could not be deleted';
+	@override String get localReveal => 'Show in folder';
+	@override String get localCopyPath => 'Copy path';
+	@override String get localPlay => 'Play';
 }
 
 // Path: wallpaper
@@ -6139,8 +6364,6 @@ extension on TranslationsEn {
 			'common.stageStyleToggle' => 'Switch cover style',
 			'common.layoutGrid' => 'Card layout',
 			'common.layoutList' => 'List layout',
-			'common.backToTop' => 'Back to top',
-			'common.backToBottom' => 'Back to bottom',
 			'common.durationMin' => ({required Object n}) => '${n} min',
 			'common.durationHour' => ({required Object n}) => '${n} hr',
 			'common.more' => 'More',
@@ -6149,6 +6372,8 @@ extension on TranslationsEn {
 			'common.newWindow' => 'New window',
 			'common.miniWindow' => 'Mini window',
 			'common.backToVideo' => 'Back to video',
+			'common.backToTop' => 'Back to top',
+			'common.backToBottom' => 'Back to end',
 			'common.show' => 'Show',
 			'common.save' => 'Save',
 			'common.copied' => 'Copied',
@@ -6357,6 +6582,7 @@ extension on TranslationsEn {
 			'hongguo.speedHolding' => '2.0x · swipe up to lock',
 			'hongguo.speedLocked' => '2.0x locked · hold and swipe down to unlock',
 			'hongguo.speedLockedToast' => '2.0x locked',
+			'hongguo.speedSwitched' => ({required Object rate}) => 'Speed switched to ${rate}',
 			'hongguo.speedUnlockedToast' => 'Speed unlocked',
 			'hongguo.firstEpisode' => 'This is the first episode',
 			'hongguo.lastEpisode' => 'This is the last episode',
@@ -6371,6 +6597,7 @@ extension on TranslationsEn {
 			'hongguo.boardAi' => 'AI drama',
 			'hongguo.navHome' => 'Home',
 			'hongguo.navFind' => 'Find',
+			'hongguo.navLatest' => 'New',
 			'hongguo.navFavorites' => 'Favorites',
 			'hongguo.navHistory' => 'History',
 			'hongguo.navReservations' => 'Reservations',
@@ -6453,6 +6680,8 @@ extension on TranslationsEn {
 			'hongguo.accountPhoneToggle' => 'Use a phone number',
 			'hongguo.accountQrToggle' => 'Scan a code',
 			'hongguo.allEpisodesCount' => ({required Object count}) => 'All ${count} ep.',
+			'hongguo.feedWatchFull' => 'Watch the full drama',
+			'hongguo.feedWatchFullscreen' => 'Watch fullscreen',
 			'hongguo.filterReset' => 'Reset',
 			'hongguo.filterNone' => 'All',
 			'hongguo.rankSource' => 'Hongguo public board',
@@ -6462,6 +6691,7 @@ extension on TranslationsEn {
 			'hongguo.rankReading' => 'Reading…',
 			'hongguo.rankEmptyTopic' => 'Nothing on this board under that topic',
 			'hongguo.rankSeriesCount' => ({required Object count}) => '${count} titles',
+			'hongguo.rankUpdated' => ({required Object time}) => 'Updated at ${time}',
 			'hongguo.refresh' => 'Refresh',
 			'hongguo.suggestOff' => 'Suggestions are unavailable — search directly',
 			'hongguo.searchHistory' => 'Recent',
@@ -6471,13 +6701,13 @@ extension on TranslationsEn {
 			'hongguo.filterPanelTitle' => 'Filter',
 			'hongguo.filterDone' => 'Done',
 			'hongguo.accountIdValue' => ({required Object id}) => 'Hongguo ID: ${id}',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.copyAccountId' => 'Copy',
 			'hongguo.copied' => 'Copied',
 			'hongguo.share' => 'Share',
 			'hongguo.shareCopied' => 'Link copied',
 			'hongguo.accountReading' => 'Reading…',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.accountNotRead' => 'Not read yet',
 			'hongguo.accountReadCount' => ({required Object count}) => '${count} titles read',
 			'hongguo.historyFilterWatched' => 'Finished',
@@ -6521,6 +6751,8 @@ extension on TranslationsEn {
 			'hongguo.reviewsEmpty' => 'No reviews yet',
 			'hongguo.rating' => ({required Object score}) => 'Rated ${score}',
 			'hongguo.ratingCount' => ({required Object count}) => '${count} ratings',
+			'hongguo.statRating' => 'Rating',
+			'hongguo.statHot' => 'Heat',
 			'hongguo.finished' => 'Ended',
 			'hongguo.hot' => ({required Object value}) => 'Heat ${value}',
 			'hongguo.downloadQuality' => 'Download quality',
@@ -6742,6 +6974,7 @@ extension on TranslationsEn {
 			'iptv.autoUpdate' => 'Auto update',
 			'iptv.autoUpdateHint' => 'While the app is running, remote sources with auto update on refresh at this interval.',
 			'iptv.sourcesTitle' => 'Subscription sources',
+			'iptv.channelsTitle' => 'Channels',
 			'iptv.sourcesSummary' => ({required int playlists, required int guides}) => '${playlists} playlists · ${guides} guides',
 			'iptv.sourcesSection' => 'Sources',
 			'iptv.sourcesSearch' => 'Search sources…',
@@ -6772,6 +7005,7 @@ extension on TranslationsEn {
 			'iptv.autoUpdateNoRemote' => 'No network guide to update',
 			'iptv.select' => 'Choose',
 			'iptv.channelCount' => ({required int count}) => '${count} channels',
+			'iptv.groupCount' => ({required int count}) => '${count} groups',
 			'iptv.delete' => 'Delete',
 			'iptv.deleted' => ({required String name}) => 'Deleted “${name}”',
 			'iptv.deleteFailed' => 'Delete failed. Please try again.',
@@ -6850,6 +7084,8 @@ extension on TranslationsEn {
 			'iptv.browseClockDesc' => 'Draws the current clock beside the title while a channel plays.',
 			'iptv.browseProgrammeLine' => 'Show the current programme',
 			'iptv.browseProgrammeLineDesc' => 'Shows the current or next programme under the channel name.',
+			'iptv.browseEmbeddedPreview' => 'Video preview',
+			'iptv.browseEmbeddedPreviewDesc' => 'On a wide window the channels page embeds the player, so a picked channel plays in place. Off, the page is the list alone and a pick opens the play page.',
 			'iptv.browseReset' => 'Reset to defaults',
 			'iptv.browseResetDesc' => 'Restore the zapping and display settings to their defaults.',
 			'iptv.groupsEmpty' => 'No groups yet — import a playlist first.',
@@ -6868,6 +7104,7 @@ extension on TranslationsEn {
 			'iptv.favouritesEmptyTitle' => 'No favourite channels yet',
 			'iptv.favouritesEmptyDescription' => 'Tap the favourite mark in the channel list and it appears here.',
 			'iptv.zapperTitle' => 'Channels',
+			'iptv.shortcutOpenZapper' => 'Open the channel panel',
 			'iptv.zapperOpen' => 'Channel panel',
 			'iptv.zapperGroups' => 'Groups',
 			'iptv.zapperChannels' => 'Channels',
@@ -6978,6 +7215,8 @@ extension on TranslationsEn {
 			'iptv.importFileFormats' => '.m3u .m3u8 .txt; UTF-8, GBK and UTF-16 are detected',
 			'iptv.importGuideFileFormats' => '.xml .xml.gz .json',
 			'iptv.importFileAction' => 'Choose a file',
+			_ => null,
+		} ?? switch (path) {
 			'iptv.importPreviewAction' => 'Preview',
 			'iptv.importCommitAction' => ({required int count}) => 'Import ${count} channels',
 			'iptv.importCommitGuideAction' => 'Import guide',
@@ -6990,8 +7229,6 @@ extension on TranslationsEn {
 			'iptv.previewIdleBody' => 'Choose a source and press Preview: the channels, groups and problems are listed first, and nothing is written until you confirm.',
 			'iptv.previewReading' => 'Reading the source…',
 			'iptv.previewWriting' => 'Importing…',
-			_ => null,
-		} ?? switch (path) {
 			'iptv.previewName' => 'Name',
 			'iptv.previewLinesCount' => ({required int count}) => '${count} lines',
 			'iptv.previewMore' => ({required int count}) => '${count} more channels',
@@ -7150,6 +7387,8 @@ extension on TranslationsEn {
 			'music.uiResetDesc' => 'Show every interface element turned off above again',
 			'music.searchTypeGroup' => 'Search type',
 			'music.searchTypeSongs' => 'Songs',
+			'music.searchTypeAlbums' => 'Albums',
+			'music.searchTypeArtists' => 'Artists',
 			'music.searchTypeSonglists' => 'Songlists',
 			'music.searchSourceAll' => 'All sources',
 			'music.sourceNameType' => 'Source names',
@@ -7205,8 +7444,8 @@ extension on TranslationsEn {
 			'music.skipOnError' => 'Skip a failing source',
 			'music.skipOnErrorDesc' => 'Moves to the next source when one cannot answer, instead of stopping.',
 			'music.playbackFailedTitle' => 'The song could not play',
-			'music.autoplay' => 'Resume on open',
-			'music.autoplayDesc' => 'Continues the last queue when the music module opens.',
+			'music.autoplay' => 'Autoplay on launch',
+			'music.autoplayDesc' => 'Picks the last queue back up at its saved position and keeps playing when the app starts.',
 			'music.rememberProgress' => 'Remember playback position',
 			'music.rememberProgressDesc' => 'A song you open again resumes where it last stopped.',
 			'music.autoCleanPlayedList' => 'Auto-clean played list',
@@ -7319,6 +7558,22 @@ extension on TranslationsEn {
 			'music.artistEmptyTitle' => 'No songs or albums for this artist',
 			'music.artistEmptyDescription' => 'The platform gave nothing for this artist.',
 			'music.artistSongsEmpty' => 'The platform listed no songs for this artist',
+			'music.relatedArtists' => 'Related artists',
+			'music.similarTracks' => 'Similar songs',
+			'music.similarPageTitle' => 'Similar songs',
+			'music.similarListHead' => 'Similar songs',
+			'music.similarLoadFailed' => 'Similar songs failed to load',
+			'music.similarEmptyTitle' => 'No similar songs found',
+			'music.similarEmptyDescription' => 'The platform offered nothing close to this song.',
+			'music.dedupeTitle' => 'Duplicate songs',
+			'music.dedupeEntry' => 'Find duplicates',
+			'music.dedupeEmptyTitle' => 'No duplicate songs',
+			'music.dedupeEmptyDescription' => 'No song appears twice across the favourites and playlists.',
+			'music.dedupeRemove' => 'Remove',
+			'music.dedupeKeepFirst' => ({required Object count}) => 'Keep the first, remove ${count}',
+			'music.lockScreenSection' => 'Lock screen',
+			'music.lockScreenLyrics' => 'Lock-screen lyrics',
+			'music.lockScreenLyricsDesc' => 'Follow the song\'s words on the iPhone lock screen and Dynamic Island (iOS 16.1+).',
 			'music.albumsCount' => ({required Object count}) => '${count} albums',
 			'music.dislike' => 'Not interested',
 			'music.undislike' => 'Remove from disliked',
@@ -7451,6 +7706,12 @@ extension on TranslationsEn {
 			'music.localFolderFailed' => ({required Object error}) => 'Cannot add the folder: ${error}',
 			'music.playbackRate' => 'Playback speed',
 			'music.preservesPitch' => 'Pitch compensation',
+			'music.transitionFade' => 'Fade transitions',
+			'music.transitionFadeDesc' => 'Songs fade out as they end and the next one rises from silence; a pause or a resume takes a short breath. Off cuts hard.',
+			'music.fadeOff' => 'Off',
+			'music.fadeSeconds' => ({required Object count}) => '${count} seconds',
+			'music.loudnessNormalize' => 'Loudness normalization',
+			'music.loudnessNormalizeDesc' => 'Evens out the loudness across songs, so a quiet recording no longer needs a louder volume. Independent of the sound-effect switch.',
 			'music.sleepTimer' => 'Sleep timer',
 			'music.sleepOff' => 'Off',
 			'music.sleepMinutes' => ({required Object count}) => '${count} minutes',
@@ -7468,6 +7729,8 @@ extension on TranslationsEn {
 			'music.lyricRomanizationDesc' => 'Show the romanization when the lyric has one.',
 			'music.lyricSwapSecondary' => 'Translation/romanization order',
 			'music.lyricSwapSecondaryDesc' => 'Swap translation and romanization under a lyric line.',
+			_ => null,
+		} ?? switch (path) {
 			'music.lyricTraditionalize' => 'Traditional Chinese',
 			'music.lyricTraditionalizeDesc' => 'Rewrite lyric text into traditional Chinese.',
 			'music.lyricWordTimed' => 'Word-by-word lyrics',
@@ -7504,8 +7767,6 @@ extension on TranslationsEn {
 			'music.lyricStyleAppleMusic' => 'Apple Music',
 			'music.lyricStyleAurora' => 'Aurora',
 			'music.lyricStyleCascade' => 'Cascade',
-			_ => null,
-		} ?? switch (path) {
 			'music.lyricStyleMoss' => 'Moss',
 			'music.lyricStyleCinema' => 'Cinema',
 			'music.lyricBlur' => 'Lyric depth blur',
@@ -7894,6 +8155,114 @@ extension on TranslationsEn {
 			'music.songlistSearchUnsupportedDesc' => 'The current source has no songlist search — try another source.',
 			'music.onlineEmptyDesc' => 'Try another tag, or check back later.',
 			'music.listSearchEmptyDesc' => 'Try another word, or clear the box to see the whole playlist.',
+			'music.songArtistUnknown' => 'Unknown artist',
+			'music.localTabSongs' => 'Songs',
+			'music.localTabAlbums' => 'Albums',
+			'music.localTabArtists' => 'Artists',
+			'music.localTabGenres' => 'Genres',
+			'music.localTabFolders' => 'Folders',
+			'music.catalogAlbumsEmptyTitle' => 'No albums to group yet',
+			'music.catalogAlbumsEmptyDescription' => 'Once files carry album tags, they file here by album.',
+			'music.catalogArtistsEmptyTitle' => 'No artists to group yet',
+			'music.catalogArtistsEmptyDescription' => 'Once files carry artist tags, they file here by artist.',
+			'music.catalogGenresEmptyTitle' => 'No genres to group yet',
+			'music.catalogGenresEmptyDescription' => 'Once files carry genre tags, they file here by genre.',
+			'music.collectionMissing' => 'This collection is no longer in the library',
+			'music.collectionMissingDescription' => 'Moving the files away or clearing the collection takes its shelf with it.',
+			'music.genrePageTitle' => 'Genre',
+			'music.folderPageTitle' => 'Folder',
+			'music.discoverStyles' => 'Styles & moods',
+			'music.discoverStylesSubtitle' => 'The source\'s own categories — a tap opens the plaza on that shelf',
+			'music.artistHotMore' => ({required Object count}) => 'Show all ${count}',
+			'music.artistHotLess' => 'Show the hot ten only',
+			'music.smartPageTitle' => 'Smart playlist',
+			'music.smartCreate' => 'Smart playlist',
+			'music.smartEdit' => 'Edit rules',
+			'music.smartDelete' => 'Delete smart playlist',
+			'music.smartDeleteDescription' => ({required Object name}) => '"${name}" is only a set of rules — no song files are touched.',
+			'music.smartDeleteDone' => 'Smart playlist deleted',
+			'music.smartMissing' => 'This smart playlist has been deleted',
+			'music.smartSectionTitle' => 'Smart playlists',
+			'music.smartNameHint' => 'Name the playlist',
+			'music.smartNameRequired' => 'Give the playlist a name first',
+			'music.smartRulesRequired' => 'At least one complete rule is needed',
+			'music.smartWriteFailed' => 'The write failed — try again',
+			'music.smartMatchAll' => 'Match all',
+			'music.smartMatchAny' => 'Match any',
+			'music.smartAddRule' => 'Add a rule',
+			'music.smartRemoveRule' => 'Remove this rule',
+			'music.smartKindLabel' => 'Rule kind',
+			'music.smartRuleText' => 'Contains text',
+			'music.smartRuleLiked' => 'Collected',
+			'music.smartRuleDuration' => 'Duration range',
+			'music.smartRuleSource' => 'From source',
+			'music.smartFieldLabel' => 'Field',
+			'music.smartFieldTitle' => 'Title',
+			'music.smartFieldArtist' => 'Artist',
+			'music.smartFieldAlbum' => 'Album',
+			'music.smartFieldGenre' => 'Genre',
+			'music.smartTextHint' => 'Text to look for',
+			'music.smartDurationAny' => 'Any',
+			'music.smartDurationMin' => 'Shortest',
+			'music.smartDurationMax' => 'Longest',
+			'music.smartMinutes' => ({required Object count}) => '${count} min',
+			'music.smartSummary' => ({required Object match, required Object count}) => '${match} · ${count} rules',
+			'music.smartRulesCount' => ({required Object count}) => '${count} rules',
+			'music.discoverResume' => 'Resume playback',
+			'music.discoverResumeHint' => 'Pick up the song you left mid-way',
+			'music.discoverDaily' => 'Daily mix',
+			'music.discoverDailySubtitle' => 'Drawn from your favourites and recent plays, refreshed daily',
+			'music.discoverDailyEmpty' => 'Collect or play a few songs and the mix grows to know you.',
+			'music.discoverRadio' => 'Private radio',
+			'music.discoverRadioSubtitle' => 'Endless listening drawn from your library',
+			'music.discoverRadioEmpty' => 'Collect a few songs and the radio can start.',
+			'music.discoverNew' => 'New releases',
+			'music.discoverNewSubtitle' => 'The source’s newest-song boards, hot off the release line',
+			'music.discoverArtists' => 'Artists for you',
+			'music.discoverArtistsSubtitle' => 'Kindred voices of the artists you play',
+			'music.selectionMineRemoveDesc' => ({required Object name}) => 'The selected songs will be removed from ${name}.',
+			'music.selectionFavourited' => ({required Object count}) => 'Added ${count} songs to favourites',
+			'music.selectionFavouritedNone' => 'Every selected song is already in favourites',
+			'music.exportAllMenu' => 'Export all',
+			'music.exportTextAll' => 'Export playlists as text',
+			'music.exportCsvAll' => 'Export playlists as CSV',
+			'music.exportTextEach' => 'Export one text file per playlist',
+			'music.exportCsvEach' => 'Export one CSV per playlist',
+			'music.exportCsvHeader' => 'Title,Artist,Album',
+			'music.playlistExportEachDone' => 'Each playlist was saved as its own file',
+			'music.sortRelevance' => 'Relevance',
+			'music.folderUp' => 'Up one level',
+			'music.folderCounts' => ({required Object tracks, required Object folders}) => '${tracks} songs · ${folders} folders',
+			'music.allAlbums' => 'All albums',
+			'music.yearUnknown' => 'Unknown year',
+			'music.albumsLoadFailed' => 'Could not load the albums',
+			'music.downloadQueuedBatch' => ({required Object count}) => '${count} queued for download',
+			'music.downloadNoneQueued' => 'No new download tasks',
+			'music.sourcesBuiltin' => 'Built-in platforms',
+			'music.sourcesBuiltinDesc' => 'Turn platforms on or off and drag to order them; a switched-off platform leaves search, discover and the source walk, but still fills in lyrics.',
+			'music.sourceProbeRun' => 'Test this source',
+			'music.sourceProbeTesting' => 'Testing…',
+			'music.sourceProbeOk' => ({required Object latency}) => 'OK · ${latency}ms',
+			_ => null,
+		} ?? switch (path) {
+			'music.sourceProbeFailed' => ({required Object error}) => 'Failed · ${error}',
+			'music.sourceLastEnabled' => 'Keep at least one platform on',
+			'music.discoverNewAlbums' => 'New albums',
+			'music.discoverNewAlbumsSubtitle' => 'The albums the platform released last',
+			'music.sortByDefault' => 'Default order',
+			'music.sortByAdded' => 'By date added',
+			'music.localFilterHint' => 'Filter songs…',
+			'music.searchSection' => 'Search',
+			'music.searchHistoryLimit' => 'Search history limit',
+			'music.searchHistoryLimitDesc' => 'How many recent searches to keep; off stops recording new ones',
+			'music.searchHistoryOff' => 'Off',
+			'music.searchPageSize' => 'Rows per page',
+			'music.searchPageSizeDesc' => 'How many result rows one page of the search answers',
+			'music.greetingMorning' => 'Good morning',
+			'music.greetingAfternoon' => 'Good afternoon',
+			'music.greetingEvening' => 'Good evening',
+			'music.greetingNight' => 'Up late again',
+			'music.discoverToday' => 'Today for you',
 			'navigation.home' => 'Home',
 			'navigation.live' => 'Live',
 			'navigation.channels' => 'Channels',
@@ -7908,6 +8277,7 @@ extension on TranslationsEn {
 			'navigation.settings' => 'Settings',
 			'navigation.vodRegions' => 'Regions',
 			'navigation.vodDownloads' => 'Downloads',
+			'navigation.musicDiscover' => 'Discover',
 			'navigation.musicSonglist' => 'Songlists',
 			'navigation.musicToplist' => 'Charts',
 			'navigation.musicLibrary' => 'My lists',
@@ -7946,6 +8316,7 @@ extension on TranslationsEn {
 			'player.cast' => 'Cast',
 			'player.audioOnlyMode' => 'Audio mode',
 			'player.moreSettings' => 'Settings',
+			'player.playerSettings' => 'Player settings',
 			'player.restoreVideo' => 'Restore video',
 			'player.windowFullscreenOn' => 'Window fullscreen',
 			'player.windowFullscreenOff' => 'Leave window fullscreen',
@@ -8018,8 +8389,6 @@ extension on TranslationsEn {
 			'recorder.settingsTitle' => 'Recording',
 			'recorder.saveDirTitle' => 'Save directory',
 			'recorder.saveDirResetTitle' => 'Use the default folder',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.saveDirResetDesc' => 'Back to the default; saved recordings stay.',
 			'recorder.folderInUseTitle' => 'A recording is in progress',
 			'recorder.folderInUseBody' => ({required int count}) => '${count} take(s) will keep writing to the old folder and their files stay there; only new recordings use the new folder, and existing files are not moved.',
@@ -8388,6 +8757,8 @@ extension on TranslationsEn {
 			'room.restrictionPassword' => 'Password required',
 			'room.restrictionAdult' => 'Age restricted',
 			'room.restrictionUnplayable' => 'Not playable now',
+			_ => null,
+		} ?? switch (path) {
 			'room.portraitFullscreen' => 'Portrait full screen',
 			'room.portraitSwipeHint' => 'Swipe up or down for another room',
 			'room.cleanScreen' => 'Clean screen',
@@ -8532,8 +8903,6 @@ extension on TranslationsEn {
 			'search.sortFollowers' => 'Followers first',
 			'search.includeOffline' => 'Include offline',
 			'search.filterTitle' => 'Filters',
-			_ => null,
-		} ?? switch (path) {
 			'search.filterReset' => 'Reset',
 			'search.linkDetected' => 'Live room link detected',
 			'search.linkOpen' => 'Open room',
@@ -8614,6 +8983,18 @@ extension on TranslationsEn {
 			'settings.qualityAudioDescription' => 'Default resolution, volume and background playback.',
 			'settings.kernelAdvancedTitle' => 'Kernel advanced settings',
 			'settings.kernelAdvancedDescription' => 'Output, sync and decoder tuning; mpv only.',
+			'settings.betterPlayerAdvanced' => 'Better Player advanced options',
+			'settings.betterPlayerAdvancedDescription' => 'Buffering, cache and picture rotation — the Better Player kernel\'s own options.',
+			'settings.betterPlayerAdvancedNote' => 'Changes reach videos opened afterwards; the rotation applies after re-entering the module.',
+			'settings.betterPlayerBuffering' => 'Buffering',
+			'settings.betterPlayerBufferingDesc' => 'How much is buffered before play resumes: low latency shows the picture sooner, a large buffer rides through network dips.',
+			'settings.betterPlayerBufferingStandard' => 'Standard',
+			'settings.betterPlayerBufferingLowLatency' => 'Low latency',
+			'settings.betterPlayerBufferingLarge' => 'Large buffer',
+			'settings.betterPlayerCache' => 'Video cache',
+			'settings.betterPlayerCacheDesc' => 'Caches the watched stream\'s fragments, so replays and seeks back skip the download.',
+			'settings.betterPlayerRotation' => 'Picture rotation',
+			'settings.betterPlayerRotationDesc' => 'Fixes sources whose picture arrives turned.',
 			'settings.webdavSyncTitle' => 'WebDAV drive',
 			'settings.webdavSyncDescription' => 'Files and backups across WebDAV accounts.',
 			'settings.closeExitGroup' => 'Close & exit',
@@ -8890,6 +9271,8 @@ extension on TranslationsEn {
 			'settings.styleWeightSemiBold' => 'Semi Bold',
 			'settings.styleWeightBold' => 'Bold',
 			'settings.styleWeightExtraBold' => 'Extra Bold',
+			_ => null,
+		} ?? switch (path) {
 			'settings.styleWeightBlack' => 'Black',
 			'settings.styleSpeed' => 'Speed',
 			'settings.styleArea' => 'Height used',
@@ -9046,8 +9429,6 @@ extension on TranslationsEn {
 			'settings.fontCategoryHandwriting' => 'Handwriting',
 			'settings.fontCategoryEnglish' => 'Latin',
 			'settings.fontCategorySerif' => 'Serif',
-			_ => null,
-		} ?? switch (path) {
 			'settings.fontCategorySansSerif' => 'Sans-serif',
 			'settings.fontCategoryDisplay' => 'Display',
 			'settings.fontCategoryMonospace' => 'Monospace',
@@ -9404,6 +9785,8 @@ extension on TranslationsEn {
 			'settings.miniDanmakuVisible' => 'Danmaku in the mini window',
 			'settings.danmakuDisplayMode' => 'Danmaku display mode',
 			'settings.danmakuDisplayModeOverlay' => 'Scrolling overlay',
+			_ => null,
+		} ?? switch (path) {
 			'settings.danmakuDisplayModeBottom' => 'Bottom list',
 			'settings.engineTitle' => 'Playback engine',
 			'settings.engineDesc' => 'The live and video kernel; mpv by default.',
@@ -9560,8 +9943,6 @@ extension on TranslationsEn {
 			'settings.downloadStatusFailed' => 'Failed',
 			'settings.downloadRemove' => 'Remove record',
 			'settings.downloadDelete' => 'Delete',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadRemoveBody' => 'Removes the record only; the saved file stays.',
 			'settings.downloadClearFinished' => 'Clear finished',
 			'settings.downloadDuplicateRunning' => 'That file is already downloading',
@@ -9918,6 +10299,8 @@ extension on TranslationsEn {
 			'settings.storageFolderReset' => 'Use default',
 			'settings.storageFolderResetDescription' => 'Drops this folder\'s stored custom location for good and follows the device default again; picking it again is the only way back.',
 			'settings.storageFoldersResetAll' => 'Reset all folders',
+			_ => null,
+		} ?? switch (path) {
 			'settings.storageFoldersResetAllDescription' => 'Discards every custom folder location and restores the default storage paths.',
 			'settings.resetGroup' => 'Reset',
 			'settings.roomCardGroup' => 'Room card style',
@@ -10074,8 +10457,6 @@ extension on TranslationsEn {
 			'settings.downloadDeleteFile' => 'Delete file',
 			'settings.downloadPlay' => 'Play',
 			'settings.downloadMaxConcurrent' => 'Simultaneous downloads',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadMaxConcurrentDesc' => 'How many tasks run at once; a change applies at once.',
 			'settings.downloadDirectoryDefaultDesc' => 'Back to the app\'s default Videos folder.',
 			'settings.downloadDirectoryDefault' => 'Restore default folder',
@@ -10246,6 +10627,11 @@ extension on TranslationsEn {
 			'toolbox.logsSaveFailed' => 'Could not save the log',
 			'toolbox.nodeNoSitesDesc' => 'Add the platforms to probe in the sites settings first.',
 			'vod.searchHint' => 'Search Bilibili videos',
+			'vod.downloadAllParts' => 'Download all parts',
+			'vod.downloadAllConfirmDesc' => ({required Object count}) => 'Queue all ${count} parts of this video at the current quality.',
+			'vod.downloadAllQueued' => ({required Object count}) => '${count} parts joined the download queue',
+			'vod.downloadAllFailed' => ({required Object count}) => '${count} parts could not join the queue',
+			'vod.suggestTitle' => 'Search suggestions',
 			'vod.idleTitle' => 'Search for videos',
 			'vod.idleDescription' => 'Type a keyword to search Bilibili videos.',
 			'vod.noResultsTitle' => 'No videos found',
@@ -10277,6 +10663,27 @@ extension on TranslationsEn {
 			'vod.regionFashion' => 'Fashion & Beauty',
 			'vod.regionSports' => 'Sports',
 			'vod.regionAnimals' => 'Animals',
+			'vod.rankings' => 'Rankings',
+			'vod.rankingAll' => 'All',
+			'vod.rankingAnimation' => 'Animation',
+			'vod.rankingGame' => 'Gaming',
+			'vod.rankingGuichu' => 'Guichu',
+			'vod.rankingMusic' => 'Music',
+			'vod.rankingDance' => 'Dance',
+			'vod.rankingFilm' => 'Film & TV',
+			'vod.rankingKnowledge' => 'Knowledge',
+			'vod.rankingLife' => 'Lifestyle',
+			'vod.rankingFashion' => 'Fashion',
+			'vod.rankingEntertainment' => 'Entertainment',
+			'vod.rankingDocumentary' => 'Documentary',
+			'vod.rankingMovie' => 'Movies',
+			'vod.rankingTv' => 'TV Series',
+			'vod.rankingEmptyDescription' => 'This board has no videos right now.',
+			'vod.collections' => 'Collections',
+			'vod.collectionUpdated' => ({required String date}) => 'Updated ${date}',
+			'vod.collectionEmptyTitle' => 'No collections yet',
+			'vod.collectionEmptyDescription' => 'The collections they created appear here.',
+			'vod.collectionFailed' => 'The collections did not load',
 			'vod.search' => 'Search',
 			'vod.home' => 'Home',
 			'vod.personal' => 'Personal',
@@ -10405,6 +10812,16 @@ extension on TranslationsEn {
 			'vod.personalToView' => 'Watch later',
 			'vod.personalHistory' => 'History',
 			'vod.personalFavourites' => 'Favourites',
+			'vod.personalSavedSource' => 'My saved',
+			_ => null,
+		} ?? switch (path) {
+			'vod.savedRemove' => 'Remove from saved',
+			'vod.savedRemoveFailed' => 'Could not remove',
+			'vod.shortcutSeekBack' => 'Seek back',
+			'vod.shortcutSeekForward' => 'Seek forward',
+			'vod.shortcutSpeedDown' => 'Slower',
+			'vod.shortcutSpeedUp' => 'Faster',
+			'vod.shortcutWindowFullscreen' => 'Windowed fullscreen',
 			'vod.personalFollowing' => 'Following',
 			'vod.followingBangumi' => 'Anime',
 			'vod.followingCinema' => 'Cinema',
@@ -10413,6 +10830,8 @@ extension on TranslationsEn {
 			'vod.signInNeededDescription' => 'This list lives on your Bilibili account.',
 			'vod.toViewEmptyTitle' => 'Watch later is empty',
 			'vod.toViewEmptyDescription' => 'Videos you mark as watch later on Bilibili appear here.',
+			'vod.toViewRemove' => 'Remove from watch later',
+			'vod.toViewRemoveFailed' => 'The row stayed — try again shortly',
 			'vod.followingEmptyTitle' => 'Nothing followed yet',
 			'vod.followingEmptyDescription' => 'The anime and cinema you follow on Bilibili appear here.',
 			'vod.comments' => 'Comments',
@@ -10489,6 +10908,39 @@ extension on TranslationsEn {
 			'vod.playerActionFailed' => 'The player action did not finish — try again',
 			'vod.subtitleFailed' => 'Could not load the subtitle track',
 			'vod.downloadSourceSeparated' => 'This quality is a separated audio/video stream; pick another quality to download',
+			'vod.local' => 'Local videos',
+			'vod.localHint' => 'Add folders to gather this device\'s videos into the library.',
+			'vod.localFiles' => ({required int count, required String size}) => '${count} videos · ${size}',
+			'vod.localFolders' => ({required int count}) => '${count} folders',
+			'vod.localAllFolders' => 'All folders',
+			'vod.localDownloadDirectory' => 'Download folder',
+			'vod.localAddFolder' => 'Add folder',
+			'vod.localRescan' => 'Rescan',
+			'vod.localRemoveFolder' => 'Remove folder',
+			'vod.localRemoveFolderDesc' => 'The folder leaves the library; the files stay on disk.',
+			'vod.localEmptyTitle' => 'No videos yet',
+			'vod.localEmptyDescription' => 'Add a folder to scan this device\'s video files.',
+			'vod.localFailed' => 'The scan failed',
+			'vod.localSort' => 'Sort',
+			'vod.localSortRecent' => 'Recently modified',
+			'vod.localSortName' => 'By name',
+			'vod.localSortSize' => 'By size',
+			'vod.localSelect' => 'Select',
+			'vod.localSelectCancel' => 'Exit selection',
+			'vod.localSelectSingle' => 'Single',
+			'vod.localSelectRange' => 'Range',
+			'vod.localSelectCount' => ({required int count}) => '${count} selected',
+			'vod.localSelectAll' => 'Select all',
+			'vod.localSelectClear' => 'Clear selection',
+			'vod.localPlayAll' => 'Play all',
+			'vod.localPlaySelected' => 'Play selected',
+			'vod.localDeleteConfirmTitle' => ({required int count}) => 'Delete ${count} video files?',
+			'vod.localDeleteConfirmDesc' => 'The files leave the disk for good; this cannot be undone.',
+			'vod.localDeleteDone' => ({required int count}) => 'Deleted ${count} files',
+			'vod.localDeleteFailed' => 'The file could not be deleted',
+			'vod.localReveal' => 'Show in folder',
+			'vod.localCopyPath' => 'Copy path',
+			'vod.localPlay' => 'Play',
 			'wallpaper.title' => 'Random pictures',
 			'wallpaper.description' => 'Fetch a picture from a public random source by group; preview before applying.',
 			'wallpaper.sourceCount' => ({required Object count}) => '${count} sources',
@@ -10588,8 +11040,6 @@ extension on TranslationsEn {
 			'wallpaper.sourceSexyGirlKuaishou' => 'Girls · Kuaishou',
 			'wallpaper.sourceSexyCosNonebot' => 'Cos · Nonebot',
 			'wallpaper.sourceSexyBeautyCzl' => 'Beauty · CZL',
-			_ => null,
-		} ?? switch (path) {
 			'wallpaper.sourceSexyBeautyMioical' => 'Beauty · Mioical',
 			_ => null,
 		};
