@@ -5,7 +5,12 @@
 // 'flutter create' template.
 
 // The application's name. By default this is also the title of the Flutter window.
-PRODUCT_NAME = 纯粹直播
+PRODUCT_NAME = PureLive
+
+// The name Finder and the Dock show. The executable itself stays ASCII:
+// CoreFoundation crashes on macOS 26+ when the executable name is non-ASCII
+// (CFBundleGetBundleWithIdentifier -> __CFBundleCopyFrameworkURLForExecutablePath).
+APP_DISPLAY_NAME = 纯粹直播
 
 // The application's bundle identifier
 PRODUCT_BUNDLE_IDENTIFIER = com.mystyle.pureLive
