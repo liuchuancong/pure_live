@@ -173,9 +173,27 @@ typedef HongguoLatestFeed = ({
   bool hasMore,
   String? error,
 
+  /// The two pinned dimensions' choices: the audience and the time window.
+  Map<String, String> selection,
+
+  /// The selector rows the shelf answered with, the browse feed's same
+  /// capture — the chips name the options in the server's own words.
+  List<HongguoFilterRow> groups,
+
   /// The browse feed's `read` flag, same rule: an empty answer is an answer.
   bool read,
 });
+
+const HongguoLatestFeed _idleLatestFeed = (
+  items: [],
+  cursor: null,
+  loading: false,
+  hasMore: true,
+  error: null,
+  selection: {},
+  groups: [],
+  read: false,
+);
 
 /// The newest-arrivals feed per shelf, the browse feed with the time sort
 /// pinned.
@@ -189,8 +207,7 @@ final class HongguoLatestController extends _$HongguoLatestController {
   @override
   Map<String, HongguoLatestFeed> build() => const {};
 
-  HongguoLatestFeed feedOf(HongguoGenre genre) =>
-      state[genre.name] ?? (items: const [], cursor: null, loading: false, hasMore: true, error: null, read: false);
+  HongguoLatestFeed feedOf(HongguoGenre genre) => state[genre.name] ?? _idleLatestFeed;
 
   Future<void> open(HongguoGenre genre) {
     final feed = feedOf(genre);
@@ -198,16 +215,35 @@ final class HongguoLatestController extends _$HongguoLatestController {
     return Future.value();
   }
 
+  /// Pins one of the shelf's two dimensions — the audience or the time
+  /// window — and asks the shelf again from its first page (the browse
+  /// shelf's select).
+  Future<void> select(HongguoGenre genre, String rowType, String? id) {
+    final selection = Map<String, String>.of(feedOf(genre).selection);
+    if (id == null || id.isEmpty) {
+      selection.remove(rowType);
+    } else {
+      selection[rowType] = id;
+    }
+    return _load(genre, selection);
+  }
+
+  /// Drops the audience and time-window choices and asks again.
+  Future<void> clear(HongguoGenre genre) => _load(genre, const {});
+
   Future<void> loadMore(HongguoGenre genre) {
     final feed = feedOf(genre);
     if (feed.loading || !feed.hasMore || feed.cursor == null) return Future.value();
-    return _load(genre, feed.cursor);
+    return _load(genre, null, cursor: feed.cursor);
   }
 
   Future<void> retry(HongguoGenre genre) => _load(genre, null);
 
-  Future<void> _load(HongguoGenre genre, HongguoDiscoveryCursor? cursor) async {
+  Future<void> _load(HongguoGenre genre, Map<String, String>? selection, {HongguoDiscoveryCursor? cursor}) async {
     final current = feedOf(genre);
+    // A null selection keeps the shelf's standing one (an open, a retry, a
+    // next page); a map — even an empty one — replaces it (a pick, a reset).
+    final picked = selection ?? current.selection;
     final generation = (_generations[genre.name] ?? 0) + 1;
     _generations[genre.name] = generation;
     _write(genre, (
@@ -216,12 +252,24 @@ final class HongguoLatestController extends _$HongguoLatestController {
       loading: true,
       hasMore: current.hasMore,
       error: null,
+      selection: picked,
+      groups: current.groups,
       read: false,
     ));
     try {
       final page = await ref
           .read(hongguoClientProvider)
-          .discovery(selection: {'genre': genre.wire, 'sort': 'online_time', 'online_time': 'days_7'}, cursor: cursor);
+          .discovery(
+            selection: {
+              'genre': genre.wire,
+              'sort': 'online_time',
+              // The shelf's own default window: a week, until the viewer
+              // pins one of the server's rows.
+              if (!picked.containsKey('online_time')) 'online_time': 'days_7',
+              ...picked,
+            },
+            cursor: cursor,
+          );
       if (!ref.mounted || generation != _generations[genre.name]) return;
       _write(genre, (
         items: cursor == null ? page.items : [...current.items, ...page.items],
@@ -229,6 +277,8 @@ final class HongguoLatestController extends _$HongguoLatestController {
         loading: false,
         hasMore: page.hasMore,
         error: null,
+        selection: picked,
+        groups: cursor == null ? page.groups : current.groups,
         read: true,
       ));
     } on Object catch (error) {
@@ -243,6 +293,8 @@ final class HongguoLatestController extends _$HongguoLatestController {
         loading: false,
         hasMore: keep,
         error: hongguoFailureText(error),
+        selection: picked,
+        groups: current.groups,
         read: false,
       ));
     }

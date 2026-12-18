@@ -391,8 +391,8 @@ final class _HongguoSeriesCardState extends ConsumerState<HongguoSeriesCard> wit
                           listenable: _states,
                           builder: (context, child) => AnimatedScale(
                             scale: _states.value.contains(WidgetState.hovered) ? 1.03 : 1.0,
-                            duration: const Duration(milliseconds: 260),
-                            curve: Curves.easeOutCubic,
+                            duration: PlMotion.of(context).move,
+                            curve: PlMotion.of(context).moveCurve,
                             child: child,
                           ),
                           child: widget.poster == null && series.cover.isEmpty
@@ -411,7 +411,9 @@ final class _HongguoSeriesCardState extends ConsumerState<HongguoSeriesCard> wit
                         ),
                         Positioned.fill(
                           child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 220),
+                            duration: PlMotion.of(context).crossfade,
+                            switchInCurve: PlMotion.of(context).fadeCurve,
+                            switchOutCurve: PlMotion.of(context).fadeOutCurve,
                             child: coverPreviewing ? buildCoverPreview() : const SizedBox.shrink(),
                           ),
                         ),

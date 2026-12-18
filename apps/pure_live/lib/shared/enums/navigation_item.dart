@@ -54,6 +54,10 @@ enum NavigationItem {
   /// The video station's region browse, the reference's 分区 rail entry.
   vodRegions(DsIcons.grid2x2),
 
+  /// The video station's ranking boards — one fixed list per board, the
+  /// music station's charts shape.
+  vodRankings(DsIcons.trophy),
+
   /// The video station's search, the reference's 搜索 rail entry.
   vodSearch(DsIcons.search),
 
@@ -64,6 +68,10 @@ enum NavigationItem {
   /// The video station's download queue, the reference's 下载管理: the
   /// tasks on their lanes and the files they land in.
   vodDownloads(DsIcons.download),
+
+  /// The video station's local library — the folders the viewer added and
+  /// the video files they hold, the music station's 本地音乐 shape.
+  vodLocal(DsIcons.folderVideo),
 
   /// The Huya station's home shelves.
   huyaHome(DsIcons.home),
@@ -91,6 +99,10 @@ enum NavigationItem {
 
   /// The music module's own entry, the reference's 搜索 rail entry.
   music(DsIcons.search),
+
+  /// The music station's discovery shelves — the day's mix, the radio, the
+  /// new songs and records, the charts and playlists the source offers.
+  musicDiscover(DsIcons.compass),
 
   /// The music module's song lists, the reference's 歌单.
   musicSonglist(DsIcons.listMusic),
@@ -136,6 +148,10 @@ enum NavigationItem {
   /// The hongguo station's find-drama shelves (找剧).
   hongguoFind(DsIcons.compass),
 
+  /// The hongguo station's newest arrivals (新剧), the browse wall under
+  /// the time sort.
+  hongguoLatest(DsIcons.sparkles),
+
   /// The hongguo station's rank boards (排行榜).
   hongguoRank(DsIcons.trophy),
 
@@ -180,9 +196,11 @@ enum NavigationItem {
     NavigationItem.vod => t.vod.home,
     NavigationItem.vodPgc => t.vod.pgcTitle,
     NavigationItem.vodRegions => t.vod.regions,
+    NavigationItem.vodRankings => t.vod.rankings,
     NavigationItem.vodSearch => t.vod.search,
     NavigationItem.vodPersonal => t.vod.personal,
     NavigationItem.vodDownloads => t.navigation.vodDownloads,
+    NavigationItem.vodLocal => t.vod.local,
     NavigationItem.huyaHome => t.huya.home,
     NavigationItem.huyaChannels => t.huya.channels,
     NavigationItem.huyaMaterial => t.huya.material,
@@ -192,6 +210,7 @@ enum NavigationItem {
     NavigationItem.iptvSources => t.iptv.sourcesTitle,
     NavigationItem.iptvRecent => t.iptv.recentTitle,
     NavigationItem.music => t.music.search,
+    NavigationItem.musicDiscover => t.navigation.musicDiscover,
     NavigationItem.musicSonglist => t.navigation.musicSonglist,
     NavigationItem.musicToplist => t.navigation.musicToplist,
     NavigationItem.musicLibrary => t.navigation.musicLibrary,
@@ -206,6 +225,7 @@ enum NavigationItem {
     NavigationItem.biliMusicLocal => t.bilimusic.navLocal,
     NavigationItem.hongguoHome => t.hongguo.navHome,
     NavigationItem.hongguoFind => t.hongguo.navFind,
+    NavigationItem.hongguoLatest => t.hongguo.navLatest,
     NavigationItem.hongguoRank => t.hongguo.navRank,
     NavigationItem.hongguoFavorites => t.hongguo.navFavorites,
     NavigationItem.hongguoHistory => t.hongguo.navHistory,

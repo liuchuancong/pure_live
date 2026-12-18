@@ -164,12 +164,18 @@ const Map<AppModule, ModuleNavigation> kModuleNavigation = {
   ),
   AppModule.vod: ModuleNavigation(
     // The station's rail in the house measure — content first, tools under:
-    // 主页 / 分区 / 影视, then 搜索 / 个人.
+    // 主页 / 分区 / 影视 / 本地视频, then 搜索 / 个人.
     // (The reference lists 搜索 first; every module here puts its surfaces
     // ahead of its tools. Live is not an entry: the station's rooms are the
     // live module's own surface.)
     menu: [
-      [NavigationItem.vod, NavigationItem.vodRegions, NavigationItem.vodPgc],
+      [
+        NavigationItem.vod,
+        NavigationItem.vodRankings,
+        NavigationItem.vodRegions,
+        NavigationItem.vodPgc,
+        NavigationItem.vodLocal,
+      ],
       [NavigationItem.vodSearch, NavigationItem.vodPersonal, NavigationItem.vodDownloads, NavigationItem.logs],
     ],
     landing: NavigationItem.vod,
@@ -210,12 +216,13 @@ const Map<AppModule, ModuleNavigation> kModuleNavigation = {
     ],
   ),
   AppModule.music: ModuleNavigation(
-    // Content first: the discovery page, then the search and the lists the
-    // viewer works through. Discovery is backed by the current source's hot
-    // searches, playlists and charts, with recent listening beside them; the
-    // plaza is the songlist page's online tab.
+    // Content first: the search the module answers with, then the
+    // discovery shelves, then the lists the viewer works through. The
+    // reference players land on search; the day's mix, the radio, the new
+    // songs and the charts live one entry below; the plaza is the songlist
+    // page's online tab.
     menu: [
-      [NavigationItem.music],
+      [NavigationItem.music, NavigationItem.musicDiscover],
       [
         NavigationItem.musicSonglist,
         NavigationItem.musicToplist,
@@ -288,7 +295,12 @@ const Map<AppModule, ModuleNavigation> kModuleNavigation = {
     // and the boards; then the viewer's shelves — favorites, history and
     // the account reservations; then the account itself and the search.
     menu: [
-      [NavigationItem.hongguoHome, NavigationItem.hongguoFind, NavigationItem.hongguoRank],
+      [
+        NavigationItem.hongguoHome,
+        NavigationItem.hongguoFind,
+        NavigationItem.hongguoLatest,
+        NavigationItem.hongguoRank,
+      ],
       [NavigationItem.hongguoFavorites, NavigationItem.hongguoHistory, NavigationItem.hongguoReservations],
       [
         NavigationItem.hongguoAccount,
@@ -328,10 +340,12 @@ final Map<NavigationItem, Widget Function()> kModulePages = {
   NavigationItem.iptvRecent: IptvRecentPage.new,
   NavigationItem.vod: VodPage.new,
   NavigationItem.vodPgc: VodPgcPage.new,
+  NavigationItem.vodRankings: VodRankingsPage.new,
   NavigationItem.vodRegions: VodRegionsPage.new,
   NavigationItem.vodSearch: VodSearchPage.new,
   NavigationItem.vodPersonal: VodPersonalPage.new,
   NavigationItem.vodDownloads: VodDownloadsPage.new,
+  NavigationItem.vodLocal: VodLocalPage.new,
   NavigationItem.huyaHome: HuyaVideoPage.new,
   NavigationItem.huyaChannels: () => const HuyaVideoPage(view: HuyaView.channels),
   NavigationItem.huyaRank: () => const HuyaVideoPage(view: HuyaView.rank),
@@ -339,6 +353,7 @@ final Map<NavigationItem, Widget Function()> kModulePages = {
   NavigationItem.huyaSearch: HuyaSearchPage.new,
   NavigationItem.huyaDownloads: HuyaDownloadsPage.new,
   NavigationItem.music: MusicPage.new,
+  NavigationItem.musicDiscover: () => const MusicPage(view: MusicView.discover),
   NavigationItem.musicSonglist: () => const MusicPage(view: MusicView.songlists),
   NavigationItem.musicToplist: () => const MusicPage(view: MusicView.toplists),
   NavigationItem.musicLibrary: () => const MusicPage(view: MusicView.mine),
@@ -354,6 +369,7 @@ final Map<NavigationItem, Widget Function()> kModulePages = {
   NavigationItem.hongguoHome: HongguoPage.new,
   NavigationItem.hongguoDownloads: HongguoDownloadsPage.new,
   NavigationItem.hongguoFind: () => const HongguoPage(view: HongguoView.find),
+  NavigationItem.hongguoLatest: () => const HongguoPage(view: HongguoView.latest),
   NavigationItem.hongguoRank: () => const HongguoPage(view: HongguoView.rank),
   NavigationItem.hongguoFavorites: () => const HongguoPage(view: HongguoView.favorites),
   NavigationItem.hongguoHistory: () => const HongguoPage(view: HongguoView.history),

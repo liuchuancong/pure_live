@@ -6,22 +6,25 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:live_platform/live_platform.dart' show FormFactor;
-import 'package:pure_live/app/app.dart' show RouteNames, browseLayoutProvider, browseSettingsProvider;
+import 'package:pure_live/app/app.dart'
+    show RouteNames, browseLayoutProvider, browseSettingsProvider, selectedNavItemProvider;
 import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show platformRuntimeProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
-import 'package:pure_live/modules/hongguo/account/hongguo_account_state.dart';
-import 'package:pure_live/modules/hongguo/feeds/hongguo_feeds.dart';
+import 'package:pure_live/modules/hongguo/account/hongguo_account_state.dart';import 'package:pure_live/modules/hongguo/feeds/hongguo_feeds.dart';
 import 'package:pure_live/modules/hongguo/library/hongguo_library.dart';
 import 'package:pure_live/modules/hongguo/models/hongguo_models.dart';
-import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show HongguoWebsiteBoard;
+import 'package:pure_live/modules/hongguo/official/hongguo_official.dart'
+    show HongguoWebsiteBoard, hongguoDimensionLabel;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_card_menu.dart' show HongguoCardMenu, hongguoSeriesOpenable;
+import 'package:pure_live/modules/hongguo/widgets/hongguo_drama_feed.dart' show HongguoDramaFeed;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_phone_sign_in.dart' show HongguoPhoneSignIn;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart';
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/layout/window_breakpoints.dart' show LiveWindow;
+import 'package:pure_live/shared/motion/pl_motion.dart';
 import 'package:pure_live/shared/shared.dart'
     show
         CardLayout,
@@ -42,17 +45,30 @@ import 'package:pure_live/shared/widgets/search_history_wall.dart' show SearchHi
 /// sidebar does not leave this module on a different gutter.
 double _hongguoPageInset(BuildContext context) => PageLayoutScope.insetOf(context);
 
-/// The head row a view wears on a wide window: the view's name over its own
-/// tool line, the huya module's way — the shell's breadcrumb names the
-/// module, the head names the view a wide window is sitting in. A narrow
-/// page answers nothing: its tool line is the one row it has, and the verbs
-/// it owns already ride the shell's head through their own scope.
-Widget _viewHead(BuildContext context, {required String title}) {
+/// The board's update stamp: the wall clock the snapshot was read at.
+String _rankClock(int readAt) {
+  final at = DateTime.fromMillisecondsSinceEpoch(readAt);
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${two(at.hour)}:${two(at.minute)}';
+}
+
+/// The head row a view wears on a wide window: the view's name, the facts
+/// beside it and the view's own verbs, the huya module's way — the shell's
+/// breadcrumb names the module, the head names the view a wide window is
+/// sitting in. A narrow page answers nothing: its tool line is the one row
+/// it has, and the verbs it owns already ride the shell's head through
+/// their own scope.
+Widget _viewHead(
+  BuildContext context, {
+  required String title,
+  String? description,
+  List<Widget> actions = const <Widget>[],
+}) {
   if (PageLayoutScope.isNarrow(context)) return const SizedBox.shrink();
   final inset = _hongguoPageInset(context);
   return Padding(
     padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s4),
-    child: ModulePageHead(title: title),
+    child: ModulePageHead(title: title, description: description, actions: actions),
   );
 }
 
@@ -79,6 +95,10 @@ enum HongguoView {
   /// Find drama: the shelves under their live selector panels.
   find,
 
+  /// The newest arrivals: the browse wall with the time sort pinned, the
+  /// audience and the time window its own two conditions.
+  latest,
+
   /// The website's four boards.
   rank,
 
@@ -101,6 +121,7 @@ enum HongguoView {
   DsIconData get icon => switch (this) {
     HongguoView.home => DsIcons.home,
     HongguoView.find => DsIcons.clapperboard,
+    HongguoView.latest => DsIcons.sparkles,
     HongguoView.rank => DsIcons.trophy,
     HongguoView.favorites => DsIcons.heart,
     HongguoView.history => DsIcons.history,
@@ -159,9 +180,9 @@ final class _HongguoPageState extends ConsumerState<HongguoPage> {
             // module's top measure under it.
             padding: const EdgeInsets.only(top: DsSpace.s12),
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
+              duration: PlMotion.of(context).crossfade,
+              switchInCurve: PlMotion.of(context).fadeCurve,
+              switchOutCurve: PlMotion.of(context).fadeOutCurve,
               child: KeyedSubtree(
                 // PageStorageKey is a ValueKey, so the switcher animates on
                 // the same identities — and the kept scroll offset finds its
@@ -173,6 +194,7 @@ final class _HongguoPageState extends ConsumerState<HongguoPage> {
                 child: switch (_view) {
                   HongguoView.home => const _HomeView(),
                   HongguoView.find => const _FindView(),
+                  HongguoView.latest => const _LatestView(),
                   HongguoView.rank => const _RankView(),
                   HongguoView.favorites => const _FavoritesView(),
                   HongguoView.history => const _HistoryView(),
@@ -277,6 +299,10 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
+              // The station's own phone shape: the compact window reads the
+              // stream as the full-screen vertical feed; the wall stays for
+              // the wide windows, where the grid is the right reading.
+              if (LiveWindow.isCompact(constraints.maxWidth)) return const HongguoDramaFeed();
               final content = constraints.maxWidth - feedGutter(context).horizontal;
               // The toolbar's word narrows each display page after the
               // source's blocks are paged, so an empty filtered page can
@@ -474,17 +500,53 @@ final class _FindViewState extends ConsumerState<_FindView> {
                     onPressed: openFilters,
                     child: Text(t.hongguo.filter),
                   );
+                  // The official find page's quick entries beside the
+                  // conditions: the boards, the newest arrivals and the
+                  // reservations are the station's own views, reached by
+                  // naming them in the shell; search rides the root
+                  // navigator.
+                  void pickStation(NavigationItem item) => ref.read(selectedNavItemProvider.notifier).select(item);
+                  final rankEntry = DsButton(
+                    size: DsSize.sm,
+                    variant: DsButtonVariant.secondary,
+                    leading: const DsIcon(DsIcons.trophy, size: 14),
+                    onPressed: () => pickStation(NavigationItem.hongguoRank),
+                    child: Text(t.hongguo.navRank),
+                  );
+                  final latestEntry = DsButton(
+                    size: DsSize.sm,
+                    variant: DsButtonVariant.secondary,
+                    leading: const DsIcon(DsIcons.sparkles, size: 14),
+                    onPressed: () => pickStation(NavigationItem.hongguoLatest),
+                    child: Text(t.hongguo.navLatest),
+                  );
+                  final reserveEntry = DsButton(
+                    size: DsSize.sm,
+                    variant: DsButtonVariant.secondary,
+                    leading: const DsIcon(DsIcons.calendarClock, size: 14),
+                    onPressed: () => pickStation(NavigationItem.hongguoReservations),
+                    child: Text(t.hongguo.navReservations),
+                  );
+                  final searchEntry = DsButton(
+                    size: DsSize.sm,
+                    variant: DsButtonVariant.secondary,
+                    leading: const DsIcon(DsIcons.search, size: 14),
+                    onPressed: () => unawaited(context.push(RouteNames.hongguoSearch)),
+                    child: Text(t.hongguo.navSearch),
+                  );
+                  final entries = [filter, rankEntry, latestEntry, reserveEntry, searchEntry];
                   // The shelf bar is the narrow page's one line: the
-                  // conditions ride the shell's head, as the live feeds'.
+                  // conditions and the station's entries ride the shell's
+                  // head, as the live feeds'.
                   final toolbar = Row(
                     spacing: DsSpace.s8,
                     children: [
                       Expanded(child: tabs),
-                      if (!narrow) filter,
+                      if (!narrow) ...entries,
                     ],
                   );
                   if (!narrow) return toolbar;
-                  return PageHeadActionsScope(owner: NavigationItem.hongguoFind, actions: [filter], child: toolbar);
+                  return PageHeadActionsScope(owner: NavigationItem.hongguoFind, actions: entries, child: toolbar);
                 },
               ),
               Text(
@@ -629,6 +691,264 @@ final class _FindFilterPanel extends ConsumerWidget {
   }
 }
 
+/// 新剧: the newest arrivals, the browse wall with the time sort pinned —
+/// the audience and the time window are the shelf's own two conditions,
+/// named in the server's rows.
+final class _LatestView extends ConsumerStatefulWidget {
+  const _LatestView();
+
+  @override
+  ConsumerState<_LatestView> createState() => _LatestViewState();
+}
+
+final class _LatestViewState extends ConsumerState<_LatestView> {
+  HongguoGenre _genre = HongguoGenre.shortPlay;
+
+  /// The rows this shelf last answered with, the find view's held rule: a
+  /// panel opened while a reload is in flight is not an empty pane.
+  List<HongguoFilterRow> _held = const <HongguoFilterRow>[];
+
+  /// Which shelf [`_held`] belongs to; a switch drops it, since the new
+  /// shelf's conditions are not this one's.
+  HongguoGenre? _heldGenre;
+
+  @override
+  void initState() {
+    super.initState();
+    // One ask per mount: `open` keeps what a rebuilt page would re-ask.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(ref.read(hongguoLatestProvider.notifier).open(_genre));
+    });
+  }
+
+  /// The shelf's two conditions, in a panel over the posters: each pick
+  /// goes straight to the feed, so the grid behind thins as the viewer
+  /// picks.
+  Future<void> _openConditions(List<HongguoFilterRow> rows) => showAppPanel<void>(
+    context: context,
+    builder: (context) => _LatestConditionPanel(genre: _genre, rows: rows),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final browse = ref.watch(browseSettingsProvider);
+    final feed = ref.watch(hongguoLatestProvider.select((feeds) => feeds[_genre.name]));
+    final watchedById = _hongguoWatchedById(ref.watch(hongguoLibraryProvider.select((library) => library.history)));
+    final state =
+        feed ??
+        (
+          items: const <HongguoSeries>[],
+          cursor: null,
+          loading: true,
+          hasMore: true,
+          error: null,
+          selection: const <String, String>{},
+          groups: const <HongguoFilterRow>[],
+          read: false,
+        );
+    final controller = ref.read(hongguoLatestProvider.notifier);
+    if (_heldGenre != _genre) {
+      _heldGenre = _genre;
+      _held = const <HongguoFilterRow>[];
+    }
+    if (state.groups.isNotEmpty) _held = state.groups;
+    // The shelf's two pinned dimensions, in toolbar order — the audience
+    // and the time window; the selector's other rows are the find shelf's
+    // business, not this view's.
+    final conditions = [for (final row in _held) if (row.type == 'gender' || row.type == 'online_time') row];
+    String? pickedNameOf(HongguoFilterRow row) {
+      final id = state.selection[row.type];
+      if (id == null) return null;
+      for (final option in row.items) {
+        if (option.id == id) return option.name;
+      }
+      return null;
+    }
+
+    final chosen = <String>[for (final row in conditions) ?pickedNameOf(row)];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _viewHead(context, title: t.hongguo.navLatest),
+        // A renewal that failed behind rows still showing says so here; a
+        // shelf that never answered is the grid's own failure pane below
+        // (the find view's same gate).
+        if (state.error != null && state.items.isNotEmpty) const _ServiceHint(),
+        Padding(
+          padding: EdgeInsets.fromLTRB(_hongguoPageInset(context), DsSpace.s4, _hongguoPageInset(context), DsSpace.s8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s8,
+            children: [
+              // The shelf bar, the find view's measure: the genres scroll
+              // in one row and the two conditions sit beside them, the
+              // picked one named on its chip.
+              Builder(
+                builder: (context) {
+                  final narrow = PageLayoutScope.isNarrow(context);
+                  final tabs = DsTabs<HongguoGenre>(
+                    value: _genre,
+                    onChanged: (genre) {
+                      if (genre == _genre) return;
+                      setState(() => _genre = genre);
+                      unawaited(controller.open(genre));
+                    },
+                    style: _kShelfTabsStyle,
+                    tabs: [for (final genre in HongguoGenre.values) DsTab(value: genre, label: Text(genre.label(t)))],
+                  );
+                  final chips = [
+                    for (final row in conditions)
+                      DsButton(
+                        size: DsSize.sm,
+                        variant: DsButtonVariant.secondary,
+                        leading: const DsIcon(DsIcons.listFilter, size: 14),
+                        onPressed: () => unawaited(_openConditions(conditions)),
+                        child: Text(() {
+                          final dim = hongguoDimensionLabel(row.type) ?? row.type;
+                          final picked = pickedNameOf(row);
+                          return picked == null ? dim : '$dim · $picked';
+                        }()),
+                      ),
+                  ];
+                  // The shelf bar is the narrow page's one line: the
+                  // conditions ride the shell's head, as the find view's.
+                  final toolbar = Row(
+                    spacing: DsSpace.s8,
+                    children: [Expanded(child: tabs), if (!narrow) ...chips],
+                  );
+                  if (!narrow) return toolbar;
+                  return PageHeadActionsScope(owner: NavigationItem.hongguoLatest, actions: chips, child: toolbar);
+                },
+              ),
+              Text(
+                chosen.isEmpty ? t.hongguo.filterNone : chosen.join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          // The wall measures itself as a poster wall, the find view's
+          // rule: the gutter the grid keeps is the window's, so the count
+          // of posters is worked out of the width they are actually given.
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final content = constraints.maxWidth - feedGutter(context).horizontal;
+              final filter = ref.watch(inlineFilterProvider(NavigationItem.hongguoLatest));
+              final grid = PagedCardGrid<HongguoSeries>(
+                // The grid's own key, the find wall's rule: per genre and
+                // per toolbar word, a switch lands in its own bucket.
+                key: PageStorageKey('hongguo-latest-${_genre.name}-${filter ?? ''}'),
+                itemFilter: (series) => inlineFilterKeeps(filter, [series.title]),
+                items: state.items,
+                layout: ref.watch(browseLayoutProvider),
+                cardExtent: hongguoPosterExtentForWidth(content, spacing: browse.crossSpacing, pinned: browse.gridColumns),
+                crossSpacing: browse.crossSpacing,
+                mainSpacing: browse.mainSpacing,
+                aspectRatio: kHongguoSeriesTileAspect,
+                infoExtent: kHongguoSeriesCardInfoExtent,
+                listMainAxisExtent: hongguoSeriesRowExtentOf(context),
+                itemBuilder: (context, series) => HongguoCardMenu(
+                  series: series,
+                  onOpen: () => _open(context, series),
+                  child: HongguoSeriesCard(
+                    preview: true,
+                    series: series,
+                    favoritable: true,
+                    watched: watchedById[series.seriesId],
+                    onOpen: () => _open(context, series),
+                  ),
+                ),
+                listItemBuilder: (context, series) => HongguoCardMenu(
+                  series: series,
+                  onOpen: () => _open(context, series),
+                  child: HongguoSeriesRow(
+                    series: series,
+                    watched: watchedById[series.seriesId],
+                    onOpen: () => _open(context, series),
+                  ),
+                ),
+                isLoading: state.loading,
+                hasMore: state.hasMore,
+                onLoadMore: () => controller.loadMore(_genre),
+                error: state.error,
+                onRetry: () => controller.retry(_genre),
+                onRefresh: () => controller.retry(_genre),
+                refreshError: state.error,
+                emptyIcon: HongguoView.latest.icon,
+                emptyTitle: t.common.empty,
+                emptyDescription: t.hongguo.noResultsDescription,
+              );
+              if (filter == null) return grid;
+              return Column(
+                children: [
+                  InlineFilterBar(
+                    word: filter,
+                    onClear: () => ref.read(inlineFilterProvider(NavigationItem.hongguoLatest).notifier).clear(),
+                  ),
+                  Expanded(child: grid),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The newest-arrivals shelf's two conditions, in a panel over the posters:
+/// the audience and the time window, named in the server's rows.
+final class _LatestConditionPanel extends ConsumerWidget {
+  const _LatestConditionPanel({required this.genre, required this.rows});
+
+  /// The shelf whose conditions the panel pins.
+  final HongguoGenre genre;
+
+  /// The rows to offer: the page's own reading of them, so a panel opened
+  /// while a reload is in flight is not an empty pane.
+  final List<HongguoFilterRow> rows;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final feed = ref.watch(hongguoLatestProvider.select((feeds) => feeds[genre.name]));
+    final controller = ref.read(hongguoLatestProvider.notifier);
+    final selection = feed?.selection ?? const <String, String>{};
+    return AppPanel(
+      title: Text(t.hongguo.filterPanelTitle),
+      footer: Row(
+        spacing: DsSpace.s8,
+        children: [
+          Expanded(
+            child: DsButton(
+              variant: DsButtonVariant.secondary,
+              onPressed: selection.isEmpty ? null : () => unawaited(controller.clear(genre)),
+              child: Text(t.hongguo.filterReset),
+            ),
+          ),
+          Expanded(child: DsButton(onPressed: () => Navigator.of(context).pop(), child: Text(t.hongguo.filterDone))),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: DsSpace.s8,
+        children: [
+          for (final row in rows)
+            HongguoFilterRowView(
+              row: row,
+              selection: selection,
+              onSelect: (id) => unawaited(controller.select(genre, row.type, id)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The boards: one whole board at a time, filtered by the topics its own
 /// rows carry — the rows keep the place the board gave them.
 final class _RankView extends ConsumerStatefulWidget {
@@ -688,8 +1008,6 @@ final class _RankViewState extends ConsumerState<_RankView> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
     final browse = ref.watch(browseSettingsProvider);
     final controller = ref.read(hongguoRankProvider.notifier);
     final feed = ref.watch(hongguoRankProvider.select((boards) => boards[_board.name]));
@@ -705,10 +1023,20 @@ final class _RankViewState extends ConsumerState<_RankView> {
     // 「which of these have I not opened」. One pass over the shelf's history
     // rather than a linear lookup per row.
     final watchedById = _hongguoWatchedById(ref.watch(hongguoLibraryProvider.select((library) => library.history)));
+    // The one condition this board keeps, and how many of its hundred rows
+    // it leaves — the view's own fact, named beside the view in the head.
+    // The snapshot's own freshness, the wall clock it was read at: the
+    // official board carries its update stamp in the head.
+    final stamp = held.readAt > 0 ? t.hongguo.rankUpdated(time: _rankClock(held.readAt)) : null;
+    final rankDescription = [
+      ?stamp,
+      if (_topic.isEmpty) t.hongguo.rankTopicAll else _topic,
+      t.hongguo.rankSeriesCount(count: rows.length),
+    ].join(' · ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _viewHead(context, title: t.hongguo.navRank),
+        _viewHead(context, title: t.hongguo.navRank, description: rankDescription),
         // A renewal that failed behind rows still showing says so here; a
         // board that never answered is the grid's own failure pane below.
         if (held.error != null && held.items.isNotEmpty) const _ServiceHint(),
@@ -775,16 +1103,6 @@ final class _RankViewState extends ConsumerState<_RankView> {
                     );
                   },
                 ),
-              ),
-              // The one condition this board keeps, and how many of its hundred
-              // rows it leaves — the row list itself starts right below it.
-              Text(
-                _topic.isEmpty
-                    ? '${t.hongguo.rankTopicAll} · ${t.hongguo.rankSeriesCount(count: rows.length)}'
-                    : '$_topic · ${t.hongguo.rankSeriesCount(count: rows.length)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.caption.copyWith(color: colors.textMuted),
               ),
             ],
           ),
@@ -1906,8 +2224,6 @@ final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
     final browse = ref.watch(browseSettingsProvider);
     final account = ref.watch(hongguoAccountProvider);
     final state = ref.watch(hongguoReservationsProvider);
@@ -1923,7 +2239,15 @@ final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _viewHead(context, title: t.hongguo.navReservations),
+        // The two halves' counts are the view's own fact: said once beside
+        // the view's name, not repeated in the tab row under it.
+        _viewHead(
+          context,
+          title: t.hongguo.navReservations,
+          description:
+              '${t.hongguo.reservationsOnlineCount(count: state.online.length)} · '
+              '${t.hongguo.reservationsUpcomingCount(count: state.upcoming.length)}',
+        ),
         Padding(
           padding: EdgeInsets.fromLTRB(_hongguoPageInset(context), DsSpace.s4, _hongguoPageInset(context), DsSpace.s8),
           child: ConstrainedBox(
@@ -1956,20 +2280,7 @@ final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
                   spacing: DsSpace.s8,
                   children: [
                     Expanded(child: tabs),
-                    if (!narrow) ...[
-                      // The two halves' counts, said once beside the bar:
-                      // what is on, what is still to come.
-                      Flexible(
-                        child: Text(
-                          '${t.hongguo.reservationsOnlineCount(count: state.online.length)} · '
-                          '${t.hongguo.reservationsUpcomingCount(count: state.upcoming.length)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.typography.caption.copyWith(color: colors.textMuted),
-                        ),
-                      ),
-                      refresh,
-                    ],
+                    if (!narrow) refresh,
                   ],
                 );
                 if (!narrow) return toolbar;

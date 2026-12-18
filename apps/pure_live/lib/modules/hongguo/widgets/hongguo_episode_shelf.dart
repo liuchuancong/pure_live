@@ -200,12 +200,8 @@ final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf>
         if (!mounted) return;
         final tabContext = _tabKeys[group]?.currentContext;
         if (tabContext != null) {
-          Scrollable.ensureVisible(
-            tabContext,
-            duration: const Duration(milliseconds: 240),
-            curve: Curves.easeOutCubic,
-            alignment: 0.5,
-          );
+          final motion = PlMotion.of(context);
+          Scrollable.ensureVisible(tabContext, duration: motion.move, curve: motion.moveCurve, alignment: 0.5);
         }
       });
       _revealTabs = false;

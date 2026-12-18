@@ -439,18 +439,28 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
     final row = _checkpoint();
     final fallback = CoverFallback(title: meta.title, padding: const EdgeInsets.all(DsSpace.s8));
     final rating = meta.rating > 0 ? meta.rating.toStringAsFixed(1) : '';
-    // The weak line: the state, the heat and the counts in one gray caption.
-    // The score and the rank live on the poster and the chips row, where
-    // they are read first; the station's own status line says the total in
-    // words — 全102集 / 更新至第6集 — so the bare count only speaks when
-    // that line is absent.
-    final facts = <String>[
+    // The line under the name, the official head's own: how long the drama
+    // runs and how far it has run — 全102集 · 更新至第6集.
+    final seriesLine = [
+      if (meta.episodeCount > 0) t.hongguo.allEpisodesCount(count: meta.episodeCount),
       if (meta.statusText.isNotEmpty) meta.statusText,
-      if (meta.hot.isNotEmpty) meta.hot,
-      if (meta.playCount > 0) '${t.hongguo.plays} ${AudienceFormat.format(meta.playCount)}',
-      if (meta.followedCount > 0) '${t.hongguo.followers} ${AudienceFormat.format(meta.followedCount)}',
-      if (meta.likeCount > 0) '${t.hongguo.likes} ${AudienceFormat.format(meta.likeCount)}',
-      if (meta.episodeCount > 0 && meta.statusText.isEmpty) t.hongguo.episodesCount(count: meta.episodeCount),
+    ].join(' · ');
+    // The stats band, the official head's own: the score, the heat, the
+    // followers and the likes — the four figures the platform counts for
+    // every drama.
+    final stats = <({DsIconData icon, String label, String value})>[
+      (icon: DsIcons.star, label: t.hongguo.statRating, value: rating),
+      (icon: DsIcons.flame, label: t.hongguo.statHot, value: meta.hot),
+      (
+        icon: DsIcons.heart,
+        label: t.hongguo.followers,
+        value: meta.followedCount > 0 ? AudienceFormat.format(meta.followedCount) : '',
+      ),
+      (
+        icon: DsIcons.thumbsUp,
+        label: t.hongguo.likes,
+        value: meta.likeCount > 0 ? AudienceFormat.format(meta.likeCount) : '',
+      ),
     ];
     final library = ref.watch(hongguoLibraryProvider);
     final account = ref.watch(hongguoAccountProvider);
@@ -463,7 +473,7 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
     );
     final favored = library.isFavorite(meta.seriesId);
     final hasEpisode = detail.episodes.isNotEmpty;
-    return Row(
+    final headRow = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: DsSpace.s16,
       children: [
@@ -501,6 +511,13 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
                 overflow: TextOverflow.ellipsis,
                 style: theme.typography.title.copyWith(color: colors.text),
               ),
+              if (seriesLine.isNotEmpty)
+                Text(
+                  seriesLine,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+                ),
               // The chips row leads with the rank's trophy — the station's
               // own billboard — then the categories, then the score in its
               // stamp: the corner and the row each say the figure once, in
@@ -520,13 +537,8 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
                     if (rating.isNotEmpty) _scoreBadge(context, t.hongguo.rating(score: rating)),
                   ],
                 ),
-              if (facts.isNotEmpty)
-                Text(
-                  facts.join(' · '),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typography.caption.copyWith(color: colors.textMuted),
-                ),
+              if (stats.isNotEmpty)
+                Row(spacing: DsSpace.s20, children: [for (final stat in stats) _stat(theme, colors, stat)]),
               // The one place the page says where the viewer stopped, set
               // above the actions as its own strip — the stripe is the
               // history row's own reading of it.
@@ -548,6 +560,22 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
                 runSpacing: DsSpace.s8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
+                  // The official pair leads with the heart: keeping the
+                  // drama is the verb beside the watching verb, the same
+                  // size, the same row.
+                  DsButton(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    leading: DsIcon(DsIcons.heart, size: 14, color: favored ? colors.accent : null),
+                    onPressed: () {
+                      final added = ref.read(hongguoLibraryProvider.notifier).toggleFavorite(snapshot);
+                      showDsToast(
+                        context: context,
+                        title: added ? t.hongguo.favoriteToggleOn : t.hongguo.favoriteToggleOff,
+                      );
+                    },
+                    child: Text(favored ? t.hongguo.favorited : t.hongguo.favorite),
+                  ),
                   DsButton(
                     size: DsSize.sm,
                     leading: const DsIcon(DsIcons.play, size: 14),
@@ -561,19 +589,6 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
                       onPressed: () => widget.onPlay(episode: detail.episodes.first),
                       child: Text(t.player.playFromStart),
                     ),
-                  DsButton(
-                    variant: favored ? DsButtonVariant.secondary : DsButtonVariant.ghost,
-                    size: DsSize.sm,
-                    leading: DsIcon(DsIcons.heart, size: 14, color: favored ? colors.accent : null),
-                    onPressed: () {
-                      final added = ref.read(hongguoLibraryProvider.notifier).toggleFavorite(snapshot);
-                      showDsToast(
-                        context: context,
-                        title: added ? t.hongguo.favoriteToggleOn : t.hongguo.favoriteToggleOff,
-                      );
-                    },
-                    child: Text(favored ? t.hongguo.favorited : t.hongguo.favorite),
-                  ),
                   if (account.signedIn)
                     DsButton(
                       variant: DsButtonVariant.ghost,
@@ -614,6 +629,63 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
             ],
           ),
         ),
+      ],
+    );
+    // The hero: the cover decoded small and blown up behind the words —
+    // the player stage's backdrop trick, at this module's own cover
+    // decoder (HEIC included) — washed in the page's own surface so the
+    // ink keeps its contrast in either theme, and clipped to the head's
+    // own rounding. The poster stands on it; the words keep their places.
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(theme.radii.card),
+      child: Stack(
+        children: [
+          if (meta.cover.isNotEmpty)
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: ClipRect(
+                  child: Transform.scale(
+                    scale: 1.14,
+                    child: Image(
+                      image: hongguoCoverImage(meta.cover, width: 24),
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: AlignmentDirectional.topCenter,
+                  end: AlignmentDirectional.bottomCenter,
+                  colors: [colors.surface.withValues(alpha: 0.80), colors.surface.withValues(alpha: 0.94)],
+                ),
+              ),
+            ),
+          ),
+          Padding(padding: const EdgeInsetsDirectional.all(DsSpace.s16), child: headRow),
+        ],
+      ),
+    );
+  }
+
+  /// One figure in the band: the number the platform counts, the word it
+  /// counts it in.
+  Widget _stat(DsThemeData theme, DsColors colors, ({DsIconData icon, String label, String value}) stat) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: DsSpace.s4,
+      children: [
+        Text(
+          stat.value.isEmpty ? '—' : stat.value,
+          style: theme.typography.numeric(theme.typography.body.copyWith(fontWeight: FontWeight.w700)),
+        ),
+        Text(stat.label, style: theme.typography.caption.copyWith(color: colors.textMuted)),
       ],
     );
   }

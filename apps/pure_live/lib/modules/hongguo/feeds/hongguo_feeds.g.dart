@@ -136,7 +136,7 @@ final class HongguoLatestControllerProvider
 }
 
 String _$hongguoLatestControllerHash() =>
-    r'bb90cc776af1032406ad8a0092e437267ece6582';
+    r'92493e4ddc9af29a59f8b9192ad5c67bf0c3ac32';
 
 /// The newest-arrivals feed per shelf, the browse feed with the time sort
 /// pinned.
@@ -288,7 +288,7 @@ final class HongguoSearchControllerProvider
 }
 
 String _$hongguoSearchControllerHash() =>
-    r'2e01b8e58ab6dadf25b53b126ae7e487a7cb23ca';
+    r'e087df8c806e9c12124624643bc0c33579cebaf0';
 
 /// The station's search: the app's own endpoint (the richer one), paged by
 /// the tab's cursor; the website's page answers that query's pages whenever

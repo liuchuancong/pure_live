@@ -55,6 +55,7 @@ import 'package:pure_live/modules/hongguo/settings/hongguo_settings.dart'
     show HongguoQualityChoice, hongguoSettingsProvider;
 import 'package:pure_live/modules/hongguo/social/hongguo_social.dart'
     show HongguoDanmakuController, hongguoDanmakuProvider;
+import 'package:pure_live/modules/hongguo/widgets/hongguo_action_rail.dart';
 import 'package:pure_live/modules/hongguo/widgets/hongguo_comment_panel.dart' show HongguoCommentPanel;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_danmaku_layer.dart' show HongguoDanmakuLayer;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_episode_shelf.dart'
@@ -67,6 +68,7 @@ import 'package:pure_live/modules/hongguo/widgets/hongguo_episode_shelf.dart'
         kHongguoEpisodeGroup;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart' show hongguoDurationText;
 import 'package:pure_live/modules/live/room/page/layout/chat_splitter.dart' show ChatSplitter;
+import 'package:pure_live/modules/vod/playback/vod_shortcuts.dart' show showVodShortcuts, vodShortcutsHelpActivators;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show VodFoldedText, VodRailDoor;
 import 'package:pure_live/shared/network/failure_text.dart' show downloadFailureText;
 import 'package:pure_live/shared/player/danmaku/player_danmaku_list_panel.dart';
@@ -150,8 +152,18 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   BackgroundPlaybackGate? _backgroundGate;
   PlayerId? _backgroundPausedHandle;
 
-  /// The overlay's timers: the bar's hide, and a picker's open and close.
-  Timer? _hideTimer;
+  /// The bar's idle clock, the shared shape every playback surface keeps
+  /// (`ChromeAutoHide`): armed on wake, held by the states that must keep
+  /// the bar up, fired only if those states still hold at the end. The
+  /// delay is the module's own setting; its zero is 常显.
+  late final ChromeAutoHide _autoHide = ChromeAutoHide(
+    holds: () => _isTv || _openPanel != null || !(_transport?.isPlaying ?? false),
+    delay: () =>
+        Duration(seconds: ref.read(modulePlaybackSettingsProvider(PlayerModule.hongguo)).controlsAutoHideSeconds),
+    onHide: () => setState(() => _controlsVisible = false),
+  );
+
+  /// The picker's open and close timers.
   Timer? _hoverTimer;
   Timer? _leaveTimer;
 
@@ -379,8 +391,9 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
           defaultTargetPlatform == TargetPlatform.linux);
 
   /// The rate ladder the speed panel lists; the keyboard walks it step by
-  /// step.
-  static const List<double> _speedChoices = [0.5, 0.75, 1, 1.25, 1.5, 2];
+  /// step. The station's own ladder — its quick chips run 0.75× to 3×, so
+  /// a binge watcher's 2.5× is here too.
+  static const List<double> _speedChoices = [0.75, 1, 1.25, 1.5, 2, 2.5, 3];
 
   @override
   void initState() {
@@ -608,8 +621,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     final proxyUrl = _proxyUrl;
     _proxyUrl = null;
     if (proxyUrl != null) _streamProxy.forget(proxyUrl);
-    _hideTimer?.cancel();
-    _hideTimer = null;
+    _autoHide.dispose();
     _volumeHudTimer?.cancel();
     _volumeHudTimer = null;
     _volumeSaveTimer?.cancel();
@@ -1202,7 +1214,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         });
         _saveProgress();
         if (state.isPlaying) {
-          _scheduleHide();
+          _autoHide.schedule();
           if (_routeCovered) unawaited(_pauseForRoute(handle));
           // The viewer sought back onto the episode: the end's offer belongs
           // to the end, and a playing picture takes it down.
@@ -1341,7 +1353,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     if (!_locked && _openPanel != null) setState(() => _openPanel = null);
     setState(() => _locked = !_locked);
     if (_locked) {
-      _hideTimer?.cancel();
+      _autoHide.cancel();
       return;
     }
     _wake();
@@ -1591,12 +1603,17 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     if (mounted && context.mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
   }
 
-  Future<void> _setSpeed(double speed) async {
+  Future<void> _setSpeed(double speed, {bool announce = false}) async {
     final handle = _handle;
     if (handle == null) return;
     // Picking another speed by hand lets a locked fast-forward go.
     if (_speedLocked && speed != _holdSpeed) _speedLocked = false;
     setState(() => _speed = speed);
+    // An explicit pick says itself, the station's own word after its sheet
+    // closes; the hold's restore and unlock speak their own toasts.
+    if (announce && mounted) {
+      showDsToast(context: context, title: context.t.hongguo.speedSwitched(rate: playerRateLabel(speed)));
+    }
     try {
       await handle.setRate(speed);
     } on Object catch (_) {
@@ -1609,7 +1626,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   void _beginHold() {
     final handle = _handle;
     if (handle == null || !_playerReady || _error != null) return;
-    _hideTimer?.cancel();
+    _autoHide.cancel();
     _speedBeforeHold = _speed;
     setState(() => _holding = true);
     if (!_speedLocked) unawaited(handle.setRate(_holdSpeed).catchError((Object _) {}));
@@ -1640,7 +1657,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   void _endHold() {
     if (!_holding) return;
     setState(() => _holding = false);
-    _scheduleHide();
+    _autoHide.schedule();
     if (_speedLocked) return;
     unawaited(_setSpeed(_speedBeforeHold));
   }
@@ -2073,7 +2090,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       final next = (nearest + (direction > 0 ? 1 : -1)).clamp(0, choices.length - 1);
       if (choices[next] == _speed) return;
       _wake();
-      unawaited(_setSpeed(choices[next]));
+      unawaited(_setSpeed(choices[next], announce: true));
     }
 
     // The lock mutes the keyboard the way the surface mutes the wheel and
@@ -2140,6 +2157,14 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
           _wake();
           unawaited(_setMuted(muted: !_effectivelyMuted));
         }),
+      // The cheat sheet's own key, behind the same gate as its neighbours:
+      // a locked surface keeps the unlock pill as the whole chrome, and an
+      // open panel holds the keyboard — the sheet opens for neither.
+      if (!tv)
+        for (final activator in vodShortcutsHelpActivators())
+          activator: gated(() => unawaited(
+                showVodShortcuts(context, tv: tv, windowFullscreen: _desktop),
+              )),
     };
     if (immersive) {
       // The owned window keeps the keyboard its page had — the whole table,
@@ -2186,11 +2211,32 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                             padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, 0),
                             child: Align(
                               alignment: AlignmentDirectional.centerStart,
+                              // The fill shape's way back names what plays:
+                              // one glass capsule carrying both, the strip's
+                              // own leading (the loose arrow read as a stray
+                              // chip on the picture).
                               child: PlayerGlassPill(
-                                child: PlayerBarButton(
-                                  icon: DsIcons.arrowLeft,
-                                  label: t.common.back,
-                                  onPressed: _leave,
+                                radius: 10,
+                                child: Padding(
+                                  padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, DsSpace.s3, DsSpace.s4, DsSpace.s3),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: DsSpace.s4,
+                                    children: [
+                                      PlayerBarButton(icon: DsIcons.arrowLeft, label: t.common.back, onPressed: _leave),
+                                      Flexible(
+                                        child: Text(
+                                          _stageTitle(t, detail),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: DsTheme.of(context).typography.caption.copyWith(
+                                            color: OnVideoColors.foreground,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -2711,51 +2757,44 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     return Consumer(
       builder: (context, ref, _) {
         final favored = ref.watch(hongguoLibraryProvider.select((library) => library.isFavorite(meta.seriesId)));
-        final rail = Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: DsSpace.s12,
-          children: [
+        return HongguoActionRail(
+          onVideo: onVideo,
+          actions: [
             if (next != null)
-              _RailAction(
+              HongguoRailAction(
                 icon: DsIcons.skipForward,
                 label: t.hongguo.nextEpisode,
                 strong: true,
-                onVideo: onVideo,
                 onPressed: () => unawaited(_openEpisode(next)),
               ),
             if (episode != null)
-              _RailAction(
+              HongguoRailAction(
                 icon: DsIcons.thumbsUp,
                 label: t.hongguo.likes,
                 count: episode.diggedCount > 0 ? AudienceFormat.format(episode.diggedCount) : null,
-                onVideo: onVideo,
                 onPressed: () => showDsToast(context: context, title: t.hongguo.likesReadonly),
               ),
-            _RailAction(
+            HongguoRailAction(
               icon: favored ? DsIcons.heart : DsIcons.heartOff,
               label: favored ? t.hongguo.favorited : t.hongguo.favorite,
               count: meta.followedCount > 0 ? AudienceFormat.format(meta.followedCount) : null,
               selected: favored,
-              onVideo: onVideo,
               onPressed: () => _toggleSeriesFavorite(detail),
             ),
             if (episode != null)
-              _RailAction(
+              HongguoRailAction(
                 icon: DsIcons.messageCircle,
                 label: t.hongguo.comments,
                 count: episode.commentCount > 0 ? AudienceFormat.format(episode.commentCount) : null,
-                onVideo: onVideo,
                 onPressed: _openComments,
               ),
-            _RailAction(
+            HongguoRailAction(
               icon: DsIcons.share,
               label: t.hongguo.share,
-              onVideo: onVideo,
               onPressed: () => unawaited(_shareSeries()),
             ),
           ],
         );
-        return onVideo ? SingleChildScrollView(child: rail) : rail;
       },
     );
   }
@@ -2848,7 +2887,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
           aspectRatio: aspectRatio ?? (_aspectRatio > 0 ? _aspectRatio : 16 / 9),
           child: MouseRegion(
             onHover: (_) => _wake(),
-            onExit: (_) => _scheduleHide(),
+            onExit: (_) => _autoHide.schedule(),
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -2948,8 +2987,8 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     start: 0,
                     end: 0,
                     child: MouseRegion(
-                      onEnter: (_) => _hideTimer?.cancel(),
-                      onExit: (_) => _scheduleHide(),
+                      onEnter: (_) => _autoHide.cancel(),
+                      onExit: (_) => _autoHide.schedule(),
                       child: PlayerChromeReveal(
                         shift: -12,
                         child: PlayerTitleStrip(
@@ -2978,8 +3017,8 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     start: 0,
                     end: 0,
                     child: MouseRegion(
-                      onEnter: (_) => _hideTimer?.cancel(),
-                      onExit: (_) => _scheduleHide(),
+                      onEnter: (_) => _autoHide.cancel(),
+                      onExit: (_) => _autoHide.schedule(),
                       child: PlayerChromeReveal(
                         shift: -12,
                         child: PlayerTitleStrip(
@@ -3068,6 +3107,32 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                         ? _actionRail(t, detail, onVideo: true)
                         : Center(child: _actionRail(t, detail, onVideo: true)),
                   ),
+                // The comments' own pill, the station's one: it sits at the
+                // picture's start edge, opposite the action column, so a
+                // flick of the thumb reaches the switch the bar's glyph also
+                // carries. The same gate as the column — the lock's unlock
+                // pill, a hanging catalogue and a hold each silence it.
+                if (overlayActions &&
+                    showBar &&
+                    !smallWindow &&
+                    handle != null &&
+                    _openPanel == null &&
+                    !_holding)
+                  PositionedDirectional(
+                    start: immersive ? DsSpace.s8 : DsSpace.s12,
+                    bottom: immersive ? DsSpace.s8 + PlayerBarTier.controlSize(context) + DsSpace.s20 : 0,
+                    child: PlayerChromeReveal(
+                      child: PlayerGlassPill(
+                        child: PlayerBarButton(
+                          iconAsset: danmaku.enabled ? 'assets/icons/danmaku-on.svg' : 'assets/icons/danmaku-off.svg',
+                          label: danmaku.enabled ? t.common.danmakuOff : t.common.danmakuOn,
+                          onPressed: () => unawaited(
+                            ref.read(hongguoDanmakuSettingsProvider.notifier).setEnabled(value: !danmaku.enabled),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (_error == null && !ready)
                   Positioned.fill(
                     child: PlayerStageScene(
@@ -3081,110 +3146,65 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                   Positioned.fill(child: PlayerStageScene(title: t.room.buffering, busy: true)),
                 // A failure that outlived the automatic recovery: what went
                 // wrong, what the budget is doing, and the four ways out the
-                // reference offers.
+                // reference offers — the shared stage scene over the episode's
+                // own cover, the opening state's family.
                 if (_error != null)
                   Positioned.fill(
-                    child: ColoredBox(
-                      color: OnVideoColors.paneGlass,
-                      child: Center(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.all(DsSpace.s16),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 440),
-                            child: Container(
-                              padding: const EdgeInsets.all(DsSpace.s16),
-                              decoration: DsBoxDecoration(
-                                color: colors.surface,
-                                borderRadius: BorderRadius.circular(theme.radii.overlay),
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: DsSpace.s8,
-                                children: [
-                                  DsIcon(DsIcons.circleAlert, size: 24, color: colors.text),
-                                  Text(
-                                    _lastFailure ?? _error!,
-                                    textAlign: TextAlign.center,
-                                    style: theme.typography.body.copyWith(color: colors.text),
-                                  ),
-                                  Text(
-                                    // Three states, three truths: the wait,
-                                    // the live countdown — and a stop the
-                                    // viewer asked for is not the exhausted
-                                    // budget the third line used to claim.
-                                    _waitingForNetwork
-                                        ? t.hongguo.waitingForNetwork
-                                        : _autoRecovery
-                                        ? t.hongguo.autoRetry(
-                                            attempt: _recovery.attempts + 1,
-                                            seconds: _recoverySecondsLeft,
-                                          )
-                                        : _recovery.remaining
-                                        ? t.hongguo.autoRetryStopped
-                                        : t.hongguo.retryExhausted,
-                                    textAlign: TextAlign.center,
-                                    style: theme.typography.caption.copyWith(color: colors.textMuted),
-                                  ),
-                                  Wrap(
-                                    alignment: WrapAlignment.center,
-                                    spacing: DsSpace.s8,
-                                    runSpacing: DsSpace.s8,
-                                    children: [
-                                      DsButton(
-                                        onPressed: () => unawaited(_retryNow()),
-                                        child: Text(t.hongguo.retryNow),
-                                      ),
-                                      if (lower != null)
-                                        DsButton(
-                                          variant: DsButtonVariant.secondary,
-                                          onPressed: () => unawaited(_retryLower(lower.quality)),
-                                          child: Text(t.hongguo.retryLower(height: lower.quality)),
-                                        ),
-                                      // The way back to the series page: an
-                                      // immersive surface hands the mode
-                                      // back (the small window has no
-                                      // fullscreen to fall into), and a
-                                      // normal one pops the route — an
-                                      // episode that cannot load must not
-                                      // strand the viewer on this page.
-                                      DsButton(
-                                        variant: DsButtonVariant.ghost,
-                                        onPressed: () {
-                                          if (!immersive) {
-                                            // `_leave` over the non-window
-                                            // modes is pop-or-home: a
-                                            // cold-start deep link can land
-                                            // on the player as the router's
-                                            // only entry, and a stranded
-                                            // viewer must still get out.
-                                            _leave();
-                                            return;
-                                          }
-                                          unawaited(
-                                            ref.read(roomPresentationProvider) == PresentationMode.pip
-                                                ? _togglePip()
-                                                : _toggleFullscreen(),
-                                          );
-                                        },
-                                        child: Text(t.hongguo.backToEpisodes),
-                                      ),
-                                      if (_autoRecovery)
-                                        DsButton(
-                                          variant: DsButtonVariant.ghost,
-                                          onPressed: () {
-                                            _cancelRecovery();
-                                            setState(() => _autoRecovery = false);
-                                          },
-                                          child: Text(t.hongguo.stopAutoRetry),
-                                        ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
+                    child: PlayerStageScene(
+                      title: _lastFailure ?? _error!,
+                      // Three states, three truths: the wait, the live
+                      // countdown — and a stop the viewer asked for is not
+                      // the exhausted budget the third line used to claim.
+                      reason: _waitingForNetwork
+                          ? t.hongguo.waitingForNetwork
+                          : _autoRecovery
+                          ? t.hongguo.autoRetry(attempt: _recovery.attempts + 1, seconds: _recoverySecondsLeft)
+                          : _recovery.remaining
+                          ? t.hongguo.autoRetryStopped
+                          : t.hongguo.retryExhausted,
+                      mark: DsIcons.circleAlert,
+                      dim: PlayerStageDim.cover,
+                      coverArt: detail?.meta.cover ?? '',
+                      autofocusFirstAction: true,
+                      actions: [
+                        PlayerStageAction(label: t.hongguo.retryNow, onPressed: () => unawaited(_retryNow())),
+                        if (lower != null)
+                          PlayerStageAction(
+                            label: t.hongguo.retryLower(height: lower.quality),
+                            onPressed: () => unawaited(_retryLower(lower.quality)),
                           ),
+                        // The way back to the series page: an immersive
+                        // surface hands the mode back (the small window has
+                        // no fullscreen to fall into), and a normal one pops
+                        // the route — an episode that cannot load must not
+                        // strand the viewer on this page.
+                        PlayerStageAction(
+                          label: t.hongguo.backToEpisodes,
+                          onPressed: () {
+                            if (!immersive) {
+                              // `_leave` over the non-window modes is
+                              // pop-or-home: a cold-start deep link can land
+                              // on the player as the router's only entry,
+                              // and a stranded viewer must still get out.
+                              _leave();
+                              return;
+                            }
+                            unawaited(
+                              ref.read(roomPresentationProvider) == PresentationMode.pip
+                                  ? _togglePip()
+                                  : _toggleFullscreen(),
+                            );
+                          },
                         ),
-                      ),
+                        if (_autoRecovery)
+                          PlayerStageAction(
+                            label: t.hongguo.stopAutoRetry,
+                            onPressed: () {
+                              _cancelRecovery();
+                              setState(() => _autoRecovery = false);
+                            },
+                          ),
+                      ],
                     ),
                   ),
                 if (smallWindow)
@@ -3287,8 +3307,8 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     child: PlayerChromeReveal(
                       shift: 12,
                       child: MouseRegion(
-                        onEnter: (_) => _hideTimer?.cancel(),
-                        onExit: (_) => _scheduleHide(),
+                        onEnter: (_) => _autoHide.cancel(),
+                        onExit: (_) => _autoHide.schedule(),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3439,6 +3459,23 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         icon: _locked ? DsIcons.unlock : DsIcons.lock,
         label: _locked ? t.room.unlockControls : t.room.lockControls,
         onPressed: _toggleLock,
+      ),
+      // The rate at hand, the station's own corner pill: it names the speed
+      // in force and opens the bar picker's catalogue — one panel, two
+      // doors; the anchor stays with the bar's picker, where the pointer's
+      // door is, and the card still centres beside it while the chrome is
+      // awake.
+      PlayerBarButton(
+        icon: DsIcons.timer,
+        label: '${t.player.speed} · ${playerRateLabel(_speed)}',
+        onPressed: () {
+          _wake();
+          if (_openPanel == _HongguoPanel.speed) {
+            _closePanel();
+          } else {
+            _showPanel(_HongguoPanel.speed);
+          }
+        },
       ),
       PlayerBarButton(
         icon: DsIcons.ellipsis,
@@ -3975,7 +4012,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                 selected: speed == _speed,
                 onPressed: () {
                   _closePanel();
-                  unawaited(_setSpeed(speed));
+                  unawaited(_setSpeed(speed, announce: true));
                 },
               ),
           ],
@@ -4172,17 +4209,17 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   /// Shows the bars and, while the stream plays, lets them settle away again.
   void _wake() {
     if (mounted && !_controlsVisible) setState(() => _controlsVisible = true);
-    _scheduleHide();
+    _autoHide.schedule();
   }
 
   /// A press on the picture: up when they are down, down when they are up.
   void _toggleControls() {
     if (_controlsVisible) {
-      _hideTimer?.cancel();
+      _autoHide.cancel();
       // Taking the chrome down takes the catalogue with it: the panel has no
       // dismiss scrim and the pointer never leaves it on touch/TV, so a kept
       // `_openPanel` would resurrect the stale catalogue on the next wake and
-      // pin `_scheduleHide` forever (the lock's own stand-down rule).
+      // pin `_autoHide.schedule` forever (the lock's own stand-down rule).
       if (_openPanel != null) {
         _hoverTimer?.cancel();
         _leaveTimer?.cancel();
@@ -4202,26 +4239,6 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   /// strands the walk.
   bool get _isTv => ref.read(adaptiveDeviceProvider).isTv;
 
-  void _scheduleHide() {
-    // The tracker still walks the regions a leaving page owned: its exit
-    // lands here after dispose, and a dead state reads no store.
-    if (!mounted) return;
-    _hideTimer?.cancel();
-    // The TV's chrome never hides on idle (see _isTv).
-    if (_isTv) return;
-    // An open catalogue holds the bar up; a paused stream keeps it too.
-    if (_openPanel != null || !(_transport?.isPlaying ?? false)) return;
-    final seconds = ref.read(modulePlaybackSettingsProvider(PlayerModule.hongguo)).controlsAutoHideSeconds;
-    // The setting's zero is 常显: the bar never hides on idle while the
-    // drama plays.
-    if (seconds <= 0) return;
-    _hideTimer = Timer(Duration(seconds: seconds), () {
-      if (mounted && (_transport?.isPlaying ?? false) && _openPanel == null) {
-        setState(() => _controlsVisible = false);
-      }
-    });
-  }
-
   void _showPanel(_HongguoPanel panel) {
     _hoverTimer?.cancel();
     _leaveTimer?.cancel();
@@ -4229,7 +4246,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     // The episodes catalogue opens where the viewer stands, not at the first.
     if (panel == _HongguoPanel.episodes) _episodesGroup = null;
     setState(() => _openPanel = panel);
-    _hideTimer?.cancel();
+    _autoHide.cancel();
   }
 
   void _closePanel() {
@@ -4237,7 +4254,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     _leaveTimer?.cancel();
     if (_openPanel == null) return;
     setState(() => _openPanel = null);
-    _scheduleHide();
+    _autoHide.schedule();
   }
 
   /// Resting the pointer on a picker opens it after a breath, so crossing the
@@ -4257,103 +4274,6 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     _leaveTimer = Timer(const Duration(milliseconds: 260), () {
       if (mounted) _closePanel();
     });
-  }
-}
-
-/// One action on the picture's own column: a disc with the glyph and, under
-/// it, the count the phone prints. Over the video the disc is the on-video
-/// glass; beside it, the theme's own control.
-final class _RailAction extends StatelessWidget {
-  const _RailAction({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-    this.count,
-    this.selected = false,
-    this.strong = false,
-    this.onVideo = false,
-  });
-
-  /// The glyph in the disc.
-  final DsIconData icon;
-
-  /// The action's name, for the tooltip and screen readers.
-  final String label;
-
-  /// What the action does.
-  final VoidCallback onPressed;
-
-  /// The figure under the disc, when the platform has one.
-  final String? count;
-
-  /// Whether the action's state is on, as a favorite is: the disc tints to
-  /// say so.
-  final bool selected;
-
-  /// The column's one strong verb — the next episode — in the accent
-  /// outright.
-  final bool strong;
-
-  /// Whether the disc sits on the video's ink (white on glass) or on the
-  /// page's own surface (theme colours).
-  final bool onVideo;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    return DsTooltip(
-      message: label,
-      excludeFromSemantics: true,
-      child: DsPressable(
-        semanticLabel: label,
-        onPressed: onPressed,
-        builder: (context, states, _) {
-          final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-          final Color disc;
-          final Color glyph;
-          if (onVideo) {
-            disc = selected || strong
-                ? colors.accent
-                : lit
-                ? OnVideoColors.inkHover
-                : OnVideoColors.dimLight;
-            glyph = selected || strong ? colors.onAccent : OnVideoColors.foreground;
-          } else if (strong) {
-            disc = colors.accent;
-            glyph = colors.onAccent;
-          } else if (selected) {
-            disc = colors.accent.withValues(alpha: 0.14);
-            glyph = colors.accentText;
-          } else {
-            disc = lit ? colors.hover : colors.control;
-            glyph = colors.text;
-          }
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: DsSpace.s4,
-            children: [
-              AnimatedContainer(
-                duration: theme.motion.toneDuration,
-                curve: theme.motion.toneCurve,
-                width: 38,
-                height: 38,
-                alignment: Alignment.center,
-                decoration: DsBoxDecoration(color: disc, borderRadius: BorderRadius.circular(theme.radii.control(38))),
-                child: DsIcon(icon, size: theme.sizes.iconLg, color: glyph),
-              ),
-              if (count case final figure?)
-                Text(
-                  figure,
-                  style: theme.typography.numeric(
-                    theme.typography.caption.copyWith(color: onVideo ? OnVideoColors.foreground : colors.textMuted),
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
-    );
   }
 }
 
