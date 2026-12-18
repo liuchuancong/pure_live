@@ -28,7 +28,8 @@ final autoRoomSwitchProvider = AutoRoomSwitchControllerProvider._();
 ///
 /// The preference is read per evaluation and watched by the surfaces, so a
 /// flip in the settings page bites the very next failure without a reopen.
-final class AutoRoomSwitchControllerProvider extends $NotifierProvider<AutoRoomSwitchController, bool> {
+final class AutoRoomSwitchControllerProvider
+    extends $NotifierProvider<AutoRoomSwitchController, bool> {
   /// Owns 「当前房间不可看时自动换到下一个关注」: when the room page or a
   /// multi-view pane's playback fails with a failure the platform itself
   /// stated (a broadcast that ended, content it refuses to serve), the surface
@@ -57,11 +58,15 @@ final class AutoRoomSwitchControllerProvider extends $NotifierProvider<AutoRoomS
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(bool value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<bool>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
   }
 }
 
-String _$autoRoomSwitchControllerHash() => r'62df28d91077c9cc2fded99c4d39b81e5789edcd';
+String _$autoRoomSwitchControllerHash() =>
+    r'62df28d91077c9cc2fded99c4d39b81e5789edcd';
 
 /// Owns 「当前房间不可看时自动换到下一个关注」: when the room page or a
 /// multi-view pane's playback fails with a failure the platform itself
@@ -78,7 +83,14 @@ abstract class _$AutoRoomSwitchController extends $Notifier<bool> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<bool, bool>;
-    final element = ref.element as $ClassProviderElement<AnyNotifier<bool, bool>, bool, Object?, Object?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
     return element.handleCreate(ref, build);
   }
 }

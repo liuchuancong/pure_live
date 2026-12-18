@@ -1,10 +1,21 @@
 # The app's build_runner config. Translations come from `dart run slang`
-# (see slang.yaml), not from the slang_build_runner builder: the builder
-# runs on defaults that do not read slang.yaml (namespaces off, a
-# different output layout), so a `build_runner build` would delete the
-# committed lib/l10n/translations.g.dart and mangle the per-locale files
-# every run. Off here, `dart run build_runner build` runs only the
-# generators whose committed output it shares (go_router, built_value).
+# (see slang.yaml), not from the slang_build_runner builder.
+#
+# Known behavior (verified on slang_build_runner 4.19.0): EVERY
+# `build_runner build` in this package — full or --build-filter, with the
+# slang builders enabled or disabled here, on a fresh cache or a warm one
+# — deletes the committed lib/l10n/translations.g.dart and rewrites the
+# per-locale parts with the builder's defaults (which do not read
+# slang.yaml: namespaces off, a different output layout). Neither
+# `slang_build_runner|slang_build_runner` nor `slang_build_runner|slang_fan_out`
+# disabled changes that; the builder package's presence in the dependency
+# graph is enough. The standing recovery is `dart run slang` after every
+# build_runner run in this package — `melos gen` included.
+#
+# `--build-filter` is also unusable here: it deletes every generated output
+# in the package that the filter does not name — dozens of committed
+# *.g.dart parts, not just translations. Regenerating after a filtered run
+# means a full `build_runner build`; prefer that from the start.
 targets:
   $default:
     builders:

@@ -14,7 +14,8 @@ part of 'clipboard_rooms.dart';
 final detectClipboardRoomsProvider = DetectClipboardRoomsControllerProvider._();
 
 /// Owns the clipboard-room switch.
-final class DetectClipboardRoomsControllerProvider extends $NotifierProvider<DetectClipboardRoomsController, bool> {
+final class DetectClipboardRoomsControllerProvider
+    extends $NotifierProvider<DetectClipboardRoomsController, bool> {
   /// Owns the clipboard-room switch.
   DetectClipboardRoomsControllerProvider._()
     : super(
@@ -36,11 +37,15 @@ final class DetectClipboardRoomsControllerProvider extends $NotifierProvider<Det
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(bool value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<bool>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
   }
 }
 
-String _$detectClipboardRoomsControllerHash() => r'6f86c74a41fede80c495936048309c16adfe4f34';
+String _$detectClipboardRoomsControllerHash() =>
+    r'6f86c74a41fede80c495936048309c16adfe4f34';
 
 /// Owns the clipboard-room switch.
 
@@ -50,7 +55,14 @@ abstract class _$DetectClipboardRoomsController extends $Notifier<bool> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<bool, bool>;
-    final element = ref.element as $ClassProviderElement<AnyNotifier<bool, bool>, bool, Object?, Object?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
     return element.handleCreate(ref, build);
   }
 }

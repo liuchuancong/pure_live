@@ -60,7 +60,7 @@ final class BrowseSettingsControllerProvider
 }
 
 String _$browseSettingsControllerHash() =>
-    r'ec58308aa294c0fe16d421134e0bf7d73fd4af9d';
+    r'1b0aa02a1ff6c0b76fa32999cc5cc158b4037017';
 
 /// Owns the browsing settings the home feed and its grids read.
 ///

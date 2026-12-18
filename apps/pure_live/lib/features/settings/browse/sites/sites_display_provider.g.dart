@@ -20,7 +20,8 @@ final sitesDisplayProvider = SitesDisplayControllerProvider._();
 /// reference's platform display): the set holds the hidden ids, so an empty
 /// set — nothing hidden — shows everything; the choices persist under
 /// [hiddenKey].
-final class SitesDisplayControllerProvider extends $NotifierProvider<SitesDisplayController, Set<String>> {
+final class SitesDisplayControllerProvider
+    extends $NotifierProvider<SitesDisplayController, Set<String>> {
   /// The platforms the viewer keeps out of the browsing pages (the
   /// reference's platform display): the set holds the hidden ids, so an empty
   /// set — nothing hidden — shows everything; the choices persist under
@@ -45,11 +46,15 @@ final class SitesDisplayControllerProvider extends $NotifierProvider<SitesDispla
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(Set<String> value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<Set<String>>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Set<String>>(value),
+    );
   }
 }
 
-String _$sitesDisplayControllerHash() => r'911df6fbe9796a09e5a79a297320e1dd83f1a731';
+String _$sitesDisplayControllerHash() =>
+    r'911df6fbe9796a09e5a79a297320e1dd83f1a731';
 
 /// The platforms the viewer keeps out of the browsing pages (the
 /// reference's platform display): the set holds the hidden ids, so an empty
@@ -63,7 +68,13 @@ abstract class _$SitesDisplayController extends $Notifier<Set<String>> {
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<Set<String>, Set<String>>;
     final element =
-        ref.element as $ClassProviderElement<AnyNotifier<Set<String>, Set<String>>, Set<String>, Object?, Object?>;
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<Set<String>, Set<String>>,
+              Set<String>,
+              Object?,
+              Object?
+            >;
     return element.handleCreate(ref, build);
   }
 }
@@ -82,7 +93,8 @@ final sitesOrderProvider = SitesOrderControllerProvider._();
 /// `sites.display.preferred`; a stored id the registry no longer knows is
 /// dropped, and a platform the order has not met yet joins at its
 /// registry place, so a new site never goes missing.
-final class SitesOrderControllerProvider extends $NotifierProvider<SitesOrderController, SitesOrder> {
+final class SitesOrderControllerProvider
+    extends $NotifierProvider<SitesOrderController, SitesOrder> {
   /// Owns the platform order and the preferred platform. The order persists
   /// under `sites.display.order`, the preference under
   /// `sites.display.preferred`; a stored id the registry no longer knows is
@@ -108,11 +120,15 @@ final class SitesOrderControllerProvider extends $NotifierProvider<SitesOrderCon
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(SitesOrder value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<SitesOrder>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<SitesOrder>(value),
+    );
   }
 }
 
-String _$sitesOrderControllerHash() => r'e3b34111beec226eff7ecceb42a851bf8722876c';
+String _$sitesOrderControllerHash() =>
+    r'e3b34111beec226eff7ecceb42a851bf8722876c';
 
 /// Owns the platform order and the preferred platform. The order persists
 /// under `sites.display.order`, the preference under
@@ -127,7 +143,13 @@ abstract class _$SitesOrderController extends $Notifier<SitesOrder> {
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<SitesOrder, SitesOrder>;
     final element =
-        ref.element as $ClassProviderElement<AnyNotifier<SitesOrder, SitesOrder>, SitesOrder, Object?, Object?>;
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<SitesOrder, SitesOrder>,
+              SitesOrder,
+              Object?,
+              Object?
+            >;
     return element.handleCreate(ref, build);
   }
 }
@@ -155,7 +177,9 @@ final preferredSiteProvider = PreferredSiteProvider._();
 /// areas page and the popular grid read the order directly and resolve the
 /// id against their own registry access.
 
-final class PreferredSiteProvider extends $FunctionalProvider<LiveSite, LiveSite, LiveSite> with $Provider<LiveSite> {
+final class PreferredSiteProvider
+    extends $FunctionalProvider<LiveSite, LiveSite, LiveSite>
+    with $Provider<LiveSite> {
   /// The site the viewer names as their own: the preferred platform, resolved
   /// against the registry so a caller always gets a live site. A registry that
   /// has lost the preferred id — a platform removed, or a preference from
@@ -181,7 +205,8 @@ final class PreferredSiteProvider extends $FunctionalProvider<LiveSite, LiveSite
 
   @$internal
   @override
-  $ProviderElement<LiveSite> $createElement($ProviderPointer pointer) => $ProviderElement(pointer);
+  $ProviderElement<LiveSite> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
 
   @override
   LiveSite create(Ref ref) {
@@ -190,7 +215,10 @@ final class PreferredSiteProvider extends $FunctionalProvider<LiveSite, LiveSite
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(LiveSite value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<LiveSite>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<LiveSite>(value),
+    );
   }
 }
 

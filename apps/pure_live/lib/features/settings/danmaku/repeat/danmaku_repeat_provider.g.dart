@@ -14,7 +14,8 @@ part of 'danmaku_repeat_provider.dart';
 final danmakuRepeatProvider = DanmakuRepeatControllerProvider._();
 
 /// Owns those two choices, persisted under `danmaku.repeat.*`.
-final class DanmakuRepeatControllerProvider extends $NotifierProvider<DanmakuRepeatController, DanmakuRepeatSettings> {
+final class DanmakuRepeatControllerProvider
+    extends $NotifierProvider<DanmakuRepeatController, DanmakuRepeatSettings> {
   /// Owns those two choices, persisted under `danmaku.repeat.*`.
   DanmakuRepeatControllerProvider._()
     : super(
@@ -36,15 +37,20 @@ final class DanmakuRepeatControllerProvider extends $NotifierProvider<DanmakuRep
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(DanmakuRepeatSettings value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<DanmakuRepeatSettings>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<DanmakuRepeatSettings>(value),
+    );
   }
 }
 
-String _$danmakuRepeatControllerHash() => r'b911e7dbde2cd7ce8e81b2ebe567f6d1d16ae4a2';
+String _$danmakuRepeatControllerHash() =>
+    r'b911e7dbde2cd7ce8e81b2ebe567f6d1d16ae4a2';
 
 /// Owns those two choices, persisted under `danmaku.repeat.*`.
 
-abstract class _$DanmakuRepeatController extends $Notifier<DanmakuRepeatSettings> {
+abstract class _$DanmakuRepeatController
+    extends $Notifier<DanmakuRepeatSettings> {
   DanmakuRepeatSettings build();
   @$mustCallSuper
   @override

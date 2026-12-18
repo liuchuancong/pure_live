@@ -16,7 +16,12 @@ final backgroundGuideChannelProvider = BackgroundGuideChannelProvider._();
 /// The native side (tests replace it).
 
 final class BackgroundGuideChannelProvider
-    extends $FunctionalProvider<BackgroundGuideChannel, BackgroundGuideChannel, BackgroundGuideChannel>
+    extends
+        $FunctionalProvider<
+          BackgroundGuideChannel,
+          BackgroundGuideChannel,
+          BackgroundGuideChannel
+        >
     with $Provider<BackgroundGuideChannel> {
   /// The native side (tests replace it).
   BackgroundGuideChannelProvider._()
@@ -35,7 +40,9 @@ final class BackgroundGuideChannelProvider
 
   @$internal
   @override
-  $ProviderElement<BackgroundGuideChannel> $createElement($ProviderPointer pointer) => $ProviderElement(pointer);
+  $ProviderElement<BackgroundGuideChannel> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
 
   @override
   BackgroundGuideChannel create(Ref ref) {
@@ -44,11 +51,15 @@ final class BackgroundGuideChannelProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(BackgroundGuideChannel value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<BackgroundGuideChannel>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<BackgroundGuideChannel>(value),
+    );
   }
 }
 
-String _$backgroundGuideChannelHash() => r'd0b2e7bb66a826133e0b3a7f984575c58a391110';
+String _$backgroundGuideChannelHash() =>
+    r'd0b2e7bb66a826133e0b3a7f984575c58a391110';
 
 /// What the phone says now; read again when the app comes back from a system
 /// page.
@@ -60,8 +71,15 @@ final backgroundStatusProvider = BackgroundStatusProvider._();
 /// page.
 
 final class BackgroundStatusProvider
-    extends $FunctionalProvider<AsyncValue<BackgroundStatus?>, BackgroundStatus?, FutureOr<BackgroundStatus?>>
-    with $FutureModifier<BackgroundStatus?>, $FutureProvider<BackgroundStatus?> {
+    extends
+        $FunctionalProvider<
+          AsyncValue<BackgroundStatus?>,
+          BackgroundStatus?,
+          FutureOr<BackgroundStatus?>
+        >
+    with
+        $FutureModifier<BackgroundStatus?>,
+        $FutureProvider<BackgroundStatus?> {
   /// What the phone says now; read again when the app comes back from a system
   /// page.
   BackgroundStatusProvider._()
@@ -80,7 +98,9 @@ final class BackgroundStatusProvider
 
   @$internal
   @override
-  $FutureProviderElement<BackgroundStatus?> $createElement($ProviderPointer pointer) => $FutureProviderElement(pointer);
+  $FutureProviderElement<BackgroundStatus?> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
 
   @override
   FutureOr<BackgroundStatus?> create(Ref ref) {
