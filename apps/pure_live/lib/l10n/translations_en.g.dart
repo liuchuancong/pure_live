@@ -820,6 +820,7 @@ class _Translations$history$en extends Translations$history$zh_CN {
 	// Translations
 	@override String get emptyTitle => 'No watch history yet';
 	@override String get emptyDescription => 'Watch a stream and it lands here.';
+	@override String get findLive => 'Find a live room';
 	@override String get clear => 'Clear history';
 	@override String get remove => 'Remove this record';
 	@override String get today => 'Today';
@@ -3277,6 +3278,7 @@ class _Translations$search$en extends Translations$search$zh_CN {
 	@override String get tabAreas => 'Areas';
 	@override String get noResultsTitle => 'No results';
 	@override String get noResultsDescription => 'Try other words, or another target.';
+	@override String get newSearch => 'Try other words';
 	@override String get noLiveResultsTitle => 'No live results';
 	@override String get noLiveResultsDescription => 'Offline rooms are hidden; you can show them.';
 	@override String get inputRequired => 'Enter a search term';
@@ -6514,6 +6516,7 @@ extension on TranslationsEn {
 			'favorites.followFailed' => 'Couldn\'t update the follow',
 			'history.emptyTitle' => 'No watch history yet',
 			'history.emptyDescription' => 'Watch a stream and it lands here.',
+			'history.findLive' => 'Find a live room',
 			'history.clear' => 'Clear history',
 			'history.remove' => 'Remove this record',
 			'history.today' => 'Today',
@@ -6700,9 +6703,9 @@ extension on TranslationsEn {
 			'hongguo.filter' => 'Filter',
 			'hongguo.filterPanelTitle' => 'Filter',
 			'hongguo.filterDone' => 'Done',
-			'hongguo.accountIdValue' => ({required Object id}) => 'Hongguo ID: ${id}',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.accountIdValue' => ({required Object id}) => 'Hongguo ID: ${id}',
 			'hongguo.copyAccountId' => 'Copy',
 			'hongguo.copied' => 'Copied',
 			'hongguo.share' => 'Share',
@@ -7214,9 +7217,9 @@ extension on TranslationsEn {
 			'iptv.importLinkHint' => 'GitHub page links become their raw file address and go through your GitHub accelerator.',
 			'iptv.importFileFormats' => '.m3u .m3u8 .txt; UTF-8, GBK and UTF-16 are detected',
 			'iptv.importGuideFileFormats' => '.xml .xml.gz .json',
-			'iptv.importFileAction' => 'Choose a file',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.importFileAction' => 'Choose a file',
 			'iptv.importPreviewAction' => 'Preview',
 			'iptv.importCommitAction' => ({required int count}) => 'Import ${count} channels',
 			'iptv.importCommitGuideAction' => 'Import guide',
@@ -7728,9 +7731,9 @@ extension on TranslationsEn {
 			'music.lyricRomanization' => 'Show romanization',
 			'music.lyricRomanizationDesc' => 'Show the romanization when the lyric has one.',
 			'music.lyricSwapSecondary' => 'Translation/romanization order',
-			'music.lyricSwapSecondaryDesc' => 'Swap translation and romanization under a lyric line.',
 			_ => null,
 		} ?? switch (path) {
+			'music.lyricSwapSecondaryDesc' => 'Swap translation and romanization under a lyric line.',
 			'music.lyricTraditionalize' => 'Traditional Chinese',
 			'music.lyricTraditionalizeDesc' => 'Rewrite lyric text into traditional Chinese.',
 			'music.lyricWordTimed' => 'Word-by-word lyrics',
@@ -8242,9 +8245,9 @@ extension on TranslationsEn {
 			'music.sourcesBuiltinDesc' => 'Turn platforms on or off and drag to order them; a switched-off platform leaves search, discover and the source walk, but still fills in lyrics.',
 			'music.sourceProbeRun' => 'Test this source',
 			'music.sourceProbeTesting' => 'Testing…',
-			'music.sourceProbeOk' => ({required Object latency}) => 'OK · ${latency}ms',
 			_ => null,
 		} ?? switch (path) {
+			'music.sourceProbeOk' => ({required Object latency}) => 'OK · ${latency}ms',
 			'music.sourceProbeFailed' => ({required Object error}) => 'Failed · ${error}',
 			'music.sourceLastEnabled' => 'Keep at least one platform on',
 			'music.discoverNewAlbums' => 'New albums',
@@ -8756,9 +8759,9 @@ extension on TranslationsEn {
 			'room.restrictionRegionBlocked' => 'Not available in this region',
 			'room.restrictionPassword' => 'Password required',
 			'room.restrictionAdult' => 'Age restricted',
-			'room.restrictionUnplayable' => 'Not playable now',
 			_ => null,
 		} ?? switch (path) {
+			'room.restrictionUnplayable' => 'Not playable now',
 			'room.portraitFullscreen' => 'Portrait full screen',
 			'room.portraitSwipeHint' => 'Swipe up or down for another room',
 			'room.cleanScreen' => 'Clean screen',
@@ -8873,6 +8876,7 @@ extension on TranslationsEn {
 			'search.tabAreas' => 'Areas',
 			'search.noResultsTitle' => 'No results',
 			'search.noResultsDescription' => 'Try other words, or another target.',
+			'search.newSearch' => 'Try other words',
 			'search.noLiveResultsTitle' => 'No live results',
 			'search.noLiveResultsDescription' => 'Offline rooms are hidden; you can show them.',
 			'search.inputRequired' => 'Enter a search term',
@@ -9269,10 +9273,10 @@ extension on TranslationsEn {
 			'settings.styleWeightNormal' => 'Normal',
 			'settings.styleWeightMedium' => 'Medium',
 			'settings.styleWeightSemiBold' => 'Semi Bold',
-			'settings.styleWeightBold' => 'Bold',
-			'settings.styleWeightExtraBold' => 'Extra Bold',
 			_ => null,
 		} ?? switch (path) {
+			'settings.styleWeightBold' => 'Bold',
+			'settings.styleWeightExtraBold' => 'Extra Bold',
 			'settings.styleWeightBlack' => 'Black',
 			'settings.styleSpeed' => 'Speed',
 			'settings.styleArea' => 'Height used',
@@ -9783,10 +9787,10 @@ extension on TranslationsEn {
 			'settings.fitCover' => 'Center Crop',
 			'settings.fitFill' => 'Fill Screen',
 			'settings.miniDanmakuVisible' => 'Danmaku in the mini window',
-			'settings.danmakuDisplayMode' => 'Danmaku display mode',
-			'settings.danmakuDisplayModeOverlay' => 'Scrolling overlay',
 			_ => null,
 		} ?? switch (path) {
+			'settings.danmakuDisplayMode' => 'Danmaku display mode',
+			'settings.danmakuDisplayModeOverlay' => 'Scrolling overlay',
 			'settings.danmakuDisplayModeBottom' => 'Bottom list',
 			'settings.engineTitle' => 'Playback engine',
 			'settings.engineDesc' => 'The live and video kernel; mpv by default.',
@@ -10297,10 +10301,10 @@ extension on TranslationsEn {
 			'settings.storageFolderRestart' => 'Takes effect after a restart',
 			'settings.storageFolderPick' => 'Choose folder',
 			'settings.storageFolderReset' => 'Use default',
-			'settings.storageFolderResetDescription' => 'Drops this folder\'s stored custom location for good and follows the device default again; picking it again is the only way back.',
-			'settings.storageFoldersResetAll' => 'Reset all folders',
 			_ => null,
 		} ?? switch (path) {
+			'settings.storageFolderResetDescription' => 'Drops this folder\'s stored custom location for good and follows the device default again; picking it again is the only way back.',
+			'settings.storageFoldersResetAll' => 'Reset all folders',
 			'settings.storageFoldersResetAllDescription' => 'Discards every custom folder location and restores the default storage paths.',
 			'settings.resetGroup' => 'Reset',
 			'settings.roomCardGroup' => 'Room card style',
@@ -10811,10 +10815,10 @@ extension on TranslationsEn {
 			'vod.personalTitle' => 'My videos',
 			'vod.personalToView' => 'Watch later',
 			'vod.personalHistory' => 'History',
-			'vod.personalFavourites' => 'Favourites',
-			'vod.personalSavedSource' => 'My saved',
 			_ => null,
 		} ?? switch (path) {
+			'vod.personalFavourites' => 'Favourites',
+			'vod.personalSavedSource' => 'My saved',
 			'vod.savedRemove' => 'Remove from saved',
 			'vod.savedRemoveFailed' => 'Could not remove',
 			'vod.shortcutSeekBack' => 'Seek back',

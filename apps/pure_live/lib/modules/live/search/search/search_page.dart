@@ -636,10 +636,28 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                 ((view.target == LiveSearchTarget.rooms && search.rooms.isNotEmpty) ||
                     (view.target == LiveSearchTarget.anchors && search.anchors.isNotEmpty)),
             onShowOffline: () => setState(() => _includeOffline = true),
+            onNewSearch: _startOver,
           ),
         ),
       ],
     );
+  }
+
+  /// The zero-result empty state's way out: the word is dropped and the page
+  /// stands as if just opened — the history and the completions take the
+  /// answers' place (the same blank reset the scope move runs).
+  void _startOver() {
+    _suggestDebounce?.cancel();
+    setState(() {
+      _draft = '';
+      _checkedLink = null;
+      _resolvedLinkRoom = null;
+      _resolvedVideoTarget = null;
+    });
+    // The cleared field echoes back through onChanged onto an already empty
+    // draft, so it arms no completion ask.
+    _field.clear();
+    unawaited(ref.read(searchProvider.notifier).search(''));
   }
 
   /// Opens the chosen platform's own search page in the app's web view.
@@ -1258,6 +1276,7 @@ final class _SearchResults extends ConsumerWidget {
     required this.submitSeq,
     required this.hasHiddenOffline,
     required this.onShowOffline,
+    required this.onNewSearch,
     this.unsupportedCoverage,
   });
 
@@ -1292,6 +1311,9 @@ final class _SearchResults extends ConsumerWidget {
 
   /// Shows the hidden offline rooms or anchors.
   final VoidCallback onShowOffline;
+
+  /// Drops the word so the page returns to its history and completions.
+  final VoidCallback onNewSearch;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1379,6 +1401,15 @@ final class _SearchResults extends ConsumerWidget {
           icon: const DsIcon(DsIcons.searchX),
           title: Text(t.search.noResultsTitle),
           description: Text(t.search.noResultsDescription),
+          actions: [
+            DsButton(
+              variant: DsButtonVariant.primary,
+              size: DsSize.sm,
+              leading: const DsIcon(DsIcons.search, size: 16),
+              onPressed: onNewSearch,
+              child: Text(t.search.newSearch),
+            ),
+          ],
         ),
       );
     }

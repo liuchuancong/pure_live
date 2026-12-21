@@ -2204,6 +2204,9 @@ class Translations$history$zh_CN {
 	/// zh-CN: '看过一场直播后，就会出现在这里。'
 	String get emptyDescription => '看过一场直播后，就会出现在这里。';
 
+	/// zh-CN: '去找直播看'
+	String get findLive => '去找直播看';
+
 	/// zh-CN: '清空记录'
 	String get clear => '清空记录';
 
@@ -9358,6 +9361,9 @@ class Translations$search$zh_CN {
 
 	/// zh-CN: '换个关键词，或切换到其他搜索目标。'
 	String get noResultsDescription => '换个关键词，或切换到其他搜索目标。';
+
+	/// zh-CN: '换个关键词'
+	String get newSearch => '换个关键词';
 
 	/// zh-CN: '没有正在直播的结果'
 	String get noLiveResultsTitle => '没有正在直播的结果';
@@ -17209,6 +17215,7 @@ extension on Translations {
 			'favorites.followFailed' => '关注操作失败',
 			'history.emptyTitle' => '还没有观看记录',
 			'history.emptyDescription' => '看过一场直播后，就会出现在这里。',
+			'history.findLive' => '去找直播看',
 			'history.clear' => '清空记录',
 			'history.remove' => '删除这条记录',
 			'history.today' => '今天',
@@ -17395,9 +17402,9 @@ extension on Translations {
 			'hongguo.filter' => '筛选',
 			'hongguo.filterPanelTitle' => '筛选条件',
 			'hongguo.filterDone' => '完成',
-			'hongguo.accountIdValue' => ({required Object id}) => '红果号：${id}',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.accountIdValue' => ({required Object id}) => '红果号：${id}',
 			'hongguo.copyAccountId' => '复制',
 			'hongguo.copied' => '已复制',
 			'hongguo.share' => '分享',
@@ -17909,9 +17916,9 @@ extension on Translations {
 			'iptv.importLinkHint' => 'GitHub 页面链接会自动换成原始文件地址，并走你设置的 GitHub 加速。',
 			'iptv.importFileFormats' => '支持 .m3u .m3u8 .txt；UTF-8、GBK、UTF-16 编码自动识别',
 			'iptv.importGuideFileFormats' => '支持 .xml .xml.gz .json',
-			'iptv.importFileAction' => '选择文件',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.importFileAction' => '选择文件',
 			'iptv.importPreviewAction' => '预览',
 			'iptv.importCommitAction' => ({required int count}) => '导入 ${count} 个频道',
 			'iptv.importCommitGuideAction' => '导入节目单',
@@ -18423,9 +18430,9 @@ extension on Translations {
 			'music.lyricRomanization' => '显示音译',
 			'music.lyricRomanizationDesc' => '歌词带音译或罗马音时一并显示。',
 			'music.lyricSwapSecondary' => '翻译/音译顺序',
-			'music.lyricSwapSecondaryDesc' => '交换翻译与音译在歌词行中的先后顺序。',
 			_ => null,
 		} ?? switch (path) {
+			'music.lyricSwapSecondaryDesc' => '交换翻译与音译在歌词行中的先后顺序。',
 			'music.lyricTraditionalize' => '简体转繁体',
 			'music.lyricTraditionalizeDesc' => '把歌词文本改写为繁体中文。',
 			'music.lyricWordTimed' => '逐字歌词',
@@ -18937,9 +18944,9 @@ extension on Translations {
 			'music.sourcesBuiltinDesc' => '开关平台、拖动调整尝试顺序；停用的平台退出搜索、发现与换源，但不停止歌词补配。',
 			'music.sourceProbeRun' => '测试此源',
 			'music.sourceProbeTesting' => '测试中…',
-			'music.sourceProbeOk' => ({required Object latency}) => '正常 · ${latency}ms',
 			_ => null,
 		} ?? switch (path) {
+			'music.sourceProbeOk' => ({required Object latency}) => '正常 · ${latency}ms',
 			'music.sourceProbeFailed' => ({required Object error}) => '失败 · ${error}',
 			'music.sourceLastEnabled' => '至少保留一个平台',
 			'music.discoverNewAlbums' => '新碟速递',
@@ -19451,9 +19458,9 @@ extension on Translations {
 			'room.restrictionRegionBlocked' => '当前地区不可观看',
 			'room.restrictionPassword' => '需要密码',
 			'room.restrictionAdult' => '年龄限制',
-			'room.restrictionUnplayable' => '暂时无法播放',
 			_ => null,
 		} ?? switch (path) {
+			'room.restrictionUnplayable' => '暂时无法播放',
 			'room.portraitFullscreen' => '竖屏全屏',
 			'room.portraitSwipeHint' => '上滑或下滑，换到隔壁的直播间',
 			'room.cleanScreen' => '清屏',
@@ -19568,6 +19575,7 @@ extension on Translations {
 			'search.tabAreas' => '分区',
 			'search.noResultsTitle' => '没有找到相关结果',
 			'search.noResultsDescription' => '换个关键词，或切换到其他搜索目标。',
+			'search.newSearch' => '换个关键词',
 			'search.noLiveResultsTitle' => '没有正在直播的结果',
 			'search.noLiveResultsDescription' => '离线结果已隐藏；可以显示离线直播间。',
 			'search.inputRequired' => '请输入搜索关键词',
@@ -19964,10 +19972,10 @@ extension on Translations {
 			'settings.styleWeightNormal' => '正常',
 			'settings.styleWeightMedium' => '稍粗',
 			'settings.styleWeightSemiBold' => '中粗',
-			'settings.styleWeightBold' => '粗体',
-			'settings.styleWeightExtraBold' => '很粗',
 			_ => null,
 		} ?? switch (path) {
+			'settings.styleWeightBold' => '粗体',
+			'settings.styleWeightExtraBold' => '很粗',
 			'settings.styleWeightBlack' => '特粗',
 			'settings.styleSpeed' => '速度',
 			'settings.styleArea' => '占用高度',
@@ -20478,10 +20486,10 @@ extension on Translations {
 			'settings.fitCover' => '居中裁剪',
 			'settings.fitFill' => '填充屏幕',
 			'settings.miniDanmakuVisible' => '小窗显示弹幕',
-			'settings.danmakuDisplayMode' => '弹幕显示方式',
-			'settings.danmakuDisplayModeOverlay' => '滚动覆盖',
 			_ => null,
 		} ?? switch (path) {
+			'settings.danmakuDisplayMode' => '弹幕显示方式',
+			'settings.danmakuDisplayModeOverlay' => '滚动覆盖',
 			'settings.danmakuDisplayModeBottom' => '底部显示',
 			'settings.engineTitle' => '播放内核',
 			'settings.engineDesc' => '直播与视频的播放内核，默认 mpv。',
@@ -20992,10 +21000,10 @@ extension on Translations {
 			'settings.storageFolderRestart' => '重启应用后生效',
 			'settings.storageFolderPick' => '选择目录',
 			'settings.storageFolderReset' => '恢复默认',
-			'settings.storageFolderResetDescription' => '将丢弃该文件夹已存储的自定义位置，恢复为设备默认路径，需重新选择才能找回。',
-			'settings.storageFoldersResetAll' => '全部恢复默认',
 			_ => null,
 		} ?? switch (path) {
+			'settings.storageFolderResetDescription' => '将丢弃该文件夹已存储的自定义位置，恢复为设备默认路径，需重新选择才能找回。',
+			'settings.storageFoldersResetAll' => '全部恢复默认',
 			'settings.storageFoldersResetAllDescription' => '将丢弃全部文件夹的自定义位置，恢复为默认存储路径。',
 			'settings.resetGroup' => '重置',
 			'settings.roomCardGroup' => '房间卡片样式',
@@ -21506,10 +21514,10 @@ extension on Translations {
 			'vod.personalTitle' => '我的视频',
 			'vod.personalToView' => '稍后再看',
 			'vod.personalHistory' => '历史',
-			'vod.personalFavourites' => '收藏',
-			'vod.personalSavedSource' => '我的收藏',
 			_ => null,
 		} ?? switch (path) {
+			'vod.personalFavourites' => '收藏',
+			'vod.personalSavedSource' => '我的收藏',
 			'vod.savedRemove' => '移出我的收藏',
 			'vod.savedRemoveFailed' => '移出失败',
 			'vod.shortcutSeekBack' => '后退',

@@ -206,6 +206,16 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
           icon: const DsIcon(DsIcons.history),
           title: Text(t.history.emptyTitle),
           description: Text(t.history.emptyDescription),
+          // The way out: the popular wall is where the live rooms are.
+          actions: [
+            DsButton(
+              variant: DsButtonVariant.primary,
+              size: DsSize.sm,
+              leading: const DsIcon(DsIcons.flame, size: 16),
+              onPressed: () => const PopularRoute().go(context),
+              child: Text(t.history.findLive),
+            ),
+          ],
         ),
       );
     }
