@@ -329,6 +329,12 @@ class _SeekKeyboardState extends State<_SeekKeyboard> {
 
   void _nudge(double seconds) => _commit(widget.position.inMilliseconds / 1000 + seconds);
 
+  /// Where a nudge of [seconds] lands, held inside the track: the clock the
+  /// reader is told the action will reach.
+  Duration _nudged(double seconds) => Duration(
+    milliseconds: (widget.position.inMilliseconds + seconds * 1000).round().clamp(0, widget.duration.inMilliseconds),
+  );
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
     final total = widget.duration.inMilliseconds;
@@ -383,6 +389,11 @@ class _SeekKeyboardState extends State<_SeekKeyboard> {
       value: playerClockText(widget.position),
       onIncrease: seekable ? () => _nudge(5) : null,
       onDecrease: seekable ? () => _nudge(-5) : null,
+      // What the two actions reach. An adjustable that names a value and an
+      // adjust action names the action's result too — the framework refuses
+      // the node otherwise, on every frame the value moved.
+      increasedValue: seekable ? playerClockText(_nudged(5)) : null,
+      decreasedValue: seekable ? playerClockText(_nudged(-5)) : null,
       child: line,
     );
   }
