@@ -56,6 +56,11 @@ const double _regularBarWidth = 600;
 /// first verb a phone's bar gives up.
 const double _previousButtonWidth = 460;
 
+/// Below this the narrow row's art takes the sleeve's own size and sits
+/// closer to the name: a phone's bar leaves the song's name a few characters
+/// between the art and the verbs.
+const double _compactArtWidth = 400;
+
 /// The list dock's height, and the height of the same bar over the player
 /// stage: the dock reads as a strip of its own under list pages, with room
 /// for a record you can know by and a seek line the hand can find.
@@ -330,6 +335,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
         (state) => (
           track: state.track,
           playing: state.playing,
+          loading: state.loading,
           mode: state.mode,
           volume: state.volume,
           muted: state.muted,
@@ -467,7 +473,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
     // will hush, in every width. A phone's bar keeps the line alone.
     final credits = musicTrackCredits(track) ?? t.music.nowPlaying;
     final artist = track.artist.isNotEmpty ? track.artist : credits;
-    Widget lead({required bool compact}) => Row(
+    Widget lead({required bool compact, bool tight = false}) => Row(
       spacing: DsSpace.s4,
       children: [
         Expanded(
@@ -482,9 +488,14 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s4),
                 child: Row(
-                  spacing: DsSpace.s12,
+                  spacing: tight ? DsSpace.s8 : DsSpace.s12,
                   children: [
-                    MusicArtwork(track: track, size: DsSize.md),
+                    // The art draws only when a picture exists (a local
+                    // file's is read on demand), and a song without one has
+                    // no gap to keep either: its name starts at the edge, not
+                    // a tile's width of nothing in.
+                    if (track.coverUri != null || track.isLocal)
+                      MusicArtwork(track: track, size: tight ? DsSize.sm : DsSize.md),
                     Expanded(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -557,7 +568,12 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
               icon: const DsIcon(DsIcons.skipBack),
             ),
           ),
-        _PlayPill(playing: state.playing, compact: !regular, onPressed: () => unawaited(controller.toggle())),
+        _PlayPill(
+          playing: state.playing,
+          busy: state.loading,
+          compact: !regular,
+          onPressed: () => unawaited(controller.toggle()),
+        ),
         DsTooltip(
           excludeFromSemantics: true,
           message: t.music.next,
@@ -696,11 +712,14 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
     Widget leadQQ() => Row(
       spacing: DsSpace.s12,
       children: [
-        DsPressable(
-          semanticLabel: t.music.openPlayer,
-          onPressed: () => unawaited(context.push(RouteNames.musicPlayer)),
-          builder: (context, states, _) => MusicArtwork(track: track, side: kMusicDockArtSide),
-        ),
+        // The cover's seat only while there is a cover: a song the platform
+        // gave no picture has no empty pressable and no gap before its name.
+        if (track.coverUri != null || track.isLocal)
+          DsPressable(
+            semanticLabel: t.music.openPlayer,
+            onPressed: () => unawaited(context.push(RouteNames.musicPlayer)),
+            builder: (context, states, _) => MusicArtwork(track: track, side: kMusicDockArtSide),
+          ),
         Expanded(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -893,7 +912,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
                         Expanded(
                           child: widget.onStage
                               ? Align(alignment: AlignmentDirectional.centerStart, child: stageLeft)
-                              : lead(compact: true),
+                              : lead(compact: true, tight: width < _compactArtWidth),
                         ),
                         transport(regular: false, withPrevious: withPrevious),
                         queueButton(),
@@ -942,9 +961,15 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
 /// The transport's anchor: the wide accent pill the music docks carry, so the
 /// eye lands on it first and the movement verbs read as its satellites.
 final class _PlayPill extends StatelessWidget {
-  const _PlayPill({required this.playing, required this.compact, required this.onPressed});
+  const _PlayPill({required this.playing, required this.busy, required this.compact, required this.onPressed});
 
   final bool playing;
+
+  /// The open is in flight, or the engine has stalled on its buffer — the
+  /// controller re-arms `loading` for both. The glyph gives way to a
+  /// spinner, the B 站音乐 bar's own rule; the circle keeps its side, so
+  /// the transport does not shift under the tap.
+  final bool busy;
 
   /// A phone's bar draws it shorter, for the narrower strip.
   final bool compact;
@@ -989,12 +1014,16 @@ final class _PlayPill extends StatelessWidget {
                 width: side,
                 height: side,
                 child: Center(
-                  child: SvgPicture.asset(
-                    playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
-                    width: 18,
-                    height: 18,
-                    colorFilter: ColorFilter.mode(colors.onAccent, BlendMode.srcIn),
-                  ),
+                  // The mark's own box: a stalled open spins in its place,
+                  // and the circle never resizes around it.
+                  child: busy
+                      ? DsSpinner(style: DsSpinnerStyle(size: 18, color: colors.onAccent))
+                      : SvgPicture.asset(
+                          playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
+                          width: 18,
+                          height: 18,
+                          colorFilter: ColorFilter.mode(colors.onAccent, BlendMode.srcIn),
+                        ),
                 ),
               ),
             ),
@@ -1268,16 +1297,25 @@ final class _BarProgressState extends ConsumerState<_BarProgress> {
         unawaited(controller.seek(Duration(milliseconds: (share.clamp(0.0, 1.0) * total).round())));
     // A keyboard/D-pad nudge, the same second the reader's increase and
     // decrease speak.
-    void nudge(int milliseconds) =>
-        unawaited(controller.seek(Duration(milliseconds: ((progress * total).round() + milliseconds).clamp(0, total))));
+    int nudged(int milliseconds) => ((progress * total).round() + milliseconds).clamp(0, total);
+    void nudge(int milliseconds) => unawaited(controller.seek(Duration(milliseconds: nudged(milliseconds))));
+    // The reader's value: where the line stands over the track's length.
+    String clock(int milliseconds) =>
+        '${musicDurationText(Duration(milliseconds: milliseconds))} / '
+        '${musicDurationText(state.duration)}';
     return Semantics(
       // The hairline is the mini bar's only seek: a reader walks it as an
       // adjustable, a nudge a second either way. The value names where the
       // line stands, the seek bar's own reader value.
       label: t.player.progress,
-      value: total <= 0 ? null : '${musicDurationText(state.position)} / ${musicDurationText(state.duration)}',
+      value: total <= 0 ? null : clock(shownPosition),
       onIncrease: total <= 0 ? null : () => nudge(1000),
       onDecrease: total <= 0 ? null : () => nudge(-1000),
+      // What the two actions reach — an adjustable that names a value and
+      // an adjust action names the action's result too, or the framework
+      // refuses the node on every frame the value moved.
+      increasedValue: total <= 0 ? null : clock(nudged(1000)),
+      decreasedValue: total <= 0 ? null : clock(nudged(-1000)),
       child: LayoutBuilder(
         builder: (context, constraints) => Focus(
           // Narrow bars and 1080p TV boxes read as the same width class, so
@@ -1318,7 +1356,10 @@ final class _BarProgressState extends ConsumerState<_BarProgress> {
                       },
                 onHorizontalDragCancel: () => setState(() => _drag = null),
                 child: SizedBox(
-                  height: 12,
+                  // The twenty the class doc names: at twelve the strip was
+                  // a third of the touch floor, and the only seek a phone's
+                  // bar has (the B站 bar's twin already stood at twenty).
+                  height: 20,
                   child: Align(
                     alignment: AlignmentDirectional.topCenter,
                     child: SizedBox(
