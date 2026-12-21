@@ -440,7 +440,17 @@ final class _RoomSwitcherBodyState extends ConsumerState<RoomSwitcherBody> {
       if (historyRooms.isNotEmpty) RoomSwitchGroup.history,
       RoomSwitchGroup.search,
     ];
-    final group = _group != null && groups.contains(_group) ? _group! : groups.first;
+    // The panel opens on the first group that has a room to switch to. A
+    // viewer who follows nobody, or whose follows are all off the air, would
+    // otherwise land on an empty "on air" with the list one chip away.
+    final group = _group != null && groups.contains(_group)
+        ? _group!
+        : followsOnAir.isNotEmpty
+        ? RoomSwitchGroup.follows
+        : groups.firstWhere(
+            (value) => value != RoomSwitchGroup.follows && value != RoomSwitchGroup.search,
+            orElse: () => RoomSwitchGroup.follows,
+          );
     final layout = ref.watch(roomSwitcherLayoutProvider);
     final search = ref.watch(searchProvider);
     final needle = _query.trim().toLowerCase();
@@ -644,8 +654,11 @@ final class _RoomSwitcherBodyState extends ConsumerState<RoomSwitcherBody> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s6,
           children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            // The segments outgrow a narrow column: the edge that hides one
+            // fades, so the cut reads as more to scroll rather than as a
+            // sliced label.
+            DsEdgeFadeScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
               child: DsSegmentedControl<RoomSwitchGroup>(
                 value: group,
                 semanticLabel: t.room.switchRoom,

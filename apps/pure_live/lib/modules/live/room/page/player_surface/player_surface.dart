@@ -1536,7 +1536,11 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                         ),
                       ),
                     ),
-                  if (flowDock && handle == null && !_locked)
+                  // The dock keeps its room only while a bar is still on its
+                  // way: a room that failed, is off or was refused never gets
+                  // one, and the empty dock would sit at the foot of the
+                  // picture as a bar with nothing in it.
+                  if (flowDock && handle == null && !_locked && picture.kind.opening)
                     Positioned(
                       left: 0,
                       right: 0,

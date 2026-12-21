@@ -13,6 +13,11 @@ final _numericCreatorId = RegExp(r'^[1-9][0-9]{0,18}$');
 final _soopCreatorId = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
 const _soopReservedHandles = {'station', 'vod', 'live', 'main'};
 
+/// The platform's verdict that the streamer is off, the way a play-info read
+/// words it for a room the feed still lists as live: the message names
+/// `offline`, and it must not read as a failure.
+final _offlineWord = RegExp(r'\boffline\b', caseSensitive: false);
+
 /// Why the room's picture is not the stream right now, and what the viewer
 /// can do about it — the derivation the overlay draws from.
 ///
@@ -62,7 +67,15 @@ enum RoomPictureKind {
   playbackFailed,
 
   /// The replay ran to its end.
-  replayEnded,
+  replayEnded;
+
+  /// Whether the picture is still on its way to a stream: the opening kinds
+  /// are, a room that failed, is off or was refused is not. The surface reads
+  /// it to know whether a control bar is still coming.
+  bool get opening => switch (this) {
+    RoomPictureKind.entering || RoomPictureKind.connecting || RoomPictureKind.buffering || RoomPictureKind.slow => true,
+    _ => false,
+  };
 }
 
 /// What the overlay offers the viewer to do about the state.
@@ -141,9 +154,18 @@ const Duration slowAfter = Duration(seconds: 8);
 /// nothing to play answers from its broadcast state; a live room and a
 /// replay read the playback.
 RoomPictureState pictureStateOf(Translations t, RoomState state, {bool slow = false}) {
+  // A play-info read that answered "offline" is the platform saying the
+  // streamer is off — a room the feed still listed as live. That read lands
+  // in the error field, and read as a failure it would put the platform's own
+  // sentence on the picture where the offline picture's words belong.
+  final known = state.room;
+  final error = state.error;
+  if (error != null && known != null && !known.broadcast.isRecord && _offlineWord.hasMatch(error)) {
+    return _offline(t, known);
+  }
   // The failure wins over the missing detail: a room that never loaded
   // would otherwise stay on the "opening" spinner forever.
-  if (state.error != null) {
+  if (error != null) {
     final opening = state.room == null;
     return _of(
       opening ? RoomPictureKind.detailFailed : RoomPictureKind.playbackFailed,

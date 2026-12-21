@@ -63,7 +63,10 @@ final class AreaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
     final colors = theme.colors;
-    final parent = (parentLabel ?? area.parentAreaName ?? '').trim();
+    // A platform lists a top-level area as its own parent; that group line
+    // would only read the name twice under itself.
+    final rawParent = (parentLabel ?? area.parentAreaName ?? '').trim();
+    final parent = rawParent == area.areaName.trim() ? '' : rawParent;
     // The poster centres its name under the picture; the row keeps it
     // flush with the picture's side.
     final textAlign = layout == AreaCardLayout.tile ? TextAlign.center : TextAlign.start;
