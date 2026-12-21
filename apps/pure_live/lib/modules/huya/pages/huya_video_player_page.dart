@@ -483,7 +483,17 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
         // playing edge may restart the auto-hide clock — a tick-fed timer
         // would be reset every beat and the bar would never fold.
         final wasPlaying = _transport?.isPlaying ?? false;
-        setState(() => _transport = state);
+        // The tick lands in the field either way. A rebuild is only wanted
+        // where the beat can be seen — the bar's clock and slider while the
+        // chrome is up, or the small window's own chrome — or where it is an
+        // edge (the archive page's own rule). With the chrome down, a
+        // playing page builds nothing a beat.
+        final edge = playerTransportEdgeBetween(_transport, state);
+        _transport = state;
+        final chromeUp =
+            (!_locked && (_controlsVisible || !state.isPlaying)) ||
+            (_presentationNotifier.pipOwnsWindow() && ref.read(roomPresentationProvider) == PresentationMode.pip);
+        if (edge || chromeUp) setState(() {});
         if (state.isPlaying && wasPlaying != state.isPlaying) _autoHide.schedule();
         if (state.isPlaying && _routeCovered) unawaited(_pauseForRoute(handle));
       },
@@ -1082,6 +1092,15 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     _leave();
   }
 
+  /// The system's back key takes [_escape]: the nearest layer answers
+  /// first, held the way the channel page holds its stage. The route never
+  /// pops behind the ladder's back, or a pop of its own would take the
+  /// picker and the window mode down with the page.
+  void _onSystemBack(bool didPop, Object? result) {
+    if (didPop) return;
+    _escape();
+  }
+
   void _leave() {
     final handle = _handle;
     // Any window mode folds back into the page first — the dispose gate's
@@ -1160,12 +1179,14 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     }
   }
 
+  /// Every tree this page stands in — the page, the sideways window and
+  /// the owned fullscreen — answers the system's back from its root.
   Widget _withTrayPlayback(Widget child) => TrayPlaybackBinding(
     sessionId: huyaVideoProgressKey(widget.id),
     module: AppModule.huya,
     snapshot: _traySnapshot,
     execute: _trayExecutor,
-    child: child,
+    child: PopScope(canPop: false, onPopInvokedWithResult: _onSystemBack, child: child),
   );
 
   /// The page's own mute, merged with the app's global mute. Unmuting here
@@ -1517,13 +1538,21 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
               DsSpace.s24,
               DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s16,
-              children: [
-                AspectRatio(aspectRatio: 16 / 9, child: _surface(context, detail, immersive: false)),
-                info,
-              ],
+            // The video page's own cap: a stage wider than the column's most
+            // pushes a 16:9 picture past the window's height, and an
+            // ultrawide column reads as a banner, not a page.
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: kPlaybackColumnMaxWidth),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: DsSpace.s16,
+                  children: [
+                    AspectRatio(aspectRatio: 16 / 9, child: _surface(context, detail, immersive: false)),
+                    info,
+                  ],
+                ),
+              ),
             ),
           ),
           if (hasRail && !_columnOpen) _ColumnDoor(onOpen: () => setState(() => _columnOpen = true)),
@@ -1846,7 +1875,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                       child: PlayerPanelHost(
                         anchorKey: _qualityAnchor,
                         barKey: _barAnchor,
-                        width: 220,
+                        width: kPlayerPanelChoiceWidth,
                         child: MouseRegion(
                           onEnter: (_) => _autoHide.cancel(),
                           onExit: (_) => _autoHide.schedule(),
@@ -1872,7 +1901,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                       child: PlayerPanelHost(
                         anchorKey: _speedAnchor,
                         barKey: _barAnchor,
-                        width: 180,
+                        width: kPlayerPanelSpeedWidth,
                         // Hung on the button rather than the bar's top: the
                         // seek row sits above the transport row, and the
                         // card reads as the speed button's own menu.
@@ -2255,10 +2284,8 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
         final control = PlayerBarTier.controlFootprint(context);
         final pip = presentation == PresentationMode.pip;
         // The bar's own width is the ladder's ruler, the one every surface
-        // reads: the volume slider 96 px when the bar is roomy, 72 when it
-        // bends, and gone under 480, where the mute and the wheel still carry
-        // the sound.
-        final volumeWidth = barWidth >= 720 ? 96.0 : (barWidth >= 480 ? 72.0 : null);
+        // reads — the shared volume ladder.
+        final volumeWidth = playerBarVolumeWidth(barWidth);
         // The catalogues: the rendition in force where the station offers
         // more than one, the pace, and the related list. The line is read
         // off the bar's own width — the words go first, then the line gives
