@@ -30,11 +30,14 @@ import 'package:pure_live/app/providers/theme/dynamic_color/dynamic_color_provid
 import 'package:pure_live/app/providers/theme/text_scale/text_scale_provider.dart' show textScaleFactorProvider;
 import 'package:pure_live/features/account/douyu_cookie/douyu_cookie_saved_at.dart' show douyuCookieSavedAtProvider;
 import 'package:pure_live/features/backup/backup.dart';
+import 'package:pure_live/features/settings/playback/tuning/better_player_tuning.dart' show betterPlayerTuningProvider;
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/modules/bilimusic/eq/bilimusic_eq.dart' show biliMusicEqProvider;
 import 'package:pure_live/modules/bilimusic/library/bilimusic_library.dart' show biliMusicLibraryProvider;
+import 'package:pure_live/modules/bilimusic/search/bilimusic_search.dart' show biliMusicSearchHistoryProvider;
 import 'package:pure_live/modules/bilimusic/settings/bilimusic_settings.dart' show biliMusicSettingsProvider;
 import 'package:pure_live/modules/hongguo/cards/hongguo_card_settings.dart' show hongguoCardSettingsProvider;
+import 'package:pure_live/modules/hongguo/feeds/hongguo_series_detail.dart' show hongguoSeriesRailWidthProvider;
 import 'package:pure_live/modules/hongguo/hongguo.dart';
 import 'package:pure_live/modules/huya/huya.dart' show huyaBatchProvider;
 import 'package:pure_live/modules/huya/video/huya_video.dart'
@@ -45,6 +48,7 @@ import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/recorder/recorder.dart';
 import 'package:pure_live/modules/live/search/search.dart';
 import 'package:pure_live/modules/live/shield/shield.dart';
+import 'package:pure_live/modules/music/browse/search/music_search_settings.dart' show musicSearchSettingsProvider;
 import 'package:pure_live/modules/music/browse/swaps/music_source_swaps.dart' show musicSourceSwapsProvider;
 import 'package:pure_live/modules/music/music.dart';
 import 'package:pure_live/modules/music/playback/eq/config/music_eq_config.dart' show musicEqProvider;
@@ -54,6 +58,7 @@ import 'package:pure_live/modules/music/playback/open_api/music_open_api.dart'
     show musicOpenApiGateProvider, musicOpenApiLanProvider, musicOpenApiPortProvider;
 import 'package:pure_live/modules/music/settings/music_ui_settings.dart'
     show musicPlayerModeProvider, musicUiSettingsProvider;
+import 'package:pure_live/modules/music/sources/registry/music_source_prefs.dart' show musicSourcePrefsProvider;
 import 'package:pure_live/modules/music/sync/server/music_sync_server.dart'
     show
         musicSyncServerAuthCodeProvider,
@@ -237,6 +242,23 @@ final List<ProviderOrFamily> kSettingsProviders = [
   vodAppSessionProvider,
   vodSearchHistoryProvider,
   vodSeasonProgressProvider,
+  // The readers the gate could not see while it read only hand-written
+  // provider declarations: since the move to riverpod_generator a provider is
+  // written into the library's part, so a controller added after it was never
+  // probed. Each reads its pref once and has to rebuild when a restore or
+  // another window writes it — the Better Player tuning and each module's
+  // recipe, the BiliMusic search words, the hongguo episode rail's width, and
+  // the music module's search settings, source registry and smart playlists.
+  // The VOD local library reads its roots the same way; its rebuild rescans,
+  // which is what a restored folder list needs (the music library's rule).
+  betterPlayerTuningProvider,
+  modulePlayerPresetsProvider,
+  biliMusicSearchHistoryProvider,
+  hongguoSeriesRailWidthProvider,
+  musicSearchSettingsProvider,
+  musicSourcePrefsProvider,
+  musicSmartPlaylistsProvider,
+  vodLocalProvider,
 ];
 
 /// Marks the settings revision and rebuilds every cached settings provider.

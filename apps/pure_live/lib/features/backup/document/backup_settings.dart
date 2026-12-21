@@ -178,6 +178,21 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('playback.backgroundPauseDanmaku', BackupPrefKind.boolean),
   ('playback.chatCollapsed', BackupPrefKind.boolean),
   ('playback.controlsAutoHide', BackupPrefKind.integer),
+  // Each module player's own auto-hide pace and volume, spelled from the
+  // module it is built with (`playback.<module>.*`) and so listed by hand,
+  // one pair per PlayerModule.
+  ('playback.iptv.controlsAutoHide', BackupPrefKind.integer),
+  ('playback.iptv.volume', BackupPrefKind.floating),
+  ('playback.huya.controlsAutoHide', BackupPrefKind.integer),
+  ('playback.huya.volume', BackupPrefKind.floating),
+  ('playback.vod.controlsAutoHide', BackupPrefKind.integer),
+  ('playback.vod.volume', BackupPrefKind.floating),
+  ('playback.archive.controlsAutoHide', BackupPrefKind.integer),
+  ('playback.archive.volume', BackupPrefKind.floating),
+  ('playback.hongguo.controlsAutoHide', BackupPrefKind.integer),
+  ('playback.hongguo.volume', BackupPrefKind.floating),
+  ('playback.preview.controlsAutoHide', BackupPrefKind.integer),
+  ('playback.preview.volume', BackupPrefKind.floating),
   ('playback.volumeWheelStep', BackupPrefKind.integer),
   ('playback.roomSwitcherLayout', BackupPrefKind.string),
   ('playback.portraitFullscreenSwipeSwitch', BackupPrefKind.boolean),
@@ -198,6 +213,10 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('playback.fullscreenDefault', BackupPrefKind.boolean),
   ('player.backend', BackupPrefKind.string),
   ('player.tuning', BackupPrefKind.string),
+  // The Better Player kernel's own tuning, a JSON document beside the mpv
+  // one. Each module's recipe travels by its prefix instead (see
+  // [kBackedUpPrefFamilies]): its key is the scope's own name.
+  ('player.betterPlayerTuning', BackupPrefKind.string),
   ('danmaku.style.fontSize', BackupPrefKind.floating),
   ('danmaku.style.fontWeight', BackupPrefKind.integer),
   ('danmaku.style.letterSpacing', BackupPrefKind.floating),
@@ -301,6 +320,7 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('iptv.browse.channelReversal', BackupPrefKind.boolean),
   ('iptv.browse.clock', BackupPrefKind.boolean),
   ('iptv.browse.programmeLine', BackupPrefKind.boolean),
+  ('iptv.browse.embeddedPreview', BackupPrefKind.boolean),
   ('iptv.channel.order', BackupPrefKind.string),
   ('iptv.recent', BackupPrefKind.string),
   ('iptv.reminders', BackupPrefKind.string),
@@ -362,12 +382,16 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('vod.download.danmaku', BackupPrefKind.boolean),
   ('vod.download.retryAttempts', BackupPrefKind.integer),
   ('vod.download.retryDelaySeconds', BackupPrefKind.integer),
+  // The local library's folders, the music station's 本地音乐 shape.
+  ('vod.local.roots', BackupPrefKind.string),
   // The music module's source choice, rendition, list behaviour and the
   // imported scripts themselves.
   ('music.source.default', BackupPrefKind.string),
   ('music.play.quality', BackupPrefKind.string),
   ('music.play.skipOnError', BackupPrefKind.boolean),
   ('music.play.autoplay', BackupPrefKind.boolean),
+  ('music.play.fadeSeconds', BackupPrefKind.integer),
+  ('music.play.loudnessNormalize', BackupPrefKind.boolean),
   ('music.play.rememberProgress', BackupPrefKind.boolean),
   ('music.play.volume', BackupPrefKind.floating),
   ('music.play.rate', BackupPrefKind.floating),
@@ -379,6 +403,8 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('music.playerMode', BackupPrefKind.string),
   ('music.source.nameType', BackupPrefKind.string),
   ('music.source.swaps', BackupPrefKind.string),
+  ('music.sources.disabled', BackupPrefKind.string),
+  ('music.sources.order', BackupPrefKind.string),
   ('music.hotkeys', BackupPrefKind.string),
   ('music.eq.customPresets', BackupPrefKind.string),
   ('music.play.audioDevice', BackupPrefKind.string),
@@ -416,6 +442,7 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('music.lyric.zoomActive', BackupPrefKind.boolean),
   ('music.lyric.progress', BackupPrefKind.boolean),
   ('music.lyric.offsetMs', BackupPrefKind.integer),
+  ('music.lyric.lockScreen', BackupPrefKind.boolean),
   // The desktop scroll direction and the plain style pick, the lyric
   // settings' last two keys.
   ('music.lyric.blur', BackupPrefKind.boolean),
@@ -428,6 +455,10 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('music.lyric.desktop.strokeColor', BackupPrefKind.integer),
   ('music.lyric.desktop.strokeWidth', BackupPrefKind.floating),
   ('music.lyric.desktop.alignment', BackupPrefKind.string),
+  ('music.lyric.desktop.singleLine', BackupPrefKind.boolean),
+  ('music.lyric.desktop.bubbleOpacity', BackupPrefKind.floating),
+  ('music.lyric.desktop.bubbleSkin', BackupPrefKind.string),
+  ('music.lyric.desktop.effect', BackupPrefKind.string),
   // The download post-processing choices.
   ('music.download.type', BackupPrefKind.string),
   ('music.download.pattern', BackupPrefKind.string),
@@ -445,11 +476,14 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('music.favourites', BackupPrefKind.string),
   ('music.recent', BackupPrefKind.string),
   ('music.playlists', BackupPrefKind.string),
+  ('music.smart.playlists', BackupPrefKind.string),
   ('music.dislikes', BackupPrefKind.string),
   ('music.dislikeTracks', BackupPrefKind.string),
   ('music.sync.dislikeRules', BackupPrefKind.string),
   ('music.lyric.overrides', BackupPrefKind.string),
   ('music.search.history', BackupPrefKind.string),
+  ('music.search.historyLimit', BackupPrefKind.integer),
+  ('music.search.pageSize', BackupPrefKind.integer),
   ('music.local.roots', BackupPrefKind.string),
   ('music.queue', BackupPrefKind.string),
   // The hongguo station's rendition, learned decoder notes and the viewer's
@@ -461,6 +495,8 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('hongguo.library.history', BackupPrefKind.string),
   ('hongguo.library.favoriteUpdates', BackupPrefKind.string),
   ('hongguo.search.history', BackupPrefKind.string),
+  // The series page's own episode rail width.
+  ('hongguo.seriesRailWidth', BackupPrefKind.floating),
   // The station's download lane count and rendition; its queue itself points
   // at files this machine holds (see the gate's exclusion list).
   ('hongguo.download.maxConcurrent', BackupPrefKind.integer),
@@ -475,6 +511,10 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('bilimusic.library.v1', BackupPrefKind.string),
   ('bilimusic.playMode.v1', BackupPrefKind.string),
   ('bilimusic.queue.v1', BackupPrefKind.string),
+  // The station's search words and its own volume, under the play mode key's
+  // versioned naming.
+  ('bilimusic.searchHistory', BackupPrefKind.string),
+  ('bilimusic.volume.v1', BackupPrefKind.string),
   // The log surface.
   ('log.level', BackupPrefKind.string),
   ('log.file', BackupPrefKind.boolean),
@@ -517,8 +557,10 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
 /// write. The archive's history, continue checkpoints and skip points
 /// are per-video keys — a static list would grow without end, so the
 /// family travels as its prefix; the LAN sync's settings scope carries
-/// the same families.
-const List<String> kBackedUpPrefFamilies = ['vod.progress.', 'vod.season.progress.', 'vod.skip.'];
+/// the same families. The module players' recipes are the other computed
+/// kind: a key is its scope's own name (`player.preset.<scope>`), spelled
+/// by the scope rather than at a call site.
+const List<String> kBackedUpPrefFamilies = ['vod.progress.', 'vod.season.progress.', 'vod.skip.', 'player.preset.'];
 
 /// Reads every backed-up pref that currently has a value.
 ///
