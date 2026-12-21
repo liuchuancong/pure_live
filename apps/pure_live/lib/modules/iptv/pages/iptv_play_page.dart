@@ -1089,8 +1089,26 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     // the cursor stay while the channel plays.
     final seconds = ref.read(modulePlaybackSettingsProvider(PlayerModule.iptv)).controlsAutoHideSeconds;
     if (seconds <= 0) return;
-    _cursorTimer = Timer(Duration(seconds: seconds), () {
-      if (!mounted || !_playbackState.playing) return;
+    _armBarFold(Duration(seconds: seconds));
+  }
+
+  /// Arms the bar's fold after [delay], one timer at a time.
+  ///
+  /// A catalogue (the line or the aspect menu) or the zapper standing over
+  /// the picture holds the bar under it: the catalogues draw only while the
+  /// bar is up, so folding the bar took the menu with it from under the
+  /// viewer reading it. The timer re-arms while one stands — nothing in
+  /// their closing wakes a new timer — and the bar folds a whole interval
+  /// after the last of them goes.
+  void _armBarFold(Duration delay) {
+    _cursorTimer?.cancel();
+    _cursorTimer = Timer(delay, () {
+      if (!mounted) return;
+      if (_openPanel != null || _zapperOpen) {
+        _armBarFold(delay);
+        return;
+      }
+      if (!_playbackState.playing) return;
       setState(() {
         _cursorHidden = true;
         _barVisible = false;
@@ -1319,6 +1337,47 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _pageFocus.requestFocus();
     });
+  }
+
+  /// The zapper as a layer standing on [foot] pixels of chrome: over a stage
+  /// the panel's bottom edge sits on the transport's own top edge; over the
+  /// stacked phone page it runs to the page's floor, its transport being up
+  /// on the picture's own edge with no row below it to keep clear of.
+  Widget _zapperOverlay(BuildContext context, IptvChannel channel, {required double foot}) {
+    return PositionedDirectional(
+      start: 0,
+      top: 0,
+      bottom: foot,
+      child: LayoutBuilder(
+        builder: (context, stage) {
+          final width = math.min<double>(720, stage.maxWidth * .92);
+          return Padding(
+            padding: const EdgeInsets.all(DsSpace.s8),
+            child: SizedBox(
+              width: width - DsSpace.s8 * 2,
+              child: IptvZapper(
+                channel: channel,
+                onPlayChannel: (next) {
+                  _closeZapper();
+                  if (next.id == _channel?.id) {
+                    // The same channel: a replay goes back to the live
+                    // stream, live stays live.
+                    if (_catchup != null) unawaited(_open());
+                    return;
+                  }
+                  _openChannel(next);
+                },
+                onCatchup: (next, programme) async {
+                  _closeZapper();
+                  await _replayOn(next, programme);
+                },
+                onClose: () => unawaited(_leave()),
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   /// One way out for the header, the system and Escape. The zapper and a
@@ -2037,6 +2096,14 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     final headerWidth = playbackLayout.containerSize.width;
     final headerCompact = headerWidth < 560;
     final headerNarrow = headerWidth < 420;
+    // The TV band's own condition, and the top the typed number's OSD stands
+    // at: the picture's top edge while nothing hangs over it, under the band
+    // while it is up — by the band's own measure, its two paddings and the
+    // control that sets its row's height — so the OSD never sits on the
+    // channel's title the band is there to name.
+    final tvBandUp = tv && _barVisible && !widget.embedded && !_locked;
+    final tvBandFoot = DsSpace.s12 * 2 + DsTheme.of(context).sizes.lg;
+    final digitOsdTop = tvBandUp ? tvBandFoot + DsSpace.s8 : DsSpace.s16;
     final channel = _channel;
     final handle = _handle;
     final muted = _effectivelyMuted;
@@ -2104,6 +2171,10 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     final canDockSidebar = channel != null && normal && areaWidth >= 720;
     final sidebarOpen = canDockSidebar && (_guideSidebarOpen ?? (!widget.embedded && areaWidth >= 1040));
     final stackedMobile = channel != null && normal && !widget.embedded && areaWidth < 680;
+    // _withBoard's own stacked verdict, TV included (its `bare`): the page
+    // that lays the zapper over its whole column, and the stage that
+    // therefore stands the zapper down.
+    final zapperRidesPage = stackedMobile && !tv;
     final stackedGuideOpen = _stackedGuideOpen ?? true;
     final boardBesidePicture =
         (canDockSidebar && sidebarOpen) || (stackedMobile && stackedGuideOpen);
@@ -2902,15 +2973,9 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                                                   const gap = DsSpace.s4;
                                                   // The bar's own width is the
                                                   // ladder's ruler, the one every
-                                                  // surface reads: the volume
-                                                  // slider 96 px when the bar is
-                                                  // roomy, 72 when it bends, and
-                                                  // gone under 480, where the mute
-                                                  // and the wheel still carry the
-                                                  // sound.
-                                                  final volumeWidth = barWidth >= 720
-                                                      ? 96.0
-                                                      : (barWidth >= 480 ? 72.0 : null);
+                                                  // surface reads — the shared
+                                                  // volume ladder.
+                                                  final volumeWidth = playerBarVolumeWidth(barWidth);
                                                   // The stream's two catalogues. The channel
                                                   // steps and the recorder live in the TV's top
                                                   // band; the bar keeps transport, sound,
@@ -3319,7 +3384,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                               PlayerPanelHost(
                                 anchorKey: _lineAnchor,
                                 barKey: _barAnchor,
-                                width: 220,
+                                width: kPlayerPanelChoiceWidth,
                                 child: PlayerOverlayPanel(
                                   title: t.player.line,
                                   children: [
@@ -3337,9 +3402,9 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                               ),
                             if (_barVisible && _openPanel == 'aspect')
                               PlayerPanelHost(
-                                anchorKey: _aspectAnchor,
-                                barKey: _barAnchor,
-                                width: 220,
+                              anchorKey: _aspectAnchor,
+                              barKey: _barAnchor,
+                              width: kPlayerPanelChoiceWidth,
                                 child: PlayerOverlayPanel(
                                   title: t.iptv.aspectLabel,
                                   children: [
@@ -3362,7 +3427,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                             // edge, the room's own TV strip: the way back, the channel's
                             // name and its programme, the heart, the zap pair and the
                             // verbs, on the shade the room's strip hangs.
-                            if (tv && _barVisible && !widget.embedded && !_locked)
+                            if (tvBandUp)
                               PositionedDirectional(
                                 start: 0,
                                 end: 0,
@@ -3480,7 +3545,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                               PositionedDirectional(
                                 start: 0,
                                 end: 0,
-                                top: DsSpace.s16,
+                                top: digitOsdTop,
                                 child: Center(
                                   child: _DigitOsd(digits: _digits, channel: _digitPreview),
                                 ),
@@ -3489,44 +3554,19 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                             // chrome, so the panel covers the bars along its edge while
                             // it is open. Its width reads the stage it stands in — the
                             // embedded pane's own measure, not the window's — so the
-                            // panel never runs past the pane that hosts it.
-                            if (_zapperOpen && channel != null)
-                              PositionedDirectional(
-                                start: 0,
-                                top: 0,
+                            // panel never runs past the pane that hosts it. The stacked
+                            // phone page is the exception: its stage is the picture
+                            // alone, a couple of hundred pixels tall, and the panel
+                            // over it stood no taller than a row of channels — there
+                            // _withBoard lays the same panel over the whole page.
+                            if (_zapperOpen && channel != null && !zapperRidesPage)
+                              _zapperOverlay(
+                                context,
+                                channel,
                                 // The panel's bottom edge sits on the
                                 // transport's own top edge (the bar is the
                                 // control plus its 8px foot).
-                                bottom: PlayerBarTier.controlFootprint(context) + DsSpace.s8,
-                                child: LayoutBuilder(
-                                  builder: (context, stage) {
-                                    final width = math.min<double>(720, stage.maxWidth * .92);
-                                    return Padding(
-                                      padding: const EdgeInsets.all(DsSpace.s8),
-                                      child: SizedBox(
-                                        width: width - DsSpace.s8 * 2,
-                                        child: IptvZapper(
-                                          channel: channel,
-                                          onPlayChannel: (next) {
-                                            _closeZapper();
-                                            if (next.id == _channel?.id) {
-                                              // The same channel: a replay goes back
-                                              // to the live stream, live stays live.
-                                              if (_catchup != null) unawaited(_open());
-                                              return;
-                                            }
-                                            _openChannel(next);
-                                          },
-                                          onCatchup: (next, programme) async {
-                                            _closeZapper();
-                                            await _replayOn(next, programme);
-                                          },
-                                          onClose: () => unawaited(_leave()),
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
+                                foot: PlayerBarTier.controlFootprint(context) + DsSpace.s8,
                               ),
                           ],
                         ),
@@ -3694,67 +3734,78 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
           // own button cannot be seen.
           return SafeArea(
             top: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: Stack(
               children: [
-                SizedBox(height: picture, child: stage),
-                Container(
-                  decoration: BoxDecoration(
-                    color: colors.surface,
-                    border: Border(top: BorderSide(color: colors.border)),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s6),
-                  child: Row(
-                    spacing: DsSpace.s8,
-                    children: [
-                      DsIcon(DsIcons.calendarDays, size: 16, color: colors.accent),
-                      Expanded(
-                        child: Text(
-                          t.iptv.guideTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.typography.bodyStrong.copyWith(color: colors.text),
-                        ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(height: picture, child: stage),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        border: Border(top: BorderSide(color: colors.border)),
                       ),
-                      if (!stackedGuideOpen && _catchup != null)
-                        DsButton(
-                          variant: DsButtonVariant.secondary,
-                          size: DsSize.xs,
-                          leading: const DsIcon(DsIcons.radio, size: 13),
-                          onPressed: () => unawaited(_open()),
-                          child: Text(t.iptv.backToLive),
-                        ),
-                      DsTooltip(
-                        excludeFromSemantics: true,
-                        message: stackedGuideOpen ? t.iptv.guideCollapse : t.iptv.guideExpand,
-                        child: DsButton.icon(
-                          variant: DsButtonVariant.ghost,
-                          size: DsSize.sm,
-                          semanticLabel: stackedGuideOpen ? t.iptv.guideCollapse : t.iptv.guideExpand,
-                          onPressed: toggleGuide,
-                          icon: DsIcon(stackedGuideOpen ? DsIcons.chevronUp : DsIcons.chevronDown, size: 16),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: ColoredBox(
-                    color: colors.canvas,
-                    child: stackedGuideOpen
-                        ? Padding(
-                            padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s12, DsSpace.s12, 0),
-                            child: IptvGuidePanel(
-                              channel: channel,
-                              catchup: _catchup,
-                              onCatchup: _playCatchup,
-                              onBackToLive: _open,
-                              docked: true,
+                      padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s6),
+                      child: Row(
+                        spacing: DsSpace.s8,
+                        children: [
+                          DsIcon(DsIcons.calendarDays, size: 16, color: colors.accent),
+                          Expanded(
+                            child: Text(
+                              t.iptv.guideTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.bodyStrong.copyWith(color: colors.text),
                             ),
-                          )
-                        : null,
-                  ),
+                          ),
+                          if (!stackedGuideOpen && _catchup != null)
+                            DsButton(
+                              variant: DsButtonVariant.secondary,
+                              size: DsSize.xs,
+                              leading: const DsIcon(DsIcons.radio, size: 13),
+                              onPressed: () => unawaited(_open()),
+                              child: Text(t.iptv.backToLive),
+                            ),
+                          DsTooltip(
+                            excludeFromSemantics: true,
+                            message: stackedGuideOpen ? t.iptv.guideCollapse : t.iptv.guideExpand,
+                            child: DsButton.icon(
+                              variant: DsButtonVariant.ghost,
+                              size: DsSize.sm,
+                              semanticLabel: stackedGuideOpen ? t.iptv.guideCollapse : t.iptv.guideExpand,
+                              onPressed: toggleGuide,
+                              icon: DsIcon(stackedGuideOpen ? DsIcons.chevronUp : DsIcons.chevronDown, size: 16),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: ColoredBox(
+                        color: colors.canvas,
+                        child: stackedGuideOpen
+                            ? Padding(
+                                padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s12, DsSpace.s12, 0),
+                                child: IptvGuidePanel(
+                                  channel: channel,
+                                  catchup: _catchup,
+                                  onCatchup: _playCatchup,
+                                  onBackToLive: _open,
+                                  docked: true,
+                                ),
+                              )
+                            : null,
+                      ),
+                    ),
+                  ],
                 ),
+                // The zapper over the whole stacked page, not its stage: the
+                // stage here is the picture alone, and the panel pinned
+                // inside it stood about one channel row tall on a phone —
+                // the list whose whole job is choosing a channel showing
+                // barely a channel. Over the page it has the column's full
+                // height, the way the docked arrangements give it theirs.
+                if (_zapperOpen) _zapperOverlay(context, channel, foot: 0),
               ],
             ),
           );

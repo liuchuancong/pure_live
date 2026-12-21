@@ -5,6 +5,7 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart';
+import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/iptv/library/iptv_controller.dart' show iptvLibraryProvider;
 import 'package:pure_live/modules/iptv/reminders/iptv_reminders.dart'
@@ -121,6 +122,12 @@ final class _IptvGuidePanelState extends ConsumerState<IptvGuidePanel> {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
+    // The remote's stepper and the rows' verbs: on a TV the small controls
+    // take the standard size and the larger glyph — the room top bar's rule
+    // for a control the focus ring has to be read around from the sofa.
+    final tv = ref.watch(adaptiveDeviceProvider.select((device) => device.isTv));
+    final controlSize = tv ? DsSize.md : DsSize.sm;
+    final glyphSize = tv ? 20.0 : 16.0;
     final library = ref.watch(iptvLibraryProvider).value;
     final now = DateTime.now();
     final nextDay = DateTime(_day.year, _day.month, _day.day + 1);
@@ -178,10 +185,10 @@ final class _IptvGuidePanelState extends ConsumerState<IptvGuidePanel> {
                 message: t.iptv.previousDay,
                 child: DsButton.icon(
                   variant: DsButtonVariant.ghost,
-                  size: DsSize.sm,
+                  size: controlSize,
                   semanticLabel: t.iptv.previousDay,
                   onPressed: () => setState(() => _day = DateTime(_day.year, _day.month, _day.day - 1)),
-                  icon: const DsIcon(DsIcons.chevronLeft, size: 16),
+                  icon: DsIcon(DsIcons.chevronLeft, size: glyphSize),
                 ),
               ),
               Expanded(
@@ -198,10 +205,10 @@ final class _IptvGuidePanelState extends ConsumerState<IptvGuidePanel> {
                 message: t.iptv.nextDay,
                 child: DsButton.icon(
                   variant: DsButtonVariant.ghost,
-                  size: DsSize.sm,
+                  size: controlSize,
                   semanticLabel: t.iptv.nextDay,
                   onPressed: () => setState(() => _day = nextDay),
-                  icon: const DsIcon(DsIcons.chevronRight, size: 16),
+                  icon: DsIcon(DsIcons.chevronRight, size: glyphSize),
                 ),
               ),
             ],
@@ -306,6 +313,8 @@ final class IptvGuideRow extends ConsumerWidget {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
+    // The row's verb grows with the panel's stepper on a TV.
+    final actionSize = ref.watch(adaptiveDeviceProvider.select((device) => device.isTv)) ? DsSize.md : DsSize.sm;
     final phase = classifyIptvProgramme(start: programme.start, stop: programme.stop, now: now);
     final live = phase == IptvProgrammePhase.live;
     final replaying = catchup != null && catchup!.start == programme.start && catchup!.stop == programme.stop;
@@ -356,7 +365,7 @@ final class IptvGuideRow extends ConsumerWidget {
     if (available) {
       action = DsButton(
         variant: DsButtonVariant.secondary,
-        size: DsSize.sm,
+        size: actionSize,
         onPressed: () => unawaited(onCatchup(programme)),
         child: Text(t.iptv.catchup),
       );
@@ -365,7 +374,7 @@ final class IptvGuideRow extends ConsumerWidget {
         // The same press that books the reminder clears it, and the
         // button's own fill says which of the two it is about to do.
         variant: booked ? DsButtonVariant.primary : DsButtonVariant.secondary,
-        size: DsSize.sm,
+        size: actionSize,
         onPressed: () => unawaited(toggleIptvReminder(context, ref, channel, programme)),
         child: Text(booked ? t.iptv.reminderCancelAction : t.iptv.reminderAction),
       );
