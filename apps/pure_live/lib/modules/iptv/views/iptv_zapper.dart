@@ -16,7 +16,7 @@ import 'package:pure_live/modules/iptv/views/iptv_guide_panel.dart'
     show IptvProgrammeTimes, catchupAvailabilityOf, iptvStartOfDay, toggleIptvReminder;
 import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvChannelLogo;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
-import 'package:pure_live/shared/shared.dart' show OnVideoColors, PlMotion, PlayerBarButton;
+import 'package:pure_live/shared/shared.dart' show OnVideoColors, PlMotion, PlOnAirEqualizer, PlayerBarButton;
 
 /// The width of the panel's group column, and of its channel column; the
 /// day's list takes whatever the panel has left.
@@ -370,6 +370,12 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
                                 itemCount: channels.length,
                                 itemBuilder: (context, index) {
                                   final entry = channels[index];
+                                  // The channel on air keeps its tally whatever
+                                  // row the keys rest on: the selected fill
+                                  // follows the focus, the tally stays with
+                                  // what is playing, so the two never read as
+                                  // one state.
+                                  final onAir = entry.id == widget.channel.id;
                                   return _ZapperRow(
                                     height: _rowHeight,
                                     // The row's own title already speaks the
@@ -388,8 +394,19 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
                                       ].join('  '),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: theme.typography.body.copyWith(color: OnVideoColors.foreground),
+                                      style: theme.typography.body.copyWith(
+                                        color: onAir ? OnVideoColors.signal : OnVideoColors.foreground,
+                                      ),
                                     ),
+                                    detail: onAir
+                                        ? Padding(
+                                            padding: const EdgeInsetsDirectional.only(end: DsSpace.s4),
+                                            child: Semantics(
+                                              label: t.iptv.onAir,
+                                              child: const PlOnAirEqualizer(size: 14, color: OnVideoColors.signal),
+                                            ),
+                                          )
+                                        : null,
                                     selected: index == channelIndex,
                                     trailing: PlayerBarButton(
                                       label: entry.favorite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,

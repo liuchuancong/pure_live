@@ -14,7 +14,7 @@ import 'package:pure_live/modules/iptv/user_agent/iptv_user_agent.dart'
 import 'package:pure_live/shared/player/teardown/player_teardown.dart' show silencePlayer;
 
 /// A channel row's hover preview: resting on the row half a second floats a
-/// small window beside it playing the channel itself, muted, and leaving the
+/// small window under it playing the channel itself, muted, and leaving the
 /// row takes it back. The browser is a table of names — there is no cover to
 /// play on — so the glance hangs off the row instead.
 final class IptvChannelHoverPreview extends ConsumerStatefulWidget {
@@ -99,7 +99,13 @@ class _IptvChannelHoverPreviewState extends ConsumerState<IptvChannelHoverPrevie
   Widget build(BuildContext context) {
     return DsPopover(
       controller: _controller,
-      side: DsSide.end,
+      // Under the row, centred on it — never beside it: the rows fill the
+      // page's width, so neither side has the window's 320 to give, and an
+      // anchored layer with no room on its side is squeezed into what there
+      // is (a thumb-wide sliver over the navigation rail). Below the row the
+      // layer has the list's height to sit in, and near the window's foot it
+      // flips above the row.
+      align: DsAlign.center,
       contentBuilder: (context) => SizedBox(
         width: 320,
         child: ClipRRect(
