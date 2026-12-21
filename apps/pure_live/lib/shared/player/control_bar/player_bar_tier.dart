@@ -157,6 +157,25 @@ double playerBarWordExtent(BuildContext context, String word, {FontWeight? weigh
 /// glyph having said the same thing less exactly.
 const double kPlayerBarWordsFrom = 640;
 
+/// The bar widths the volume slider reads. From [kPlayerBarVolumeLongFrom]
+/// the slider is drawn long, from [kPlayerBarVolumeShortFrom] short, and
+/// under it the bar gives it no room: there the mute button and the wheel
+/// still carry the sound. One ladder for every player's bar — six pages
+/// used to write the three numbers out by hand.
+const double kPlayerBarVolumeLongFrom = 720;
+const double kPlayerBarVolumeShortFrom = 480;
+const double kPlayerBarVolumeLong = 96;
+const double kPlayerBarVolumeShort = 72;
+
+/// The volume slider's width on a bar [barWidth] wide — the bar's own width,
+/// inside its padding, the one ruler every surface reads — or null where the
+/// bar gives the slider no room.
+double? playerBarVolumeWidth(double barWidth) => switch (barWidth) {
+  >= kPlayerBarVolumeLongFrom => kPlayerBarVolumeLong,
+  >= kPlayerBarVolumeShortFrom => kPlayerBarVolumeShort,
+  _ => null,
+};
+
 /// The extent of a bar picker in the pages' own shape — the glyph alone where
 /// [compact], or the choice's word with the glyph stepped aside, the chevron
 /// under it — for the pickers a page draws itself rather than with the shared

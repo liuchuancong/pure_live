@@ -737,6 +737,14 @@ enum PlayerPanelSide {
   below,
 }
 
+/// The width of a bar's choice card — a list of options with one lit: the
+/// quality, the stream's line or aspect, the sleep timer. One measure for
+/// every player's card; the pages used to write the number out by hand.
+const double kPlayerPanelChoiceWidth = 220;
+
+/// The speed card's width: a short word to a row, and nothing beside it.
+const double kPlayerPanelSpeedWidth = 180;
+
 /// A catalogue placed against the picker that opened it.
 ///
 /// The player pages used to pin the card to the picture's end edge, so a menu

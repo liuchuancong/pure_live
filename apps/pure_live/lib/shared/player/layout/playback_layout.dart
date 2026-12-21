@@ -17,6 +17,12 @@ const double kPlaybackCompactBreakpoint = 600;
 /// breakpoint).
 const double kPlaybackLandscapeMaxHeight = 480;
 
+/// The widest a watch page's stacked column reads: a stage wider than this
+/// pushes a 16:9 picture past the window's height, and an ultrawide column
+/// reads as a banner, not a page. The column, the rail-open body beside it
+/// and the skeleton that stands in for it all keep the same cap.
+const double kPlaybackColumnMaxWidth = 1100;
+
 /// The window classes the playback arrangements answer to, wide to compact.
 enum PlaybackWindowClass { wide, regular, compact }
 
@@ -92,11 +98,13 @@ final class PlaybackLayout {
       containerSize: container,
       barWidth: barWidth ?? container.width,
       mediaAspectRatio: ratio,
+      // A window held sideways is its own arrangement whatever its width:
+      // under the compact breakpoint the stacked page would stand a stage
+      // taller than the window over its content — a 9:16 picture runs to
+      // twice the height — with the bar below the fold, so the class is not
+      // asked at all.
       landscapeImmersive:
-          sizeLike &&
-          windowSize.height < kPlaybackLandscapeMaxHeight &&
-          windowSize.width > windowSize.height &&
-          windowSize.width >= kPlaybackCompactBreakpoint,
+          sizeLike && windowSize.height < kPlaybackLandscapeMaxHeight && windowSize.width > windowSize.height,
       availableHeight: containerSize != null
           ? math.max(0, containerSize.height)
           : facts?.area.availableSize.height ?? windowSize.height,

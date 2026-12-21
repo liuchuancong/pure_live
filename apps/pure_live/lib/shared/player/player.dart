@@ -33,4 +33,5 @@ export 'seek/player_seek_layer.dart';
 export 'shortcuts/player_shortcuts_sheet.dart';
 export 'stats/player_stats_overlay.dart';
 export 'teardown/player_teardown.dart';
+export 'transport/player_transport_edges.dart';
 export 'volume/player_volume_hud.dart';

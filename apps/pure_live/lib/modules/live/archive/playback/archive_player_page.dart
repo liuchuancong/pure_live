@@ -2009,14 +2009,12 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
           LayoutBuilder(
             builder: (context, constraints) {
               // The bar's own width is the ladder's ruler, the one every
-              // surface reads: the volume slider 96 px when the bar is roomy,
-              // 72 when it bends, and gone under 480, where the mute and the
-              // picture's vertical drag still carry the sound.
+              // surface reads — the shared volume ladder.
               final barWidth = constraints.maxWidth;
               final gap = tv ? DsSpace.s8 : DsSpace.s4;
               final control = PlayerBarTier.controlFootprint(context);
               final pip = presentation == PresentationMode.pip;
-              final volumeWidth = barWidth >= 720 ? 96.0 : (barWidth >= 480 ? 72.0 : null);
+              final volumeWidth = playerBarVolumeWidth(barWidth);
               // The catalogues this recording has. The line is read off the
               // bar's own width: the words go first, then the line gives way
               // to the one above.
