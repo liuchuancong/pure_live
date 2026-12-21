@@ -230,6 +230,9 @@ final class IptvBrowseSettingsController extends _$IptvBrowseSettingsController 
     await _write(kIptvReverseChannelsPrefsKey, false);
     await _write(kIptvShowClockPrefsKey, true);
     await _write(kIptvShowProgrammePrefsKey, true);
+    // The preview switch resets with the rest: left unwritten, a stored
+    // "off" outlived the reset and came back on the next start.
+    await _write(kIptvEmbeddedPreviewPrefsKey, IptvBrowseSettings.standard.embeddedPreview);
     try {
       await StoragePrefs.remove(kIptvOrderPrefsKey);
     } on Object {
