@@ -15,7 +15,7 @@ import 'package:pure_live/modules/music/widgets/music_browse_links.dart'
     show openMusicAlbum, openMusicArtist, openMusicArtistAlbums;
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart';
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
-import 'package:pure_live/modules/music/widgets/music_widgets.dart' show MusicSongTableHeader;
+import 'package:pure_live/modules/music/widgets/music_table_band.dart' show MusicStickyTableBand;
 
 /// How many songs the artist page opens with — the platform's own head of
 /// its list stands in for the popularity ranking no endpoint hands out.
@@ -134,20 +134,8 @@ final class _ArtistBodyState extends ConsumerState<_ArtistBody> {
                     sourceId: widget.request.sourceId,
                   ),
                 ),
-                SliverToBoxAdapter(
-                  child: MusicBrowseSection(
-                    title: t.music.hotSongs,
-                    trailing: canExpand
-                        ? DsLink(
-                            label: _showAllSongs
-                                ? t.music.artistHotLess
-                                : t.music.artistHotMore(count: detail.songs.length),
-                            onPressed: () => setState(() => _showAllSongs = !_showAllSongs),
-                          )
-                        : null,
-                  ),
-                ),
-                if (detail.songs.isEmpty)
+                if (detail.songs.isEmpty) ...[
+                  SliverToBoxAdapter(child: MusicBrowseSection(title: t.music.hotSongs)),
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: inset, vertical: DsSpace.s8),
@@ -156,14 +144,25 @@ final class _ArtistBodyState extends ConsumerState<_ArtistBody> {
                         style: DsTheme.of(context).typography.body.copyWith(color: DsTheme.colorsOf(context).textMuted),
                       ),
                     ),
-                  )
-                else ...[
-                  // The table rides the page's gutter like the album page's
-                  // list does: the hero and the section heads above keep the
-                  // inset, so an edge-to-edge table would hang past them.
-                  SliverPadding(
-                    padding: EdgeInsets.symmetric(horizontal: inset),
-                    sliver: const SliverToBoxAdapter(child: MusicSongTableHeader()),
+                  ),
+                ] else ...[
+                  // The band under the head stays while the songs move: the
+                  // section's name and its expand verb over the column titles,
+                  // carrying the page's gutter the way the hero and the rows do.
+                  MusicStickyTableBand(
+                    leading: Text(
+                      t.music.hotSongs,
+                      style: DsTheme.of(context).typography.heading.copyWith(color: DsTheme.colorsOf(context).text),
+                    ),
+                    tools: [
+                      if (canExpand)
+                        DsLink(
+                          label: _showAllSongs
+                              ? t.music.artistHotLess
+                              : t.music.artistHotMore(count: detail.songs.length),
+                          onPressed: () => setState(() => _showAllSongs = !_showAllSongs),
+                        ),
+                    ],
                   ),
                   SliverPadding(
                     padding: EdgeInsets.symmetric(horizontal: inset),
@@ -267,6 +266,8 @@ final class _ArtistHero extends ConsumerWidget {
     ];
     final player = ref.read(musicPlayerProvider.notifier);
     return MusicDetailHero(
+      kind: t.music.artistPageTitle,
+      fallbackIcon: DsIcons.userRound,
       coverUri: avatarUri,
       fallbackTitle: name,
       title: name,
@@ -274,6 +275,7 @@ final class _ArtistHero extends ConsumerWidget {
       roundCover: true,
       onPlayAll: songs.isEmpty ? null : () => unawaited(player.playAll(songs)),
       playSemanticLabel: t.music.hotSongs,
+      playLabel: t.music.playAll,
       actions: [
         if (songs.isNotEmpty)
           DsButton(

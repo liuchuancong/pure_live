@@ -13,7 +13,7 @@ import 'package:pure_live/modules/music/playback/playback/music_playback.dart' s
 import 'package:pure_live/modules/music/widgets/music_actions.dart' show showAddTracksToPlaylistDialog;
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart';
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
-import 'package:pure_live/modules/music/widgets/music_widgets.dart' show MusicSongTableHeader;
+import 'package:pure_live/modules/music/widgets/music_table_band.dart' show MusicStickyTableBand;
 
 /// One similar-songs page: the songs the platform holds close to the track
 /// that opened it — the「相似歌曲」the player's more menu reaches for while a
@@ -119,13 +119,14 @@ final class _SimilarBody extends ConsumerWidget {
                 SliverToBoxAdapter(
                   child: _SimilarHero(tracks: tracks, request: request),
                 ),
-                SliverToBoxAdapter(child: MusicBrowseSection(title: t.music.similarListHead)),
-                // The table rides the page's gutter like the artist page's
-                // list does: the hero and the section head above keep the
-                // inset, so an edge-to-edge table would hang past them.
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: inset),
-                  sliver: const SliverToBoxAdapter(child: MusicSongTableHeader()),
+                // The band under the head stays while the songs move: the
+                // list's name over the column titles, carrying the page's
+                // gutter the way the hero and the rows do.
+                MusicStickyTableBand(
+                  leading: Text(
+                    t.music.similarListHead,
+                    style: DsTheme.of(context).typography.heading.copyWith(color: DsTheme.colorsOf(context).text),
+                  ),
                 ),
                 SliverPadding(
                   padding: EdgeInsets.symmetric(horizontal: inset),
@@ -162,6 +163,8 @@ final class _SimilarHero extends ConsumerWidget {
       coverUri: tracks.first.coverUri,
       fallbackTitle: request.title,
       title: request.title,
+      kind: t.music.similarPageTitle,
+      fallbackIcon: DsIcons.sparkles,
       facts: [
         request.artist,
         musicBrowseSourceLabel(ref, t, request.sourceId),
@@ -169,6 +172,7 @@ final class _SimilarHero extends ConsumerWidget {
       ],
       onPlayAll: tracks.isEmpty ? null : () => unawaited(player.playAll(tracks)),
       playSemanticLabel: t.music.similarListHead,
+      playLabel: t.music.playAll,
       actions: [
         DsButton(
           variant: DsButtonVariant.secondary,

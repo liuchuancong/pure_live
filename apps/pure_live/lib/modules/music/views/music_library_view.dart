@@ -29,10 +29,12 @@ import 'package:pure_live/modules/music/views/music_playlist_card.dart' show Mus
 import 'package:pure_live/modules/music/views/music_search_type_results.dart'
     show MusicSearchAlbumResults, MusicSearchArtistResults;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
+import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicToolAction;
 import 'package:pure_live/modules/music/widgets/music_selection.dart';
+import 'package:pure_live/modules/music/widgets/music_table_band.dart' show MusicTableBand;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
-import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
-import 'package:pure_live/shared/shared.dart' show LiveWindow, SkeletonRows, showAppConfirm;
+import 'package:pure_live/shared/music/music_section.dart' show MusicSectionHead;
+import 'package:pure_live/shared/shared.dart' show SkeletonRows, showAppConfirm;
 
 /// The library: a search, its history and the songs it answers, each row
 /// playing the answer from that song on. Another view can hand it a word to
@@ -92,15 +94,28 @@ MusicSearchKind _kindOfTab(String tab) => switch (tab) {
 /// later page joins the ordering when it lands.
 enum _SearchSort { relevance, title, artist, duration }
 
+/// The search home's hot words: a numbered board this many words long, read
+/// across two columns — the reference's 热门搜索.
+const int _kHotWords = 10;
+
+/// The places on that board that wear the accent: the three hottest.
+const int _kHotRanked = 3;
+
+/// The search home's two parts — the board and the recent words — stand side
+/// by side from this content width, stacked under it, a section's gap apart.
+const double _kHomeColumnsWidth = 640;
+const double _kHomeColumnsGap = 32;
+
+/// How far from the list's end the next page is asked for: rows enough to
+/// fill a screen stay in hand while the ask is out, so the walk never shows
+/// its bottom.
+const double _kLoadMoreLead = 600;
+
+/// The source menu's label at its longest: a platform's name that runs past
+/// it is cut with an ellipsis, the way the tabs' own names are.
+const double _kSourceLabelWidth = 120;
+
 final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
-  /// The display page the wide window's pager shows over the accumulated
-  /// answers; a shorter list (a new query) reads as its first page.
-  int _asked = 1;
-
-  /// The result page's row count — the viewer's own setting, so a slow
-  /// source can ask shorter pages and a fast one longer ones.
-  int get _pageSize => ref.read(musicSearchSettingsProvider).pageSize;
-
   /// The word typed since the last debounce tick, the field's focus, and
   /// the ask in flight — the search suggestion overlay lives on all three:
   /// it shows while the field holds the focus and a word that is not the
@@ -128,8 +143,8 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
   Timer? _suggestDebounce;
 
   /// The answer in display order: the platform's ranking, or the sorted
-  /// view the sort menu picked. Selection positions, the row numbers and
-  /// the pager all read this one list.
+  /// view the sort menu picked. Selection positions and the row numbers
+  /// read this one list.
   List<audio.MusicTrack> _ordered(List<audio.MusicTrack> songs) => switch (_sort) {
     _SearchSort.relevance => songs,
     _SearchSort.title => [...songs]..sort(_byTitle),
@@ -246,14 +261,11 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
   }
 
   /// Commits [word] as the search: the field reads it, the query moves, and
-  /// the overlay goes away because the word is the query now. A new ask is
-  /// also a new first page — the wide pager never opens on the old query's
-  /// page number (a merged 'all' page alone can outgrow one display page).
+  /// the overlay goes away because the word is the query now.
   void _runSearch(String word, MusicSearchController controller) {
     widget.search
       ..text = word
       ..selection = TextSelection.collapsed(offset: word.length);
-    if (_asked != 1) setState(() => _asked = 1);
     // A new word restarts the songlist walk too — the old word's pages must
     // not ride in behind it.
     if (_songlistPage != 1) setState(() => _songlistPage = 1);
@@ -261,32 +273,6 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
     // The answer is about to be someone else's rows.
     setState(_selection.reset);
     unawaited(controller.search(word));
-  }
-
-  /// The page actually shown: [_asked] pulled back into the list's range.
-  int _pageOf(int count) {
-    if (count <= (_asked - 1) * _pageSize) return 1;
-    return _asked;
-  }
-
-  /// Moves the pager to [next]: a page in hand moves without a request, one
-  /// past the hand asks the source and only moves when the page arrived.
-  Future<void> _goToPage(int next, {required MusicSearchController controller}) async {
-    final songs = ref.read(musicSearchProvider).songs;
-    // A partial tail is its own page — the remainder past the last whole
-    // page has no other way onto the screen.
-    final inHand = (songs.length / _pageSize).ceil();
-    // Pages the pager can reach are at most one past the hand, so anything
-    // before the shown page is already in hand and moves without a request.
-    if (next == _pageOf(songs.length) || next > inHand + 1) return;
-    if (next > inHand) {
-      final before = songs.length;
-      await controller.loadMore();
-      if (!mounted) return;
-      if (ref.read(musicSearchProvider).songs.length <= before) return;
-    }
-    if (!mounted) return;
-    setState(() => _asked = next);
   }
 
   /// Whether the source [id] answers 专辑 searches — the merged 'all'
@@ -311,7 +297,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
     final inset = PageLayoutScope.insetOf(context);
     final state = ref.watch(musicSearchProvider);
     final controller = ref.read(musicSearchProvider.notifier);
-    // The wall shows only the history the viewer asked the page to keep — a
+    // The home shows only the history the viewer asked the page to keep — a
     // lowered cap clips what an older, wider limit had stored.
     final searchPrefs = ref.watch(musicSearchSettingsProvider);
     final history = searchPrefs.historyLimit <= 0
@@ -333,8 +319,8 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
       for (final source in ref.watch(musicSourceListProvider))
         source.id: musicSourceDisplayName(t, settings.sourceNameType, source.id, source.name),
     };
-    // The answer in display order — every reader below (rows, pager, batch
-    // verbs) sees the one list, whichever sort it wears.
+    // The answer in display order — every reader below (rows, batch verbs)
+    // sees the one list, whichever sort it wears.
     final ordered = _ordered(state.songs);
     void play(int index) => unawaited(playerController.playAll(ordered, index: index));
     void runHistory(String query) => _runSearch(query, controller);
@@ -404,57 +390,19 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
       );
     }
 
-    // The answer's own head: how many songs are in hand, and the verbs the
-    // whole answer has — play, the display order's menu, and the picking
-    // mode whose batch verbs ride under the head while it is open. Every
-    // other song list in the module gives them — the charts, the playlists,
-    // the album, the artist, 我的列表, 本地音乐 — and here the page only had
-    // the number, so a search answer could only be taken one row at a time.
-    Widget resultsHead() {
+    // The answer's own band, the shape every song list in the module wears:
+    // how many songs are in hand at its start, the whole answer's verbs at
+    // its end — play, shuffle, the display order's menu, the picking mode —
+    // over the column titles, and the picking mode's batch verbs standing
+    // over the titles while it is open.
+    Widget resultsBand() {
       final songs = ordered;
       final picked = _selection.pickedOf(songs);
-      final sortMenu = DsMenuAnchor(
-        semanticLabel: t.music.playlistSort,
-        items: [
-          for (final candidate in _SearchSort.values)
-            DsMenuItem(
-              label: Text(_sortLabel(candidate, t)),
-              trailing: candidate == _sort ? const DsIcon(DsIcons.check, size: 14) : null,
-              onPressed: () => setState(() {
-                _sort = candidate;
-                // A new order is not the list the picks were made on.
-                _selection.reset();
-              }),
-            ),
-        ],
-        builder: (context, controller, _) => DsTooltip(
-          excludeFromSemantics: true,
-          message: t.music.playlistSort,
-          child: DsButton(
-            variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            semanticLabel: t.music.playlistSort,
-            onPressed: controller.toggle,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: DsSpace.s4,
-              children: [
-                const DsIcon(DsIcons.arrowUpDown, size: 16),
-                Flexible(child: Text(_sortLabel(_sort, t), maxLines: 1, overflow: TextOverflow.ellipsis)),
-              ],
-            ),
-          ),
-        ),
-      );
-      final selectionToggle = DsButton(
-        variant: DsButtonVariant.secondary,
-        size: DsSize.sm,
-        onPressed: () => setState(() => _selection.setSelecting(selecting: !_selection.selecting)),
-        child: Text(_selection.selecting ? t.music.selectionCancel : t.music.selectionStart),
-      );
-      final Widget? selectionBody = _selection.selecting
-          ? Padding(
-              padding: const EdgeInsets.only(top: DsSpace.s8),
+      return MusicTableBand(
+        above: [
+          if (_selection.selecting)
+            Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(inset, DsSpace.s4, inset, DsSpace.s8),
               child: MusicSelectionBar(
                 rangeMode: _selection.rangeMode,
                 pickedCount: picked.length,
@@ -499,73 +447,121 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                   ),
                 ],
               ),
-            )
-          : null;
-      return Padding(
-        padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s8),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final largeText = AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
-            final count = Text(
-              t.music.songsCount(count: songs.length),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.typography.caption.copyWith(color: colors.textMuted),
-            );
-            final actions = Wrap(
-              spacing: DsSpace.s8,
-              runSpacing: DsSpace.s8,
-              children: [
-                DsButton(
-                  size: DsSize.sm,
-                  leading: const DsIcon(DsIcons.play, size: 16),
-                  onPressed: () => unawaited(playerController.playAll(songs)),
-                  child: Text(t.music.playAll),
-                ),
-                // A one-song answer has nothing to shuffle; the verb would be
-                // a button that does not do anything.
-                if (songs.length > 1)
-                  DsButton(
-                    variant: DsButtonVariant.secondary,
-                    size: DsSize.sm,
-                    leading: const DsIcon(DsIcons.shuffle, size: 16),
-                    onPressed: () => unawaited(playerController.playAll([...songs]..shuffle(math.Random()))),
-                    child: Text(t.music.modeRandom),
-                  ),
-                if (!_songlist) sortMenu,
-                if (!_songlist) selectionToggle,
-              ],
-            );
-            final head = constraints.maxWidth < LiveWindow.toolbar || largeText
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: DsSpace.s8,
-                    children: [
-                      count,
-                      Align(alignment: AlignmentDirectional.centerEnd, child: actions),
-                    ],
-                  )
-                : Row(
-                    spacing: DsSpace.s8,
-                    children: [
-                      Expanded(child: count),
-                      Flexible(
-                        child: Align(alignment: AlignmentDirectional.centerEnd, child: actions),
-                      ),
-                    ],
-                  );
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, ?selectionBody]);
-          },
+            ),
+        ],
+        leading: Text(
+          t.music.songsCount(count: songs.length),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.typography.caption.copyWith(color: colors.textMuted),
         ),
+        tools: [
+          MusicToolAction(
+            label: t.music.playAll,
+            icon: DsIcons.play,
+            available: true,
+            onPressed: () => unawaited(playerController.playAll(songs)),
+          ),
+          // A one-song answer has nothing to shuffle; the verb would be a
+          // button that does not do anything.
+          if (songs.length > 1)
+            MusicToolAction(
+              label: t.music.modeRandom,
+              icon: DsIcons.shuffle,
+              available: true,
+              onPressed: () => unawaited(playerController.playAll([...songs]..shuffle(math.Random()))),
+            ),
+          DsMenuAnchor(
+            semanticLabel: t.music.playlistSort,
+            align: DsAlign.end,
+            items: [
+              for (final candidate in _SearchSort.values)
+                DsMenuItem(
+                  label: Text(_sortLabel(candidate, t)),
+                  trailing: candidate == _sort ? const DsIcon(DsIcons.check, size: 14) : null,
+                  onPressed: () => setState(() {
+                    _sort = candidate;
+                    // A new order is not the list the picks were made on.
+                    _selection.reset();
+                  }),
+                ),
+            ],
+            builder: (context, menu, _) => MusicToolAction(
+              label: _sortLabel(_sort, t),
+              icon: DsIcons.arrowUpDown,
+              available: true,
+              onPressed: menu.toggle,
+            ),
+          ),
+          MusicToolAction(
+            label: _selection.selecting ? t.music.selectionCancel : t.music.selectionStart,
+            icon: _selection.selecting ? DsIcons.x : DsIcons.listChecks,
+            available: true,
+            onPressed: () => setState(() => _selection.setSelecting(selecting: !_selection.selecting)),
+          ),
+        ],
       );
     }
 
     final Widget body;
     if (state.query.isEmpty) {
-      // The search home: a portal under the field — the hot words and the
-      // recent queries as two cards on the field's own measure. The type
-      // switch and the source rail are the results page's, not this one's.
-      body = history.isEmpty && hot.isEmpty
+      // The search home under the field: the hot words as a numbered board,
+      // the recent queries as chips — the type switch and the source menu
+      // are the results page's, not this one's.
+      final board = hot.isEmpty
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s12,
+              children: [
+                MusicSectionHead(title: t.music.searchHot),
+                _HotBoard(words: hot.take(_kHotWords).toList(growable: false), onPick: runHistory),
+              ],
+            );
+      final recentWords = history.isEmpty
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s12,
+              children: [
+                MusicSectionHead(
+                  title: t.music.searchHistory,
+                  trailing: [
+                    DsLink(label: t.music.searchHistoryClear, onPressed: () => unawaited(_clearHistory(context))),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4),
+                  child: Wrap(
+                    spacing: DsSpace.s8,
+                    runSpacing: DsSpace.s8,
+                    children: [
+                      for (final query in history)
+                        // A tap asks again; the chip's own menu (right-click,
+                        // long press) carries the forget verb.
+                        DsContextMenuRegion(
+                          semanticLabel: query,
+                          items: [
+                            DsMenuItem(
+                              leading: const DsIcon(DsIcons.x),
+                              label: Text(t.music.searchHistoryRemove),
+                              onPressed: () => unawaited(ref.read(musicSearchHistoryProvider.notifier).remove(query)),
+                            ),
+                          ],
+                          child: DsChip(
+                            label: Text(query),
+                            selected: false,
+                            onChanged: (on) {
+                              if (on) runHistory(query);
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+      body = board == null && recentWords == null
           ? Center(
               child: DsEmptyState(
                 icon: DsIcon(MusicView.library.icon),
@@ -575,86 +571,36 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
             )
           : ListView(
               // Same tab-body scroll contract as the keyed results walls
-              // beside it — a scrolled history wall keeps its depth across
-              // the module's tab flips instead of snapping to top.
+              // beside it — a scrolled home keeps its depth across the
+              // module's tab flips instead of snapping to top.
               key: const PageStorageKey('music-library-idle'),
-              padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(
+                inset,
+                DsSpace.s8,
+                inset,
+                DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+              ),
               children: [
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 960),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: DsSpace.s16,
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final sideBySide =
+                        board != null && recentWords != null && constraints.maxWidth >= _kHomeColumnsWidth;
+                    if (!sideBySide) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: _kHomeColumnsGap,
+                        children: [?board, ?recentWords],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: _kHomeColumnsGap,
                       children: [
-                        // The search home reads as one flat page: a small
-                        // caption over each word set, the words themselves as
-                        // chips on the surface. No cards — the two bordered
-                        // boxes a search home wore read as furniture between
-                        // the viewer and the words.
-                        if (hot.isNotEmpty) ...[
-                          _SearchHomeCaption(title: t.music.searchHot),
-                          Padding(
-                            padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4),
-                            child: Wrap(
-                              spacing: DsSpace.s8,
-                              runSpacing: DsSpace.s8,
-                              children: [
-                                for (final word in hot)
-                                  DsChip(
-                                    label: Text(word),
-                                    selected: false,
-                                    onChanged: (on) {
-                                      if (on) runHistory(word);
-                                    },
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        if (history.isNotEmpty) ...[
-                          _SearchHomeCaption(
-                            title: t.music.searchHistory,
-                            trailing: DsLink(
-                              label: t.music.searchHistoryClear,
-                              onPressed: () => unawaited(_clearHistory(context)),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4),
-                            child: Wrap(
-                              spacing: DsSpace.s8,
-                              runSpacing: DsSpace.s8,
-                              children: [
-                                for (final query in history)
-                                  // A tap asks again; the chip's own menu
-                                  // (right-click, long press) carries the
-                                  // forget verb the old row's tail button did.
-                                  DsContextMenuRegion(
-                                    semanticLabel: query,
-                                    items: [
-                                      DsMenuItem(
-                                        leading: const DsIcon(DsIcons.x),
-                                        label: Text(t.music.searchHistoryRemove),
-                                        onPressed: () =>
-                                            unawaited(ref.read(musicSearchHistoryProvider.notifier).remove(query)),
-                                      ),
-                                    ],
-                                    child: DsChip(
-                                      label: Text(query),
-                                      selected: false,
-                                      onChanged: (on) {
-                                        if (on) runHistory(query);
-                                      },
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
+                        Expanded(flex: 3, child: board),
+                        Expanded(flex: 2, child: recentWords),
                       ],
-                    ),
-                  ),
+                    );
+                  },
                 ),
               ],
             );
@@ -692,147 +638,135 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
         ),
       );
     } else {
-      // A wide window pages the answers by number — one display page is the
-      // local slice, the pager asks the source for one more page past the
-      // hand — and a narrow one appends as the viewer scrolls.
-      final wide = PageLayoutScope.isPaging(context);
-      final page = _pageOf(ordered.length);
-      if (!wide) {
-        body = NotificationListener<ScrollNotification>(
-          onNotification: (notification) {
-            if (notification.depth != 0) return false;
-            if (notification.metrics.pixels < notification.metrics.maxScrollExtent - 600) return false;
-            unawaited(controller.loadMore());
-            return false;
-          },
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              resultsHead(),
-              Expanded(
-                child: ListView.builder(
-                  // The source rides the key: the rail re-asks the same word
-                  // under a different platform's answer set without changing
-                  // it, and a new answer set must not inherit the old walk's
-                  // offset (the songlist search's own slot rule).
-                  key: PageStorageKey('music-search-${state.query}-$sourceId'),
-                  // The table shares the head's page gutter (the bare rows'
-                  // own s12 sits inside it) and keeps a bottom the glass
-                  // bar can clear — the module's two fixed tab pages set
-                  // the form.
-                  padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-                  itemCount: ordered.length + 1 + (state.hasMore || state.error != null ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (index == 0) return const MusicSongTableHeader();
-                    final item = index - 1;
-                    if (item < ordered.length) return songAt(item);
-                    if (state.error != null) {
-                      // No horizontal inset here: the list's own gutter above
-                      // already pays it, and a second one strands the retry
-                      // row twice-indented from the rows it follows (the
-                      // paged path pads its single wrap exactly once).
-                      return Padding(
-                        padding: const EdgeInsets.fromLTRB(0, DsSpace.s12, 0, DsSpace.s8),
-                        child: loadMoreError(),
-                      );
-                    }
-                    return const SkeletonRows(rows: 3, trailing: false);
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      } else {
-        final start = (page - 1) * _pageSize;
-        // The ceiling, not the floor: a merged 'all' answer rarely stops on a
-        // whole page, and the remainder rows are unreachable without one more
-        // page number.
-        final pageCount = (ordered.length / _pageSize).ceil() + (state.hasMore ? 1 : 0);
-        body = Column(
+      // One walk at every width, the reference's: the answers in hand append
+      // as the viewer nears the end, and the list's last row is the next
+      // page — its skeleton while it loads, its failure with a retry, or the
+      // way to ask for it. No page numbers: a search answer is read down,
+      // not walked by page.
+      final footer = state.hasMore || state.error != null;
+      body = NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (notification.depth != 0) return false;
+          if (notification.metrics.pixels < notification.metrics.maxScrollExtent - _kLoadMoreLead) return false;
+          unawaited(controller.loadMore());
+          return false;
+        },
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            resultsBand(),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  resultsHead(),
-                  Expanded(
-                    child: ListView.builder(
-                      key: PageStorageKey('music-search-${state.query}-$sourceId'),
-                      // Same gutter-and-bottom form as the narrow results
-                      // table — the paged wide one keeps the head's edge.
-                      padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-                      itemCount: math.min(_pageSize, ordered.length - start) + 1,
-                      itemBuilder: (context, index) =>
-                          index == 0 ? const MusicSongTableHeader() : songAt(start + index - 1),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (pageCount > 1)
-              Padding(
-                padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
-                child: Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: DsSpace.s8,
-                    children: [
-                      if (state.loading) const SizedBox(width: 16, height: 16, child: DsSpinner()),
-                      DsPagination(
-                        page: page,
-                        pageCount: pageCount,
-                        onChanged: (next) => unawaited(_goToPage(next, controller: controller)),
+              child: ListView.builder(
+                // The source rides the key: the menu re-asks the same word
+                // under a different platform's answer set without changing
+                // it, and a new answer set must not inherit the old walk's
+                // offset (the songlist search's own slot rule).
+                key: PageStorageKey('music-search-${state.query}-$sourceId'),
+                // The table keeps a bottom the glass bar can clear — the
+                // module's fixed tab pages set the form.
+                padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+                itemCount: ordered.length + (footer ? 1 : 0),
+                itemBuilder: (context, index) {
+                  if (index < ordered.length) return songAt(index);
+                  // No horizontal inset here: the list's own gutter above
+                  // already pays it, and a second one strands the row
+                  // twice-indented from the rows it follows.
+                  if (state.loading) return const SkeletonRows(rows: 3, trailing: false);
+                  if (state.error != null) {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(0, DsSpace.s12, 0, DsSpace.s8),
+                      child: loadMoreError(),
+                    );
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(top: DsSpace.s8),
+                    child: Center(
+                      child: DsButton(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        onPressed: () => unawaited(controller.loadMore()),
+                        child: Text(t.music.loadMore),
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+                },
               ),
-            if (!state.loading && state.error != null)
-              Padding(padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s12), child: loadMoreError()),
-          ],
-        );
-      }
-    }
-
-    // The pane's width decision is the shell's, never a local measure — the
-    // live module's history-head rule: wide, the source rail closes the tabs'
-    // line; narrow (under the shell's toolbar floor, about 640 of pane once
-    // the shell's own chrome is paid) it wraps under the bar as its own
-    // compact row instead.
-    final narrow = PageLayoutScope.isNarrow(context);
-
-    // The reference's source rail: every platform plus the 'all' choice that
-    // searches them at once. It steers the songs, not the songlists.
-    Widget sourceRail() {
-      return DsChoiceChips<String>(
-        options: [
-          DsChipOption(
-            value: kMusicSearchAllSourceId,
-            label: Text(
-              settings.sourceNameType == MusicSourceNameType.alias ? t.music.sourceAliasAll : t.music.searchSourceAll,
             ),
-          ),
-          for (final entry in sourceNames.entries) DsChipOption(value: entry.key, label: Text(entry.value)),
-        ],
-        value: sourceId,
-        onChanged: (id) {
-          // A different platform's answer is not the list the picks were
-          // made on.
-          setState(_selection.reset);
-          ref.read(musicSearchSourceIdProvider.notifier).setSource(id);
-          // The 专辑 tab only exists while the source can answer it:
-          // landing on a source without the endpoint walks the answer back
-          // to the songs' ask — setKind re-asks on its own.
-          if (state.kind == MusicSearchKind.albums && !_albumsAvailableFor(id)) {
-            controller.setKind(MusicSearchKind.songs);
-            return;
-          }
-          if (state.query.isNotEmpty) unawaited(controller.search(state.query));
-        },
+          ],
+        ),
       );
     }
+
+    // The source the answers come from, as one menu at the tabs' end — the
+    // reference's 音源 switch: every platform plus the 'all' choice that
+    // searches them at once. It steers the songs, not the songlists.
+    final allSourceLabel = settings.sourceNameType == MusicSourceNameType.alias
+        ? t.music.sourceAliasAll
+        : t.music.searchSourceAll;
+    final sourceLabel = sourceId == kMusicSearchAllSourceId ? allSourceLabel : sourceNames[sourceId] ?? sourceId;
+    const pickedMark = DsIcon(DsIcons.check, size: 14);
+    void chooseSource(String id) {
+      // A different platform's answer is not the list the picks were made on.
+      setState(_selection.reset);
+      ref.read(musicSearchSourceIdProvider.notifier).setSource(id);
+      // The 专辑 tab only exists while the source can answer it: landing on
+      // a source without the endpoint walks the answer back to the songs'
+      // ask — setKind re-asks on its own.
+      if (state.kind == MusicSearchKind.albums && !_albumsAvailableFor(id)) {
+        controller.setKind(MusicSearchKind.songs);
+        return;
+      }
+      if (state.query.isNotEmpty) unawaited(controller.search(state.query));
+    }
+
+    Widget sourceMenu() => DsMenuAnchor(
+      semanticLabel: t.music.searchSourceMenu,
+      align: DsAlign.end,
+      items: [
+        DsMenuItem(
+          label: Text(allSourceLabel),
+          trailing: sourceId == kMusicSearchAllSourceId ? pickedMark : null,
+          onPressed: () => chooseSource(kMusicSearchAllSourceId),
+        ),
+        for (final entry in sourceNames.entries)
+          DsMenuItem(
+            label: Text(entry.value),
+            trailing: entry.key == sourceId ? pickedMark : null,
+            onPressed: () => chooseSource(entry.key),
+          ),
+      ],
+      builder: (context, menu, _) => DsTooltip(
+        excludeFromSemantics: true,
+        message: t.music.searchSourceMenu,
+        child: DsButton(
+          variant: DsButtonVariant.secondary,
+          size: DsSize.sm,
+          semanticLabel: t.music.searchSourceMenu,
+          onPressed: menu.toggle,
+          trailing: const DsIcon(DsIcons.chevronDown, size: 14),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _kSourceLabelWidth),
+            child: Text(sourceLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+      ),
+    );
+
+    // Each tab names its answer's count once one is in hand — a kind the
+    // word has not been asked for yet says its name alone.
+    Widget tabLabel(String label, int count) => count > 0
+        ? Text.rich(
+            TextSpan(
+              text: label,
+              children: [
+                TextSpan(
+                  text: ' $count',
+                  style: TextStyle(color: colors.textMuted),
+                ),
+              ],
+            ),
+          )
+        : Text(label);
 
     // The submit commits at once: the pending debounce ask drops and the
     // overlay closes because the word is the query now. _runSearch is the
@@ -884,57 +818,45 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
         // The results page's own head: the type switch reads as tabs —
         // 歌曲 / 专辑 / 艺人 / 歌单, the 专辑 tab only while the current
         // source can answer it — and, while a platform answer is the one
-        // showing, the source rail closes the line's end. Only the results
+        // showing, the source menu closes the line's end. Only the results
         // page wears it; the search home above keeps the field alone.
         if (state.query.isNotEmpty)
           Padding(
             padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  return Row(
-                    spacing: DsSpace.s8,
-                    children: [
-                      Expanded(
-                        child: DsTabs<String>(
-                          value: _songlist ? _kSonglistsTab : _tabOf(state.kind),
-                          onChanged: (tab) {
-                            if (tab == _kSonglistsTab) {
-                              setState(() => _songlist = true);
-                              return;
-                            }
-                            setState(() => _songlist = false);
-                            controller.setKind(_kindOfTab(tab));
-                          },
-                          style: kMusicFeedTabsStyle,
-                          tabs: [
-                            DsTab(value: _kSongsTab, label: Text(t.music.searchTypeSongs)),
-                            if (albumTabAvailable) DsTab(value: _kAlbumsTab, label: Text(t.music.searchTypeAlbums)),
-                            DsTab(value: _kArtistsTab, label: Text(t.music.searchTypeArtists)),
-                            DsTab(value: _kSonglistsTab, label: Text(t.music.searchTypeSonglists)),
-                          ],
-                          // A group name, not the first tab's: the screen
-                          // reader reads the row through this word.
-                          semanticLabel: t.music.searchTypeGroup,
-                        ),
-                      ),
-                      if (!narrow && !_songlist)
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.55),
-                          child: sourceRail(),
-                        ),
-                    ],
-                  );
-                },
+              child: Row(
+                spacing: DsSpace.s12,
+                children: [
+                  Expanded(
+                    child: DsTabs<String>(
+                      value: _songlist ? _kSonglistsTab : _tabOf(state.kind),
+                      onChanged: (tab) {
+                        if (tab == _kSonglistsTab) {
+                          setState(() => _songlist = true);
+                          return;
+                        }
+                        setState(() => _songlist = false);
+                        controller.setKind(_kindOfTab(tab));
+                      },
+                      style: kMusicFeedTabsStyle,
+                      tabs: [
+                        DsTab(value: _kSongsTab, label: tabLabel(t.music.searchTypeSongs, state.songs.length)),
+                        if (albumTabAvailable)
+                          DsTab(value: _kAlbumsTab, label: tabLabel(t.music.searchTypeAlbums, state.albums.length)),
+                        DsTab(value: _kArtistsTab, label: tabLabel(t.music.searchTypeArtists, state.artists.length)),
+                        DsTab(value: _kSonglistsTab, label: Text(t.music.searchTypeSonglists)),
+                      ],
+                      // A group name, not the first tab's: the screen
+                      // reader reads the row through this word.
+                      semanticLabel: t.music.searchTypeGroup,
+                    ),
+                  ),
+                  if (!_songlist) sourceMenu(),
+                ],
               ),
             ),
           ),
-        // A narrow pane wraps the rail under the bar as its own compact row —
-        // every source stays one tap away instead of hiding behind a
-        // switcher, the live module's rule for a stacked head.
-        if (state.query.isNotEmpty && narrow && !_songlist)
-          Padding(padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8), child: sourceRail()),
         Expanded(
           child: showTips && (ref.watch(musicSearchSuggestionsProvider(word)).value ?? const <String>[]).isNotEmpty
               ? _tips(word)
@@ -973,6 +895,86 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
               ),
           ],
         ),
+      ],
+    );
+  }
+}
+
+/// The hot words as a numbered board, read across two columns — the first
+/// pair left to right, then the next — with the hottest places in the accent:
+/// the reference's 热门搜索, where a number and a word are the whole row.
+final class _HotBoard extends StatelessWidget {
+  const _HotBoard({required this.words, required this.onPick});
+
+  /// The words, hottest first.
+  final List<String> words;
+
+  /// Asks for [words]' pick.
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = DsTheme.colorsOf(context);
+    final theme = DsTheme.of(context);
+    final radius = BorderRadius.circular(theme.radii.control(40));
+    Widget place(int index) {
+      final word = words[index];
+      final hot = index < _kHotRanked;
+      return DsPressable(
+        onPressed: () => onPick(word),
+        semanticLabel: word,
+        builder: (context, states, child) => DsFocusRing(
+          focused: states.contains(WidgetState.focused),
+          borderRadius: radius,
+          child: DecoratedBox(
+            decoration: DsBoxDecoration(
+              color: states.contains(WidgetState.hovered) ? colors.hover : null,
+              borderRadius: radius,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
+              child: child,
+            ),
+          ),
+        ),
+        child: Row(
+          spacing: DsSpace.s12,
+          children: [
+            SizedBox(
+              width: DsSpace.s20,
+              child: Text(
+                '${index + 1}',
+                textAlign: TextAlign.center,
+                style: (hot ? theme.typography.labelStrong : theme.typography.label).copyWith(
+                  color: hot ? colors.accentText : colors.textSubtle,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                word,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typography.body.copyWith(color: colors.text),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final rows = (words.length / 2).ceil();
+    return Column(
+      spacing: DsSpace.s4,
+      children: [
+        for (var row = 0; row < rows; row++)
+          Row(
+            spacing: DsSpace.s16,
+            children: [
+              Expanded(child: place(row * 2)),
+              if (row * 2 + 1 < words.length) Expanded(child: place(row * 2 + 1)) else const Spacer(),
+            ],
+          ),
       ],
     );
   }
@@ -1148,36 +1150,6 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// The search home's section caption: one quiet line naming the words under
-/// it, the section's own verb at its end — the flat page's stand-in for the
-/// section heads the other pages wear.
-final class _SearchHomeCaption extends StatelessWidget {
-  const _SearchHomeCaption({required this.title, this.trailing});
-
-  final String title;
-
-  /// The section's one verb, at the line's end.
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, DsSpace.s4, DsSpace.s4, 0),
-      child: Row(
-        spacing: DsSpace.s8,
-        children: [
-          Text(title, style: theme.typography.label.copyWith(color: colors.textMuted)),
-          Expanded(
-            child: Align(alignment: AlignmentDirectional.centerEnd, child: trailing),
-          ),
-        ],
-      ),
     );
   }
 }

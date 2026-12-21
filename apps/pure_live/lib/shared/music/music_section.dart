@@ -1,11 +1,12 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 
-/// A music page's section head: the accent tick that anchors the eye, the
-/// section's name, a quieter fact beside it, and the section's own verbs at
-/// the row's end. Every browse page of both music modules opens its sections
-/// through this one row, so a screen never carries two competing section
-/// styles.
+/// A music page's section head: the section's name, a quieter fact beside
+/// it, and the section's own verbs at the row's end. The name is the whole
+/// anchor — nothing is drawn before it. On a page of covers the pictures
+/// are the colour, and a tick before every title made the page read as a
+/// form. Every browse page of both music modules opens its sections through
+/// this one row, so a screen never carries two competing section styles.
 final class MusicSectionHead extends StatelessWidget {
   /// Creates the header for a section named [title].
   const MusicSectionHead({required this.title, this.hint, this.trailing = const <Widget>[], super.key});
@@ -29,13 +30,6 @@ final class MusicSectionHead extends StatelessWidget {
       child: Row(
         spacing: DsSpace.s8,
         children: [
-          // The tick gives every section the same visual anchor; it reads
-          // before the words do.
-          Container(
-            width: 4,
-            height: 18,
-            decoration: BoxDecoration(color: colors.accent, borderRadius: BorderRadius.circular(2)),
-          ),
           Expanded(
             child: Wrap(
               spacing: DsSpace.s8,

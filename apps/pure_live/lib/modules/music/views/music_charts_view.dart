@@ -14,15 +14,24 @@ import 'package:pure_live/modules/music/library/library/music_library.dart' show
 import 'package:pure_live/modules/music/library/playlists/music_playlists.dart' show musicPlaylistsProvider;
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/views/music_chart_card.dart' show MusicChartWall;
+import 'package:pure_live/modules/music/views/music_online_playlists_view.dart' show MusicDetailBackRow;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
 import 'package:pure_live/modules/music/widgets/music_selection.dart';
+import 'package:pure_live/modules/music/widgets/music_table_band.dart' show MusicTableBand;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/shared.dart' show SkeletonRows;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The charts: the source's own boards, each one answer rather than a feed.
+/// The page opens on the wall of boards — every board as a cover card with its
+/// first songs over the picture — and a card's press opens the board's own
+/// page: its head and its ranked rows, with the way back to the wall.
 final class MusicChartsView extends ConsumerStatefulWidget {
+  /// Opens on the board [catalogId] names, or on the wall of boards when it
+  /// is null or empty; [onCatalog] receives the board opened, or an empty id
+  /// for the way back out.
   const MusicChartsView({required this.catalogId, required this.onCatalog, super.key});
 
   final String? catalogId;
@@ -66,7 +75,22 @@ final class MusicChartsViewState extends ConsumerState<MusicChartsView> {
             ),
           );
         }
-        final selected = boards.firstWhere((board) => board.id == widget.catalogId, orElse: () => boards.first);
+        // No board named — or one the source no longer carries — lands on the
+        // wall of boards, the charts page's own landing; a named one opens
+        // its own page.
+        final wanted = widget.catalogId;
+        final selected = wanted == null || wanted.isEmpty
+            ? null
+            : boards.where((board) => board.id == wanted).firstOrNull;
+        if (selected == null) {
+          return Padding(
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s16, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+            child: SingleChildScrollView(
+              key: const PageStorageKey('music-charts-wall'),
+              child: MusicChartWall(boards: boards, onOpen: (board) => widget.onCatalog(board.id)),
+            ),
+          );
+        }
         // The head reads the board's songs from the same fetch the list under
         // it uses: the family provider is keyed on the board, so asking twice
         // is still one ask. The fetch also knows the board better than the
@@ -82,24 +106,18 @@ final class MusicChartsViewState extends ConsumerState<MusicChartsView> {
           builder: (context, constraints) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-                child: DsTabs<String>(
-                  value: selected.id,
-                  onChanged: (id) {
-                    // Another board is not the list the picks were made on.
-                    setState(_selection.reset);
-                    widget.onCatalog(id);
-                  },
-                  style: kMusicFeedTabsStyle,
-                  tabs: [for (final board in boards) DsTab(value: board.id, label: Text(board.name))],
-                  // A group name, not the first board's: the screen reader
-                  // reads the pair through this word (the songlist tabs'
-                  // same rule).
-                  semanticLabel: t.music.chartsBoardTabGroup,
-                ),
+              // The back row the details share: back to the wall of boards,
+              // the page's own name start-aligned — the reference's chart
+              // page has no board tabs; the wall is where boards change.
+              MusicDetailBackRow(
+                title: t.navigation.musicToplist,
+                onBack: () {
+                  // The wall is not the list the picks were made on.
+                  setState(_selection.reset);
+                  widget.onCatalog('');
+                },
               ),
-              // Both keys live on the selected board: switching tabs swaps
+              // Both keys live on the selected board: a board switch swaps
               // the subtrees instead of reusing them, so a board the listener
               // has scrolled (a cached one especially, where data returns
               // without ever showing the skeleton) never opens mid-list.
@@ -307,6 +325,8 @@ final class _HeadBody extends ConsumerWidget {
     // grey the whole head out over it.
     final total = songs.fold<Duration>(Duration.zero, (sum, song) => sum + (song.duration ?? Duration.zero));
     return MusicDetailHero(
+      kind: t.music.kindChart,
+      fallbackIcon: DsIcons.trophy,
       coverUri: catalog.coverUri ?? songs.where((song) => song.coverUri != null).firstOrNull?.coverUri,
       fallbackTitle: catalog.name,
       title: catalog.name,
@@ -317,6 +337,7 @@ final class _HeadBody extends ConsumerWidget {
       description: catalog.description,
       onPlayAll: songs.isEmpty ? null : () => unawaited(player.playAll(songs)),
       playSemanticLabel: t.music.playAll,
+      playLabel: t.music.playAll,
       actions: [
         if (songs.isNotEmpty)
           DsButton(
@@ -462,28 +483,31 @@ final class MusicChartItems extends ConsumerWidget {
       ),
       data: (page) {
         final songs = page.items;
-        return songs.isEmpty
-            ? Center(
-                child: DsEmptyState(
-                  icon: DsIcon(MusicView.toplists.icon),
-                  title: Text(t.music.chartsEmptyTitle),
-                  description: Text(t.music.chartsEmptyDescription),
-                ),
-              )
-            : ListView.builder(
+        if (songs.isEmpty) {
+          return Center(
+            child: DsEmptyState(
+              icon: DsIcon(MusicView.toplists.icon),
+              title: Text(t.music.chartsEmptyTitle),
+              description: Text(t.music.chartsEmptyDescription),
+            ),
+          );
+        }
+        // The band above the rows stays while they move: the batch verbs,
+        // when the picks are on, over the column titles.
+        return Column(
+          children: [
+            ?selectionBar,
+            const MusicTableBand(),
+            Expanded(
+              child: ListView.builder(
                 // The key rides the board: one constant string made every
                 // board read and write the same storage bucket, so board B
                 // opened at board A's offset — exactly what the subtree
                 // swap above means to prevent.
                 key: PageStorageKey('music-charts-${catalog.id}'),
                 padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-                itemCount: songs.length + (selectionBar == null ? 1 : 2),
-                itemBuilder: (context, offset) {
-                  if (offset == 0) return const MusicSongTableHeader();
-                  // The batch verbs ride under the table's head, above the
-                  // rows they act on — the search answer's own order.
-                  if (offset == 1 && selectionBar != null) return selectionBar;
-                  final index = offset - (selectionBar == null ? 1 : 2);
+                itemCount: songs.length,
+                itemBuilder: (context, index) {
                   final song = songs[index];
                   // The board is a ranking, not a plain list: the # column
                   // prints the place, and the three first wear the accent —
@@ -512,7 +536,10 @@ final class MusicChartItems extends ConsumerWidget {
                     onToggleSource: () => unawaited(showToggleSourceDialog(context, ref, song)),
                   );
                 },
-              );
+              ),
+            ),
+          ],
+        );
       },
     );
   }

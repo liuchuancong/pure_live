@@ -10,46 +10,50 @@ import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/music/library/downloads/music_downloads.dart' show musicDownloadsProvider;
 import 'package:pure_live/modules/music/library/library/music_library.dart'
     show musicFavouritesProvider, musicRecentProvider, musicTrackKey;
-import 'package:pure_live/modules/music/music_page.dart' show MusicView;
+import 'package:pure_live/modules/music/music_page.dart' show MusicMineShelf;
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
+import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicToolAction;
 import 'package:pure_live/modules/music/widgets/music_dedupe_panel.dart' show showMusicDedupePanel;
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
 import 'package:pure_live/modules/music/widgets/music_selection.dart';
+import 'package:pure_live/modules/music/widgets/music_table_band.dart' show MusicDetailScroll;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
-import 'package:pure_live/shared/shared.dart' show MusicSectionHead;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
-/// 我的列表: the songs this module collected and played, each section playing
-/// its own list from the chosen row — and picking rows when its selection is
-/// open, the batch verbs the 本地音乐 list runs.
+/// One of the viewer's own shelves as its own page: the loved songs or the
+/// recent plays, each playing its list from the chosen row — and picking
+/// rows when its selection is open, the batch verbs the 本地音乐 list runs.
+/// The reference's rail opens each shelf on its own row.
 final class MusicMineView extends ConsumerStatefulWidget {
-  const MusicMineView({super.key});
+  const MusicMineView({required this.shelf, this.onDiscover, super.key});
+
+  /// Which shelf the page shows.
+  final MusicMineShelf shelf;
+
+  /// Opens the day's shelves — the empty recent list's way out.
+  final VoidCallback? onDiscover;
 
   @override
   ConsumerState<MusicMineView> createState() => MusicMineViewState();
 }
 
-/// The order a mine shelf answers in: the shelf's own order — the position
-/// order is the time order here, a shelf the viewer writes with every tap —
-/// or one of the sorts the menu names.
+/// The order a shelf answers in: the shelf's own order — the position order
+/// is the time order here, a shelf the viewer writes with every tap — or one
+/// of the sorts the menu names.
 enum _MineSort { shelfOrder, title, artist, duration }
 
 final class MusicMineViewState extends ConsumerState<MusicMineView> {
-  /// Each shelf picks its own rows: entering selection from one leaves the
-  /// other's rows playing as they always did, and the two bars never argue
-  /// about which list a verb answers.
+  /// Each shelf keeps its own picks and its own sort: a look the recent list
+  /// needs is not the one the favourites need, and neither outlives the view.
   final MusicRowSelection _favouriteSelection = MusicRowSelection();
   final MusicRowSelection _recentSelection = MusicRowSelection();
-
-  /// Each shelf keeps its own sort: a look the recent list needs is not the
-  /// one the favourites need, and neither outlives the view.
   _MineSort _favouriteSort = _MineSort.shelfOrder;
   _MineSort _recentSort = _MineSort.shelfOrder;
 
   /// The shelf as the sort shapes it — the position order is the shelf's
   /// own, the rest are the sorted views. Selection and the row numbers read
-  /// the list the section is handed, so a new order resets the picks.
+  /// the list the page is handed, so a new order resets the picks.
   List<audio.MusicTrack> _ordered(List<audio.MusicTrack> songs, _MineSort sort) => switch (sort) {
     _MineSort.shelfOrder => songs,
     _MineSort.title => [...songs]..sort(_byTitle),
@@ -78,29 +82,40 @@ final class MusicMineViewState extends ConsumerState<MusicMineView> {
     _MineSort.duration => t.music.sortByDuration,
   };
 
-  /// The shelf's sort menu — the shared shape the library's answer head
-  /// wears, resetting the picks a new order invalidates.
-  Widget _sortMenu(_MineSort sort, ValueChanged<_MineSort> onChanged) {
+  /// The shelf's sort as the band's one named menu, the plaza's own shape:
+  /// the order in force on the button, the four orders under it with the
+  /// current one ticked — picking another resets the picks the new order
+  /// invalidates.
+  Widget _sortTool(_MineSort sort, MusicRowSelection selection) {
     final t = context.t;
-    return DsMenuAnchor(
-      semanticLabel: t.music.playlistSort,
-      items: [
-        for (final candidate in _MineSort.values)
-          DsMenuItem(
-            label: Text(_sortLabel(candidate, t)),
-            trailing: candidate == sort ? const DsIcon(DsIcons.check, size: 14) : null,
-            onPressed: () => onChanged(candidate),
-          ),
-      ],
-      builder: (context, menu, _) => DsButton(
-        variant: DsButtonVariant.secondary,
-        size: DsSize.sm,
+    return DsTooltip(
+      excludeFromSemantics: true,
+      message: t.music.playlistSort,
+      child: DsMenuAnchor(
         semanticLabel: t.music.playlistSort,
-        onPressed: menu.toggle,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: DsSpace.s4,
-          children: [const DsIcon(DsIcons.arrowUpDown, size: 16), Text(_sortLabel(sort, t))],
+        align: DsAlign.end,
+        items: [
+          for (final candidate in _MineSort.values)
+            DsMenuItem(
+              label: Text(_sortLabel(candidate, t)),
+              trailing: candidate == sort ? const DsIcon(DsIcons.check, size: 14) : null,
+              onPressed: () => setState(() {
+                if (widget.shelf == MusicMineShelf.favourites) {
+                  _favouriteSort = candidate;
+                } else {
+                  _recentSort = candidate;
+                }
+                selection.reset();
+              }),
+            ),
+        ],
+        builder: (context, menu, _) => DsButton(
+          variant: DsButtonVariant.secondary,
+          size: DsSize.sm,
+          semanticLabel: t.music.playlistSort,
+          onPressed: menu.toggle,
+          trailing: const DsIcon(DsIcons.chevronDown, size: 14),
+          child: Text(_sortLabel(sort, t)),
         ),
       ),
     );
@@ -175,28 +190,43 @@ final class MusicMineViewState extends ConsumerState<MusicMineView> {
     final inset = PageLayoutScope.insetOf(context);
     final favourites = ref.watch(musicFavouritesProvider);
     final recent = ref.watch(musicRecentProvider);
+    final loved = widget.shelf == MusicMineShelf.favourites;
+    final selection = loved ? _favouriteSelection : _recentSelection;
+    final sort = loved ? _favouriteSort : _recentSort;
+    final songs = _ordered(loved ? favourites : recent, sort);
+    final title = loved ? t.music.discoverFavourites : t.music.mineRecent;
     final playingKey = ref.watch(
       musicPlayerProvider.select((state) => (state.track == null ? null : musicTrackKey(state.track!))),
     );
-    final playerController = ref.read(musicPlayerProvider.notifier);
-    final favouriteController = ref.read(musicFavouritesProvider.notifier);
-    final recentController = ref.read(musicRecentProvider.notifier);
-    if (favourites.isEmpty && recent.isEmpty) {
+    if (songs.isEmpty) {
+      final onDiscover = widget.onDiscover;
       return Center(
         child: DsEmptyState(
-          icon: DsIcon(MusicView.mine.icon),
-          title: Text(t.music.mineEmptyTitle),
-          description: Text(t.music.mineEmptyDescription),
+          icon: DsIcon(widget.shelf.icon),
+          title: Text(loved ? t.music.favouriteEmptyTitle : t.music.recentEmpty),
+          description: Text(loved ? t.music.favouriteEmptyDescription : t.music.recentEmptyDescription),
+          actions: [
+            if (!loved && onDiscover != null)
+              DsButton(
+                leading: const DsIcon(DsIcons.compass, size: 16),
+                onPressed: onDiscover,
+                child: Text(t.music.goDiscover),
+              ),
+          ],
         ),
       );
     }
-    final theme = DsTheme.of(context);
+    final playerController = ref.read(musicPlayerProvider.notifier);
+    final favouriteController = ref.read(musicFavouritesProvider.notifier);
+    final recentController = ref.read(musicRecentProvider.notifier);
+    final remove = loved ? favouriteController.remove : recentController.remove;
+    final removeMany = loved ? favouriteController.removeMany : recentController.removeMany;
     final colors = DsTheme.colorsOf(context);
+    final theme = DsTheme.of(context);
 
     /// Empties the favourites shelf after its confirmation, the recent list's
     /// own 清空 with the guard a whole-shelf wipe owes.
     Future<void> clearFavourites() async {
-      final t = context.t;
       final confirmed = await showAppConfirm(
         context: context,
         title: t.music.favouritesClear,
@@ -217,7 +247,6 @@ final class MusicMineViewState extends ConsumerState<MusicMineView> {
     /// the player page's recent panel asks too, and a whole-shelf wipe that
     /// cannot be undone does not run on one tap.
     Future<void> clearRecent() async {
-      final t = context.t;
       final confirmed = await showAppConfirm(
         context: context,
         title: t.music.clearRecentConfirmTitle,
@@ -232,24 +261,53 @@ final class MusicMineViewState extends ConsumerState<MusicMineView> {
       showDsToast(context: context, title: t.music.libraryClearFailed, status: DsStatus.danger);
     }
 
-    /// The selection's enter/exit verb, as the shelves' tool rows wear it.
-    Widget selectionToggle(MusicRowSelection selection) => DsButton(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
+    /// The selection's enter/exit verb, the band's glyph the way every
+    /// detail's band wears it.
+    final selectionToggle = MusicToolAction(
+      label: selection.selecting ? t.music.selectionCancel : t.music.selectionStart,
+      icon: selection.selecting ? DsIcons.x : DsIcons.listChecks,
+      available: true,
       onPressed: () => setState(() => selection.setSelecting(selecting: !selection.selecting)),
-      child: Text(selection.selecting ? t.music.selectionCancel : t.music.selectionStart),
+    );
+
+    /// The shelf's rarer verbs behind one menu: the whole-shelf review the
+    /// favourites carry, and the shelf's own 清空.
+    final moreMenu = DsTooltip(
+      excludeFromSemantics: true,
+      message: t.music.moreActions,
+      child: DsMenuAnchor(
+        semanticLabel: t.music.moreActions,
+        align: DsAlign.end,
+        items: [
+          if (loved)
+            // The review walks the favourites beside every playlist, so one
+            // verb here covers the whole library's duplicates.
+            DsMenuItem(
+              leading: const DsIcon(DsIcons.copyCheck),
+              label: Text(t.music.dedupeEntry),
+              onPressed: () => unawaited(showMusicDedupePanel(context)),
+            ),
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.trash2),
+            label: Text(loved ? t.music.favouritesClear : t.music.clearRecent),
+            destructive: true,
+            onPressed: () => unawaited(loved ? clearFavourites() : clearRecent()),
+          ),
+        ],
+        builder: (context, menu, _) => DsButton.icon(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          semanticLabel: t.music.moreActions,
+          onPressed: menu.toggle,
+          icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+        ),
+      ),
     );
 
     /// The selection's verb row for one shelf: the shared bar's grammar —
     /// range switch, count, 全选 — plus the verbs every collected list
     /// runs, and the shelf's own remove at the end.
-    Widget selectionBar({
-      required MusicRowSelection selection,
-      required List<audio.MusicTrack> songs,
-      required String listName,
-      required Future<bool> Function(Iterable<audio.MusicTrack> tracks) removeMany,
-      bool canFavourite = false,
-    }) {
+    Widget selectionBar() {
       final picked = selection.pickedOf(songs);
       return MusicSelectionBar(
         rangeMode: selection.rangeMode,
@@ -277,7 +335,9 @@ final class MusicMineViewState extends ConsumerState<MusicMineView> {
             onPressed: picked.isEmpty ? null : () => unawaited(playerController.playNextMany(picked)),
             child: Text(t.music.playNext),
           ),
-          if (canFavourite)
+          // The recent rows are the ones a batch collect speaks to: they
+          // sit in no shelf of their own, so 收藏 is a verb there.
+          if (!loved)
             DsButton(
               variant: DsButtonVariant.secondary,
               size: DsSize.sm,
@@ -296,250 +356,103 @@ final class MusicMineViewState extends ConsumerState<MusicMineView> {
             variant: DsButtonVariant.secondary,
             size: DsSize.sm,
             leading: const DsIcon(DsIcons.download, size: 16),
-            onPressed: picked.isEmpty ? null : () => unawaited(_downloadSelected(picked, listName)),
+            onPressed: picked.isEmpty ? null : () => unawaited(_downloadSelected(picked, title)),
             child: Text(t.music.selectionDownload),
           ),
           DsButton(
             variant: DsButtonVariant.secondary,
             size: DsSize.sm,
             onPressed: () =>
-                unawaited(_removeSelected(selection: selection, songs: songs, remove: removeMany, listName: listName)),
+                unawaited(_removeSelected(selection: selection, songs: songs, remove: removeMany, listName: title)),
             child: Text(t.music.selectionRemove),
           ),
         ],
       );
     }
 
-    /// One section as slivers: the caption over a card whose top carries the
-    /// table header and whose rows the SliverList builds as they scroll into
-    /// view — favourites are unbounded, and the eager Column built every one
-    /// of them at once. The card's look travels with the pieces: the header
-    /// and the cap wear the rounded corners and the shadow, the rows carry
-    /// the surface between them, dividers where the card's inner padding
-    /// starts. While the shelf's selection is open the rows pick instead of
-    /// playing, and the bar rides under the section head.
-    List<Widget> songSection(
-      String title,
-      List<audio.MusicTrack> songs, {
-      required MusicRowSelection selection,
-      required Future<bool> Function(audio.MusicTrack track) remove,
-      required Future<bool> Function(Iterable<audio.MusicTrack> tracks) removeMany,
-      Widget? trailing,
-      bool caption = true,
-      bool canFavourite = false,
-    }) => [
-      if (caption)
-        SliverPadding(
-          padding: EdgeInsetsDirectional.fromSTEB(inset, 0, inset, DsSpace.s8),
-          sliver: SliverToBoxAdapter(
-            child: MusicSectionHead(
-              title: title,
-              hint: t.music.songsCount(count: songs.length),
-              trailing: [selectionToggle(selection), ?trailing],
-            ),
-          ),
-        ),
-      if (selection.selecting)
-        SliverPadding(
-          padding: EdgeInsetsDirectional.fromSTEB(inset, 0, inset, DsSpace.s8),
-          sliver: SliverToBoxAdapter(
-            child: selectionBar(
-              selection: selection,
-              songs: songs,
-              listName: title,
-              removeMany: removeMany,
-              canFavourite: canFavourite,
-            ),
-          ),
-        ),
-      SliverPadding(
-        padding: EdgeInsets.symmetric(horizontal: inset),
-        sliver: SliverToBoxAdapter(
-          child: DecoratedBox(
-            // The card is a flat fill, the module's other cards' way: a
-            // shadow on the caps alone left the rows between them flat and
-            // the seams showed.
-            decoration: DsBoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(theme.radii.card)),
-            ),
-            child: const Padding(
-              padding: EdgeInsets.fromLTRB(DsSpace.s5, DsSpace.s5, DsSpace.s5, 0),
-              child: MusicSongTableHeader(),
-            ),
-          ),
-        ),
-      ),
-      SliverPadding(
-        padding: EdgeInsets.symmetric(horizontal: inset),
-        sliver: SliverList.builder(
-          itemCount: songs.length,
-          itemBuilder: (context, index) {
-            final song = songs[index];
-            return Container(
-              color: colors.surface,
-              padding: const EdgeInsets.symmetric(horizontal: DsSpace.s5),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(start: DsSpace.s12, end: DsSpace.s12),
-                    child: DsLine(color: colors.border),
-                  ),
-                  MusicSongRow(
-                    track: song,
-                    number: index + 1,
-                    playing: playingKey == musicTrackKey(song),
-                    favourite: favourites.contains(song),
-                    selecting: selection.selecting,
-                    selected: selection.selecting && selection.isPicked(index),
-                    onSelected: () => setState(() {
-                      if (selection.rangeMode) {
-                        selection.rangeAt(songs.length, index);
-                      } else {
-                        selection.toggleAt(index);
-                      }
-                    }),
-                    onPlay: () => unawaited(playerController.playAll(songs, index: index)),
-                    onFavourite: () => unawaited(favouriteController.toggle(song)),
-                    // A removal the store refuses reads as refused, the way
-                    // the shelf's own 清空 speaks its failed write.
-                    onRemove: () async {
-                      if (await remove(song)) return;
-                      if (!context.mounted) return;
-                      showDsToast(context: context, title: t.music.libraryWriteFailed, status: DsStatus.danger);
-                    },
-                    onPlayNext: () => unawaited(playerController.playNext(song)),
-                    onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, song)),
-                    onDownload: () => unawaited(downloadTrackWithToast(context, ref, song, listName: title)),
-                    onToggleSource: () => unawaited(showToggleSourceDialog(context, ref, song)),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-      SliverPadding(
-        padding: EdgeInsets.symmetric(horizontal: inset),
-        sliver: SliverToBoxAdapter(
-          child: DecoratedBox(
-            decoration: DsBoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(theme.radii.card)),
-            ),
-            child: const Padding(
-              padding: EdgeInsets.fromLTRB(DsSpace.s5, 0, DsSpace.s5, DsSpace.s5),
-              child: SizedBox.shrink(),
-            ),
-          ),
-        ),
-      ),
-    ];
-    Widget favouritesHeader() {
-      final first = favourites.where((track) => track.coverUri != null).firstOrNull ?? favourites.first;
-      final total = favourites.fold(Duration.zero, (sum, track) => sum + (track.duration ?? Duration.zero));
-      // Uses the same record-led MusicDetailHero as charts, albums and
-      // playlists so every collection page shares one cohesive visual standard.
-      return MusicDetailHero(
-        coverUri: first.coverUri,
-        fallbackTitle: t.music.mineFavourites,
-        title: t.music.mineFavourites,
-        facts: [
-          t.music.songsCount(count: favourites.length),
-          if (total > Duration.zero) musicDurationText(total),
-        ],
-        onPlayAll: () => unawaited(playerController.playAll(favourites)),
-        playSemanticLabel: t.music.playAll,
-        actions: [
-          DsButton(
-            variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            leading: const DsIcon(DsIcons.shuffle, size: 16),
-            onPressed: () => unawaited(playerController.playAll([...favourites]..shuffle(math.Random()))),
-            child: Text(t.music.modeRandom),
-          ),
-          // The review walks the favourites beside every playlist, so one
-          // verb here covers the whole library's duplicates.
-          DsButton(
-            variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            onPressed: () => unawaited(showMusicDedupePanel(context)),
-            child: Text(t.music.dedupeEntry),
-          ),
-          DsButton(
-            variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            onPressed: () => unawaited(clearFavourites()),
-            child: Text(t.music.favouritesClear),
-          ),
-          // The shelf's own picking mode; its bar rides under the hero.
-          selectionToggle(_favouriteSelection),
-        ],
-      );
+    // The shelf's head, the reference's collected list: the records inside
+    // it as one mosaic of covers, the shelf's name, the count and the running
+    // time, the play pill, and the shuffle beside it. The shelf's other
+    // verbs — the selection, the sort, the review and the 清空 — wait in the
+    // band under it, where every detail keeps its tools.
+    // The records' covers, each once, in the shelf's own order.
+    final covers = <Uri>[];
+    for (final track in songs) {
+      final uri = track.coverUri;
+      if (uri != null && !covers.contains(uri)) covers.add(uri);
     }
-
-    return CustomScrollView(
-      key: const PageStorageKey('music-mine'),
-      slivers: [
-        if (favourites.isNotEmpty) SliverToBoxAdapter(child: favouritesHeader()),
-        if (favourites.isNotEmpty)
-          ...songSection(
-            t.music.mineFavourites,
-            _ordered(favourites, _favouriteSort),
-            selection: _favouriteSelection,
-            remove: favouriteController.remove,
-            removeMany: favouriteController.removeMany,
-            // The sort rides the section's own tool line; a new order is not
-            // the list the picks were made on.
-            trailing: _sortMenu(
-              _favouriteSort,
-              (sort) => setState(() {
-                _favouriteSort = sort;
-                _favouriteSelection.reset();
-              }),
-            ),
-            caption: false,
-          ),
-        if (favourites.isNotEmpty && recent.isNotEmpty) const SliverToBoxAdapter(child: SizedBox(height: DsSpace.s16)),
-        if (recent.isNotEmpty)
-          // The 清空 verb belongs on the section's own tool line, at its end
-          // where the rest of the module puts the verbs that act on the
-          // whole list — beside the picking mode's own toggle, whose bar
-          // rides under the head when it is open.
-          ...songSection(
-            t.music.mineRecent,
-            _ordered(recent, _recentSort),
-            selection: _recentSelection,
-            remove: recentController.remove,
-            removeMany: recentController.removeMany,
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: DsSpace.s8,
-              children: [
-                _sortMenu(
-                  _recentSort,
-                  (sort) => setState(() {
-                    _recentSort = sort;
-                    _recentSelection.reset();
-                  }),
-                ),
-                DsButton(
-                  variant: DsButtonVariant.secondary,
-                  size: DsSize.sm,
-                  onPressed: () => unawaited(clearRecent()),
-                  child: Text(t.music.clearRecent),
-                ),
-              ],
-            ),
-            // The recent rows are the ones a batch collect speaks to: they
-            // sit in no shelf of their own, so 收藏 is a verb there.
-            canFavourite: true,
-          ),
-        // The closing spacer clears the glass bar and the gesture bar, the
-        // module's tab pages' form.
-        SliverToBoxAdapter(child: SizedBox(height: DsSpace.s24 + MediaQuery.paddingOf(context).bottom)),
+    final total = songs.fold(Duration.zero, (sum, track) => sum + (track.duration ?? Duration.zero));
+    final header = MusicDetailHero(
+      mosaicUris: covers,
+      coverUri: covers.firstOrNull,
+      fallbackIcon: widget.shelf.icon,
+      fallbackTitle: title,
+      title: title,
+      facts: [
+        t.music.songsCount(count: songs.length),
+        if (total > Duration.zero) musicDurationText(total),
       ],
+      onPlayAll: () => unawaited(playerController.playAll(songs)),
+      playSemanticLabel: t.music.playAll,
+      playLabel: t.music.playAll,
+      actions: [
+        DsButton(
+          variant: DsButtonVariant.secondary,
+          size: DsSize.sm,
+          leading: const DsIcon(DsIcons.shuffle, size: 16),
+          onPressed: () => unawaited(playerController.playAll([...songs]..shuffle(math.Random()))),
+          child: Text(t.music.modeRandom),
+        ),
+      ],
+    );
+
+    return MusicDetailScroll(
+      pageStorageKey: PageStorageKey(loved ? 'music-mine-favourites' : 'music-mine-recent'),
+      head: header,
+      above: [
+        if (selection.selecting)
+          Padding(padding: EdgeInsetsDirectional.fromSTEB(inset, DsSpace.s4, inset, DsSpace.s8), child: selectionBar()),
+      ],
+      leading: Text(
+        t.music.songsCount(count: songs.length),
+        style: theme.typography.caption.copyWith(color: colors.textMuted),
+      ),
+      tools: [selectionToggle, _sortTool(sort, selection), moreMenu],
+      itemCount: songs.length,
+      itemBuilder: (context, index) {
+        final song = songs[index];
+        return MusicSongRow(
+          track: song,
+          number: index + 1,
+          playing: playingKey == musicTrackKey(song),
+          favourite: favourites.contains(song),
+          selecting: selection.selecting,
+          selected: selection.selecting && selection.isPicked(index),
+          onSelected: () => setState(() {
+            if (selection.rangeMode) {
+              selection.rangeAt(songs.length, index);
+            } else {
+              selection.toggleAt(index);
+            }
+          }),
+          onPlay: () => unawaited(playerController.playAll(songs, index: index)),
+          onFavourite: () => unawaited(favouriteController.toggle(song)),
+          // A removal the store refuses reads as refused, the way the
+          // shelf's own 清空 speaks its failed write.
+          onRemove: () async {
+            if (await remove(song)) return;
+            if (!context.mounted) return;
+            showDsToast(context: context, title: t.music.libraryWriteFailed, status: DsStatus.danger);
+          },
+          onPlayNext: () => unawaited(playerController.playNext(song)),
+          onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, song)),
+          onDownload: () => unawaited(downloadTrackWithToast(context, ref, song, listName: title)),
+          onToggleSource: () => unawaited(showToggleSourceDialog(context, ref, song)),
+        );
+      },
+      // The closing room clears the glass bar and the gesture bar, the
+      // module's tab pages' form.
+      bottomPadding: DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
     );
   }
 }

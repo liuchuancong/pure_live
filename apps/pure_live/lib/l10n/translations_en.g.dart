@@ -1705,7 +1705,6 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get playlistsEmptyDescription => 'Playlists you curate and follow will live here.';
 	@override String get chartsEmptyTitle => 'Charts are on their way';
 	@override String get chartsEmptyDescription => 'Popular-song charts from the music sources will live here.';
-	@override String get chartsBoardTabGroup => 'Chart boards';
 	@override String get deeplinkInvalidLink => 'Not a link this app can read';
 	@override String get deeplinkBadPayload => 'The data inside the link could not be read';
 	@override String deeplinkUnknownSource({required Object source}) => 'Unknown music source: ${source}';
@@ -1739,6 +1738,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get searchTypeArtists => 'Artists';
 	@override String get searchTypeSonglists => 'Songlists';
 	@override String get searchSourceAll => 'All sources';
+	@override String get searchSourceMenu => 'Source';
 	@override String get sourceNameType => 'Source names';
 	@override String get sourceNameTypeDesc => 'How the platforms are worded in the lists: aliases are the reference\'s stage names, real names are the platforms\' own.';
 	@override String get sourceNameTypeAlias => 'Aliases';
@@ -1750,11 +1750,9 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get sourceAliasWy => 'WY Music';
 	@override String get sourceAliasMg => 'MG Music';
 	@override String get playlistHotTags => 'Hot';
-	@override String get plazaFilterTitle => 'Filter playlists';
 	@override String get plazaFilterSorts => 'Sort';
 	@override String get plazaFilterGroups => 'Category';
 	@override String get plazaFilterTags => 'Tag';
-	@override String get plazaFilterDone => 'Done';
 	@override String get sortRecommend => 'Recommended';
 	@override String get sortHot => 'Hot';
 	@override String get sortNew => 'New';
@@ -1839,6 +1837,8 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get playerIdleTitle => 'Nothing playing yet';
 	@override String get playerIdleDescription => 'Pick a song from a list or search to start.';
 	@override String get noResultsTitle => 'No songs found';
+	@override String get noResultsAlbumsTitle => 'No albums found';
+	@override String get noResultsArtistsTitle => 'No artists found';
 	@override String get noResultsDescription => 'Try another keyword.';
 	@override String get searchFailed => 'The search failed';
 	@override String songsCount({required Object count}) => '${count} songs';
@@ -1873,6 +1873,18 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get loadMore => 'Load more';
 	@override String get clearRecent => 'Clear recently played';
 	@override String get recentEmpty => 'Nothing played yet';
+	@override String get recentEmptyDescription => 'Find something to play on Discover or the charts.';
+	@override String get favouriteEmptyTitle => 'No liked songs yet';
+	@override String get favouriteEmptyDescription => 'Tap the heart beside a song and it shows up here.';
+	@override String get goDiscover => 'Open Discover';
+	@override String get quickDaily => 'Daily mix';
+	@override String get quickRadio => 'Personal radio';
+	@override String get quickToplists => 'Charts';
+	@override String get quickNewAlbums => 'New albums';
+	@override String get quickPlaza => 'Playlists';
+	@override String playCount({required Object count}) => '${count} plays';
+	@override String get discoverBannerOpen => 'Open';
+	@override String discoverBannerSlide({required Object count}) => 'Slide ${count}';
 	@override String get moreActions => 'More actions';
 	@override String get playNext => 'Play next';
 	@override String get addToPlaylist => 'Add to a playlist';
@@ -2324,11 +2336,13 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get songlistTabGroup => 'Playlist scope';
 	@override String get songlistTabMine => 'My playlists';
 	@override String get songlistTabOnline => 'Online';
+	@override String get kindPlaylist => 'Playlist';
+	@override String get kindChart => 'Chart';
 	@override String get onlineUnsupported => 'The current source does not serve online playlists';
 	@override String get onlineEmpty => 'No playlists under this tag';
 	@override String get onlineNoTags => 'This source offers no browsable tags';
 	@override String get onlineLoadFailed => 'Could not load the playlist';
-	@override String get onlineImport => 'Import';
+	@override String get onlineCollect => 'Collect playlist';
 	@override String onlineImported({required Object count, required Object name}) => 'Imported ${count} songs into “${name}”';
 	@override String get syncHost => 'Sync server';
 	@override String get syncHostHint => 'lx-music sync server address, e.g. http://192.168.1.10:23332';
@@ -2517,8 +2531,6 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get collectionMissingDescription => 'Moving the files away or clearing the collection takes its shelf with it.';
 	@override String get genrePageTitle => 'Genre';
 	@override String get folderPageTitle => 'Folder';
-	@override String get discoverStyles => 'Styles & moods';
-	@override String get discoverStylesSubtitle => 'The source\'s own categories — a tap opens the plaza on that shelf';
 	@override String artistHotMore({required Object count}) => 'Show all ${count}';
 	@override String get artistHotLess => 'Show the hot ten only';
 	@override String get smartPageTitle => 'Smart playlist';
@@ -2528,7 +2540,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String smartDeleteDescription({required Object name}) => '"${name}" is only a set of rules — no song files are touched.';
 	@override String get smartDeleteDone => 'Smart playlist deleted';
 	@override String get smartMissing => 'This smart playlist has been deleted';
-	@override String get smartSectionTitle => 'Smart playlists';
+	@override String get smartBadge => 'Smart';
 	@override String get smartNameHint => 'Name the playlist';
 	@override String get smartNameRequired => 'Give the playlist a name first';
 	@override String get smartRulesRequired => 'At least one complete rule is needed';
@@ -2559,9 +2571,6 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get discoverDaily => 'Daily mix';
 	@override String get discoverDailySubtitle => 'Drawn from your favourites and recent plays, refreshed daily';
 	@override String get discoverDailyEmpty => 'Collect or play a few songs and the mix grows to know you.';
-	@override String get discoverRadio => 'Private radio';
-	@override String get discoverRadioSubtitle => 'Endless listening drawn from your library';
-	@override String get discoverRadioEmpty => 'Collect a few songs and the radio can start.';
 	@override String get discoverNew => 'New releases';
 	@override String get discoverNewSubtitle => 'The source’s newest-song boards, hot off the release line';
 	@override String get discoverArtists => 'Artists for you';
@@ -2634,6 +2643,8 @@ class _Translations$navigation$en extends Translations$navigation$zh_CN {
 	@override String get musicSonglist => 'Songlists';
 	@override String get musicToplist => 'Charts';
 	@override String get musicLibrary => 'My lists';
+	@override String get musicFavourite => 'Liked songs';
+	@override String get musicRecent => 'Recently played';
 	@override String get musicLocal => 'Local music';
 	@override String get musicDownloads => 'Downloads';
 	@override String get hongguoDownloads => 'Downloads';
@@ -7360,7 +7371,6 @@ extension on TranslationsEn {
 			'music.playlistsEmptyDescription' => 'Playlists you curate and follow will live here.',
 			'music.chartsEmptyTitle' => 'Charts are on their way',
 			'music.chartsEmptyDescription' => 'Popular-song charts from the music sources will live here.',
-			'music.chartsBoardTabGroup' => 'Chart boards',
 			'music.deeplinkInvalidLink' => 'Not a link this app can read',
 			'music.deeplinkBadPayload' => 'The data inside the link could not be read',
 			'music.deeplinkUnknownSource' => ({required Object source}) => 'Unknown music source: ${source}',
@@ -7394,6 +7404,7 @@ extension on TranslationsEn {
 			'music.searchTypeArtists' => 'Artists',
 			'music.searchTypeSonglists' => 'Songlists',
 			'music.searchSourceAll' => 'All sources',
+			'music.searchSourceMenu' => 'Source',
 			'music.sourceNameType' => 'Source names',
 			'music.sourceNameTypeDesc' => 'How the platforms are worded in the lists: aliases are the reference\'s stage names, real names are the platforms\' own.',
 			'music.sourceNameTypeAlias' => 'Aliases',
@@ -7405,11 +7416,9 @@ extension on TranslationsEn {
 			'music.sourceAliasWy' => 'WY Music',
 			'music.sourceAliasMg' => 'MG Music',
 			'music.playlistHotTags' => 'Hot',
-			'music.plazaFilterTitle' => 'Filter playlists',
 			'music.plazaFilterSorts' => 'Sort',
 			'music.plazaFilterGroups' => 'Category',
 			'music.plazaFilterTags' => 'Tag',
-			'music.plazaFilterDone' => 'Done',
 			'music.sortRecommend' => 'Recommended',
 			'music.sortHot' => 'Hot',
 			'music.sortNew' => 'New',
@@ -7494,6 +7503,8 @@ extension on TranslationsEn {
 			'music.playerIdleTitle' => 'Nothing playing yet',
 			'music.playerIdleDescription' => 'Pick a song from a list or search to start.',
 			'music.noResultsTitle' => 'No songs found',
+			'music.noResultsAlbumsTitle' => 'No albums found',
+			'music.noResultsArtistsTitle' => 'No artists found',
 			'music.noResultsDescription' => 'Try another keyword.',
 			'music.searchFailed' => 'The search failed',
 			'music.songsCount' => ({required Object count}) => '${count} songs',
@@ -7528,6 +7539,18 @@ extension on TranslationsEn {
 			'music.loadMore' => 'Load more',
 			'music.clearRecent' => 'Clear recently played',
 			'music.recentEmpty' => 'Nothing played yet',
+			'music.recentEmptyDescription' => 'Find something to play on Discover or the charts.',
+			'music.favouriteEmptyTitle' => 'No liked songs yet',
+			'music.favouriteEmptyDescription' => 'Tap the heart beside a song and it shows up here.',
+			'music.goDiscover' => 'Open Discover',
+			'music.quickDaily' => 'Daily mix',
+			'music.quickRadio' => 'Personal radio',
+			'music.quickToplists' => 'Charts',
+			'music.quickNewAlbums' => 'New albums',
+			'music.quickPlaza' => 'Playlists',
+			'music.playCount' => ({required Object count}) => '${count} plays',
+			'music.discoverBannerOpen' => 'Open',
+			'music.discoverBannerSlide' => ({required Object count}) => 'Slide ${count}',
 			'music.moreActions' => 'More actions',
 			'music.playNext' => 'Play next',
 			'music.addToPlaylist' => 'Add to a playlist',
@@ -7719,6 +7742,8 @@ extension on TranslationsEn {
 			'music.sleepOff' => 'Off',
 			'music.sleepMinutes' => ({required Object count}) => '${count} minutes',
 			'music.sleepAfterCurrent' => 'After this song',
+			_ => null,
+		} ?? switch (path) {
 			'music.sleepRemaining' => ({required Object value}) => 'Pauses in ${value}',
 			'music.lyricOffset' => 'Lyric delay',
 			'music.lyricOffsetDesc' => 'Positive values show the lyric later.',
@@ -7731,8 +7756,6 @@ extension on TranslationsEn {
 			'music.lyricRomanization' => 'Show romanization',
 			'music.lyricRomanizationDesc' => 'Show the romanization when the lyric has one.',
 			'music.lyricSwapSecondary' => 'Translation/romanization order',
-			_ => null,
-		} ?? switch (path) {
 			'music.lyricSwapSecondaryDesc' => 'Swap translation and romanization under a lyric line.',
 			'music.lyricTraditionalize' => 'Traditional Chinese',
 			'music.lyricTraditionalizeDesc' => 'Rewrite lyric text into traditional Chinese.',
@@ -7981,11 +8004,13 @@ extension on TranslationsEn {
 			'music.songlistTabGroup' => 'Playlist scope',
 			'music.songlistTabMine' => 'My playlists',
 			'music.songlistTabOnline' => 'Online',
+			'music.kindPlaylist' => 'Playlist',
+			'music.kindChart' => 'Chart',
 			'music.onlineUnsupported' => 'The current source does not serve online playlists',
 			'music.onlineEmpty' => 'No playlists under this tag',
 			'music.onlineNoTags' => 'This source offers no browsable tags',
 			'music.onlineLoadFailed' => 'Could not load the playlist',
-			'music.onlineImport' => 'Import',
+			'music.onlineCollect' => 'Collect playlist',
 			'music.onlineImported' => ({required Object count, required Object name}) => 'Imported ${count} songs into “${name}”',
 			'music.syncHost' => 'Sync server',
 			'music.syncHostHint' => 'lx-music sync server address, e.g. http://192.168.1.10:23332',
@@ -8174,8 +8199,6 @@ extension on TranslationsEn {
 			'music.collectionMissingDescription' => 'Moving the files away or clearing the collection takes its shelf with it.',
 			'music.genrePageTitle' => 'Genre',
 			'music.folderPageTitle' => 'Folder',
-			'music.discoverStyles' => 'Styles & moods',
-			'music.discoverStylesSubtitle' => 'The source\'s own categories — a tap opens the plaza on that shelf',
 			'music.artistHotMore' => ({required Object count}) => 'Show all ${count}',
 			'music.artistHotLess' => 'Show the hot ten only',
 			'music.smartPageTitle' => 'Smart playlist',
@@ -8185,7 +8208,7 @@ extension on TranslationsEn {
 			'music.smartDeleteDescription' => ({required Object name}) => '"${name}" is only a set of rules — no song files are touched.',
 			'music.smartDeleteDone' => 'Smart playlist deleted',
 			'music.smartMissing' => 'This smart playlist has been deleted',
-			'music.smartSectionTitle' => 'Smart playlists',
+			'music.smartBadge' => 'Smart',
 			'music.smartNameHint' => 'Name the playlist',
 			'music.smartNameRequired' => 'Give the playlist a name first',
 			'music.smartRulesRequired' => 'At least one complete rule is needed',
@@ -8216,9 +8239,6 @@ extension on TranslationsEn {
 			'music.discoverDaily' => 'Daily mix',
 			'music.discoverDailySubtitle' => 'Drawn from your favourites and recent plays, refreshed daily',
 			'music.discoverDailyEmpty' => 'Collect or play a few songs and the mix grows to know you.',
-			'music.discoverRadio' => 'Private radio',
-			'music.discoverRadioSubtitle' => 'Endless listening drawn from your library',
-			'music.discoverRadioEmpty' => 'Collect a few songs and the radio can start.',
 			'music.discoverNew' => 'New releases',
 			'music.discoverNewSubtitle' => 'The source’s newest-song boards, hot off the release line',
 			'music.discoverArtists' => 'Artists for you',
@@ -8236,6 +8256,8 @@ extension on TranslationsEn {
 			'music.sortRelevance' => 'Relevance',
 			'music.folderUp' => 'Up one level',
 			'music.folderCounts' => ({required Object tracks, required Object folders}) => '${tracks} songs · ${folders} folders',
+			_ => null,
+		} ?? switch (path) {
 			'music.allAlbums' => 'All albums',
 			'music.yearUnknown' => 'Unknown year',
 			'music.albumsLoadFailed' => 'Could not load the albums',
@@ -8245,8 +8267,6 @@ extension on TranslationsEn {
 			'music.sourcesBuiltinDesc' => 'Turn platforms on or off and drag to order them; a switched-off platform leaves search, discover and the source walk, but still fills in lyrics.',
 			'music.sourceProbeRun' => 'Test this source',
 			'music.sourceProbeTesting' => 'Testing…',
-			_ => null,
-		} ?? switch (path) {
 			'music.sourceProbeOk' => ({required Object latency}) => 'OK · ${latency}ms',
 			'music.sourceProbeFailed' => ({required Object error}) => 'Failed · ${error}',
 			'music.sourceLastEnabled' => 'Keep at least one platform on',
@@ -8284,6 +8304,8 @@ extension on TranslationsEn {
 			'navigation.musicSonglist' => 'Songlists',
 			'navigation.musicToplist' => 'Charts',
 			'navigation.musicLibrary' => 'My lists',
+			'navigation.musicFavourite' => 'Liked songs',
+			'navigation.musicRecent' => 'Recently played',
 			'navigation.musicLocal' => 'Local music',
 			'navigation.musicDownloads' => 'Downloads',
 			'navigation.hongguoDownloads' => 'Downloads',
@@ -8748,6 +8770,8 @@ extension on TranslationsEn {
 			'room.startedAt' => ({required Object time}) => 'Started ${time}',
 			'room.danmakuList' => 'Danmaku',
 			'room.danmakuListTitle' => 'Danmaku list',
+			_ => null,
+		} ?? switch (path) {
 			'room.danmakuListEmpty' => 'No danmaku yet for this recording',
 			'room.block' => 'Block',
 			'room.openExternal' => 'Open on the platform',
@@ -8759,8 +8783,6 @@ extension on TranslationsEn {
 			'room.restrictionRegionBlocked' => 'Not available in this region',
 			'room.restrictionPassword' => 'Password required',
 			'room.restrictionAdult' => 'Age restricted',
-			_ => null,
-		} ?? switch (path) {
 			'room.restrictionUnplayable' => 'Not playable now',
 			'room.portraitFullscreen' => 'Portrait full screen',
 			'room.portraitSwipeHint' => 'Swipe up or down for another room',
@@ -9262,6 +9284,8 @@ extension on TranslationsEn {
 			'settings.danmakuFixedGroup' => 'Pinned danmaku',
 			'settings.danmakuFont' => 'Danmaku font',
 			'settings.danmakuFontDescription' => 'For flying danmaku only; the chat list keeps the UI font.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.danmakuFontManagerDescription' => 'MiSans ships with the app; pick a danmaku face.',
 			'settings.styleAdvanced' => 'Advanced',
 			'settings.styleFontSize' => 'Size',
@@ -9273,8 +9297,6 @@ extension on TranslationsEn {
 			'settings.styleWeightNormal' => 'Normal',
 			'settings.styleWeightMedium' => 'Medium',
 			'settings.styleWeightSemiBold' => 'Semi Bold',
-			_ => null,
-		} ?? switch (path) {
 			'settings.styleWeightBold' => 'Bold',
 			'settings.styleWeightExtraBold' => 'Extra Bold',
 			'settings.styleWeightBlack' => 'Black',
@@ -9776,6 +9798,8 @@ extension on TranslationsEn {
 			'settings.backgroundPlay' => 'Background playback',
 			'settings.backgroundPlayDesc' => 'Keeps playing after you leave the app.',
 			'settings.asmrSleepMode' => 'ASMR sleep mode',
+			_ => null,
+		} ?? switch (path) {
 			'settings.asmrSleepModeDesc' => 'Rooms start audio-only and pause on time; Android only.',
 			'settings.asmrSleepTimer' => 'ASMR sleep duration',
 			'settings.asmrSleepTimerDesc' => 'Minutes before audio-only stops.',
@@ -9787,8 +9811,6 @@ extension on TranslationsEn {
 			'settings.fitCover' => 'Center Crop',
 			'settings.fitFill' => 'Fill Screen',
 			'settings.miniDanmakuVisible' => 'Danmaku in the mini window',
-			_ => null,
-		} ?? switch (path) {
 			'settings.danmakuDisplayMode' => 'Danmaku display mode',
 			'settings.danmakuDisplayModeOverlay' => 'Scrolling overlay',
 			'settings.danmakuDisplayModeBottom' => 'Bottom list',
@@ -10290,6 +10312,8 @@ extension on TranslationsEn {
 			'settings.storageFolderWallpapers' => 'Wallpapers',
 			'settings.storageFolderVideoWallpapers' => 'Video wallpapers',
 			'settings.storageFolderLyrics' => 'Lyrics',
+			_ => null,
+		} ?? switch (path) {
 			'settings.storageFolderUpdates' => 'Installers',
 			'settings.storageFolderBackgrounds' => 'Background media',
 			'settings.storageFolderFonts' => 'Fonts',
@@ -10301,8 +10325,6 @@ extension on TranslationsEn {
 			'settings.storageFolderRestart' => 'Takes effect after a restart',
 			'settings.storageFolderPick' => 'Choose folder',
 			'settings.storageFolderReset' => 'Use default',
-			_ => null,
-		} ?? switch (path) {
 			'settings.storageFolderResetDescription' => 'Drops this folder\'s stored custom location for good and follows the device default again; picking it again is the only way back.',
 			'settings.storageFoldersResetAll' => 'Reset all folders',
 			'settings.storageFoldersResetAllDescription' => 'Discards every custom folder location and restores the default storage paths.',
@@ -10804,6 +10826,8 @@ extension on TranslationsEn {
 			'vod.cardPlays' => 'Play count',
 			'vod.cardDanmaku' => 'Danmaku count',
 			'vod.cardDuration' => 'Duration',
+			_ => null,
+		} ?? switch (path) {
 			'vod.cardUploader' => 'Uploader',
 			'vod.cardAvatar' => 'Uploader avatar',
 			'vod.cardSeasonState' => 'Update state',
@@ -10815,8 +10839,6 @@ extension on TranslationsEn {
 			'vod.personalTitle' => 'My videos',
 			'vod.personalToView' => 'Watch later',
 			'vod.personalHistory' => 'History',
-			_ => null,
-		} ?? switch (path) {
 			'vod.personalFavourites' => 'Favourites',
 			'vod.personalSavedSource' => 'My saved',
 			'vod.savedRemove' => 'Remove from saved',

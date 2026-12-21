@@ -22,16 +22,16 @@ import 'package:pure_live/modules/music/music_page.dart' show MusicView;
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/sources/browse/music_browse_source.dart' show musicCapabilityOf;
 import 'package:pure_live/modules/music/sources/models/online_playlist_models.dart'
-    show MusicPlaylistInfo, MusicPlaylistPage, MusicPlaylistTag, MusicPlaylistTagGroup, MusicPlazaSort, OnlinePlaylists;
+    show MusicPlaylistInfo, MusicPlaylistPage, MusicPlaylistTag, MusicPlaylistTagGroup, OnlinePlaylists;
 import 'package:pure_live/modules/music/sources/registry/music_source.dart' show musicSourceProvider;
 import 'package:pure_live/modules/music/views/music_playlist_card.dart' show MusicPlaylistCard, MusicPlaylistGrid;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicBrowseLoading, MusicToolAction;
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
+import 'package:pure_live/modules/music/widgets/music_table_band.dart' show MusicTableBand;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/shared.dart' show AudienceFormat, SkeletonRows;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
-import 'package:pure_live/shared/widgets/app_panel.dart';
 
 final class MusicSonglistTabs extends ConsumerWidget {
   const MusicSonglistTabs({
@@ -151,9 +151,11 @@ final class MusicOnlineBrowseHand {
   int page = 1;
 }
 
-/// The 在线歌单 browser: hot tags as chips, one page row per fetched page,
-/// a load-more at the end. A source without the capability says so plainly
-/// instead of showing an empty list.
+/// The 在线歌单 browser — the plaza: the categories and the chosen one's
+/// tags as two chip rows on the page, the sorts in a menu at the head's end,
+/// and a wall of covers that appends the source's next page as the viewer
+/// nears its end. A source without the capability says so plainly instead of
+/// showing an empty list.
 ///
 /// The 歌单 page shows it under the 我的/在线 tabs.
 final class MusicOnlinePlaylistBrowse extends ConsumerStatefulWidget {
@@ -301,9 +303,9 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
     // banner, kept honest here too.
     final failedIndex = pages.indexWhere((page) => page.hasError);
 
-    // The reference's 打开歌单: a pasted link or bare id opens the
-    // playlist's detail on the current source. A source that cannot serve the
-    // plaza has no detail to open, so it does not get the verb either.
+    // The reference's 打开歌单: a pasted link or bare id opens the playlist's
+    // detail on the current source. A source that cannot serve the plaza has
+    // no detail to open, so it does not get the verb either.
     final openButton = MusicToolAction(
       label: t.music.openPlaylistTitle,
       icon: DsIcons.link,
@@ -311,51 +313,55 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
       onPressed: () => unawaited(_openByLink()),
     );
 
-    // The plaza's three condition rows — the sorts, the categories and the
-    // tags — now live in one panel behind a head entry, the find page's
-    // shape: the grid keeps the window's height, and what is chosen reads as
-    // one line under the head. Nothing to choose is no entry at all, not a
-    // greyed one.
-    final hasFilters = supported && (sorts.length > 1 || tagGroups.isNotEmpty || hotValues.isNotEmpty);
-    final groupLabel = _hand.group.isEmpty ? t.music.playlistHotTags : _hand.group;
-    final summary = [
-      if (sorts.length > 1)
-        musicPlaylistSortLabel(t, sorts.firstWhere((sort) => sort.id == order, orElse: () => sorts.first)),
-      if (tagGroups.isNotEmpty) groupLabel,
-      chips.where((tag) => tag.id == effectiveTag).firstOrNull?.name ?? '',
-    ].where((part) => part.isNotEmpty).join(' · ');
-    final headActions = [
-      openButton,
-      MusicToolAction(
-        label: t.music.plazaFilterTitle,
-        icon: DsIcons.listFilter,
-        available: hasFilters,
-        onPressed: () => unawaited(
-          showAppPanel<void>(
-            context: context,
-            builder: (_) => MusicPlazaFilterPanel(
-              sorts: sorts,
-              groups: tagGroups,
-              hotTags: hotValues,
-              order: order,
-              group: _hand.group,
-              tag: effectiveTag,
-              onChanged: (order, group, tag) => setState(() {
-                _hand
-                  ..order = order
-                  ..group = group
-                  ..tag = tag
-                  ..page = 1;
-                // A fresh walk counts its own stagnant asks.
-                _stalls = 0;
-                _lastLoadMoreLength = -1;
-              }),
-            ),
-          ),
-        ),
-      ),
-    ];
+    // A pick on the chip rows lands in the browse at once — the reference's
+    // plaza keeps its categories on the page, not behind a panel — and starts
+    // the wall's walk over.
+    void choose(String order, String group, String? tag) {
+      setState(() {
+        _hand
+          ..order = order
+          ..group = group
+          ..tag = tag
+          ..page = 1;
+        // A fresh walk counts its own stagnant asks.
+        _stalls = 0;
+        _lastLoadMoreLength = -1;
+      });
+    }
 
+    // The category row: the hot tags as its first group, then the tree's.
+    final categories = [
+      (id: '', name: t.music.playlistHotTags),
+      for (final group in tagGroups) (id: group.name, name: group.name),
+    ];
+    final currentSort = sorts.isEmpty
+        ? null
+        : musicPlaylistSortLabel(t, sorts.firstWhere((sort) => sort.id == order, orElse: () => sorts.first));
+    // The sorts sit in one menu at the head's end, named by the sort on show.
+    final Widget? sortsMenu = sorts.length > 1 && currentSort != null
+        ? DsMenuAnchor(
+            semanticLabel: t.music.plazaFilterSorts,
+            items: [
+              for (final sort in sorts)
+                DsMenuItem(
+                  label: Text(musicPlaylistSortLabel(t, sort)),
+                  onPressed: () => choose(sort.id, _hand.group, _hand.tag),
+                ),
+            ],
+            builder: (context, controller, _) => DsTooltip(
+              excludeFromSemantics: true,
+              message: t.music.plazaFilterSorts,
+              child: DsButton(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: t.music.plazaFilterSorts,
+                onPressed: controller.toggle,
+                trailing: const DsIcon(DsIcons.chevronDown, size: 14),
+                child: Text(currentSort),
+              ),
+            ),
+          )
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -369,20 +375,36 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
               onChanged: (online) {
                 if (!online) widget.onBackToMine?.call();
               },
-              actions: headActions,
+              actions: [openButton, ?sortsMenu],
             ),
           ),
         ),
-        if (supported && summary.isNotEmpty)
+        // The plaza's conditions on the page: the categories, then the chosen
+        // category's tags — the reference's two chip rows — each a row that
+        // scrolls sideways under an edge fade and brings its pick into view.
+        if (supported && tagGroups.isNotEmpty)
           Padding(
-            padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-            child: Text(
-              summary,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, 0),
+            child: DsChoiceChips<String>(
+              value: _hand.group,
+              onChanged: (name) => choose(order, name, null),
+              semanticLabel: t.music.plazaFilterGroups,
+              options: [
+                for (final category in categories) DsChipOption(value: category.id, label: Text(category.name)),
+              ],
             ),
           ),
+        if (supported && chips.length > 1)
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s8),
+            child: DsChoiceChips<String>(
+              value: effectiveTag ?? '',
+              onChanged: (id) => choose(order, _hand.group, id),
+              semanticLabel: t.music.plazaFilterTags,
+              options: [for (final tag in chips) DsChipOption(value: tag.id, label: Text(tag.name))],
+            ),
+          ),
+        if (supported && tagGroups.isEmpty && chips.length <= 1) const SizedBox(height: DsSpace.s8),
         if (!supported)
           Padding(
             padding: EdgeInsets.fromLTRB(inset, DsSpace.s16, inset, DsSpace.s16),
@@ -540,148 +562,6 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
   }
 }
 
-/// The plaza's conditions in one panel over the grid: the sorts, the
-/// categories and the group's tags, each as its own chip row — the shape the
-/// find page's selector panel uses. A pick lands in the browse at once, so
-/// the grid is already thinned when the panel closes.
-final class MusicPlazaFilterPanel extends StatefulWidget {
-  /// The panel over the plaza listing [order] under [group] and [tag].
-  const MusicPlazaFilterPanel({
-    required this.sorts,
-    required this.groups,
-    required this.hotTags,
-    required this.order,
-    required this.group,
-    required this.tag,
-    required this.onChanged,
-    super.key,
-  });
-
-  /// The plaza's sort tabs.
-  final List<MusicPlazaSort> sorts;
-
-  /// The plaza's categories, each with its tags.
-  final List<MusicPlaylistTagGroup> groups;
-
-  /// The hot tags, the category row's own first group.
-  final List<MusicPlaylistTag> hotTags;
-
-  /// The sort, category and tag the browse is on now; a null [tag] is the
-  /// group's first one.
-  final String order;
-  final String group;
-  final String? tag;
-
-  /// Hands the browse the whole choice: the sort, the category and the tag,
-  /// null when the category changed and the tag has to fall back.
-  final void Function(String order, String group, String? tag) onChanged;
-
-  @override
-  State<MusicPlazaFilterPanel> createState() => _MusicPlazaFilterPanelState();
-}
-
-final class _MusicPlazaFilterPanelState extends State<MusicPlazaFilterPanel> {
-  late String _order = widget.order;
-  late String _group = widget.group;
-  late String? _tag = widget.tag;
-
-  /// The tags the current category names: the hot ones, then that group's.
-  List<MusicPlaylistTag> get _chips => _group.isEmpty
-      ? widget.hotTags
-      : widget.groups.where((group) => group.name == _group).firstOrNull?.tags ?? const <MusicPlaylistTag>[];
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    final effectiveTag = _tag ?? _chips.firstOrNull?.id;
-
-    Widget row(String label, List<Widget> chips) => Padding(
-      padding: const EdgeInsets.only(bottom: DsSpace.s12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: DsSpace.s6,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
-          ),
-          Wrap(spacing: DsSpace.s8, runSpacing: DsSpace.s8, children: chips),
-        ],
-      ),
-    );
-
-    return AppPanel(
-      title: Text(t.music.plazaFilterTitle),
-      footer: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [DsButton(onPressed: () => Navigator.of(context).pop(), child: Text(t.music.plazaFilterDone))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.sorts.length > 1)
-            row(t.music.plazaFilterSorts, [
-              for (final sort in widget.sorts)
-                DsChip(
-                  label: Text(musicPlaylistSortLabel(t, sort)),
-                  selected: sort.id == _order,
-                  onChanged: (on) {
-                    if (!on) return;
-                    setState(() => _order = sort.id);
-                    widget.onChanged(sort.id, _group, _tag);
-                  },
-                ),
-            ]),
-          if (widget.groups.isNotEmpty)
-            row(t.music.plazaFilterGroups, [
-              DsChip(
-                label: Text(t.music.playlistHotTags),
-                selected: _group.isEmpty,
-                onChanged: (on) {
-                  if (!on) return;
-                  setState(() {
-                    _group = '';
-                    _tag = null;
-                  });
-                  widget.onChanged(_order, '', null);
-                },
-              ),
-              for (final group in widget.groups)
-                DsChip(
-                  label: Text(group.name),
-                  selected: group.name == _group,
-                  onChanged: (on) {
-                    if (!on) return;
-                    setState(() {
-                      _group = group.name;
-                      _tag = null;
-                    });
-                    widget.onChanged(_order, group.name, null);
-                  },
-                ),
-            ]),
-          row(t.music.plazaFilterTags, [
-            for (final tag in _chips)
-              DsChip(
-                label: Text(tag.name),
-                selected: tag.id == effectiveTag,
-                onChanged: (on) {
-                  if (!on) return;
-                  setState(() => _tag = tag.id);
-                  widget.onChanged(_order, _group, tag.id);
-                },
-              ),
-          ]),
-        ],
-      ),
-    );
-  }
-}
-
 /// The online lists whose import is already running, keyed by
 /// `sourceId:listId`: the detail header's import action rides unawaited, and
 /// a second tap before the first resolve lands must not create two linked
@@ -794,29 +674,10 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The back row the playlist details share: back, the rail's name,
-        // and the import verb following — it only draws once the platform
-        // has answered with tracks to take.
-        MusicDetailBackRow(
-          title: t.music.songlistTabOnline,
-          onBack: onBack,
-          actions: [
-            detail.when(
-              skipLoadingOnReload: true,
-              data: (entry) {
-                final (fetchedInfo, tracks) = entry;
-                return MusicToolAction(
-                  label: t.music.onlineImport,
-                  icon: DsIcons.plus,
-                  available: tracks.isNotEmpty,
-                  onPressed: () => unawaited(_import(context, ref, tracks, name: fetchedInfo.name)),
-                );
-              },
-              loading: () => const SizedBox.shrink(),
-              error: (error, stackTrace) => const SizedBox.shrink(),
-            ),
-          ],
-        ),
+        // The back row the playlist details share: back and the rail's name.
+        // The collect verb stands in the hero's action row, beside the play
+        // pill, once the platform has answered with tracks to take.
+        MusicDetailBackRow(title: t.music.songlistTabOnline, onBack: onBack),
         Expanded(
           child: detail.when(
             skipLoadingOnReload: true,
@@ -848,6 +709,11 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
               }
               final first = tracks.firstOrNull;
               final total = tracks.fold<Duration>(Duration.zero, (sum, song) => sum + (song.duration ?? Duration.zero));
+              // The author as the wall named them: a platform may answer the
+              // detail with the account id behind the list, while the entry
+              // the viewer opened carried the nickname.
+              final entryAuthor = this.info.author.trim();
+              final author = entryAuthor.isNotEmpty ? entryAuthor : info.author.trim();
               return LayoutBuilder(
                 builder: (context, constraints) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -857,17 +723,24 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
                         constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.45),
                         child: SingleChildScrollView(
                           child: MusicDetailHero(
-                            coverUri: first?.coverUri,
+                            kind: t.music.kindPlaylist,
+                            fallbackIcon: DsIcons.listMusic,
+                            // The list's own picture leads when the platform
+                            // gave it one; its first record's stands in only
+                            // for a list that came without.
+                            coverUri:
+                                (info.cover.trim().isEmpty ? null : Uri.tryParse(info.cover.trim())) ?? first?.coverUri,
                             fallbackTitle: info.name,
                             title: info.name,
                             facts: [
-                              if (info.author.isNotEmpty) info.author,
+                              if (author.isNotEmpty) author,
                               if (info.playCount > 0) t.music.playsCount(count: AudienceFormat.format(info.playCount)),
                               t.music.songsCount(count: tracks.length),
                               if (total > Duration.zero) musicDurationText(total),
                             ],
                             onPlayAll: () => unawaited(player.playAll(tracks)),
                             playSemanticLabel: t.music.playAll,
+                            playLabel: t.music.playAll,
                             actions: [
                               DsButton(
                                 variant: DsButtonVariant.secondary,
@@ -876,11 +749,23 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
                                 onPressed: () => unawaited(player.playAll([...tracks]..shuffle(math.Random()))),
                                 child: Text(t.music.modeRandom),
                               ),
+                              // The collect the chart detail has: the list
+                              // lands in 我的歌单 as a linked copy, and a
+                              // second press offers to refresh it.
+                              DsButton(
+                                variant: DsButtonVariant.secondary,
+                                size: DsSize.sm,
+                                leading: const DsIcon(DsIcons.plus, size: 16),
+                                onPressed: () => unawaited(_import(context, ref, tracks, name: info.name)),
+                                child: Text(t.music.onlineCollect),
+                              ),
                             ],
                           ),
                         ),
                       ),
                     ),
+                    // The band above the rows stays while they move.
+                    const MusicTableBand(),
                     Expanded(
                       child: ListView.builder(
                         padding: EdgeInsets.fromLTRB(
@@ -889,10 +774,8 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
                           inset,
                           DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
                         ),
-                        itemCount: tracks.length + 1,
-                        itemBuilder: (context, offset) {
-                          if (offset == 0) return const MusicSongTableHeader();
-                          final index = offset - 1;
+                        itemCount: tracks.length,
+                        itemBuilder: (context, index) {
                           final song = tracks[index];
                           return MusicSongRow(
                             track: song,

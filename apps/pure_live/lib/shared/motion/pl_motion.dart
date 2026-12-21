@@ -95,6 +95,10 @@ abstract final class PlLoops {
 
   /// One revolution of the music stage's vinyl.
   static const vinylSpin = Duration(seconds: 24);
+
+  /// How long one slide of a rotating banner holds before the next arrives
+  /// — the music landing page's opening picture.
+  static const bannerDwell = Duration(seconds: 5);
 }
 
 /// The motion a widget animates with, resolved for the current theme: the

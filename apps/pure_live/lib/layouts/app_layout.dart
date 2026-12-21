@@ -80,9 +80,14 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
   NavigationItem? _lastAppItem;
 
   /// The window width the last dependency pass saw, null on the first;
-  /// the sidebar's fold watches this for the crossing under
-  /// [kExpandedSidebarBreakpoint].
+  /// the sidebar's fold watches this for the crossing under its threshold.
   double? _lastWidth;
+
+  /// Whether the viewer folded the sidebar away while in the music module
+  /// this run. That module opens with its labels showing on any window the
+  /// phone's bar has left the stage to, and a fold there is the viewer's own
+  /// word until they leave the module.
+  bool _musicSidebarFolded = false;
 
   /// Whether a selection that does not belong on screen is already waiting
   /// to move off it.
@@ -204,8 +209,9 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
     final width = MediaQuery.sizeOf(context).width;
     final previous = _lastWidth;
     _lastWidth = width;
-    final under = kExpandedSidebarBreakpoint.breakpoint;
+    final under = _foldWidthFor(ref.read(selectedModuleProvider));
     final crossed = previous != null && previous >= under && width < under;
+    final returned = previous != null && previous < under && width >= under;
     if (crossed || (previous == null && width < under)) {
       // Riverpod rejects a provider write inside the build phase; the
       // fold lands a microtask later, before the frame paints.
@@ -215,7 +221,43 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
           ref.read(sidebarProvider.notifier).collapse();
         }),
       );
+      return;
     }
+    // The phone's bar leaving the stage hands the music module its labels
+    // back: the fold under it was the window's, not the viewer's. The other
+    // modules keep their fold, and the TV's rail reads another state.
+    final module = ref.read(selectedModuleProvider);
+    final tv = ref.read(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+    if (returned && !tv && module == AppModule.music && !_musicSidebarFolded) {
+      unawaited(
+        Future<void>.microtask(() {
+          if (!mounted) return;
+          ref.read(sidebarProvider.notifier).expand();
+        }),
+      );
+    }
+  }
+
+  /// The width under which a module's sidebar folds. Every module keeps the
+  /// shell's own threshold; the music module keeps its labels down to the
+  /// width the phone's bar takes over at — its pages are all in that rail,
+  /// and an icon alone did not say which page was which.
+  static double _foldWidthFor(AppModule module) =>
+      module == AppModule.music ? kBottomBarBreakpoint.breakpoint : kExpandedSidebarBreakpoint.breakpoint;
+
+  /// The sidebar's state as the viewer enters [module]: the music module
+  /// opens its labels on a window the phone's bar has left the stage to,
+  /// unless the viewer folded them away there this run; every other module
+  /// folds them under the shell's own threshold.
+  void _sidebarForModule(AppModule module) {
+    final sidebar = ref.read(sidebarProvider.notifier);
+    final width = _lastWidth;
+    if (module == AppModule.music) {
+      if (width != null && width >= _foldWidthFor(module) && !_musicSidebarFolded) sidebar.expand();
+      return;
+    }
+    _musicSidebarFolded = false;
+    if (width != null && width < kExpandedSidebarBreakpoint.breakpoint) sidebar.collapse();
   }
 
   @override
@@ -294,8 +336,10 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
     // chosen module's state survives — would otherwise render that module's
     // page under this module's labels; a home entry the navigation setting
     // hid (startup with a restored menu list) has no row to sit on either.
-    // Both land on an entry this module really shows, after this frame.
-    final moduleItems = {for (final block in navigation.menu) ...block};
+    // Both land on an entry this module really shows, after this frame. The
+    // module's detached pages count as its own: the search results are this
+    // module's page on screen, with no row to highlight for them.
+    final moduleItems = {for (final block in navigation.menu) ...block, ...navigation.detached};
     ref.listen(selectedNavItemProvider, (previous, next) {
       if (module == AppModule.live || next == NavigationItem.settings || previous == next) return;
       if (!moduleItems.contains(next) || _trail[_cursor] == next) return;
@@ -445,6 +489,9 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
       ref.read(settingsSectionProvider.notifier).ensureWithin(navigationOf(next).settingsSections);
       ref.read(settingsSectionOpenProvider.notifier).setOpen(false);
       _lastAppItem = landing;
+      // The sidebar takes the arriving module's width's word: music opens its
+      // labels wherever the phone's bar has left the stage to it.
+      _sidebarForModule(next);
       if (next == AppModule.live) {
         // The build closure still names the previous module, so routing the
         // new live landing through handleSelected would reject it against the
@@ -560,6 +607,9 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
           // saying off, and no second press could reach it again.
           unawaited(ref.read(tvMenuExpandedProvider.notifier).set(value: !ref.read(tvMenuExpandedProvider)));
         } else {
+          // A fold made in the music module is the viewer's word for that
+          // visit: coming back to the module does not open it over the fold.
+          if (module == AppModule.music) _musicSidebarFolded = ref.read(sidebarProvider).expanded;
           ref.read(sidebarProvider.notifier).toggle();
         }
       },

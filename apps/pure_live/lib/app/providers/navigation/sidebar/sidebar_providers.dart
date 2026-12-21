@@ -41,6 +41,10 @@ final class SidebarController extends _$SidebarController {
   /// this, the viewer's own toggle does not.
   void collapse() => state = (expanded: false, width: state.width);
 
+  /// Puts the sidebar back without touching its width; a module that keeps
+  /// its labels on a narrower window calls this as the viewer enters it.
+  void expand() => state = (expanded: true, width: state.width);
+
   /// Stores the width a drag produced, clamped to the drag clamps.
   void setWidth(double width) =>
       state = (expanded: state.expanded, width: width.clamp(kSidebarMinWidth, kSidebarMaxWidth));

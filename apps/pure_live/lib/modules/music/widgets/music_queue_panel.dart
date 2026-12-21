@@ -132,7 +132,9 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
       _locatedFor = trackKey;
       _upNextShown = _kGroupPage;
       _playedShown = _kGroupPage;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _revealPlaying());
+      // The walk is the panel's own: a playhead beyond the built rows — the
+      // viewer inside an open played group — is left there, not announced.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealPlaying(announce: false));
     }
     // The queue's own measure: how long the list still runs, the reference's
     // line under the panel's title.
@@ -256,7 +258,8 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
             Expanded(
               child: Text(
                 [
-                  t.music.queueTitle,
+                  // The panel's title already names the queue; the line is
+                  // its measure alone.
                   t.music.songsCount(count: queueLength),
                   if (total > Duration.zero) musicDurationText(total),
                 ].join(' · '),
@@ -396,10 +399,16 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
                           showCount: !filtered,
                           expanded: _playedExpanded,
                           onToggle: () {
-                            setState(() => _playedExpanded = !_playedExpanded);
-                            // The rows above the playhead change the list's height;
-                            // the song on air stays where the viewer left it.
-                            WidgetsBinding.instance.addPostFrameCallback((_) => _revealPlaying());
+                            // Opening the group shows its songs, the latest
+                            // first — what follows them steps down out of
+                            // sight, the way any opened group pushes what
+                            // stands under it. Closing it brings the
+                            // playhead back.
+                            final opening = !_playedExpanded;
+                            setState(() => _playedExpanded = opening);
+                            if (!opening) {
+                              WidgetsBinding.instance.addPostFrameCallback((_) => _revealPlaying(announce: false));
+                            }
                           },
                         ),
                       ),
@@ -538,7 +547,12 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
   /// Walks the list to the song on air, once the frame laid it out. A
   /// filter that hides the playing row leaves nothing to walk to — the
   /// press says so instead of doing nothing.
-  void _revealPlaying() {
+  ///
+  /// The list builds only what stands near the viewport: with the played
+  /// group open and long, the playhead's whole section lies beyond the rows
+  /// it built. A press folds that group — the panel's opening shape — and
+  /// looks again; the panel's own walks leave the viewer where they are.
+  void _revealPlaying({bool announce = true}) {
     final keyContext = _playingKey.currentContext;
     if (keyContext != null) {
       if (!mounted) return;
@@ -546,12 +560,14 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
       Scrollable.ensureVisible(keyContext, alignment: 0.3, duration: motion.move, curve: motion.moveCurve);
       return;
     }
-    // Nothing mounted to walk to: a filter hiding the playing row, or a row
-    // scrolled out of the built list (ensureVisible only reaches mounted
-    // rows — a long queue scrolled deep lands here). Both say so rather than
-    // take a silent press; nothing on air stays quiet, there is no row.
     if (!mounted) return;
     if (ref.read(musicPlayerProvider).index < 0) return;
+    if (announce && _playedExpanded) {
+      setState(() => _playedExpanded = false);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealPlaying());
+      return;
+    }
+    if (!announce) return;
     final filtered = _query.trim().isNotEmpty;
     showDsToast(
       context: context,

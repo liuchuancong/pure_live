@@ -17,6 +17,10 @@ const double kMusicCoverCardInfoExtent = 76;
 /// over its one listing line.
 const double kMusicCoverCardVideoInfoExtent = 58;
 
+/// How far a cover leans in under the pointer or the focus — a crop inside
+/// the cover's own box, never a change of its footprint.
+const double kMusicCoverCardHoverScale = 1.04;
+
 /// The information block's designed height, grown with the viewer's text
 /// size so large type never has to fit inside a normal-size block. The
 /// card's own block grows the same way — the two agree on the room the
@@ -59,6 +63,9 @@ final class MusicCoverCard extends StatelessWidget {
     this.menuBuilder,
     this.badge,
     this.chips = const <Widget>[],
+    this.cover,
+    this.cornerChip,
+    this.bare = false,
     this.cachePolicy = ImageCachePolicies.albumCover,
     super.key,
   });
@@ -104,6 +111,19 @@ final class MusicCoverCard extends StatelessWidget {
   /// duration. Laid out start-aligned; the caller keeps them few.
   final List<Widget> chips;
 
+  /// A cover drawn in place of [imageUrl] — a mosaic of several records, a
+  /// file's own embedded picture. Null reads the address.
+  final Widget? cover;
+
+  /// One capsule over the cover's bottom-end corner — a play count's ear.
+  final Widget? cornerChip;
+
+  /// Whether the card sits straight on the page: no surface behind it, no
+  /// hairline ring, its words flush with the cover's own edge and every
+  /// corner of the cover rounded. A wall of bare covers reads as one shelf
+  /// of records; the boxed form reads as a grid of tiles.
+  final bool bare;
+
   /// How the cover image is cached.
   final ImageCachePolicy cachePolicy;
 
@@ -138,44 +158,65 @@ final class MusicCoverCard extends StatelessWidget {
         final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         final motion = DsTheme.motionOf(context);
         final showDisc = (lit || playing) && onPlay != null;
+        final Widget picture;
+        if (cover != null) {
+          picture = cover!;
+        } else if (!hasPicture) {
+          picture = fallback;
+        } else {
+          picture = DsImage(
+            image: cachedImage(imageUrl, policy: cachePolicy),
+            aspectRatio: aspectRatio,
+            semanticLabel: title,
+            fallback: fallback,
+          );
+        }
         return Container(
-          decoration: DsBoxDecoration(
-            color: playing ? colors.accentTint : colors.surface,
-            borderRadius: radius,
-            shadows: [
-              DsShadow.innerRing(
-                playing
-                    ? colors.accent.withValues(alpha: 0.45)
-                    : lit
-                    ? colors.accent.withValues(alpha: 0.40)
-                    : colors.border,
-              ),
-            ],
-          ),
+          decoration: bare
+              ? null
+              : DsBoxDecoration(
+                  color: playing ? colors.accentTint : colors.surface,
+                  borderRadius: radius,
+                  shadows: [
+                    DsShadow.innerRing(
+                      playing
+                          ? colors.accent.withValues(alpha: 0.45)
+                          : lit
+                          ? colors.accent.withValues(alpha: 0.40)
+                          : colors.border,
+                    ),
+                  ],
+                ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(theme.radii.card)),
+                // A bare card's cover is a record set on the page — all four
+                // corners; a boxed card's cover runs down into its text block.
+                borderRadius: bare ? radius : BorderRadius.vertical(top: Radius.circular(theme.radii.card)),
                 child: AspectRatio(
                   aspectRatio: aspectRatio,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (!hasPicture)
-                        fallback
-                      else
-                        DsImage(
-                          image: cachedImage(imageUrl, policy: cachePolicy),
-                          aspectRatio: aspectRatio,
-                          semanticLabel: title,
-                          fallback: fallback,
-                        ),
-                      const Positioned.fill(
-                        child: IgnorePointer(
-                          child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
-                        ),
+                      // The picture leans in under the pointer — a crop, not
+                      // a lift: the cover keeps its box and its corners, so a
+                      // wall of cards never jitters under a moving pointer.
+                      AnimatedScale(
+                        scale: lit ? kMusicCoverCardHoverScale : 1,
+                        duration: motion.moveDuration,
+                        curve: motion.moveCurve,
+                        child: picture,
                       ),
+                      // The scrim earns its band only while something is
+                      // written over the cover; a bare cover with nothing on
+                      // it stays the picture the record gave.
+                      if (!bare || chips.isNotEmpty || cornerChip != null)
+                        const Positioned.fill(
+                          child: IgnorePointer(
+                            child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
+                          ),
+                        ),
                       // The hover disc animates out as well as in, so a
                       // pointer leaving never snaps the card shut.
                       if (onPlay != null)
@@ -229,6 +270,8 @@ final class MusicCoverCard extends StatelessWidget {
                           bottom: DsSpace.s8,
                           child: Row(spacing: DsSpace.s4, children: chips),
                         ),
+                      if (cornerChip != null)
+                        PositionedDirectional(end: DsSpace.s8, bottom: DsSpace.s8, child: cornerChip!),
                       if (menuBuilder != null)
                         PositionedDirectional(
                           top: DsSpace.s8,
@@ -245,7 +288,11 @@ final class MusicCoverCard extends StatelessWidget {
               ConstrainedBox(
                 constraints: BoxConstraints(minHeight: musicCoverCardInfoExtent(context, base: infoExtent)),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s6, DsSpace.s12, DsSpace.s8),
+                  // A bare card's words sit flush under the cover's own
+                  // edge — a hair of inset keeps them off the corner's curve.
+                  padding: bare
+                      ? const EdgeInsets.fromLTRB(DsSpace.s4, DsSpace.s8, DsSpace.s4, DsSpace.s8)
+                      : const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s6, DsSpace.s12, DsSpace.s8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -259,7 +306,7 @@ final class MusicCoverCard extends StatelessWidget {
                         maxLines: aspectRatio > 1.2 ? 1 : 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.typography.body.copyWith(
-                          fontWeight: FontWeight.w600,
+                          fontWeight: bare ? FontWeight.w500 : FontWeight.w600,
                           color: playing ? colors.accentText : colors.text,
                         ),
                       ),

@@ -35,11 +35,24 @@ import 'package:pure_live/shared/shared.dart';
 /// per menu entry in [kModulePages] and rendered in place.
 final class ModuleNavigation {
   /// A module's navigation definition.
-  const ModuleNavigation({required this.menu, required this.landing, required this.settingsGroups});
+  const ModuleNavigation({
+    required this.menu,
+    required this.landing,
+    required this.settingsGroups,
+    this.detached = const <NavigationItem>[],
+  });
 
   /// The app menu's blocks, top to bottom; the sidebar draws a divider
   /// between them. Every entry is a page the menu can open.
   final List<List<NavigationItem>> menu;
+
+  /// The module's pages that sit in no menu block but are still its own — a
+  /// destination another door opens (the music search, from every page's
+  /// search field). A selection on one is the module's page on screen, not a
+  /// stray selection from another menu: the shell keeps it, the sidebar
+  /// highlights no row for it, and the head's own search stands down for the
+  /// page's.
+  final List<NavigationItem> detached;
 
   /// Where the module lands when chosen in the app switcher: live opens on
   /// its feed (Popular), the other modules on their own entry.
@@ -216,19 +229,17 @@ const Map<AppModule, ModuleNavigation> kModuleNavigation = {
     ],
   ),
   AppModule.music: ModuleNavigation(
-    // Content first: the search the module answers with, then the
-    // discovery shelves, then the lists the viewer works through. The
-    // reference players land on search; the day's mix, the radio, the new
-    // songs and the charts live one entry below; the plaza is the songlist
-    // page's online tab.
+    // The reference players' rail, block for block: what the platforms
+    // offer — the day's shelves, the plaza, the charts — then the viewer's
+    // own lists (the loved songs, the recent plays, the device's files),
+    // then the tools. The search is not a row: the head's field is its
+    // door and its results are a page, not a place to come back to. The
+    // module lands on the day's shelves, where there is something to play
+    // the moment it opens.
     menu: [
-      [NavigationItem.music, NavigationItem.musicDiscover],
-      [
-        NavigationItem.musicSonglist,
-        NavigationItem.musicToplist,
-        NavigationItem.musicLibrary,
-        NavigationItem.musicLocal,
-      ],
+      [NavigationItem.musicDiscover],
+      [NavigationItem.musicSonglist, NavigationItem.musicToplist],
+      [NavigationItem.musicFavourite, NavigationItem.musicRecent, NavigationItem.musicLocal],
       [
         NavigationItem.musicDownloads,
         // The shared tree's console sits with the module's own tools. Settings
@@ -238,7 +249,10 @@ const Map<AppModule, ModuleNavigation> kModuleNavigation = {
         NavigationItem.logs,
       ],
     ],
-    landing: NavigationItem.music,
+    landing: NavigationItem.musicDiscover,
+    // The search results: a page of this module that no row names — the
+    // head's field on every other page is its door.
+    detached: [NavigationItem.music],
     // The music module's settings rail: one own heading, as every other module
     // and the live rail have — the second heading this row used to carry
     // (音效与工具) split eight pages by taste, not by kind, and read as a mess.
@@ -352,10 +366,14 @@ final Map<NavigationItem, Widget Function()> kModulePages = {
   NavigationItem.huyaMaterial: HuyaMaterialPage.new,
   NavigationItem.huyaSearch: HuyaSearchPage.new,
   NavigationItem.huyaDownloads: HuyaDownloadsPage.new,
-  NavigationItem.music: MusicPage.new,
-  NavigationItem.musicDiscover: () => const MusicPage(view: MusicView.discover),
+  NavigationItem.music: () => const MusicPage(view: MusicView.library),
+  NavigationItem.musicDiscover: MusicPage.new,
   NavigationItem.musicSonglist: () => const MusicPage(view: MusicView.songlists),
   NavigationItem.musicToplist: () => const MusicPage(view: MusicView.toplists),
+  NavigationItem.musicFavourite: () => const MusicPage(view: MusicView.mine),
+  NavigationItem.musicRecent: () => const MusicPage(view: MusicView.mine, shelf: MusicMineShelf.recent),
+  // The two shelves were one page until they each took a rail row; an entry
+  // still holding the old item lands on the loved songs.
   NavigationItem.musicLibrary: () => const MusicPage(view: MusicView.mine),
   NavigationItem.musicLocal: () => const MusicPage(view: MusicView.local),
   NavigationItem.musicDownloads: () => const MusicPage(view: MusicView.downloads),

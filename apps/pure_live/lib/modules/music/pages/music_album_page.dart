@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/music/browse/browse/music_browse.dart';
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
@@ -16,7 +15,7 @@ import 'package:pure_live/modules/music/widgets/music_actions.dart'
 import 'package:pure_live/modules/music/widgets/music_browse_links.dart' show openMusicArtist;
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart';
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
-import 'package:pure_live/modules/music/widgets/music_widgets.dart' show MusicSongTableHeader;
+import 'package:pure_live/modules/music/widgets/music_table_band.dart' show MusicDetailScroll;
 
 /// One album's page: its cover and credits, its songs, and the way into its
 /// artist — the reference's album browse, read from the platform's own album
@@ -91,7 +90,6 @@ final class _AlbumBody extends ConsumerWidget {
             onRetry: () => ref.invalidate(musicAlbumProvider(request)),
           ),
           data: (detail) {
-            final inset = PageLayoutScope.insetOf(context);
             final tracks = detail.tracks;
             if (tracks.isEmpty) {
               return Center(
@@ -102,22 +100,18 @@ final class _AlbumBody extends ConsumerWidget {
                 ),
               );
             }
-            return ListView.builder(
-              padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s16),
-              itemCount: tracks.length + 1,
-              itemBuilder: (context, offset) {
-                if (offset == 0) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _AlbumHero(album: detail.album, sourceId: request.sourceId, tracks: tracks),
-                      MusicBrowseSection(title: t.music.songsSection(count: tracks.length)),
-                      const MusicSongTableHeader(),
-                    ],
-                  );
-                }
-                return MusicBrowseRow(tracks: tracks, index: offset - 1, listName: detail.album.name);
-              },
+            // One scroll: the head leaves with the first rows, and the band
+            // under it — the count over the column titles — stays.
+            return MusicDetailScroll(
+              head: _AlbumHero(album: detail.album, sourceId: request.sourceId, tracks: tracks),
+              leading: Text(
+                t.music.songsSection(count: tracks.length),
+                style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
+              ),
+              itemCount: tracks.length,
+              itemBuilder: (context, index) =>
+                  MusicBrowseRow(tracks: tracks, index: index, listName: detail.album.name),
+              bottomPadding: DsSpace.s16,
             );
           },
         );
@@ -153,6 +147,8 @@ final class _AlbumHero extends ConsumerWidget {
     // word of that line — the link that opens their page.
     final artistName = album.artist;
     return MusicDetailHero(
+      kind: t.music.albumPageTitle,
+      fallbackIcon: DsIcons.discAlbum,
       coverUri: album.coverUri,
       fallbackTitle: album.name.isEmpty ? t.music.songAlbumUnknown : album.name,
       title: album.name.isEmpty ? t.music.songAlbumUnknown : album.name,
@@ -161,7 +157,14 @@ final class _AlbumHero extends ConsumerWidget {
           : DsLink(
               label: artistName,
               inline: true,
-              style: DsLinkStyle(textStyle: theme.typography.caption.copyWith(color: colors.textMuted)),
+              // A word of the muted credit line until the pointer names it:
+              // the reference's artist credit underlines on hover only.
+              style: DsLinkStyle(
+                foreground: colors.textMuted,
+                textStyle: theme.typography.caption,
+                underlineWidth: 0,
+                hovered: DsLinkStyle(foreground: colors.accentText, underlineWidth: 1),
+              ),
               onPressed: () =>
                   openMusicArtist(context, sourceId: sourceId, artist: artistName, artistId: album.artistId),
             ),
@@ -173,6 +176,7 @@ final class _AlbumHero extends ConsumerWidget {
       ],
       onPlayAll: () => unawaited(player.playAll(tracks)),
       playSemanticLabel: t.music.playAll,
+      playLabel: t.music.playAll,
       actions: [
         DsButton(
           variant: DsButtonVariant.secondary,

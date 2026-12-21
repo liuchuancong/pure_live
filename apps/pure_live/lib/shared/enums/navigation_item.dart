@@ -110,8 +110,15 @@ enum NavigationItem {
   /// The music module's charts, the reference's 排行榜.
   musicToplist(DsIcons.trophy),
 
-  /// The music module's own lists, the reference's 我的列表.
+  /// The music module's own lists, the reference's 我的列表 — both shelves
+  /// on one page; the rail's rows below open each shelf on its own.
   musicLibrary(DsIcons.libraryBig),
+
+  /// The songs the viewer has loved, the reference's 我喜欢.
+  musicFavourite(DsIcons.heart),
+
+  /// What the viewer played last, the reference's 最近播放.
+  musicRecent(DsIcons.history),
 
   /// The device's own music files, the reference's 本地音乐.
   musicLocal(DsIcons.folderMusic),
@@ -214,6 +221,8 @@ enum NavigationItem {
     NavigationItem.musicSonglist => t.navigation.musicSonglist,
     NavigationItem.musicToplist => t.navigation.musicToplist,
     NavigationItem.musicLibrary => t.navigation.musicLibrary,
+    NavigationItem.musicFavourite => t.navigation.musicFavourite,
+    NavigationItem.musicRecent => t.navigation.musicRecent,
     NavigationItem.musicLocal => t.navigation.musicLocal,
     NavigationItem.musicDownloads => t.navigation.musicDownloads,
     NavigationItem.biliMusicHome => t.bilimusic.navSearch,

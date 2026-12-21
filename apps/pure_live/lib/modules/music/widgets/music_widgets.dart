@@ -17,7 +17,7 @@ import 'package:pure_live/modules/music/sources/registry/music_source.dart' show
 import 'package:pure_live/modules/music/widgets/music_browse_links.dart'
     show musicTrackArtistId, openMusicAlbum, openMusicArtist;
 import 'package:pure_live/shared/shared.dart'
-    show MusicRowPill, MusicRowPillTone, PlMotion, PlOnAirEqualizer, avatarInitials, cachedImage;
+    show MusicRowPill, MusicRowPillTone, PlMotion, PlOnAirEqualizer, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The content tabs the module's pages wear: 44 tall, starting flush with
@@ -72,29 +72,59 @@ String? musicTrackCredits(audio.MusicTrack track) {
   return parts.isEmpty ? null : parts.join(' · ');
 }
 
-/// A song's album art — drawn only when a picture exists. A song the platform
-/// gave no cover draws nothing at all: a stand-in tile reads as a fake cover,
-/// and the reference players would rather lead the row with its number.
+/// A song's album art: a square with the control corner, the shape every
+/// record sleeve has. A circle reads as a face, and a column of faces reads
+/// as a contact book rather than a track list.
+///
+/// Drawn only when a picture exists — a song the platform gave no cover
+/// draws nothing at all, since a stand-in tile reads as a fake cover. A list
+/// that keeps its columns aligned asks for the art's slot to be held empty
+/// instead ([reserveSpace]).
 ///
 /// Streamed tracks carry a cover URI; a local file carries its picture inside
 /// its own tags, read on demand and drawn from memory.
 final class MusicArtwork extends ConsumerWidget {
   /// The art of [track].
-  const MusicArtwork({required this.track, this.size = DsSize.sm, super.key});
+  const MusicArtwork({required this.track, this.size = DsSize.sm, this.side, this.reserveSpace = false, super.key});
 
   final audio.MusicTrack track;
   final DsSize size;
 
+  /// The art's side; null reads [size]'s own.
+  final double? side;
+
+  /// Whether a song without art keeps an empty slot of the art's own side.
+  final bool reserveSpace;
+
+  /// The art's side this theme gives [size], or [side] when it is named.
+  static double extentOf(BuildContext context, {DsSize size = DsSize.sm, double? side}) {
+    if (side != null) return side;
+    final sizes = DsTheme.sizesOf(context);
+    return switch (size) {
+      DsSize.xs => sizes.xs,
+      DsSize.sm => sizes.sm,
+      DsSize.md => sizes.md,
+      DsSize.lg => sizes.lg,
+    };
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = DsTheme.of(context);
+    final extent = extentOf(context, size: size, side: side);
     final local = track.isLocal ? ref.watch(musicLocalCoverProvider(track)).value : null;
     final image = local != null
         ? MemoryImage(local)
         : track.coverUri == null
         ? null
         : cachedImage(track.coverUri.toString(), policy: ImageCachePolicies.albumCover);
-    if (image == null) return const SizedBox.shrink();
-    return DsAvatar(image: image, size: size, initials: avatarInitials(track.title));
+    // No picture, or one that fails on the way in: the same empty slot.
+    final empty = SizedBox.square(dimension: extent);
+    if (image == null) return reserveSpace ? empty : const SizedBox.shrink();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(theme.radii.control(extent)),
+      child: DsImage(image: image, width: extent, height: extent, semanticLabel: track.title, fallback: empty),
+    );
   }
 }
 
@@ -390,12 +420,33 @@ final class MusicSongRow extends ConsumerWidget {
                 SizedBox(
                   width: _kSongIndexWidth,
                   child: Center(
+                    // The resting numeral yields to a play glyph under the
+                    // pointer: the row is its own play control, and the glyph
+                    // says so before the press does. The song on air keeps its
+                    // tally over both.
                     child: playing
                         ? PlOnAirEqualizer(paused: !sounding)
-                        : Text('${number ?? ''}', textAlign: TextAlign.center, style: indexStyle()),
+                        : AnimatedSwitcher(
+                            duration: PlMotion.of(context).quick,
+                            switchInCurve: PlMotion.of(context).fadeCurve,
+                            switchOutCurve: PlMotion.of(context).fadeOutCurve,
+                            child: hovered && !selecting
+                                ? DsIcon(
+                                    DsIcons.play,
+                                    key: const ValueKey('hover-play'),
+                                    size: 16,
+                                    color: colors.accentText,
+                                  )
+                                : Text(
+                                    '${number ?? ''}',
+                                    key: const ValueKey('number'),
+                                    textAlign: TextAlign.center,
+                                    style: indexStyle(),
+                                  ),
+                          ),
                   ),
                 ),
-                MusicArtwork(track: track, size: DsSize.md),
+                MusicArtwork(track: track, side: kMusicSongArtSide),
                 Expanded(
                   flex: 5,
                   child: Column(
@@ -431,7 +482,7 @@ final class MusicSongRow extends ConsumerWidget {
                                 artist,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                                style: theme.typography.small.copyWith(color: colors.textMuted),
                               ),
                             ),
                           if (unavailableReason case final reason?)
@@ -648,9 +699,13 @@ final class MusicSongRow extends ConsumerWidget {
 /// that holds the length at rest and the verbs on hover, shared by
 /// [MusicSongRow] and [MusicSongTableHeader] so the header's words sit over
 /// their columns at rest as well as on hover.
+/// The song rows' art side: a sleeve at list size — large enough to read the
+/// record by, small enough to leave the title its line.
+const double kMusicSongArtSide = 44;
+
 /// The table's leading index column: the rows and the discover shelves'
 /// ranked previews read the same numeral width, one column in the module.
-const double kMusicSongIndexWidth = 24;
+const double kMusicSongIndexWidth = 32;
 
 const double _kSongIndexWidth = kMusicSongIndexWidth;
 const double _kSongActionsWidth = 108;
@@ -675,8 +730,8 @@ double _songActionsSlotWidth(BuildContext context, {required bool withHandle}) {
   return buttons * tap + (buttons - 1) * DsSpace.s4;
 }
 
-const double _kSongArtWidth = 40;
-const double _kSongRowHeight = 56;
+/// A song row's height: its art plus a breath above and below.
+const double _kSongRowHeight = kMusicSongArtSide + DsSpace.s16;
 
 /// The words over one song table: # · 标题 · (专辑 ·) 时长, the same column
 /// widths the rows use — the duration's word rides the same trailing slot the
@@ -697,7 +752,7 @@ final class MusicSongTableHeader extends StatelessWidget {
         return Padding(
           padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
           child: Container(
-            constraints: const BoxConstraints(minHeight: 28),
+            constraints: const BoxConstraints(minHeight: 32),
             child: Row(
               spacing: DsSpace.s12,
               children: [
@@ -705,7 +760,7 @@ final class MusicSongTableHeader extends StatelessWidget {
                   width: _kSongIndexWidth,
                   child: Text('#', textAlign: TextAlign.center, style: style),
                 ),
-                const SizedBox(width: _kSongArtWidth),
+                const SizedBox(width: kMusicSongArtSide),
                 Expanded(flex: 5, child: Text(t.music.songTableTitle, style: style)),
                 if (wide) Expanded(flex: 3, child: Text(t.music.songTableAlbum, style: style)),
                 SizedBox(

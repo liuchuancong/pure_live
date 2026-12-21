@@ -5,17 +5,17 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
+import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:pure_live/app/app.dart' show browseSettingsProvider;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/modules/music/library/playlists/music_playlists.dart';
 import 'package:pure_live/modules/music/sources/models/online_playlist_models.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// The widest a playlist card gets before the grid takes another column, and
-/// the narrowest one may get.
-const double kMusicPlaylistCardMaxWidth = 200;
-const double kMusicPlaylistCardMinWidth = 132;
+/// the narrowest one may get: a record at shelf size, never a thumbnail.
+const double kMusicPlaylistCardMaxWidth = 236;
+const double kMusicPlaylistCardMinWidth = 150;
 
 /// The information block under a playlist card's cover: the name in two lines
 /// and, on a list browsed from the source, its creator under them. The measure
@@ -31,21 +31,51 @@ double musicPlaylistInfoHeight(BuildContext context) {
   return scaled < kMusicPlaylistInfoHeight ? kMusicPlaylistInfoHeight : scaled;
 }
 
-/// One playlist as a card, the room card's design carried over: the cover
-/// leads — the track count in a chip over its bottom edge and the page's ⋮ in
-/// the top corner — and the name sits beneath it in two lines, with the
-/// creator's own name under that. A list without a cover of its own draws the
-/// module's mark, not its title: the block underneath is where the name lives,
-/// and a card is not the place to say it twice.
+/// One playlist as a card: the cover leads — a record set straight on the
+/// page, rounded at every corner, the song count in a capsule over its foot
+/// and, browsed from the source, its play count in an ear at the other corner
+/// — and the name sits beneath it in two lines, the creator's own name under
+/// that. A list without a cover of its own draws the module's mark, not its
+/// title: the block underneath is where the name lives, and a card is not a
+/// place to say it twice.
 final class MusicPlaylistCard extends StatelessWidget {
-  /// A card for the viewer's own list — borrows the first track's cover art
-  /// instead of leaving every personal playlist as a blank placeholder tile.
+  /// A card for the viewer's own list — its cover is the mosaic of the first
+  /// few records it holds, instead of leaving every personal playlist as a
+  /// blank placeholder tile.
   MusicPlaylistCard.own({required MusicPlaylist playlist, this.onOpen, this.menuBuilder, super.key})
     : title = playlist.name,
       coverUrl = playlist.tracks.where((track) => track.coverUri != null).firstOrNull?.coverUri?.toString(),
+      mosaicUrls = [
+        for (final track in playlist.tracks)
+          if (track.coverUri != null) track.coverUri.toString(),
+      ],
       creator = '',
       plays = 0,
-      trackCount = playlist.tracks.length;
+      trackCount = playlist.tracks.length,
+      smart = false;
+
+  /// A card for a smart list — a list that is a question rather than a
+  /// collection. Its cover is the mosaic of the songs it answers with today,
+  /// a wand capsule over the cover's foot says it is a rule and not a
+  /// hand-made list, and the capsule beside it carries the live count.
+  // A field-initializer body cannot read the parameter's fields, so this
+  // constructor is not const.
+  MusicPlaylistCard.smart({
+    required String name,
+    required List<audio.MusicTrack> tracks,
+    this.onOpen,
+    this.menuBuilder,
+    super.key,
+  }) : title = name,
+       coverUrl = tracks.where((track) => track.coverUri != null).firstOrNull?.coverUri?.toString(),
+       mosaicUrls = [
+         for (final track in tracks)
+           if (track.coverUri != null) track.coverUri.toString(),
+       ],
+       creator = '',
+       plays = 0,
+       trackCount = tracks.length,
+       smart = true;
 
   /// A card for a playlist browsed from the source.
   // A field-initializer body cannot read the parameter's fields, so this
@@ -53,9 +83,11 @@ final class MusicPlaylistCard extends StatelessWidget {
   MusicPlaylistCard.online({required MusicPlaylistInfo info, this.onOpen, this.menuBuilder, super.key})
     : title = info.name,
       coverUrl = info.cover,
+      mosaicUrls = const [],
       creator = info.author,
       plays = info.playCount,
-      trackCount = info.trackCount;
+      trackCount = info.trackCount,
+      smart = false;
 
   /// The playlist's display name.
   final String title;
@@ -63,32 +95,80 @@ final class MusicPlaylistCard extends StatelessWidget {
   /// The cover's address; null draws the fallback tile.
   final String? coverUrl;
 
+  /// The covers of the list's own leading records, in list order — the
+  /// mosaic's pieces. Empty for a list browsed from the source, whose cover
+  /// is one picture.
+  final List<String> mosaicUrls;
+
   /// The creator's name; empty on the viewer's own lists.
   final String creator;
 
   /// How many times the list has been played; zero when the platform says no.
   final int plays;
 
-  /// How many tracks the playlist holds; the chip over the cover.
+  /// How many tracks the playlist holds; the capsule over the cover.
   final int trackCount;
+
+  /// Whether the list is a smart one — rules, not a hand-made collection;
+  /// its card wears the wand capsule.
+  final bool smart;
 
   /// Fired when the card is opened.
   final VoidCallback? onOpen;
 
   /// Builds the ⋮ in the cover's top-end corner; null leaves the corner to
-  /// the chips.
+  /// the capsules.
   final WidgetBuilder? menuBuilder;
 
   @override
   Widget build(BuildContext context) {
-    final theme = DsTheme.of(context);
-    final colors = theme.colors;
     final t = context.t;
-    // The stand-in for a list with no picture: the module's mark on the control
-    // fill. Its name is written under the cover, in two lines; the cover is not
-    // a second place to write it, and a chip along the foot would print over
-    // whatever the tile put there.
-    final fallback = DecoratedBox(
+    // The play count is the ear on the cover's far corner, the reference
+    // players' mark — so the line under the name carries the creator alone.
+    final metadata = creator.isEmpty ? null : creator;
+    return MusicCoverCard(
+      title: title,
+      imageUrl: coverUrl ?? '',
+      metadata: metadata,
+      bare: true,
+      onOpen: onOpen,
+      menuBuilder: menuBuilder,
+      cover: mosaicUrls.length >= 4
+          ? MusicMosaicCover(imageUrls: mosaicUrls, fallbackTitle: title)
+          // A smart list answering with nothing cover-bearing today still
+          // reads as a list of rules, not as an untitled tile.
+          : smart && mosaicUrls.isEmpty
+          ? const _WandCover()
+          : null,
+      chips: [
+        if (smart) RoomCoverChip(text: t.music.smartBadge, icon: DsIcons.wand, maxWidth: 120, compact: true),
+        if (trackCount > 0)
+          RoomCoverChip(
+            text: t.music.songsCount(count: trackCount),
+            icon: DsIcons.listMusic,
+            maxWidth: 120,
+            compact: true,
+          ),
+      ],
+      cornerChip: plays > 0
+          ? RoomCoverChip(text: AudienceFormat.format(plays), icon: DsIcons.play, maxWidth: 120, compact: true)
+          : null,
+    );
+  }
+}
+
+/// How many of a list's own records a mosaic cover sets side by side.
+const int _kMosaicCovers = 4;
+
+/// The cover of a smart list that has no record art to show: the wand on a
+/// tint — the mark its rules give it, in the theme's own colours.
+final class _WandCover extends StatelessWidget {
+  const _WandCover();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = DsTheme.colorsOf(context);
+    return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: AlignmentDirectional.topStart,
@@ -96,122 +176,84 @@ final class MusicPlaylistCard extends StatelessWidget {
           colors: [colors.accentTint, colors.control],
         ),
       ),
-      child: Center(child: DsIcon(DsIcons.music, size: 32, color: colors.accentText)),
-    );
-    final metadata = [
-      if (creator.isNotEmpty) creator,
-      if (plays > 0) t.music.playsCount(count: AudienceFormat.format(plays)),
-    ].join(' · ');
-    return _HoverRing(
-      child: DsCard(
-        onPressed: onOpen,
-        style: DsCardStyle(
-          padding: EdgeInsets.zero,
-          hovered: DsCardStyle(
-            background: colors.hover,
-            shadows: [DsShadow(color: colors.overlay, blur: DsSpace.s20, offset: const Offset(0, DsSpace.s6))],
-          ),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(theme.radii.card),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Stack(
-                children: [
-                  _HoverZoom(
-                    child: DsImage(
-                      image: (coverUrl ?? '').isEmpty
-                          ? null
-                          : cachedImage(coverUrl!, policy: ImageCachePolicies.albumCover),
-                      aspectRatio: 1,
-                      semanticLabel: title,
-                      fallback: fallback,
-                      style: DsImageStyle(borderRadius: BorderRadius.vertical(top: Radius.circular(theme.radii.card))),
-                    ),
-                  ),
-                  const Positioned.fill(
-                    child: IgnorePointer(
-                      child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
-                    ),
-                  ),
-                  if (menuBuilder != null)
-                    PositionedDirectional(
-                      top: DsSpace.s8,
-                      end: DsSpace.s8,
-                      child: Builder(builder: menuBuilder!),
-                    ),
-                  PositionedDirectional(
-                    start: DsSpace.s8,
-                    end: DsSpace.s8,
-                    bottom: DsSpace.s8,
-                    child: Row(
-                      children: [
-                        RoomCoverChip(
-                          text: t.music.songsCount(count: trackCount),
-                          icon: DsIcons.listMusic,
-                          maxWidth: 120,
-                          compact: true,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              ConstrainedBox(
-                constraints: BoxConstraints(minHeight: musicPlaylistInfoHeight(context)),
-                child: Padding(
-                  // The name sits close under the cover: the card reads as one
-                  // block.
-                  padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s6, DsSpace.s12, DsSpace.s8),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: DsSpace.s4,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
-                      ),
-                      // One listing line under the name: who made the list, and
-                      // where the platform names no creator — migu's tag rows
-                      // give only a play figure — how often it has been played.
-                      if (metadata.isNotEmpty)
-                        Text(
-                          metadata,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.typography.caption.copyWith(color: colors.textMuted),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      child: Center(child: DsIcon(DsIcons.wand, size: 40, color: colors.accentText)),
     );
   }
 }
 
-/// A playlist collection drawn as the room feed's grid: a wide window pages
-/// it by number — the wheel's end asks the pager for its next page — while a
-/// narrow one appends the source's next page as the viewer scrolls. Its gaps
-/// and columns are the browsing settings', not this module's own: the wall
-/// breathes the same air the home feed does.
+/// The cover of a list the viewer made: the first four records' own art as a
+/// two-by-two mosaic, the reference players' own-list cover — a list shows
+/// what is in it before it is opened. Fewer than four covers leave the first
+/// one to fill the tile alone; none fall back to the card's own tile.
+final class MusicMosaicCover extends StatelessWidget {
+  /// Sets the mosaic of [imageUrls].
+  const MusicMosaicCover({required this.imageUrls, required this.fallbackTitle, super.key});
+
+  /// The records' covers, in list order.
+  final List<String> imageUrls;
+
+  /// What the fallback tile names when no cover came.
+  final String fallbackTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final urls = imageUrls.take(_kMosaicCovers).toList();
+    if (urls.isEmpty) return CoverFallback(title: fallbackTitle);
+    Widget cell(String url) => DsImage(
+      image: cachedImage(url, policy: ImageCachePolicies.albumCover),
+      aspectRatio: 1,
+      semanticLabel: fallbackTitle,
+      // A piece that fails leaves its quarter empty rather than a caption
+      // printed across the mosaic.
+      fallback: const SizedBox.expand(),
+    );
+    if (urls.length < _kMosaicCovers) return cell(urls.first);
+    // Rows and columns rather than a nested grid: two cells by two cells,
+    // no delegate naming a column count.
+    return Column(
+      spacing: DsSpace.s3,
+      children: [
+        Expanded(
+          child: Row(
+            spacing: DsSpace.s3,
+            children: [
+              Expanded(child: cell(urls[0])),
+              Expanded(child: cell(urls[1])),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Row(
+            spacing: DsSpace.s3,
+            children: [
+              Expanded(child: cell(urls[2])),
+              Expanded(child: cell(urls[3])),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A playlist collection drawn as a wall of covers. Its gaps and columns are
+/// the browsing settings', not this module's own: the wall breathes the same
+/// air the home feed does.
+///
+/// The wall appends the source's next page as the viewer nears its end, at
+/// every width: a shelf of records is browsed by scrolling, and a numbered
+/// pager under a wall of covers read as a table of pages.
 final class MusicPlaylistGrid<T> extends ConsumerStatefulWidget {
   /// A grid over [items].
   const MusicPlaylistGrid({
     required this.items,
     required this.itemBuilder,
+    this.headCount = 0,
+    this.headItemBuilder,
     this.isLoading = false,
     this.hasMore = false,
     this.onLoadMore,
     this.onRefresh,
-    this.pageSize = 30,
     this.padding,
     super.key,
   });
@@ -221,6 +263,15 @@ final class MusicPlaylistGrid<T> extends ConsumerStatefulWidget {
 
   /// Builds one card.
   final Widget Function(BuildContext context, T item) itemBuilder;
+
+  /// How many tiles stand before the first card — the page's own doors and
+  /// its lists of another kind (the 新建歌单 tile, the smart lists), laid out
+  /// as cards of the same wall.
+  final int headCount;
+
+  /// Builds one of the tiles before the cards, by its place among the
+  /// `headCount`; null leaves the wall to its cards alone.
+  final Widget Function(BuildContext context, int index)? headItemBuilder;
 
   /// Whether a page is in flight: the footer row shows a spinner.
   final bool isLoading;
@@ -234,9 +285,6 @@ final class MusicPlaylistGrid<T> extends ConsumerStatefulWidget {
   /// Reloads the first page when the viewer pulls the grid down.
   final Future<void> Function()? onRefresh;
 
-  /// How many cards one display page holds on a wide window.
-  final int pageSize;
-
   /// The grid's outer padding; null keeps the window's gutter.
   final EdgeInsetsGeometry? padding;
 
@@ -249,48 +297,16 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
   /// viewer moves.
   bool _asking = false;
 
-  /// The page the viewer asked for; a shorter list reads as its first.
-  int _asked = 1;
+  /// How far from the wall's end the next page is asked for.
+  static const double _loadMoreReach = 600;
 
-  /// The page the viewer asked past the hand, and the hand's size at the
-  /// ask: the caller's onLoadMore only flips its page counter — the fetch
-  /// starts on the rebuild that counter schedules — so the pager moves
-  /// when the parent hands back a longer list, not on the ask itself.
-  int? _pendingAsk;
-  int _handAtAsk = 0;
-
-  @override
-  void didUpdateWidget(MusicPlaylistGrid<T> oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final pending = _pendingAsk;
-    if (pending == null) return;
-    if (widget.items.length > _handAtAsk) {
-      _pendingAsk = null;
-      if (mounted) setState(() => _asked = pending);
-    } else if (widget.items.length < _handAtAsk || !widget.hasMore) {
-      // A refresh shrank the hand or the walk ended in failure: the ask
-      // has gone stale and must not jump on some later growth.
-      _pendingAsk = null;
-    }
-  }
-
-  /// How many display pages the accumulated list fills — a partial tail is
-  /// its own page, or the few songs past the last whole page would have no
-  /// page to live on (and a list of 31–59 would never grow a pager at all).
-  int get _inHandPages => (widget.items.length / widget.pageSize).ceil();
-
-  /// The page actually shown: [_asked] pulled back into the list's range.
-  int get _page {
-    if (widget.items.length <= (_asked - 1) * widget.pageSize) return 1;
-    return _asked;
-  }
-
-  /// Asks for the next page, once.
+  /// Asks for the next page, once: the notification must be this wall's own
+  /// scroll (depth zero), and the viewer must be near its end.
   void _onScroll(ScrollNotification notification) {
     final onLoadMore = widget.onLoadMore;
     if (_asking || onLoadMore == null || !widget.hasMore || widget.isLoading) return;
     if (notification.depth != 0) return;
-    if (notification.metrics.pixels < notification.metrics.maxScrollExtent - 600) return;
+    if (notification.metrics.pixels < notification.metrics.maxScrollExtent - _loadMoreReach) return;
     _asking = true;
     unawaited(
       onLoadMore().whenComplete(() {
@@ -299,28 +315,11 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
     );
   }
 
-  /// Moves the pager to [next]: a page already in hand moves without a
-  /// request, one past the hand asks the source and only moves when the
-  /// page arrived (the arrival lands through [didUpdateWidget]).
-  Future<void> _goToPage(int next) async {
-    final onLoadMore = widget.onLoadMore;
-    // Pages the pager can reach are at most one past the hand, so anything
-    // before the shown page is already in hand and moves without a request.
-    if (next == _page || widget.isLoading) return;
-    if (next > _inHandPages + 1) return;
-    if (next > _inHandPages) {
-      if (onLoadMore == null) return;
-      _pendingAsk = next;
-      _handAtAsk = widget.items.length;
-      unawaited(onLoadMore());
-      return;
-    }
-    if (!mounted) return;
-    setState(() => _asked = next);
-  }
-
-  Widget _grid(List<T> items, {bool hasMore = false}) {
+  @override
+  Widget build(BuildContext context) {
     final refresh = widget.onRefresh;
+    final head = widget.headItemBuilder;
+    final headCount = head == null ? 0 : widget.headCount;
     final collection = NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         _onScroll(notification);
@@ -367,18 +366,19 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
               minWidth: kMusicPlaylistCardMinWidth,
             );
           }
-          // The wall's own silhouette before the covers arrive: poster
-          // blocks, not a lone spinner in the first cell.
-          if (items.isEmpty && widget.isLoading) {
+          final delegate = SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: columnExtentForWidth(content, columns, spacing),
+            mainAxisSpacing: browse.mainSpacing,
+            crossAxisSpacing: spacing,
+            mainAxisExtent: width(columns) + musicPlaylistInfoHeight(context),
+          );
+          // The wall's own silhouette before the covers arrive: cover blocks,
+          // not a lone spinner in the first cell.
+          if (widget.items.isEmpty && widget.isLoading && headCount == 0) {
             return GridView.builder(
               padding: padding,
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: columnExtentForWidth(content, columns, spacing),
-                mainAxisSpacing: browse.mainSpacing,
-                crossAxisSpacing: spacing,
-                mainAxisExtent: width(columns) + musicPlaylistInfoHeight(context),
-              ),
+              gridDelegate: delegate,
               itemCount: columns * 3,
               itemBuilder: (context, index) => const DsSkeleton.block(width: double.infinity),
             );
@@ -388,18 +388,21 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
             // With the gesture on, a short grid still scrolls far enough to
             // pull (the home feed's always-scrollable cards).
             physics: refresh == null ? null : const AlwaysScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: columnExtentForWidth(content, columns, spacing),
-              mainAxisSpacing: browse.mainSpacing,
-              crossAxisSpacing: spacing,
-              mainAxisExtent: width(columns) + musicPlaylistInfoHeight(context),
-            ),
-            itemCount: items.length + (widget.isLoading && hasMore ? 1 : 0),
+            gridDelegate: delegate,
+            itemCount: headCount + widget.items.length + (widget.isLoading && widget.hasMore ? 1 : 0),
             itemBuilder: (context, index) {
-              if (index >= items.length) {
-                return const DsSkeleton.block(width: double.infinity);
+              // The wall's last cell: a spinner while a page is in flight.
+              // The cell is a cover's own box, so the spinner sits in a
+              // short row at its foot rather than floating mid-tile.
+              if (index == headCount + widget.items.length) {
+                return const Padding(
+                  padding: EdgeInsets.only(top: DsSpace.s24),
+                  child: DsSpinner(style: DsSpinnerStyle(size: 20)),
+                );
               }
-              return widget.itemBuilder(context, items[index]);
+              // The wall's head tiles stand before the cards, as cards.
+              if (index < headCount) return head!(context, index);
+              return widget.itemBuilder(context, widget.items[index - headCount]);
             },
           );
         },
@@ -410,42 +413,6 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
     return refresh == null
         ? collection
         : CustomRefreshIndicator(onRefresh: refresh, builder: buildDsRefreshIndicator, child: collection);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final wide = PageLayoutScope.isPaging(context);
-    // The grid keeps the page's gutter, the live module's measure.
-    final inset = PageLayoutScope.insetOf(context);
-    if (!wide) return _grid(widget.items, hasMore: widget.hasMore);
-    final end = _page * widget.pageSize;
-    final shown = widget.items.length <= end ? widget.items : widget.items.sublist(0, end);
-    final moreInHand = widget.items.length > end;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: _grid(shown, hasMore: moreInHand || widget.hasMore)),
-        // A collection that fills one page never grows a pager.
-        if (_inHandPages + (widget.hasMore ? 1 : 0) > 1)
-          Padding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
-            child: Center(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: DsSpace.s8,
-                children: [
-                  if (widget.isLoading) const SizedBox(width: 14, height: 14, child: DsSpinner()),
-                  DsPagination(
-                    page: _page,
-                    pageCount: _inHandPages + (widget.hasMore ? 1 : 0),
-                    onChanged: (next) => unawaited(_goToPage(next)),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
   }
 }
 
@@ -484,69 +451,6 @@ final class MusicCardMenuButton extends StatelessWidget {
             borderWidth: 1,
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// The cover that leans in under the pointer: the walls' shared hover, kept
-/// self-contained so the card stays stateless — the pointer's enter and exit
-/// belong to this wrapper alone.
-final class _HoverZoom extends StatefulWidget {
-  const _HoverZoom({required this.child});
-
-  /// The cover.
-  final Widget child;
-
-  @override
-  State<_HoverZoom> createState() => _HoverZoomState();
-}
-
-final class _HoverZoomState extends State<_HoverZoom> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: AnimatedScale(
-        scale: _hover ? 1.03 : 1.0,
-        duration: PlMotion.of(context).move,
-        curve: PlMotion.of(context).moveCurve,
-        child: widget.child,
-      ),
-    );
-  }
-}
-
-/// The hairline the pointer lights: the theme's own ink at the row hover's
-/// strength, the house card's ring on a music card.
-final class _HoverRing extends StatefulWidget {
-  const _HoverRing({required this.child});
-
-  /// The card under the ring.
-  final Widget child;
-
-  @override
-  State<_HoverRing> createState() => _HoverRingState();
-}
-
-final class _HoverRingState extends State<_HoverRing> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = DsTheme.colorsOf(context);
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: Container(
-        foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(DsTheme.of(context).radii.card),
-          border: Border.all(color: colors.accent.withValues(alpha: _hover ? 0.45 : 0)),
-        ),
-        child: widget.child,
       ),
     );
   }

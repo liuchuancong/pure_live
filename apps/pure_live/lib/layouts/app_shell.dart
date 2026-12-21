@@ -41,6 +41,11 @@ const double kNavigationDrawerWidth = 320;
 const double _kToolbarSearchWidth = 320;
 const double _kToolbarSearchMinWidth = 160;
 
+/// What a labelled verb's words add to its square on the head — a short
+/// label's width. The budget it feeds gives the search field up first, so
+/// the breadcrumb never loses its width to the buttons.
+const double _kToolbarVerbLabelWidth = 96;
+
 /// The folded rail's item: a 40px tile with a 24px icon — the header's module
 /// mark and the rail's items read at one weight.
 const DsSidebarItemStyle _collapsedItem = DsSidebarItemStyle(height: 40, iconSize: 24);
@@ -175,10 +180,23 @@ final class _AppShellState extends ConsumerState<AppShell> {
   /// anywhere (the head's own magnifier opens the inline search instead).
   final FocusNode _searchFocus = FocusNode();
 
+  /// The menu rows' focus nodes, one per destination and settings category,
+  /// made the first time its row builds. A row keeps its node after it stops
+  /// being the selection: a node handed on from row to row leaves every row it
+  /// left still holding the focus highlight, so each visited row wore a ring
+  /// as soon as the keyboard was used.
+  final Map<Object, FocusNode> _rowFocus = {};
+
   /// The current menu row, the shell's rescue stop. It follows the selection
   /// when a route or dialog hands focus back to the shell with no focused
-  /// child; TV opening focus belongs to the page content instead.
-  final FocusNode _selectedFocus = FocusNode(debugLabel: 'selected menu item');
+  /// child; TV opening focus belongs to the page content instead. A browsed
+  /// page sitting in no menu row has no stop of its own.
+  FocusNode? get _selectedFocus {
+    final value = widget.menuValue;
+    return value == null ? null : _rowFocusOf(value);
+  }
+
+  FocusNode _rowFocusOf(Object value) => _rowFocus.putIfAbsent(value, () => FocusNode(debugLabel: 'menu row $value'));
 
   @override
   void initState() {
@@ -189,7 +207,9 @@ final class _AppShellState extends ConsumerState<AppShell> {
   @override
   void dispose() {
     FocusManager.instance.removeListener(_rescueFocus);
-    _selectedFocus.dispose();
+    for (final node in _rowFocus.values) {
+      node.dispose();
+    }
     _searchFocus.dispose();
     super.dispose();
   }
@@ -209,6 +229,13 @@ final class _AppShellState extends ConsumerState<AppShell> {
     if (oldWidget.menuValue != widget.menuValue || oldWidget.module != widget.module) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _clearInlineSearches();
+      });
+    }
+    if (oldWidget.menuValue != widget.menuValue) {
+      // After the frame: the new row's node is attached by then.
+      final from = oldWidget.menuValue;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _followSelection(from);
       });
     }
     // A drag that collapsed the sidebar took the strip with it, so its
@@ -233,6 +260,19 @@ final class _AppShellState extends ConsumerState<AppShell> {
     _searchFocus.requestFocus();
   }
 
+  /// Keeps the focus stop on the selection. A row picked by the pointer takes
+  /// no focus of its own, so the stop would stay on the row selected before
+  /// and the keyboard would resume from a page nobody is looking at. Only the
+  /// row that just lost the selection hands its focus on: a stop elsewhere —
+  /// a field, a control of the page — stays where the user put it.
+  void _followSelection(Object? from) {
+    final to = _selectedFocus;
+    final previous = from == null ? null : _rowFocus[from];
+    if (to == null || to.context == null || previous == null) return;
+    if (!identical(FocusManager.instance.primaryFocus, previous)) return;
+    to.requestFocus();
+  }
+
   /// Puts the focus back on the current menu row when the shell's own focus
   /// scope is left without a stop (a room page popped, a dialog closed with
   /// nothing to restore). It never fights a real stop, another route's scope or
@@ -245,13 +285,14 @@ final class _AppShellState extends ConsumerState<AppShell> {
     final scope = FocusScope.of(context, createDependency: false);
     if (!identical(FocusManager.instance.primaryFocus, scope)) return;
     if (ModalRoute.isCurrentOf(context) != true) return;
-    if (_selectedFocus.context == null) return;
+    final selected = _selectedFocus;
+    if (selected == null || selected.context == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
       final current = FocusManager.instance.primaryFocus;
       final now = FocusScope.of(context, createDependency: false);
-      if (identical(current, now) && _selectedFocus.context != null) {
-        _selectedFocus.requestFocus();
+      if (identical(current, now) && selected.context != null) {
+        selected.requestFocus();
       }
     });
   }
@@ -315,7 +356,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
         count: widget.expanded ? widget.badges[item] : null,
         countSemanticLabel: widget.expanded ? _badgeLabel(t, item) : null,
         style: widget.expanded ? null : _collapsedItem,
-        focusNode: item == widget.menuValue ? _selectedFocus : null,
+        focusNode: _rowFocusOf(item),
         autofocus: !widget.tv && item == widget.menuValue,
       ),
       // A settings category: the rail lists these first, and the content area
@@ -326,7 +367,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
         leading: DsIcon(settingsGroupIcon(category)),
         label: Text(settingsGroupLabel(t, category)),
         style: widget.expanded ? null : _collapsedItem,
-        focusNode: category == widget.menuValue ? _selectedFocus : null,
+        focusNode: _rowFocusOf(category),
         autofocus: !widget.tv && category == widget.menuValue,
       ),
       _ => const SizedBox.shrink(),
@@ -367,11 +408,16 @@ final class _AppShellState extends ConsumerState<AppShell> {
       NavigationItem.huyaRank,
       NavigationItem.huyaSearch,
     ],
+    // The music module's feeds lead the phone's bar — the day's shelves, the
+    // plaza, the charts — and the two shelves the viewer plays from most
+    // close it; the device's files, the downloads and the console stay in
+    // the drawer.
     AppModule.music => const [
-      NavigationItem.music,
+      NavigationItem.musicDiscover,
       NavigationItem.musicSonglist,
       NavigationItem.musicToplist,
-      NavigationItem.musicLibrary,
+      NavigationItem.musicFavourite,
+      NavigationItem.musicRecent,
     ],
     AppModule.biliMusic => const [
       NavigationItem.biliMusicHome,
@@ -494,8 +540,13 @@ final class _AppShellState extends ConsumerState<AppShell> {
     final maxDirectVerbs = narrow ? 1 : 2;
     final directVerbCount = math.min(maxDirectVerbs, verbs.length);
     final hasOverflow = verbs.length > directVerbCount;
+    // A verb the page hands as a button with words on it — not a HeadVerb
+    // square — is as wide as its label: the words are budgeted too, or a head
+    // that fits on paper squeezes the breadcrumb under the labelled buttons.
+    final labeledVerbs = verbs.take(directVerbCount).where((verb) => verb is! HeadVerb).length;
     final reserve =
         directVerbCount * 48.0 +
+        labeledVerbs * _kToolbarVerbLabelWidth +
         (hasOverflow ? 48.0 : 0.0) +
         // The gear sits only in the live module's logs page; other modules
         // render their own logs page without it, and the budget matches

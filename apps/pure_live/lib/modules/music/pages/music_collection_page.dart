@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/music/library/catalog/music_catalog.dart';
 import 'package:pure_live/modules/music/library/library/music_library.dart' show musicFavouritesProvider, musicTrackKey;
 import 'package:pure_live/modules/music/library/local/music_local.dart' show musicLocalProvider;
@@ -16,9 +15,10 @@ import 'package:pure_live/modules/music/playback/playback/music_playback.dart' s
 import 'package:pure_live/modules/music/widgets/music_actions.dart' show showAddTracksToPlaylistDialog;
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart';
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
-import 'package:pure_live/modules/music/widgets/music_smart_rules.dart' show showSmartPlaylistDialog;
+import 'package:pure_live/modules/music/widgets/music_smart_rules.dart' show showSmartPlaylistPanel;
+import 'package:pure_live/modules/music/widgets/music_table_band.dart' show MusicDetailScroll;
 import 'package:pure_live/modules/music/widgets/music_tag_edit.dart' show showEditTrackTagsDialog;
-import 'package:pure_live/modules/music/widgets/music_widgets.dart' show MusicSongRow, MusicSongTableHeader, musicFileNameOf, musicTrackCredits;
+import 'package:pure_live/modules/music/widgets/music_widgets.dart' show MusicSongRow, musicFileNameOf, musicTrackCredits;
 import 'package:pure_live/shared/widgets/app_dialog.dart' show showAppConfirm;
 
 /// The library's own detail pages: one shape for the album, artist, genre and
@@ -164,7 +164,6 @@ final class _CollectionBody extends ConsumerWidget {
         ),
       );
     }
-    final inset = PageLayoutScope.insetOf(context);
     final playingKey = ref.watch(
       musicPlayerProvider.select((state) => (state.track == null ? null : musicTrackKey(state.track!))),
     );
@@ -180,30 +179,27 @@ final class _CollectionBody extends ConsumerWidget {
     final playlist = target == MusicCollectionTarget.smart
         ? ref.watch(musicSmartPlaylistsProvider).where((candidate) => candidate.id == groupKey).firstOrNull
         : null;
-    return ListView.builder(
-      padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-      itemCount: tracks.length + 2,
-      itemBuilder: (context, offset) {
-        if (offset == 0) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _CollectionHero(
-                name: name,
-                tracks: tracks,
-                target: target,
-                year: year,
-                albumCount: albumCount,
-                description: description,
-                roundCover: roundCover,
-                playlist: playlist,
-              ),
-              MusicBrowseSection(title: t.music.songsSection(count: tracks.length)),
-              const MusicSongTableHeader(),
-            ],
-          );
-        }
-        final index = offset - 1;
+    // One scroll: the head leaves with the first rows, and the band under
+    // it — the count over the column titles — stays. (The list counts its
+    // rows alone: an extra trailing item once walked one row past the end.)
+    return MusicDetailScroll(
+      head: _CollectionHero(
+        name: name,
+        tracks: tracks,
+        target: target,
+        year: year,
+        albumCount: albumCount,
+        description: description,
+        roundCover: roundCover,
+        playlist: playlist,
+      ),
+      leading: Text(
+        t.music.songsSection(count: tracks.length),
+        style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
+      ),
+      itemCount: tracks.length,
+      bottomPadding: DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+      itemBuilder: (context, index) {
         final song = tracks[index];
         return MusicSongRow(
           track: song,
@@ -305,6 +301,20 @@ final class _CollectionHero extends ConsumerWidget {
       if (knownSeconds > 0) t.music.albumTotalDuration(count: (knownSeconds / 60).ceil()),
     ];
     return MusicDetailHero(
+      kind: switch (target) {
+        MusicCollectionTarget.album => t.music.albumPageTitle,
+        MusicCollectionTarget.artist => t.music.artistPageTitle,
+        MusicCollectionTarget.smart => t.music.smartPageTitle,
+        MusicCollectionTarget.genre => t.music.genrePageTitle,
+        MusicCollectionTarget.folder => t.music.folderPageTitle,
+      },
+      fallbackIcon: switch (target) {
+        MusicCollectionTarget.artist => DsIcons.userRound,
+        MusicCollectionTarget.smart => DsIcons.wand,
+        MusicCollectionTarget.genre => DsIcons.music,
+        MusicCollectionTarget.folder => DsIcons.folder,
+        _ => DsIcons.discAlbum,
+      },
       coverUri: tracks.map((track) => track.coverUri).whereType<Uri>().firstOrNull,
       fallbackTitle: display,
       title: display,
@@ -313,6 +323,7 @@ final class _CollectionHero extends ConsumerWidget {
       roundCover: roundCover,
       onPlayAll: tracks.isEmpty ? null : () => unawaited(player.playAll(tracks)),
       playSemanticLabel: t.music.playAll,
+      playLabel: t.music.playAll,
       actions: [
         DsButton(
           variant: DsButtonVariant.secondary,
@@ -327,7 +338,7 @@ final class _CollectionHero extends ConsumerWidget {
               variant: DsButtonVariant.secondary,
               size: DsSize.sm,
               leading: const DsIcon(DsIcons.pencil, size: 16),
-              onPressed: () => unawaited(showSmartPlaylistDialog(context, ref, existing: smart)),
+              onPressed: () => unawaited(showSmartPlaylistPanel(context, existing: smart)),
               child: Text(t.music.smartEdit),
             ),
             DsTooltip(

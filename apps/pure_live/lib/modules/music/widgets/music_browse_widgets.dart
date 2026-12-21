@@ -16,6 +16,7 @@ import 'package:pure_live/modules/music/sources/registry/music_source.dart' show
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
+import 'package:pure_live/shared/network/failure_text.dart' show networkFailureText;
 import 'package:pure_live/shared/shared.dart' show CoverFallback, SkeletonRows, cachedImage;
 
 /// The platform a browse page reads its data from, in the viewer's own
@@ -157,7 +158,9 @@ final class MusicBrowseFailure extends StatelessWidget {
       child: DsEmptyState(
         icon: const DsIcon(DsIcons.cloudOff),
         title: Text(title),
-        description: Text('$error'),
+        // The failure reads in a viewer's words; the raw line stays in the
+        // log a bug report carries.
+        description: Text(networkFailureText(error)),
         actions: [DsButton(onPressed: onRetry, child: Text(t.common.retry))],
       ),
     );
@@ -173,7 +176,8 @@ final class MusicBrowseLoading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const Padding(
     padding: EdgeInsets.symmetric(horizontal: DsSpace.s16, vertical: DsSpace.s16),
-    child: SkeletonRows(),
+    // The rows settle into song rows, whose leading art is a square sleeve.
+    child: SkeletonRows(leading: kMusicSongArtSide, squareLeading: true),
   );
 }
 

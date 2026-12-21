@@ -181,13 +181,20 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
                                   scale: 1.5,
                                   // The backdrop's failure is a clean exit: the
                                   // ground under it already holds the stage.
-                                  child: Image(
-                                    image: cachedImage(
-                                      track.coverUri.toString(),
-                                      policy: ImageCachePolicies.albumCover,
+                                  // Sized to the stage, never to the cover's own
+                                  // pixels: under the switcher's loose box an
+                                  // unsized image paints a centred square as
+                                  // wide as its file, and the blur keeps that
+                                  // square's hard edges.
+                                  child: SizedBox.expand(
+                                    child: Image(
+                                      image: cachedImage(
+                                        track.coverUri.toString(),
+                                        policy: ImageCachePolicies.albumCover,
+                                      ),
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) => const SizedBox.expand(),
                                     ),
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, _, _) => const SizedBox.expand(),
                                   ),
                                 ),
                               ),
@@ -351,10 +358,34 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
   }
 }
 
-/// The stage: the cover and the words. The cover sits beside them where the
-/// window affords the pair, above them where it does not; or the words alone
-/// take the whole stage with the spectrum under them. The transport is not
-/// the stage's — the module's bar sits under the page.
+/// The record's share of the stage's height: the turntable is the stage's
+/// one picture, and it takes most of the room the bar under the page leaves
+/// — about half the window's height on a desktop window.
+const double kMusicStageDiscHeightShare = 0.60;
+
+/// The record's ceiling on tall windows: past it the stage reads as a disc
+/// in search of a room, the words' column a strip beside it.
+const double kMusicStageDiscMaxExtent = 520;
+
+/// What the words keep beside the record before it gives way: their
+/// comfortable column. A window that cannot afford both stacks them.
+const double _kStageWordsComfortable = 360;
+
+/// The words' least column side by side; under it the stage stacks.
+const double _kStageWordsLeast = 320;
+
+/// The record's least box side by side; under it the stage stacks.
+const double _kStageArtworkLeast = 240;
+
+/// The stage's least height that carries the song's name over the words
+/// alone; a shorter one gives the words the whole room.
+const double _kStageHeadLeastHeight = 260;
+
+/// The record and the words: the turntable — or the sleeve, at a press — on
+/// one side, the song's name over its words on the other, where the window
+/// affords the pair, above them where it does not; or the words alone take
+/// the whole stage with the spectrum under them. The transport is not the
+/// stage's — the module's bar sits under the page.
 final class _Stage extends ConsumerStatefulWidget {
   const _Stage({required this.showSpectrum});
 
@@ -368,10 +399,11 @@ final class _Stage extends ConsumerStatefulWidget {
 final class _StageState extends ConsumerState<_Stage> {
   /// Toggles between spinning vinyl turntable and floating rounded cover art.
   ///
-  /// The sleeve leads: a listener opening the player sees the album's own
-  /// picture, and the turntable is the second style the artwork switches to —
-  /// a black disc is a look, not the default a cover deserves.
-  bool _vinyl = false;
+  /// The turntable leads, the way the reference players' stage does: the
+  /// record turning is the page's own picture, and the sleeve is the second
+  /// style the artwork switches to at a press — a cover still deserves to be
+  /// seen whole. The choice lives for the visit; nothing is written.
+  bool _vinyl = true;
 
   /// The stage's shape this run, read the way the page's line reads it.
   MusicPlayerMode _stageMode() => ref.watch(musicStageOverrideProvider) ?? ref.watch(musicPlayerModeProvider);
@@ -384,13 +416,14 @@ final class _StageState extends ConsumerState<_Stage> {
     final mode = _stageMode();
     return LayoutBuilder(
       builder: (context, constraints) {
-        final size =
-            (constraints.maxHeight >= 620
-                    ? 340
-                    : constraints.maxHeight >= 480
-                    ? 280
-                    : 216)
-                .toDouble();
+        // The record's measure: its share of the stage's height under its
+        // ceiling, in the artwork's own box, and never so wide as to squeeze
+        // the words' column — a window too narrow for both stacks them.
+        final tall =
+            math.min(kMusicStageDiscMaxExtent, constraints.maxHeight * kMusicStageDiscHeightShare) /
+            MusicStageArtwork.discShare;
+        final room = constraints.maxWidth - DsSpace.s40 - _kStageWordsComfortable;
+        final size = room > 0 && tall > room ? room : tall;
         final coverImage = track.coverUri == null
             ? null
             : cachedImage(track.coverUri.toString(), policy: ImageCachePolicies.albumCover);
@@ -402,6 +435,17 @@ final class _StageState extends ConsumerState<_Stage> {
               padding: const EdgeInsets.only(top: DsSpace.s8),
               child: Column(
                 children: [
+                  // The words alone still open on whose they are: the song's
+                  // name and credit over them, the way the desk shape does —
+                  // a stage too short for both gives the words the room.
+                  if (constraints.maxHeight >= _kStageHeadLeastHeight) ...[
+                    const SizedBox(height: DsSpace.s8),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: DsSpace.s24),
+                      child: _SongHead(track: track, centered: true),
+                    ),
+                    const SizedBox(height: DsSpace.s8),
+                  ],
                   const Expanded(child: MusicLyricsPanel(transparent: true)),
                   if (widget.showSpectrum)
                     const Padding(
@@ -413,7 +457,8 @@ final class _StageState extends ConsumerState<_Stage> {
             );
           }
           final wordsWidth = math.min<double>(620, constraints.maxWidth - size - DsSpace.s40);
-          final sideBySide = constraints.maxHeight >= 400 && wordsWidth >= 320;
+          final sideBySide =
+              constraints.maxHeight >= 400 && size >= _kStageArtworkLeast && wordsWidth >= _kStageWordsLeast;
           final cover = sideBySide
               ? size
               : math.min(constraints.maxWidth * 0.62, math.min(size, constraints.maxHeight * 0.40));
@@ -426,11 +471,12 @@ final class _StageState extends ConsumerState<_Stage> {
             onToggleStyle: () => setState(() => _vinyl = !_vinyl),
           );
           if (sideBySide) {
-            // The desk shape, BiliMusic's own: the record's card on the
-            // left — the cover, then the name and the credits under it —
-            // and the words alone taking the right column's height. The
-            // name lives here now, not over the words: one place says the
-            // song, and the bar under the stage keeps the verbs.
+            // The reference's desk shape: the record on the left with the
+            // visualiser under it, and the right column opening on the song —
+            // its name, then who sang it and off which record — over the
+            // words. The name lives here, not over the words' middle and not
+            // under the record: one place says the song, and the bar under
+            // the stage keeps the verbs.
             return Center(
               key: const ValueKey('stage-cover-wide'),
               child: Row(
@@ -439,21 +485,24 @@ final class _StageState extends ConsumerState<_Stage> {
                 children: [
                   Column(
                     mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: DsSpace.s20,
                     children: [
                       artwork,
-                      SizedBox(
-                        width: cover,
-                        child: _SongHead(track: track, centered: false),
-                      ),
-                      if (widget.showSpectrum) SizedBox(width: cover * 0.85, child: const MusicSpectrum()),
+                      if (widget.showSpectrum) ...[
+                        const SizedBox(height: DsSpace.s20),
+                        SizedBox(width: size * 0.85, child: const MusicSpectrum()),
+                      ],
                     ],
                   ),
                   SizedBox(
                     width: wordsWidth,
                     height: math.min(constraints.maxHeight - DsSpace.s16, 640),
-                    child: MusicLyricsPanel(transparent: true, key: ValueKey(musicTrackKey(track))),
+                    child: Column(
+                      children: [
+                        _SongHead(track: track, centered: false),
+                        const SizedBox(height: DsSpace.s16),
+                        Expanded(child: MusicLyricsPanel(transparent: true, key: ValueKey(musicTrackKey(track)))),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -515,31 +564,42 @@ final class _SongHead extends ConsumerWidget {
     final theme = DsTheme.of(context);
     final source = musicBrowseSourceLabel(ref, t, track.sourceId);
     final album = track.album;
+    // The record's name: beside an artist the dot between them says what it
+    // is; a song with no artist keeps the word.
+    final albumLabel = album.isEmpty
+        ? null
+        : track.artist.isNotEmpty
+        ? album
+        : '${t.music.songDetailAlbum} · $album';
+    final named = track.artist.isNotEmpty;
+    final align = centered ? WrapAlignment.center : WrapAlignment.start;
     return Column(
       crossAxisAlignment: centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
       spacing: DsSpace.s8,
       children: [
-        // The song reads at the playing card's own scale — the record's
-        // name is the card's headline, not a row's caption.
+        // The song reads at the stage's own scale — the title scale a page
+        // wears, not a row's headline.
         Text(
           track.title,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           textAlign: centered ? TextAlign.center : TextAlign.start,
-          style: theme.typography.heading.copyWith(color: colors.text),
+          style: theme.typography.title.copyWith(color: colors.text),
         ),
+        // The credit: who sang it, and off which record — each the way into
+        // its page — at the body's size, a step under the name.
         Wrap(
-          alignment: centered ? WrapAlignment.center : WrapAlignment.start,
+          alignment: align,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: DsSpace.s8,
           runSpacing: DsSpace.s4,
           children: [
-            if (track.artist.isNotEmpty)
+            if (named)
               DsLink(
                 label: track.artist,
                 inline: true,
                 semanticLabel: t.music.viewArtist,
-                style: DsLinkStyle(foreground: colors.textMuted, underlineWidth: 0),
+                style: DsLinkStyle(foreground: colors.textMuted, textStyle: theme.typography.body, underlineWidth: 0),
                 onPressed: () => openMusicArtist(
                   context,
                   sourceId: track.sourceId,
@@ -547,27 +607,36 @@ final class _SongHead extends ConsumerWidget {
                   artistId: musicTrackArtistId(track),
                 ),
               ),
-            // The record's name: beside an artist the dot between them says
-            // what it is; a song with no artist keeps the word.
-            if (album.isNotEmpty)
+            if (albumLabel != null) ...[
+              if (named) Text('·', style: theme.typography.body.copyWith(color: colors.textSubtle)),
               if ((track.albumId ?? '').isEmpty)
                 Text(
-                  track.artist.isNotEmpty ? album : '${t.music.songDetailAlbum} · $album',
+                  albumLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                  style: theme.typography.body.copyWith(color: colors.textMuted),
                 )
               else
                 DsLink(
-                  label: track.artist.isNotEmpty ? album : '${t.music.songDetailAlbum} · $album',
+                  label: albumLabel,
                   inline: true,
                   semanticLabel: t.music.viewAlbum,
-                  style: DsLinkStyle(foreground: colors.textSubtle, underlineWidth: 0),
+                  style: DsLinkStyle(foreground: colors.textMuted, textStyle: theme.typography.body, underlineWidth: 0),
                   onPressed: () => openMusicAlbum(context, sourceId: track.sourceId, albumId: track.albumId!),
                 ),
+            ],
+          ],
+        ),
+        // The fine print under the credit: the platform's own name, and the
+        // format line as the engine hears the file — it joins the facts once
+        // the decoder has read them.
+        Wrap(
+          alignment: align,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: DsSpace.s8,
+          runSpacing: DsSpace.s4,
+          children: [
             Text(source, style: theme.typography.caption.copyWith(color: colors.textSubtle)),
-            // The format line, as the engine hears the file — it joins the
-            // facts once the decoder has read them.
             const MusicAudioFormatLine(),
           ],
         ),

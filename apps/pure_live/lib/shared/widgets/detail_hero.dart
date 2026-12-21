@@ -23,6 +23,7 @@ final class DetailHeroBackdrop extends StatelessWidget {
     this.coverOpacity = 0.55,
     this.scrimTop = 0.86,
     this.scrimBottom = 0.64,
+    this.radius,
     super.key,
   });
 
@@ -37,15 +38,22 @@ final class DetailHeroBackdrop extends StatelessWidget {
 
   /// The canvas scrim's two stops, top then bottom. The defaults keep every
   /// word readable on any cover; a head whose frosted cover is the point
-  /// passes lighter stops and lets the picture show through.
+  /// passes lighter stops and lets the picture show through. A band that
+  /// runs to the page's edges and dissolves into it passes a full bottom
+  /// stop — the canvas takes the last word completely, so the band has no
+  /// edge to show.
   final double scrimTop;
   final double scrimBottom;
+
+  /// The backdrop's corners; null keeps the card radius. A head that spans
+  /// the page edge to edge passes [BorderRadius.zero].
+  final BorderRadius? radius;
 
   @override
   Widget build(BuildContext context) {
     final colors = DsTheme.colorsOf(context);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(DsTheme.of(context).radii.card),
+      borderRadius: radius ?? BorderRadius.circular(DsTheme.of(context).radii.card),
       child: Stack(
         children: [
           Positioned.fill(child: ColoredBox(color: colors.surface)),

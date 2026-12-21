@@ -343,7 +343,11 @@ final class _PlayerPresetSectionState extends ConsumerState<_PlayerPresetSection
 /// video modules (the Huya site, the music libraries) share the VOD scope.
 PlayerModuleScope _presetScopeOf(NavigationItem item) {
   for (final entry in kModuleNavigation.entries) {
-    final belongs = entry.value.landing == item || entry.value.menu.any((row) => row.contains(item));
+    final navigation = entry.value;
+    final belongs =
+        navigation.landing == item ||
+        navigation.menu.any((row) => row.contains(item)) ||
+        navigation.detached.contains(item);
     if (!belongs) continue;
     return switch (entry.key) {
       AppModule.live => PlayerModuleScope.live,

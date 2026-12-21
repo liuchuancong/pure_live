@@ -18,9 +18,10 @@ import 'package:pure_live/modules/music/library/local/music_local.dart'
     show MusicLocalController, MusicLocalState, musicLocalProvider;
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/views/music_playlist_card.dart' show MusicPlaylistGrid;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicToolAction;
-import 'package:pure_live/modules/music/widgets/music_catalog_cards.dart' show MusicCatalogCard, MusicCatalogGrid;
+import 'package:pure_live/modules/music/widgets/music_catalog_cards.dart' show MusicCatalogCard;
 import 'package:pure_live/modules/music/widgets/music_tag_edit.dart';
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
@@ -711,17 +712,20 @@ final class _CatalogShelf extends ConsumerWidget {
         ),
       );
     }
-    return KeyedSubtree(
+    return MusicPlaylistGrid<MusicCatalogGroup>(
+      // A new word opens on its first row: the key rides the tab, so one
+      // shelf never reads another's offset.
       key: PageStorageKey('music-local-${tab.name}'),
-      child: MusicCatalogGrid(
-        groups: groups,
-        padding: EdgeInsets.fromLTRB(
-          PageLayoutScope.insetOf(context),
-          0,
-          PageLayoutScope.insetOf(context),
-          DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
-        ),
-        onOpen: (group) =>
+      items: groups,
+      padding: EdgeInsets.fromLTRB(
+        PageLayoutScope.insetOf(context),
+        0,
+        PageLayoutScope.insetOf(context),
+        DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+      ),
+      itemBuilder: (context, group) => MusicCatalogCard(
+        group: group,
+        onOpen: () =>
             unawaited(context.push(RouteNames.musicCollectionFor(kind: group.kind.toString(), key: group.key))),
       ),
     );

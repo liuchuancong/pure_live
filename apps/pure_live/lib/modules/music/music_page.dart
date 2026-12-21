@@ -16,15 +16,16 @@ import 'package:pure_live/modules/music/views/music_library_view.dart';
 import 'package:pure_live/modules/music/views/music_local_view.dart';
 import 'package:pure_live/modules/music/views/music_mine_view.dart';
 import 'package:pure_live/modules/music/views/music_songlists_view.dart';
-import 'package:pure_live/shared/shared.dart' show NavigationItem;
+import 'package:pure_live/shared/shared.dart' show NavigationItem, PlActivationFade;
 
-/// The music module's views. The reference's rail — 搜索 / 歌单 / 排行榜 /
-/// 我的列表 — is what the module's menu lists, and the app's own surfaces
-/// sit beside them: the device's files and the download centre.
-/// The online plaza is the 歌单 page's 在线 tab, not a rail entry of its own.
+/// The music module's views. The reference's rail — 歌单 / 排行榜 / 我的
+/// 列表 — is what the module's menu lists, and the app's own surfaces sit
+/// beside them: the device's files and the download centre. The search is
+/// not a rail entry: the head's field opens it. The online plaza is the
+/// 歌单 page's 在线 tab, not a rail entry of its own.
 enum MusicView {
-  /// The landing page: source-backed shelves and doors into the listener's
-  /// own library.
+  /// The landing page: the day's shelves — the mix, the radio, the new
+  /// songs, the charts and the playlists the source offers.
   discover,
 
   /// The library: a search, its history, its songs, and the player that
@@ -37,7 +38,8 @@ enum MusicView {
   /// Charts: the source's own leaderboards, the reference's 排行榜.
   toplists,
 
-  /// The viewer's own lists — collected and recently played songs.
+  /// The viewer's own shelves — the loved songs and the recently played,
+  /// each on the page [MusicPage] opens it on.
   mine,
 
   /// The device's own music files, the reference's 本地音乐.
@@ -58,20 +60,45 @@ enum MusicView {
   };
 }
 
+/// Which of the viewer's own shelves the mine view opens: the loved songs
+/// or the recent plays — the reference's two rail rows, each its own page.
+enum MusicMineShelf {
+  /// The songs the viewer has loved, the reference's 我喜欢.
+  favourites,
+
+  /// What the viewer played last, the reference's 最近播放.
+  recent;
+
+  /// The shelf's icon, on its empty state.
+  DsIconData get icon => switch (this) {
+    MusicMineShelf.favourites => DsIcons.heart,
+    MusicMineShelf.recent => DsIcons.history,
+  };
+}
+
 /// The music module's entry: a real player over the module's source.
 ///
-/// The library searches and plays — the module's landing page — the charts
-/// are the source's own boards, 歌单 keeps the viewer's own lists and browses
-/// the plaza's online ones, 我的列表 keeps the songs this module collected
-/// and played, 本地音乐 plays the device's files, and 下载 keeps the queue.
+/// The discovery shelves are the landing — the day's mix, the radio, the new
+/// songs, the charts and the playlists — the library searches and plays,
+/// 歌单 keeps the viewer's own lists and browses the plaza's online ones,
+/// the mine pages keep the songs this module loved and played, 本地音乐
+/// plays the device's files, and 下载 keeps the queue.
 final class MusicPage extends ConsumerStatefulWidget {
   /// The music module's entry page, opening on [view]. The landing is the
-  /// search — the reference players open answering a word, and the
-  /// discovery shelves sit one rail entry below.
-  const MusicPage({this.view = MusicView.library, this.initialSearch, super.key});
+  /// discovery page, where there is something to play the moment the module
+  /// opens; the search answers a word handed to it.
+  const MusicPage({
+    this.view = MusicView.discover,
+    this.shelf = MusicMineShelf.favourites,
+    this.initialSearch,
+    super.key,
+  });
 
   /// The view the page opens on; the module's menu names it.
   final MusicView view;
+
+  /// Which shelf the mine view opens on; the menu's two rows name each.
+  final MusicMineShelf shelf;
 
   /// The query the route's `?q=` carried; it opens the library already
   /// searching, the toolbar's handoff without the toolbar.
@@ -85,14 +112,17 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
   /// The view the page is showing.
   late MusicView _view = widget.view;
 
+  /// The shelf the mine view is showing.
+  late MusicMineShelf _shelf = widget.shelf;
+
+  /// Bumped on every move between the module's pages: the page's own
+  /// arrival fade replays on it, the way the content area answers a shell
+  /// branch change.
+  int _activation = 0;
+
   /// The online playlist the library's songlist search or the discovery page's
   /// shelf asked to open, handed to the songlists view when it next mounts.
   MusicPlaylistInfo? _openSonglist;
-
-  /// The plaza tag the discovery page's style chip asked for — its category
-  /// group and its id — handed to the songlists view the same way the
-  /// playlist hand is.
-  ({String group, String tag})? _openPlazaTag;
 
   /// Whether the next songlists mount should land on the online tab, which the
   /// discovery page's 更多 asks for. Cleared as the view takes it.
@@ -102,11 +132,12 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
   /// lost by looking at the charts.
   final TextEditingController _search = TextEditingController();
 
-  /// The word the discovery page's hot chip asked for, handed to the library
-  /// when it next mounts; the library clears it as it takes it.
+  /// The word the toolbar's search handed over, kept for the library when it
+  /// next mounts; the library clears it as it takes it.
   String? _pendingSearch;
 
-  /// The board the charts view has open; null takes the first one.
+  /// The board the charts view has open; null or empty shows the wall of
+  /// boards, the charts page's own landing.
   String? _catalogId;
 
   NavigationItem get _navigationItem => switch (_view) {
@@ -114,7 +145,10 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
     MusicView.discover => NavigationItem.musicDiscover,
     MusicView.songlists => NavigationItem.musicSonglist,
     MusicView.toplists => NavigationItem.musicToplist,
-    MusicView.mine => NavigationItem.musicLibrary,
+    MusicView.mine => switch (_shelf) {
+      MusicMineShelf.favourites => NavigationItem.musicFavourite,
+      MusicMineShelf.recent => NavigationItem.musicRecent,
+    },
     MusicView.local => NavigationItem.musicLocal,
     MusicView.downloads => NavigationItem.musicDownloads,
   };
@@ -153,7 +187,7 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
     if (!mounted) return;
     final word = ref.read(musicSearchHandoffProvider.notifier).take();
     if (word == null || word.isEmpty) return;
-    setState(() {
+    _move(() {
       _pendingSearch = word;
       _view = MusicView.library;
     });
@@ -167,7 +201,7 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
     if (!mounted) return;
     final info = ref.read(musicSonglistHandoffProvider.notifier).take();
     if (info == null) return;
-    setState(() {
+    _move(() {
       _view = MusicView.songlists;
       _openSonglist = info;
       _startOnline = true;
@@ -179,8 +213,16 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
   void didUpdateWidget(MusicPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     // The shell keeps this state while the menu moves between the module's
-    // entries, so a new entry has to move the page to its view.
-    if (widget.view != oldWidget.view) setState(() => _view = widget.view);
+    // entries, so a new entry has to move the page to its view. The charts
+    // entry lands on the wall of boards, not on whichever board was opened
+    // last.
+    if (widget.view != oldWidget.view || widget.shelf != oldWidget.shelf) {
+      _move(() {
+        _view = widget.view;
+        _shelf = widget.shelf;
+        if (widget.view == MusicView.toplists) _catalogId = '';
+      });
+    }
   }
 
   @override
@@ -189,10 +231,34 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
     super.dispose();
   }
 
-  void _navigate(MusicView view) {
+  /// Applies [change] under one rebuild and counts it as an arrival: the
+  /// page fades in on the view it lands on.
+  void _move(VoidCallback change) {
     setState(() {
+      change();
+      _activation++;
+    });
+  }
+
+  /// Moves to [view]; a move to the mine pages names the [shelf] it opens
+  /// on, a move to the songlists opens on the plaza, and a move to the
+  /// charts opens on the wall of boards.
+  void _navigate(MusicView view, {MusicMineShelf? shelf}) {
+    _move(() {
       _view = view;
+      if (shelf != null) _shelf = shelf;
       if (view == MusicView.songlists) _startOnline = true;
+      if (view == MusicView.toplists) _catalogId = '';
+    });
+    _syncNavigation();
+  }
+
+  /// Opens one board's own page under the charts — the landing page's chart
+  /// card's door.
+  void _openBoard(String id) {
+    _move(() {
+      _view = MusicView.toplists;
+      _catalogId = id;
     });
     _syncNavigation();
   }
@@ -215,59 +281,55 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
         // module's top measure under it.
         child: Padding(
           padding: const EdgeInsets.only(top: DsSpace.s12),
-          child: switch (_view) {
-            MusicView.discover => MusicDiscoverView(
-              onNavigate: _navigate,
-              onOpenPlaylist: (info) {
-                setState(() {
-                  _view = MusicView.songlists;
-                  _openSonglist = info;
-                  _startOnline = true;
-                });
-                _syncNavigation();
-              },
-              onOpenTag: (group, tag) {
-                setState(() {
-                  _view = MusicView.songlists;
-                  _openPlazaTag = (group: group, tag: tag);
-                  _startOnline = true;
-                });
-                _syncNavigation();
-              },
-            ),
-            MusicView.library => MusicLibraryView(
-              search: _search,
-              initialQuery: _pendingSearch,
-              onQueryUsed: () => _pendingSearch = null,
-              onOpenSonglist: (info) {
-                setState(() {
-                  _view = MusicView.songlists;
-                  _openSonglist = info;
-                  _startOnline = false;
-                });
-                _syncNavigation();
-              },
-            ),
-            MusicView.songlists => MusicPlaylistsView(
-              initialOnlineOpen: _openSonglist,
-              initialPlazaTag: _openPlazaTag,
-              startOnline: _startOnline,
-              onOpened: () {
-                _openSonglist = null;
-                _openPlazaTag = null;
-                _startOnline = false;
-              },
-            ),
-            MusicView.toplists => MusicChartsView(
-              catalogId: _catalogId,
-              onCatalog: (id) => setState(() => _catalogId = id),
-            ),
-            MusicView.mine => const MusicMineView(),
-            MusicView.local => const MusicLocalView(),
-            MusicView.downloads => const MusicDownloadsView(),
-          },
+          child: PlActivationFade(
+            activation: _activation,
+            child: KeyedSubtree(key: ValueKey((_view, _shelf)), child: _viewWidget()),
+          ),
         ),
       ),
     );
   }
+
+  /// The view on show. The songlists and charts views keep their own state
+  /// in their widgets' keys' place across the page's rebuilds.
+  Widget _viewWidget() => switch (_view) {
+    MusicView.discover => MusicDiscoverView(
+      onNavigate: _navigate,
+      onOpenPlaylist: (info) {
+        _move(() {
+          _view = MusicView.songlists;
+          _openSonglist = info;
+          _startOnline = true;
+        });
+        _syncNavigation();
+      },
+      onOpenRecent: () => _navigate(MusicView.mine, shelf: MusicMineShelf.recent),
+      onOpenChart: (catalog) => _openBoard(catalog.id),
+    ),
+    MusicView.library => MusicLibraryView(
+      search: _search,
+      initialQuery: _pendingSearch,
+      onQueryUsed: () => _pendingSearch = null,
+      onOpenSonglist: (info) {
+        _move(() {
+          _view = MusicView.songlists;
+          _openSonglist = info;
+          _startOnline = false;
+        });
+        _syncNavigation();
+      },
+    ),
+    MusicView.songlists => MusicPlaylistsView(
+      initialOnlineOpen: _openSonglist,
+      startOnline: _startOnline,
+      onOpened: () {
+        _openSonglist = null;
+        _startOnline = false;
+      },
+    ),
+    MusicView.toplists => MusicChartsView(catalogId: _catalogId, onCatalog: (id) => setState(() => _catalogId = id)),
+    MusicView.mine => MusicMineView(shelf: _shelf, onDiscover: () => _navigate(MusicView.discover)),
+    MusicView.local => const MusicLocalView(),
+    MusicView.downloads => const MusicDownloadsView(),
+  };
 }

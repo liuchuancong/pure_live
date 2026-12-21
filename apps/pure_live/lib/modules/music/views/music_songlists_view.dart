@@ -16,7 +16,7 @@ import 'package:pure_live/modules/music/library/downloads/music_downloads.dart' 
 import 'package:pure_live/modules/music/library/library/music_library.dart' show musicFavouritesProvider, musicTrackKey;
 import 'package:pure_live/modules/music/library/playlists/music_playlists.dart';
 import 'package:pure_live/modules/music/library/smart/music_smart_playlists.dart'
-    show MusicSmartPlaylist, musicSmartPlaylistsProvider;
+    show MusicSmartPlaylist, musicSmartPlaylistsProvider, musicSmartTracksProvider;
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/playback/settings/music_playback_settings.dart'
@@ -31,29 +31,19 @@ import 'package:pure_live/modules/music/views/music_playlist_card.dart'
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicToolAction;
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
-import 'package:pure_live/modules/music/widgets/music_smart_rules.dart'
-    show MusicSmartCard, openMusicSmartList, showSmartPlaylistDialog;
+import 'package:pure_live/modules/music/widgets/music_smart_rules.dart' show openMusicSmartList, showSmartPlaylistPanel;
+import 'package:pure_live/modules/music/widgets/music_table_band.dart' show MusicTableBand;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
-import 'package:pure_live/shared/shared.dart' show MusicShelf, NavigationItem;
+import 'package:pure_live/shared/shared.dart' show NavigationItem;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 final class MusicPlaylistsView extends ConsumerStatefulWidget {
-  const MusicPlaylistsView({
-    this.initialOnlineOpen,
-    this.initialPlazaTag,
-    this.startOnline = false,
-    this.onOpened,
-    super.key,
-  });
+  const MusicPlaylistsView({this.initialOnlineOpen, this.startOnline = false, this.onOpened, super.key});
 
-  /// The online playlist a caller (the library's 歌单 search or the 推荐
-  /// page's strip) asked to open; consumed once the view mounts.
+  /// The online playlist a caller (the library's 歌单 search or the discovery
+  /// page's wall) asked to open; consumed once the view mounts.
   final MusicPlaylistInfo? initialOnlineOpen;
-
-  /// The plaza tag a caller (the 推荐 page's style chips) asked to land on:
-  /// the tag's category group and its id; consumed once the view mounts.
-  final ({String group, String tag})? initialPlazaTag;
 
   /// Whether the view lands on the 在线 tab — the plaza — even without an
   /// open's hand (the 推荐 page's「更多」asks for it).
@@ -113,14 +103,6 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       _onlineOpen = open;
     } else if (widget.startOnline) {
       _online = true;
-    }
-    // The style chip's hand: the plaza opens on the tag's own category
-    // group, its chip lit — a landing the browser reads straight out of the
-    // hand, the same state its own chips would have written.
-    if (widget.initialPlazaTag case (:final group, :final tag)) {
-      _online = true;
-      _onlineHand.group = group;
-      _onlineHand.tag = tag;
     }
     if (open != null || widget.startOnline) widget.onOpened?.call();
   }
@@ -817,10 +799,10 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     );
   }
 
-  /// The smart list the dialog writes — its page opens right away, since a
+  /// The smart list the panel writes — its page opens right away, since a
   /// list with rules but no count would only ask to be opened.
   Future<void> _createSmart() async {
-    await showSmartPlaylistDialog(context, ref);
+    await showSmartPlaylistPanel(context);
   }
 
   /// The rail's delete verb, behind its own confirm — a list is only rules,
@@ -883,8 +865,10 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     // width, the count and the verbs close the row. The verbs are the tool
     // glyphs the live module's pages run — named by their hover word, not by
     // a button-wide label — the playlist detail's own back row already wears
-    // the same. A narrow page keeps the tabs and the count alone and hands
-    // the verbs to the shell's head, the live module's phone rule.
+    // the same. 新建歌单 is not among them: the wall's first tile is that
+    // door, under the viewer's eye at every width. A narrow page keeps the
+    // tabs and the count alone and hands the verbs to the shell's head, the
+    // live module's phone rule.
     final narrow = PageLayoutScope.isNarrow(context);
     final largeText = AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
     final headActions = narrow || largeText;
@@ -905,11 +889,6 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       icon: DsIcons.arrowDownToLine,
       onPressed: () => unawaited(_import()),
     );
-    final createButton = headTool(
-      message: t.music.playlistCreate,
-      icon: DsIcons.plus,
-      onPressed: () => unawaited(_create()),
-    );
     final smartButton = headTool(
       message: t.music.smartCreate,
       icon: DsIcons.wand,
@@ -927,12 +906,6 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                 onPressed: () => unawaited(_import()),
               ),
               MusicToolAction(
-                label: t.music.playlistCreate,
-                icon: DsIcons.plus,
-                available: true,
-                onPressed: () => unawaited(_create()),
-              ),
-              MusicToolAction(
                 label: t.music.smartCreate,
                 icon: DsIcons.wand,
                 available: true,
@@ -948,17 +921,26 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
           child: Row(
             spacing: DsSpace.s8,
             children: [
+              // The tabs alone share out the row's leftover width. The count
+              // and the verbs measure themselves in one tight group that
+              // closes the row: a flexible count would claim half the
+              // leftover and land the whole group mid-page.
               Expanded(child: tabs),
-              if (!_online)
-                Flexible(
-                  child: Text(
-                    t.music.playlistsCount(count: playlists.length),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typography.caption.copyWith(color: colors.textMuted),
-                  ),
+              if (!_online || !headActions)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: DsSpace.s8,
+                  children: [
+                    if (!_online)
+                      Text(
+                        t.music.playlistsCount(count: playlists.length),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.caption.copyWith(color: colors.textMuted),
+                      ),
+                    if (!headActions) ...[importButton, smartButton, exportButton],
+                  ],
                 ),
-              if (!headActions) ...[importButton, createButton, smartButton, exportButton],
             ],
           ),
         ),
@@ -1002,44 +984,25 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       );
     }
 
+    // One wall of covers: the 新建歌单 tile first, then the smart lists —
+    // questions rather than collections, wearing the wand — then the lists
+    // that hold songs, each showing the records inside it. The reference's
+    // lists page is one grid, not a rail over a grid.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         toolbar,
-        // The smart rail: the lists that are questions rather than
-        // collections, above the lists that hold songs — the folder rail's
-        // own place, so the grid below stays the page's body.
-        if (!_online && smartLists.isNotEmpty)
-          Padding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s8,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Text(
-                    t.music.smartSectionTitle,
-                    style: theme.typography.label.copyWith(color: colors.textMuted),
-                  ),
-                ),
-                MusicShelf(
-                  height: math.max(64, AdaptiveLayoutScope.textScalerOf(context).scale(64)),
-                  itemWidth: 220,
-                  itemCount: smartLists.length,
-                  itemBuilder: (context, index) => MusicSmartCard(
-                    playlist: smartLists[index],
-                    onOpen: () => openMusicSmartList(context, id: smartLists[index].id),
-                    onEdit: () => unawaited(showSmartPlaylistDialog(context, ref, existing: smartLists[index])),
-                    onDelete: () => unawaited(_deleteSmart(smartLists[index])),
-                  ),
-                ),
-              ],
-            ),
-          ),
         Expanded(
           child: MusicPlaylistGrid<MusicPlaylist>(
             key: const PageStorageKey('music-songlists'),
+            headCount: 1 + smartLists.length,
+            headItemBuilder: (context, index) => index == 0
+                ? _NewPlaylistTile(onPressed: () => unawaited(_create()))
+                : _SmartListTile(
+                    playlist: smartLists[index - 1],
+                    onEdit: () => unawaited(showSmartPlaylistPanel(context, existing: smartLists[index - 1])),
+                    onDelete: () => unawaited(_deleteSmart(smartLists[index - 1])),
+                  ),
             items: playlists,
             padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
             itemBuilder: (context, playlist) => MusicPlaylistCard.own(
@@ -1131,13 +1094,113 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       _searchMemoKey = (playlist.tracks, query);
       _searchMemoHits = hits;
     }
+    // The band's verbs: the in-list search, the selection, and the list's
+    // own menu.
+    final tools = <Widget>[
+      MusicToolAction(
+        label: t.music.listSearch,
+        icon: DsIcons.search,
+        available: playlist.tracks.isNotEmpty,
+        onPressed: _toggleSearch,
+      ),
+      MusicToolAction(
+        label: _selecting ? t.music.selectionCancel : t.music.selectionStart,
+        icon: _selecting ? DsIcons.x : DsIcons.listChecks,
+        available: playlist.tracks.isNotEmpty,
+        onPressed: () => _setSelecting(selecting: !_selecting),
+      ),
+      // Hover names the menu trigger like its bar-side siblings do;
+      // the screen-reader label is already on the anchor.
+      DsTooltip(
+        excludeFromSemantics: true,
+        message: t.music.moreActions,
+        child: DsMenuAnchor(
+          semanticLabel: t.music.moreActions,
+          items: [
+            DsMenuItem(
+              leading: const DsIcon(DsIcons.download),
+              label: Text(t.music.downloadAll),
+              onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_downloadAll(playlist)),
+            ),
+            DsMenuItem(
+              leading: const DsIcon(DsIcons.upload),
+              label: Text(t.music.playlistExport),
+              onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_export(playlist)),
+            ),
+            DsMenuItem.submenu(
+              leading: const DsIcon(DsIcons.arrowUpDown),
+              label: Text(t.music.playlistSort),
+              submenu: [
+                // One row has nothing to order: the verbs stand down
+                // the way 清空 does on an empty list, so a refusal
+                // below can only be a failed write.
+                DsMenuItem(
+                  label: Text(t.music.sortByTitle),
+                  onPressed: playlist.tracks.length < 2
+                      ? null
+                      : () => unawaited(_writeOr(controller.sortTracks(playlist.id, MusicPlaylistSort.title))),
+                ),
+                DsMenuItem(
+                  label: Text(t.music.sortByArtist),
+                  onPressed: playlist.tracks.length < 2
+                      ? null
+                      : () => unawaited(_writeOr(controller.sortTracks(playlist.id, MusicPlaylistSort.artist))),
+                ),
+                DsMenuItem(
+                  label: Text(t.music.sortByAlbum),
+                  onPressed: playlist.tracks.length < 2
+                      ? null
+                      : () => unawaited(_writeOr(controller.sortTracks(playlist.id, MusicPlaylistSort.album))),
+                ),
+                DsMenuItem(
+                  label: Text(t.music.sortByDuration),
+                  onPressed: playlist.tracks.length < 2
+                      ? null
+                      : () => unawaited(_writeOr(controller.sortTracks(playlist.id, MusicPlaylistSort.duration))),
+                ),
+                DsMenuItem(
+                  label: Text(t.music.sortByShuffle),
+                  onPressed: playlist.tracks.length < 2
+                      ? null
+                      : () => unawaited(_writeOr(controller.sortTracks(playlist.id, MusicPlaylistSort.shuffle))),
+                ),
+              ],
+            ),
+            DsMenuItem(
+              leading: const DsIcon(DsIcons.pencil),
+              label: Text(t.music.playlistRename),
+              onPressed: () => unawaited(_rename(playlist)),
+            ),
+            DsMenuItem(
+              leading: const DsIcon(DsIcons.x),
+              label: Text(t.music.playlistClear),
+              // An empty list has nothing to clear; running the verb
+              // would only produce the controller's refusal.
+              onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_clear(playlist)),
+            ),
+            DsMenuItem(
+              leading: const DsIcon(DsIcons.trash2),
+              label: Text(t.music.playlistDelete),
+              destructive: true,
+              onPressed: () => unawaited(_delete(playlist)),
+            ),
+          ],
+          builder: (context, controller, _) => DsButton.icon(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            semanticLabel: t.music.moreActions,
+            onPressed: controller.toggle,
+            icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+          ),
+        ),
+      ),
+    ];
     return LayoutBuilder(
       builder: (context, constraints) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // The back row the playlist details share: back, the rail's name,
-          // and the list's own verbs following it — in-list search, selection
-          // and the list menu.
+          // The back row the playlist details share: back to the wall of
+          // the viewer's lists, the page's own name start-aligned.
           MusicDetailBackRow(
             title: t.music.songlistTabMine,
             onBack: () => setState(() {
@@ -1146,250 +1209,154 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
               _selected.clear();
               _closeSearch();
             }),
-            actions: [
-              MusicToolAction(
-                label: t.music.listSearch,
-                icon: DsIcons.search,
-                available: playlist.tracks.isNotEmpty,
-                onPressed: _toggleSearch,
-              ),
-              MusicToolAction(
-                label: _selecting ? t.music.selectionCancel : t.music.selectionStart,
-                icon: _selecting ? DsIcons.x : DsIcons.listChecks,
-                available: playlist.tracks.isNotEmpty,
-                onPressed: () => _setSelecting(selecting: !_selecting),
-              ),
-              // Hover names the menu trigger like its bar-side siblings do;
-              // the screen-reader label is already on the anchor.
-              DsTooltip(
-                excludeFromSemantics: true,
-                message: t.music.moreActions,
-                child: DsMenuAnchor(
-                  semanticLabel: t.music.moreActions,
-                  items: [
-                    DsMenuItem(
-                      leading: const DsIcon(DsIcons.download),
-                      label: Text(t.music.downloadAll),
-                      onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_downloadAll(playlist)),
-                    ),
-                    DsMenuItem(
-                      leading: const DsIcon(DsIcons.upload),
-                      label: Text(t.music.playlistExport),
-                      onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_export(playlist)),
-                    ),
-                    DsMenuItem.submenu(
-                      leading: const DsIcon(DsIcons.arrowUpDown),
-                      label: Text(t.music.playlistSort),
-                      submenu: [
-                        // One row has nothing to order: the verbs stand down
-                        // the way 清空 does on an empty list, so a refusal
-                        // below can only be a failed write.
-                        DsMenuItem(
-                          label: Text(t.music.sortByTitle),
-                          onPressed: playlist.tracks.length < 2
-                              ? null
-                              : () => unawaited(_writeOr(controller.sortTracks(playlist.id, MusicPlaylistSort.title))),
-                        ),
-                        DsMenuItem(
-                          label: Text(t.music.sortByArtist),
-                          onPressed: playlist.tracks.length < 2
-                              ? null
-                              : () => unawaited(_writeOr(controller.sortTracks(playlist.id, MusicPlaylistSort.artist))),
-                        ),
-                        DsMenuItem(
-                          label: Text(t.music.sortByAlbum),
-                          onPressed: playlist.tracks.length < 2
-                              ? null
-                              : () => unawaited(_writeOr(controller.sortTracks(playlist.id, MusicPlaylistSort.album))),
-                        ),
-                        DsMenuItem(
-                          label: Text(t.music.sortByDuration),
-                          onPressed: playlist.tracks.length < 2
-                              ? null
-                              : () =>
-                                    unawaited(_writeOr(controller.sortTracks(playlist.id, MusicPlaylistSort.duration))),
-                        ),
-                        DsMenuItem(
-                          label: Text(t.music.sortByShuffle),
-                          onPressed: playlist.tracks.length < 2
-                              ? null
-                              : () =>
-                                    unawaited(_writeOr(controller.sortTracks(playlist.id, MusicPlaylistSort.shuffle))),
-                        ),
-                      ],
-                    ),
-                    DsMenuItem(
-                      leading: const DsIcon(DsIcons.pencil),
-                      label: Text(t.music.playlistRename),
-                      onPressed: () => unawaited(_rename(playlist)),
-                    ),
-                    DsMenuItem(
-                      leading: const DsIcon(DsIcons.x),
-                      label: Text(t.music.playlistClear),
-                      // An empty list has nothing to clear; running the verb
-                      // would only produce the controller's refusal.
-                      onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_clear(playlist)),
-                    ),
-                    DsMenuItem(
-                      leading: const DsIcon(DsIcons.trash2),
-                      label: Text(t.music.playlistDelete),
-                      destructive: true,
-                      onPressed: () => unawaited(_delete(playlist)),
-                    ),
-                  ],
-                  builder: (context, controller, _) => DsButton.icon(
-                    variant: DsButtonVariant.secondary,
-                    size: DsSize.sm,
-                    semanticLabel: t.music.moreActions,
-                    onPressed: controller.toggle,
-                    icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
-                  ),
-                ),
-              ),
-            ],
           ),
+          // The head folds under a short viewport — capped at less than half
+          // the column, scrollable inside — so the song list under it keeps
+          // its room.
           Flexible(
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.45),
               child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // The one detail head: the cover blurred into the block's own
-                    // backdrop, the name and its facts on it, one play disc anchoring
-                    // the verbs.
-                    MusicDetailHero(
-                      coverUri: first?.coverUri,
-                      fallbackTitle: playlist.name,
-                      title: playlist.name,
-                      facts: [
-                        t.music.songsCount(count: playlist.tracks.length),
-                        if (total > Duration.zero) musicDurationText(total),
-                      ],
-                      onPlayAll: playlist.tracks.isEmpty ? null : () => unawaited(player.playAll(playlist.tracks)),
-                      playSemanticLabel: t.music.playAll,
-                      actions: [
-                        DsButton(
-                          variant: DsButtonVariant.secondary,
-                          size: DsSize.sm,
-                          leading: const DsIcon(DsIcons.shuffle, size: 16),
-                          onPressed: playlist.tracks.isEmpty
-                              ? null
-                              : () => unawaited(player.playAll([...playlist.tracks]..shuffle(math.Random()))),
-                          child: Text(t.music.modeRandom),
-                        ),
-                        // The reference's header row: the whole list can be
-                        // taken offline from here, not only from the menu.
-                        DsButton(
-                          variant: DsButtonVariant.secondary,
-                          size: DsSize.sm,
-                          leading: const DsIcon(DsIcons.download, size: 16),
-                          onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_downloadAll(playlist)),
-                          child: Text(t.music.downloadAll),
-                        ),
-                      ],
+                // The one detail head: the cover blurred into the block's own
+                // backdrop, the name and its facts on it, the play pill
+                // anchoring the verbs.
+                child: MusicDetailHero(
+                  kind: t.music.kindPlaylist,
+                  fallbackIcon: DsIcons.listMusic,
+                  coverUri: first?.coverUri,
+                  fallbackTitle: playlist.name,
+                  title: playlist.name,
+                  facts: [
+                    t.music.songsCount(count: playlist.tracks.length),
+                    if (total > Duration.zero) musicDurationText(total),
+                  ],
+                  onPlayAll: playlist.tracks.isEmpty ? null : () => unawaited(player.playAll(playlist.tracks)),
+                  playSemanticLabel: t.music.playAll,
+                  playLabel: t.music.playAll,
+                  actions: [
+                    DsButton(
+                      variant: DsButtonVariant.secondary,
+                      size: DsSize.sm,
+                      leading: const DsIcon(DsIcons.shuffle, size: 16),
+                      onPressed: playlist.tracks.isEmpty
+                          ? null
+                          : () => unawaited(player.playAll([...playlist.tracks]..shuffle(math.Random()))),
+                      child: Text(t.music.modeRandom),
                     ),
-                    if (_searching)
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-                        child: TvInputField(
-                          controller: _searchField,
-                          autofocus: true,
-                          clearable: true,
-                          placeholder: t.music.listSearch,
-                          semanticLabel: t.music.listSearch,
-                        ),
-                      ),
-                    if (_selecting)
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-                        // The selection's verbs wrap: the mode switch and six labelled
-                        // buttons never share one row down to the window's 300 px floor.
-                        child: Wrap(
-                          spacing: DsSpace.s8,
-                          runSpacing: DsSpace.s8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            DsSegmentedControl<bool>(
-                              value: _rangeMode,
-                              onChanged: (value) => setState(() => _rangeMode = value),
-                              segments: [
-                                DsSegment(value: false, label: Text(t.music.selectionSingle)),
-                                DsSegment(value: true, label: Text(t.music.selectionRange)),
-                              ],
-                            ),
-                            Text(
-                              t.music.selectionCount(count: _selected.length),
-                              style: theme.typography.caption.copyWith(color: colors.textMuted),
-                            ),
-                            DsButton(
-                              variant: DsButtonVariant.secondary,
-                              size: DsSize.sm,
-                              onPressed: () => _toggleSelectAll(playlist, hits),
-                              child: Text(
-                                hits == null
-                                    ? (_selected.length == playlist.tracks.length
-                                          ? t.music.selectionClear
-                                          : t.music.selectionAll)
-                                    : (hits.isNotEmpty && hits.every(_selected.contains)
-                                          ? t.music.selectionClear
-                                          : t.music.selectionAll),
-                              ),
-                            ),
-                            DsButton(
-                              variant: DsButtonVariant.secondary,
-                              size: DsSize.sm,
-                              leading: const DsIcon(DsIcons.listMusic, size: 16),
-                              onPressed: _selected.isEmpty
-                                  ? null
-                                  : () => unawaited(
-                                      showAddTracksToPlaylistDialog(context, ref, _selectedTracks(playlist)),
-                                    ),
-                              child: Text(t.music.addToPlaylist),
-                            ),
-                            DsButton(
-                              variant: DsButtonVariant.secondary,
-                              size: DsSize.sm,
-                              leading: const DsIcon(DsIcons.download, size: 16),
-                              onPressed: _selected.isEmpty ? null : () => unawaited(_downloadSelected(playlist)),
-                              child: Text(t.music.selectionDownload),
-                            ),
-                            DsButton(
-                              variant: DsButtonVariant.secondary,
-                              size: DsSize.sm,
-                              leading: const DsIcon(DsIcons.arrowRightLeft, size: 16),
-                              onPressed: _selected.isEmpty
-                                  ? null
-                                  : () => unawaited(
-                                      showMoveTracksToPlaylistDialog(
-                                        context,
-                                        ref,
-                                        playlist.id,
-                                        _selectedTracks(playlist),
-                                      ),
-                                    ),
-                              child: Text(t.music.selectionMoveTo),
-                            ),
-                            DsButton(
-                              variant: DsButtonVariant.secondary,
-                              size: DsSize.sm,
-                              onPressed: _selected.isEmpty ? null : () => unawaited(_moveSelected(playlist)),
-                              child: Text(t.music.selectionReposition),
-                            ),
-                            DsButton(
-                              variant: DsButtonVariant.secondary,
-                              size: DsSize.sm,
-                              onPressed: _selected.isEmpty ? null : () => unawaited(_removeSelected(playlist)),
-                              child: Text(t.music.selectionRemove),
-                            ),
-                          ],
-                        ),
-                      ),
+                    // The reference's header row: the whole list can be
+                    // taken offline from here, not only from the menu.
+                    DsButton(
+                      variant: DsButtonVariant.secondary,
+                      size: DsSize.sm,
+                      leading: const DsIcon(DsIcons.download, size: 16),
+                      onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_downloadAll(playlist)),
+                      child: Text(t.music.downloadAll),
+                    ),
                   ],
                 ),
               ),
             ),
+          ),
+          // The band above the rows stays while they move: the count and the
+          // list's verbs over the column titles, with the search field and
+          // the selection's verbs standing between them while they are open.
+          MusicTableBand(
+            above: [
+              if (_searching)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
+                  child: TvInputField(
+                    controller: _searchField,
+                    autofocus: true,
+                    clearable: true,
+                    placeholder: t.music.listSearch,
+                    semanticLabel: t.music.listSearch,
+                  ),
+                ),
+              if (_selecting)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
+                  // The selection's verbs wrap: the mode switch and six labelled
+                  // buttons never share one row down to the window's 300 px floor.
+                  child: Wrap(
+                    spacing: DsSpace.s8,
+                    runSpacing: DsSpace.s8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      DsSegmentedControl<bool>(
+                        value: _rangeMode,
+                        onChanged: (value) => setState(() => _rangeMode = value),
+                        segments: [
+                          DsSegment(value: false, label: Text(t.music.selectionSingle)),
+                          DsSegment(value: true, label: Text(t.music.selectionRange)),
+                        ],
+                      ),
+                      Text(
+                        t.music.selectionCount(count: _selected.length),
+                        style: theme.typography.caption.copyWith(color: colors.textMuted),
+                      ),
+                      DsButton(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        onPressed: () => _toggleSelectAll(playlist, hits),
+                        child: Text(
+                          hits == null
+                              ? (_selected.length == playlist.tracks.length
+                                    ? t.music.selectionClear
+                                    : t.music.selectionAll)
+                              : (hits.isNotEmpty && hits.every(_selected.contains)
+                                    ? t.music.selectionClear
+                                    : t.music.selectionAll),
+                        ),
+                      ),
+                      DsButton(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        leading: const DsIcon(DsIcons.listMusic, size: 16),
+                        onPressed: _selected.isEmpty
+                            ? null
+                            : () => unawaited(showAddTracksToPlaylistDialog(context, ref, _selectedTracks(playlist))),
+                        child: Text(t.music.addToPlaylist),
+                      ),
+                      DsButton(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        leading: const DsIcon(DsIcons.download, size: 16),
+                        onPressed: _selected.isEmpty ? null : () => unawaited(_downloadSelected(playlist)),
+                        child: Text(t.music.selectionDownload),
+                      ),
+                      DsButton(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        leading: const DsIcon(DsIcons.arrowRightLeft, size: 16),
+                        onPressed: _selected.isEmpty
+                            ? null
+                            : () => unawaited(
+                                showMoveTracksToPlaylistDialog(context, ref, playlist.id, _selectedTracks(playlist)),
+                              ),
+                        child: Text(t.music.selectionMoveTo),
+                      ),
+                      DsButton(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        onPressed: _selected.isEmpty ? null : () => unawaited(_moveSelected(playlist)),
+                        child: Text(t.music.selectionReposition),
+                      ),
+                      DsButton(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        onPressed: _selected.isEmpty ? null : () => unawaited(_removeSelected(playlist)),
+                        child: Text(t.music.selectionRemove),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+            leading: Text(
+              t.music.songsCount(count: playlist.tracks.length),
+              style: theme.typography.caption.copyWith(color: colors.textMuted),
+            ),
+            tools: tools,
           ),
           Expanded(
             child: Builder(
@@ -1413,13 +1380,11 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                   );
                 }
                 return ListView.builder(
-                  // The detail's table shares the page gutter its header
-                  // rides, and keeps a bottom the gesture bar can clear.
+                  // The detail's table shares the page gutter its head rides,
+                  // and keeps a bottom the gesture bar can clear.
                   padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-                  itemCount: (hits?.length ?? playlist.tracks.length) + 1,
-                  itemBuilder: (context, offset) {
-                    if (offset == 0) return const MusicSongTableHeader();
-                    final position = offset - 1;
+                  itemCount: hits?.length ?? playlist.tracks.length,
+                  itemBuilder: (context, position) {
                     final index = hits?[position] ?? position;
                     final song = playlist.tracks[index];
                     final searching = hits != null;
@@ -1608,6 +1573,120 @@ final class _DuplicateTracksDialogState extends ConsumerState<_DuplicateTracksDi
           child: Text(t.common.close),
         ),
       ],
+    );
+  }
+}
+
+/// The wall's first tile: 新建歌单, the reference's dashed square at the head
+/// of its lists — a plus and the words inside a dashed outline that fills
+/// with the accent tint under the pointer. The square takes the cover's
+/// place and leaves the information block under it empty, so it stands on
+/// the wall's own line with the cards.
+final class _NewPlaylistTile extends StatelessWidget {
+  const _NewPlaylistTile({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  /// The dashed outline's stroke, and its dashes and gaps.
+  static const double _stroke = 1.5;
+  static const double _dash = 6;
+  static const double _gap = 5;
+
+  /// The plus glyph.
+  static const double _glyph = 32;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final radius = BorderRadius.circular(theme.radii.card);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AspectRatio(
+          aspectRatio: 1,
+          child: DsPressable(
+            onPressed: onPressed,
+            semanticLabel: t.music.playlistCreate,
+            builder: (context, states, _) {
+              // Focus fills the tile as well: the module's hovered||focused
+              // rule, so a keyboard walk sees the same door a pointer does.
+              final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+              final motion = DsTheme.of(context).motion;
+              return AnimatedContainer(
+                duration: motion.toneDuration,
+                curve: motion.toneCurve,
+                decoration: BoxDecoration(
+                  color: lit ? colors.accentTint : const Color(0x00000000),
+                  borderRadius: radius,
+                ),
+                child: DsDashedBorder(
+                  color: lit ? colors.accent : colors.borderControl,
+                  width: _stroke,
+                  dashLength: _dash,
+                  dashGap: _gap,
+                  borderRadius: radius,
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: DsSpace.s8,
+                      children: [
+                        DsIcon(DsIcons.plus, size: _glyph, color: lit ? colors.accentText : colors.textMuted),
+                        Text(
+                          t.music.playlistCreate,
+                          style: theme.typography.caption.copyWith(color: lit ? colors.accentText : colors.textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One smart list as a card of the wall: the mosaic of the songs it answers
+/// with today under the wand capsule, and the ⋮ offering to play it, to open
+/// its rules again, and to remove it.
+final class _SmartListTile extends ConsumerWidget {
+  const _SmartListTile({required this.playlist, required this.onEdit, required this.onDelete});
+
+  final MusicSmartPlaylist playlist;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    // The live songs, so the card's cover and count answer like the page
+    // would today.
+    final tracks = ref.watch(musicSmartTracksProvider(playlist.id));
+    return MusicPlaylistCard.smart(
+      name: playlist.name,
+      tracks: tracks,
+      onOpen: () => openMusicSmartList(context, id: playlist.id),
+      menuBuilder: (context) => MusicCardMenuButton(
+        semanticLabel: t.music.moreActions,
+        items: [
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.play),
+            label: Text(t.player.play),
+            onPressed: tracks.isEmpty ? null : () => unawaited(ref.read(musicPlayerProvider.notifier).playAll(tracks)),
+          ),
+          DsMenuItem(leading: const DsIcon(DsIcons.pencil), label: Text(t.music.smartEdit), onPressed: onEdit),
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.trash2),
+            label: Text(t.music.smartDelete),
+            destructive: true,
+            onPressed: onDelete,
+          ),
+        ],
+      ),
     );
   }
 }

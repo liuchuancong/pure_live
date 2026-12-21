@@ -66,7 +66,7 @@ final class SkeletonGrid extends StatelessWidget {
 /// A column of [rows] list rows: a face circle over two quiet bars, the
 /// shape a row of names settles into.
 final class SkeletonRows extends StatelessWidget {
-  const SkeletonRows({this.rows = 8, this.leading = 40, this.trailing = true, super.key});
+  const SkeletonRows({this.rows = 8, this.leading = 40, this.trailing = true, this.squareLeading = false, super.key});
 
   final int rows;
 
@@ -75,6 +75,11 @@ final class SkeletonRows extends StatelessWidget {
 
   /// Whether each row ends in a short bar (a duration, a count).
   final bool trailing;
+
+  /// Whether the leading placeholder is a rounded square rather than a
+  /// circle — the silhouette of a row that leads with album art or a cover,
+  /// where a circle is an avatar's shape.
+  final bool squareLeading;
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +113,10 @@ final class SkeletonRows extends StatelessWidget {
                         child: Row(
                           spacing: DsSpace.s12,
                           children: [
-                            DsSkeleton.circle(size: leading),
+                            if (squareLeading)
+                              DsSkeleton.block(width: leading, height: leading)
+                            else
+                              DsSkeleton.circle(size: leading),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,

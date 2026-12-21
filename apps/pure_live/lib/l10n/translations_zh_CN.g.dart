@@ -4769,9 +4769,6 @@ class Translations$music$zh_CN {
 	/// zh-CN: '来自各音乐源的热门榜单会出现在这里。'
 	String get chartsEmptyDescription => '来自各音乐源的热门榜单会出现在这里。';
 
-	/// zh-CN: '排行榜分组'
-	String get chartsBoardTabGroup => '排行榜分组';
-
 	/// zh-CN: '无法识别的链接'
 	String get deeplinkInvalidLink => '无法识别的链接';
 
@@ -4871,6 +4868,9 @@ class Translations$music$zh_CN {
 	/// zh-CN: '全部音源'
 	String get searchSourceAll => '全部音源';
 
+	/// zh-CN: '音源'
+	String get searchSourceMenu => '音源';
+
 	/// zh-CN: '音源名显示'
 	String get sourceNameType => '音源名显示';
 
@@ -4904,9 +4904,6 @@ class Translations$music$zh_CN {
 	/// zh-CN: '热门'
 	String get playlistHotTags => '热门';
 
-	/// zh-CN: '筛选歌单'
-	String get plazaFilterTitle => '筛选歌单';
-
 	/// zh-CN: '排序'
 	String get plazaFilterSorts => '排序';
 
@@ -4915,9 +4912,6 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '标签'
 	String get plazaFilterTags => '标签';
-
-	/// zh-CN: '完成'
-	String get plazaFilterDone => '完成';
 
 	/// zh-CN: '推荐'
 	String get sortRecommend => '推荐';
@@ -5171,6 +5165,12 @@ class Translations$music$zh_CN {
 	/// zh-CN: '没有找到歌曲'
 	String get noResultsTitle => '没有找到歌曲';
 
+	/// zh-CN: '没有找到专辑'
+	String get noResultsAlbumsTitle => '没有找到专辑';
+
+	/// zh-CN: '没有找到艺人'
+	String get noResultsArtistsTitle => '没有找到艺人';
+
 	/// zh-CN: '换个关键词试试。'
 	String get noResultsDescription => '换个关键词试试。';
 
@@ -5272,6 +5272,42 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '还没有播放记录'
 	String get recentEmpty => '还没有播放记录';
+
+	/// zh-CN: '去发现页或排行榜找点歌听。'
+	String get recentEmptyDescription => '去发现页或排行榜找点歌听。';
+
+	/// zh-CN: '还没有喜欢的歌曲'
+	String get favouriteEmptyTitle => '还没有喜欢的歌曲';
+
+	/// zh-CN: '点一首歌旁边的心，它就会出现在这里。'
+	String get favouriteEmptyDescription => '点一首歌旁边的心，它就会出现在这里。';
+
+	/// zh-CN: '去发现页'
+	String get goDiscover => '去发现页';
+
+	/// zh-CN: '每日推荐'
+	String get quickDaily => '每日推荐';
+
+	/// zh-CN: '私人电台'
+	String get quickRadio => '私人电台';
+
+	/// zh-CN: '排行榜'
+	String get quickToplists => '排行榜';
+
+	/// zh-CN: '新碟上架'
+	String get quickNewAlbums => '新碟上架';
+
+	/// zh-CN: '歌单广场'
+	String get quickPlaza => '歌单广场';
+
+	/// zh-CN: '{count} 次播放'
+	String playCount({required Object count}) => '${count} 次播放';
+
+	/// zh-CN: '查看'
+	String get discoverBannerOpen => '查看';
+
+	/// zh-CN: '第 {count} 张'
+	String discoverBannerSlide({required Object count}) => '第 ${count} 张';
 
 	/// zh-CN: '更多操作'
 	String get moreActions => '更多操作';
@@ -6626,6 +6662,12 @@ class Translations$music$zh_CN {
 	/// zh-CN: '在线歌单'
 	String get songlistTabOnline => '在线歌单';
 
+	/// zh-CN: '歌单'
+	String get kindPlaylist => '歌单';
+
+	/// zh-CN: '榜单'
+	String get kindChart => '榜单';
+
 	/// zh-CN: '当前音乐源不支持在线歌单'
 	String get onlineUnsupported => '当前音乐源不支持在线歌单';
 
@@ -6638,8 +6680,8 @@ class Translations$music$zh_CN {
 	/// zh-CN: '歌单加载失败'
 	String get onlineLoadFailed => '歌单加载失败';
 
-	/// zh-CN: '导入歌单'
-	String get onlineImport => '导入歌单';
+	/// zh-CN: '收藏歌单'
+	String get onlineCollect => '收藏歌单';
 
 	/// zh-CN: '已导入 {count} 首到「{name}」'
 	String onlineImported({required Object count, required Object name}) => '已导入 ${count} 首到「${name}」';
@@ -7205,12 +7247,6 @@ class Translations$music$zh_CN {
 	/// zh-CN: '文件夹'
 	String get folderPageTitle => '文件夹';
 
-	/// zh-CN: '风格·心情'
-	String get discoverStyles => '风格·心情';
-
-	/// zh-CN: '音源自己的分类词，点开就是歌单广场的那一栏'
-	String get discoverStylesSubtitle => '音源自己的分类词，点开就是歌单广场的那一栏';
-
 	/// zh-CN: '显示全部 {count} 首'
 	String artistHotMore({required Object count}) => '显示全部 ${count} 首';
 
@@ -7238,8 +7274,8 @@ class Translations$music$zh_CN {
 	/// zh-CN: '这条智能歌单已被删除'
 	String get smartMissing => '这条智能歌单已被删除';
 
-	/// zh-CN: '智能歌单'
-	String get smartSectionTitle => '智能歌单';
+	/// zh-CN: '智能'
+	String get smartBadge => '智能';
 
 	/// zh-CN: '歌单的名字'
 	String get smartNameHint => '歌单的名字';
@@ -7330,15 +7366,6 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '收藏或试听几首歌，推荐会越来越懂你。'
 	String get discoverDailyEmpty => '收藏或试听几首歌，推荐会越来越懂你。';
-
-	/// zh-CN: '私人电台'
-	String get discoverRadio => '私人电台';
-
-	/// zh-CN: '从你的歌单与常听歌曲里随机畅听'
-	String get discoverRadioSubtitle => '从你的歌单与常听歌曲里随机畅听';
-
-	/// zh-CN: '收藏几首歌之后，电台就可以开播了。'
-	String get discoverRadioEmpty => '收藏几首歌之后，电台就可以开播了。';
 
 	/// zh-CN: '新歌速递'
 	String get discoverNew => '新歌速递';
@@ -7537,6 +7564,12 @@ class Translations$navigation$zh_CN {
 
 	/// zh-CN: '我的列表'
 	String get musicLibrary => '我的列表';
+
+	/// zh-CN: '我喜欢'
+	String get musicFavourite => '我喜欢';
+
+	/// zh-CN: '最近播放'
+	String get musicRecent => '最近播放';
 
 	/// zh-CN: '本地音乐'
 	String get musicLocal => '本地音乐';
@@ -18059,7 +18092,6 @@ extension on Translations {
 			'music.playlistsEmptyDescription' => '整理与收藏的歌单会出现在这里。',
 			'music.chartsEmptyTitle' => '榜单还在路上',
 			'music.chartsEmptyDescription' => '来自各音乐源的热门榜单会出现在这里。',
-			'music.chartsBoardTabGroup' => '排行榜分组',
 			'music.deeplinkInvalidLink' => '无法识别的链接',
 			'music.deeplinkBadPayload' => '链接里的数据无法识别',
 			'music.deeplinkUnknownSource' => ({required Object source}) => '未知的音乐源：${source}',
@@ -18093,6 +18125,7 @@ extension on Translations {
 			'music.searchTypeArtists' => '艺人',
 			'music.searchTypeSonglists' => '歌单',
 			'music.searchSourceAll' => '全部音源',
+			'music.searchSourceMenu' => '音源',
 			'music.sourceNameType' => '音源名显示',
 			'music.sourceNameTypeDesc' => '列表里的平台叫什么：别名是参考应用的化名，原名是平台自己的名字。',
 			'music.sourceNameTypeAlias' => '别名',
@@ -18104,11 +18137,9 @@ extension on Translations {
 			'music.sourceAliasWy' => '小芸音乐',
 			'music.sourceAliasMg' => '小蜜音乐',
 			'music.playlistHotTags' => '热门',
-			'music.plazaFilterTitle' => '筛选歌单',
 			'music.plazaFilterSorts' => '排序',
 			'music.plazaFilterGroups' => '分类',
 			'music.plazaFilterTags' => '标签',
-			'music.plazaFilterDone' => '完成',
 			'music.sortRecommend' => '推荐',
 			'music.sortHot' => '最热',
 			'music.sortNew' => '最新',
@@ -18193,6 +18224,8 @@ extension on Translations {
 			'music.playerIdleTitle' => '还没有播放的歌曲',
 			'music.playerIdleDescription' => '从列表或搜索里选一首歌开始。',
 			'music.noResultsTitle' => '没有找到歌曲',
+			'music.noResultsAlbumsTitle' => '没有找到专辑',
+			'music.noResultsArtistsTitle' => '没有找到艺人',
 			'music.noResultsDescription' => '换个关键词试试。',
 			'music.searchFailed' => '搜索失败',
 			'music.songsCount' => ({required Object count}) => '${count} 首',
@@ -18227,6 +18260,18 @@ extension on Translations {
 			'music.loadMore' => '加载更多',
 			'music.clearRecent' => '清空最近播放',
 			'music.recentEmpty' => '还没有播放记录',
+			'music.recentEmptyDescription' => '去发现页或排行榜找点歌听。',
+			'music.favouriteEmptyTitle' => '还没有喜欢的歌曲',
+			'music.favouriteEmptyDescription' => '点一首歌旁边的心，它就会出现在这里。',
+			'music.goDiscover' => '去发现页',
+			'music.quickDaily' => '每日推荐',
+			'music.quickRadio' => '私人电台',
+			'music.quickToplists' => '排行榜',
+			'music.quickNewAlbums' => '新碟上架',
+			'music.quickPlaza' => '歌单广场',
+			'music.playCount' => ({required Object count}) => '${count} 次播放',
+			'music.discoverBannerOpen' => '查看',
+			'music.discoverBannerSlide' => ({required Object count}) => '第 ${count} 张',
 			'music.moreActions' => '更多操作',
 			'music.playNext' => '下一首播放',
 			'music.addToPlaylist' => '加入歌单',
@@ -18418,6 +18463,8 @@ extension on Translations {
 			'music.sleepOff' => '关闭',
 			'music.sleepMinutes' => ({required Object count}) => '${count} 分钟',
 			'music.sleepAfterCurrent' => '播完当前歌曲',
+			_ => null,
+		} ?? switch (path) {
 			'music.sleepRemaining' => ({required Object value}) => '${value} 后暂停',
 			'music.lyricOffset' => '歌词延迟',
 			'music.lyricOffsetDesc' => '正值让歌词更晚出现。',
@@ -18430,8 +18477,6 @@ extension on Translations {
 			'music.lyricRomanization' => '显示音译',
 			'music.lyricRomanizationDesc' => '歌词带音译或罗马音时一并显示。',
 			'music.lyricSwapSecondary' => '翻译/音译顺序',
-			_ => null,
-		} ?? switch (path) {
 			'music.lyricSwapSecondaryDesc' => '交换翻译与音译在歌词行中的先后顺序。',
 			'music.lyricTraditionalize' => '简体转繁体',
 			'music.lyricTraditionalizeDesc' => '把歌词文本改写为繁体中文。',
@@ -18680,11 +18725,13 @@ extension on Translations {
 			'music.songlistTabGroup' => '歌单范围',
 			'music.songlistTabMine' => '我的歌单',
 			'music.songlistTabOnline' => '在线歌单',
+			'music.kindPlaylist' => '歌单',
+			'music.kindChart' => '榜单',
 			'music.onlineUnsupported' => '当前音乐源不支持在线歌单',
 			'music.onlineEmpty' => '该分类下暂无歌单',
 			'music.onlineNoTags' => '这个音源没有提供可浏览的标签',
 			'music.onlineLoadFailed' => '歌单加载失败',
-			'music.onlineImport' => '导入歌单',
+			'music.onlineCollect' => '收藏歌单',
 			'music.onlineImported' => ({required Object count, required Object name}) => '已导入 ${count} 首到「${name}」',
 			'music.syncHost' => '同步服务端',
 			'music.syncHostHint' => 'lx-music 同步服务地址，例如 http://192.168.1.10:23332',
@@ -18873,8 +18920,6 @@ extension on Translations {
 			'music.collectionMissingDescription' => '文件被移走或收藏被清空后，对应的分组会随之消失。',
 			'music.genrePageTitle' => '流派',
 			'music.folderPageTitle' => '文件夹',
-			'music.discoverStyles' => '风格·心情',
-			'music.discoverStylesSubtitle' => '音源自己的分类词，点开就是歌单广场的那一栏',
 			'music.artistHotMore' => ({required Object count}) => '显示全部 ${count} 首',
 			'music.artistHotLess' => '只看热门',
 			'music.smartPageTitle' => '智能歌单',
@@ -18884,7 +18929,7 @@ extension on Translations {
 			'music.smartDeleteDescription' => ({required Object name}) => '「${name}」只是一组规则，删除不影响任何歌曲文件。',
 			'music.smartDeleteDone' => '智能歌单已删除',
 			'music.smartMissing' => '这条智能歌单已被删除',
-			'music.smartSectionTitle' => '智能歌单',
+			'music.smartBadge' => '智能',
 			'music.smartNameHint' => '歌单的名字',
 			'music.smartNameRequired' => '先给歌单起个名字',
 			'music.smartRulesRequired' => '至少要有一条完整的规则',
@@ -18915,9 +18960,6 @@ extension on Translations {
 			'music.discoverDaily' => '每日推荐',
 			'music.discoverDailySubtitle' => '由你的收藏与最近常听生成，每天一换',
 			'music.discoverDailyEmpty' => '收藏或试听几首歌，推荐会越来越懂你。',
-			'music.discoverRadio' => '私人电台',
-			'music.discoverRadioSubtitle' => '从你的歌单与常听歌曲里随机畅听',
-			'music.discoverRadioEmpty' => '收藏几首歌之后，电台就可以开播了。',
 			'music.discoverNew' => '新歌速递',
 			'music.discoverNewSubtitle' => '当前音源的新歌榜单，跟上最新发行',
 			'music.discoverArtists' => '为你推荐艺人',
@@ -18935,6 +18977,8 @@ extension on Translations {
 			'music.sortRelevance' => '相关度',
 			'music.folderUp' => '上一级',
 			'music.folderCounts' => ({required Object tracks, required Object folders}) => '${tracks} 首 · ${folders} 个文件夹',
+			_ => null,
+		} ?? switch (path) {
 			'music.allAlbums' => '全部专辑',
 			'music.yearUnknown' => '未知年份',
 			'music.albumsLoadFailed' => '专辑加载失败',
@@ -18944,8 +18988,6 @@ extension on Translations {
 			'music.sourcesBuiltinDesc' => '开关平台、拖动调整尝试顺序；停用的平台退出搜索、发现与换源，但不停止歌词补配。',
 			'music.sourceProbeRun' => '测试此源',
 			'music.sourceProbeTesting' => '测试中…',
-			_ => null,
-		} ?? switch (path) {
 			'music.sourceProbeOk' => ({required Object latency}) => '正常 · ${latency}ms',
 			'music.sourceProbeFailed' => ({required Object error}) => '失败 · ${error}',
 			'music.sourceLastEnabled' => '至少保留一个平台',
@@ -18983,6 +19025,8 @@ extension on Translations {
 			'navigation.musicSonglist' => '歌单',
 			'navigation.musicToplist' => '排行榜',
 			'navigation.musicLibrary' => '我的列表',
+			'navigation.musicFavourite' => '我喜欢',
+			'navigation.musicRecent' => '最近播放',
 			'navigation.musicLocal' => '本地音乐',
 			'navigation.musicDownloads' => '下载管理',
 			'navigation.hongguoDownloads' => '下载管理',
@@ -19447,6 +19491,8 @@ extension on Translations {
 			'room.startedAt' => ({required Object time}) => '${time} 开播',
 			'room.danmakuList' => '弹幕',
 			'room.danmakuListTitle' => '弹幕列表',
+			_ => null,
+		} ?? switch (path) {
 			'room.danmakuListEmpty' => '这条录播还没有弹幕',
 			'room.block' => '屏蔽',
 			'room.openExternal' => '在平台打开',
@@ -19458,8 +19504,6 @@ extension on Translations {
 			'room.restrictionRegionBlocked' => '当前地区不可观看',
 			'room.restrictionPassword' => '需要密码',
 			'room.restrictionAdult' => '年龄限制',
-			_ => null,
-		} ?? switch (path) {
 			'room.restrictionUnplayable' => '暂时无法播放',
 			'room.portraitFullscreen' => '竖屏全屏',
 			'room.portraitSwipeHint' => '上滑或下滑，换到隔壁的直播间',
@@ -19961,6 +20005,8 @@ extension on Translations {
 			'settings.danmakuFixedGroup' => '固定弹幕',
 			'settings.danmakuFont' => '弹幕字体',
 			'settings.danmakuFontDescription' => '仅用于画面弹幕，聊天列表沿用界面字体。',
+			_ => null,
+		} ?? switch (path) {
 			'settings.danmakuFontManagerDescription' => 'MiSans 内置，也可换弹幕字体。',
 			'settings.styleAdvanced' => '高级设置',
 			'settings.styleFontSize' => '大小',
@@ -19972,8 +20018,6 @@ extension on Translations {
 			'settings.styleWeightNormal' => '正常',
 			'settings.styleWeightMedium' => '稍粗',
 			'settings.styleWeightSemiBold' => '中粗',
-			_ => null,
-		} ?? switch (path) {
 			'settings.styleWeightBold' => '粗体',
 			'settings.styleWeightExtraBold' => '很粗',
 			'settings.styleWeightBlack' => '特粗',
@@ -20475,6 +20519,8 @@ extension on Translations {
 			'settings.backgroundPlay' => '后台播放',
 			'settings.backgroundPlayDesc' => '离开应用后继续出声。',
 			'settings.asmrSleepMode' => 'ASMR 睡眠模式',
+			_ => null,
+		} ?? switch (path) {
 			'settings.asmrSleepModeDesc' => '进直播间自动切音频，到时暂停（Android）。',
 			'settings.asmrSleepTimer' => 'ASMR 睡眠时长',
 			'settings.asmrSleepTimerDesc' => '音频模式自动停止的分钟数。',
@@ -20486,8 +20532,6 @@ extension on Translations {
 			'settings.fitCover' => '居中裁剪',
 			'settings.fitFill' => '填充屏幕',
 			'settings.miniDanmakuVisible' => '小窗显示弹幕',
-			_ => null,
-		} ?? switch (path) {
 			'settings.danmakuDisplayMode' => '弹幕显示方式',
 			'settings.danmakuDisplayModeOverlay' => '滚动覆盖',
 			'settings.danmakuDisplayModeBottom' => '底部显示',
@@ -20989,6 +21033,8 @@ extension on Translations {
 			'settings.storageFolderWallpapers' => '壁纸',
 			'settings.storageFolderVideoWallpapers' => '视频壁纸',
 			'settings.storageFolderLyrics' => '歌词',
+			_ => null,
+		} ?? switch (path) {
 			'settings.storageFolderUpdates' => '更新包',
 			'settings.storageFolderBackgrounds' => '壁纸素材',
 			'settings.storageFolderFonts' => '字体',
@@ -21000,8 +21046,6 @@ extension on Translations {
 			'settings.storageFolderRestart' => '重启应用后生效',
 			'settings.storageFolderPick' => '选择目录',
 			'settings.storageFolderReset' => '恢复默认',
-			_ => null,
-		} ?? switch (path) {
 			'settings.storageFolderResetDescription' => '将丢弃该文件夹已存储的自定义位置，恢复为设备默认路径，需重新选择才能找回。',
 			'settings.storageFoldersResetAll' => '全部恢复默认',
 			'settings.storageFoldersResetAllDescription' => '将丢弃全部文件夹的自定义位置，恢复为默认存储路径。',
@@ -21503,6 +21547,8 @@ extension on Translations {
 			'vod.cardPlays' => '播放量',
 			'vod.cardDanmaku' => '弹幕数',
 			'vod.cardDuration' => '时长',
+			_ => null,
+		} ?? switch (path) {
 			'vod.cardUploader' => 'UP 主',
 			'vod.cardAvatar' => 'UP 主头像',
 			'vod.cardSeasonState' => '更新状态',
@@ -21514,8 +21560,6 @@ extension on Translations {
 			'vod.personalTitle' => '我的视频',
 			'vod.personalToView' => '稍后再看',
 			'vod.personalHistory' => '历史',
-			_ => null,
-		} ?? switch (path) {
 			'vod.personalFavourites' => '收藏',
 			'vod.personalSavedSource' => '我的收藏',
 			'vod.savedRemove' => '移出我的收藏',

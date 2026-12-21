@@ -47,11 +47,40 @@ final class MusicQueueOpenRequestController extends _$MusicQueueOpenRequestContr
 
 /// The bar's own width thresholds. The sidebar takes its share of the window
 /// first, so the window width says nothing about how much room the bar has.
-const double _regularBarWidth = 720;
+/// The regular composition holds down to the width the dock keeps beside an
+/// expanded sidebar on a small desk window — the seek line shortens before
+/// it gives way to the phone strip.
+const double _regularBarWidth = 600;
 
 /// Below this the bar keeps play and next only: the previous button is the
 /// first verb a phone's bar gives up.
 const double _previousButtonWidth = 460;
+
+/// The list dock's height, and the height of the same bar over the player
+/// stage: the dock reads as a strip of its own under list pages, with room
+/// for a record you can know by and a seek line the hand can find.
+const double _dockHeight = 72;
+const double _dockStageHeight = 64;
+
+/// The list dock's cover side — a sleeve, not a thumbnail.
+const double kMusicDockArtSide = 48;
+
+/// The regular bar's play disc: the one accent circle the eye lands on
+/// first, the movement verbs reading as its satellites.
+const double kMusicDockPlaySide = 44;
+
+/// The list dock's middle group — the transport over its seek line — as a
+/// share of the bar, held between a floor the verbs and a line the hand can
+/// drag need and a ceiling that leaves a wide window's song block its room.
+const double _dockMiddleShare = 0.3;
+const double _dockMiddleMin = 184;
+const double _dockMiddleMax = 560;
+
+/// The bar width from which the dock's two flanks are equal — the transport
+/// stands in the bar's exact middle — and from which the volume rides in
+/// the middle group beside the movement verbs.
+const double _centredDockWidth = 900;
+const double _dockVolumeWidth = 760;
 
 /// The bar under every music page while something plays — three groups that
 /// keep their places: the song and its verbs at one end, the bare transport
@@ -429,8 +458,6 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
     ];
 
     // The song: cover, name and credit, and the song's own verbs beside them
-    // — one line, the way the mainstream players read: the bar keeps its
-    // The song: cover, name and credit, and the song's own verbs beside them
     // — one line, the way the mainstream players read. No capsule box around
     // the line: the bar reads as one surface, and the name itself carries the
     // affordance — it turns the accent under the pointer's hand. One
@@ -672,7 +699,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
         DsPressable(
           semanticLabel: t.music.openPlayer,
           onPressed: () => unawaited(context.push(RouteNames.musicPlayer)),
-          builder: (context, states, _) => MusicArtwork(track: track, size: DsSize.md),
+          builder: (context, states, _) => MusicArtwork(track: track, side: kMusicDockArtSide),
         ),
         Expanded(
           child: Column(
@@ -757,6 +784,11 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
           final width = constraints.maxWidth;
           final regular = width >= _regularBarWidth;
           final withPrevious = width >= _previousButtonWidth;
+          // The list dock's middle group — the verbs over their seek line —
+          // takes its share of the bar, held between a floor the verbs and a
+          // line the hand can drag need and a ceiling that leaves a wide
+          // window's song block its room.
+          final middle = (width * _dockMiddleShare).clamp(_dockMiddleMin, _dockMiddleMax);
           // Three groups on one line — the song, the transport, the sound's
           // controls — between two equal sides, so the transport stands in
           // the window's middle whatever the song's name or the tools take.
@@ -778,7 +810,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
               ? Padding(
                   padding: const EdgeInsets.symmetric(horizontal: DsSpace.s16),
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: widget.onStage ? 60 : 64),
+                    constraints: BoxConstraints(minHeight: widget.onStage ? _dockStageHeight : _dockHeight),
                     child: widget.onStage
                         ? Row(
                             spacing: DsSpace.s16,
@@ -799,30 +831,51 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
                           // song's block on the left, the movement verbs with
                           // the volume in the middle and the seek's clocked
                           // line riding right under them, the sound's doors
-                          // at the right end. Two equal flanks keep the middle
-                          // centred whatever the song's name takes.
+                          // at the right end. On a wide bar two equal flanks
+                          // keep the middle centred whatever the song's name
+                          // takes; on a narrower one — the dock beside an
+                          // expanded sidebar — the sound end takes only its own
+                          // width and the song block the rest, so the seek
+                          // line keeps a hand's length instead of the row
+                          // running past its edge.
+                          //
+                          // The middle group has a width of its own: an
+                          // un-flexed child of a row has no width to hand a
+                          // flexing seek, and asking the group for its own
+                          // measure reaches a LayoutBuilder inside the slider.
+                          // So the bar sizes the group itself and the seek
+                          // stretches under the verbs.
                           Row(
                             spacing: DsSpace.s16,
                             children: [
                               Expanded(child: leadQQ()),
-                              Column(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: DsSpace.s3,
-                                children: [
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    spacing: DsSpace.s8,
-                                    children: [
-                                      transport(regular: true, withPrevious: withPrevious),
-                                      volumeButton(),
-                                    ],
-                                  ),
-                                  const _DockSeekLine(),
-                                ],
+                              SizedBox(
+                                width: middle,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  spacing: DsSpace.s3,
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Center(
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        spacing: DsSpace.s8,
+                                        children: [
+                                          transport(regular: true, withPrevious: withPrevious),
+                                          if (width >= _dockVolumeWidth) volumeButton(),
+                                        ],
+                                      ),
+                                    ),
+                                    const _DockSeekLine(),
+                                  ],
+                                ),
                               ),
-                              Expanded(
-                                child: Align(alignment: AlignmentDirectional.centerEnd, child: soundEndQQ()),
-                              ),
+                              if (width >= _centredDockWidth)
+                                Expanded(
+                                  child: Align(alignment: AlignmentDirectional.centerEnd, child: soundEndQQ()),
+                                )
+                              else
+                                soundEndQQ(),
                             ],
                           ),
                   ),
@@ -906,7 +959,7 @@ final class _PlayPill extends StatelessWidget {
     // old pill's stadium shape read as a squashed box, and its stroke pause
     // glyph read as two stray rings. The app's own play/pause marks — the
     // ones the small window wears — are drawn for exactly this button.
-    final side = compact ? 36.0 : 40.0;
+    final side = compact ? 36.0 : kMusicDockPlaySide;
     final label = playing ? t.player.pause : t.player.play;
     return DsTooltip(
       excludeFromSemantics: true,
