@@ -193,7 +193,9 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
     _hit(SettingsSection.quality, s.volumeWheelStep, 'volume wheel step percent scroll 滚轮 音量 步长 滚动'),
     _hit(SettingsSection.quality, s.backgroundPauseDanmaku, 'background pause danmaku keep 后台 弹幕 暂停 停留'),
     _hit(SettingsSection.quality, s.backgroundAudioOnly, 'background audio only screen off 后台 仅音频 熄屏'),
-    _hit(SettingsSection.playback, s.tvMenuExpanded, 'tv menu expanded sidebar 电视 菜单 展开 侧栏'),
+    // The TV menu row lives on the window page: the hit names that page, not
+    // the playback alias it once sat under.
+    _hit(SettingsSection.window, s.tvMenuExpanded, 'tv menu expanded sidebar 电视 菜单 展开 侧栏'),
     _hit(SettingsSection.quality, s.asmrSleepTimer, 'asmr sleep timer duration 睡眠 时长 分钟'),
     _hit(
       SettingsSection.picture,
@@ -214,7 +216,6 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
       s.windowsPipFreeAspect,
       'windows pip aspect ratio lock free shape 小窗 比例 宽高比 自由 锁定',
     ),
-    _hit(SettingsSection.shield, t.shield.masterTitle, 'danmaku filter shield keyword similarity 弹幕 过滤 屏蔽 关键词 相似'),
     _hit(SettingsSection.floatingWindow, s.windowsPipResetPosition, 'reset pip position size geometry 小窗 重置 位置 大小 清除'),
     _hit(SettingsSection.picture, s.keepScreenOn, 'keep screen awake wakelock 屏幕常亮 不熄屏'),
     _hit(SettingsSection.picture, s.fullscreenDefault, 'auto fullscreen enter live room play 自动 全屏 进入 直播 播放'),
@@ -224,8 +225,8 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
       s.portraitSwipeSwitch,
       'portrait fullscreen swipe up down change switch room gesture 竖屏 全屏 上滑 下滑 换 直播间 手势',
     ),
-    // Danmaku.
-    _hit(SettingsSection.shield, t.shield.enabled, 'shield block danmaku 屏蔽 弹幕'),
+    // Danmaku: the shield's master switch, then its rows.
+    _hit(SettingsSection.shield, t.shield.enabled, 'shield block danmaku filter keyword similarity 屏蔽 弹幕 过滤 关键词 相似'),
     _hit(SettingsSection.shield, t.shield.keywordsTitle, 'keyword block 屏蔽 关键词'),
     _hit(SettingsSection.shield, t.shield.usersTitle, 'user block 屏蔽 用户'),
     _hit(SettingsSection.shield, t.shield.similarityTitle, 'similar duplicate fuzzy danmaku filter 相似 弹幕 过滤 重复'),
@@ -437,9 +438,10 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
     _hit(SettingsSection.sites, s.showUnplayableTitle, 'unplayable restriction paid locked hidden 不能播放 付费 加锁 隐藏'),
     // The browsing page's rows the catalogue had skipped.
     _hit(SettingsSection.browsing, s.phoneColumns, 'phone columns count mobile grid 手机 列数 网格'),
-    _hit(SettingsSection.browsing, s.preferH264, 'h264 codec decode compatibility 编码 解码 兼容 h264'),
-    _hit(SettingsSection.browsing, s.youtubeAllChat, 'youtube chat comments all 聊天 评论 弹幕 全部'),
     _hit(SettingsSection.browsing, s.twitchLanguages, 'twitch language filter channel 频道 语言 筛选'),
+    // Two rows once taken for the browsing page's sit on the sites page.
+    _hit(SettingsSection.sites, s.preferH264, 'h264 codec decode compatibility 编码 解码 兼容 h264'),
+    _hit(SettingsSection.sites, s.youtubeAllChat, 'youtube chat comments all 聊天 评论 弹幕 全部'),
     // One row: the second curated copy's words (the custom-manage set) ride
     // here, since the results never repeat a destination.
     _hit(
