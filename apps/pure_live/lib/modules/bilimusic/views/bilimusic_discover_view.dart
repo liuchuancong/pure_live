@@ -19,6 +19,7 @@ import 'package:pure_live/modules/bilimusic/search/bilimusic_search.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_video_actions.dart';
 import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart' show AdaptiveLayoutScope;
 import 'package:pure_live/shared/network/failure_text.dart' show vodFailureText;
 import 'package:pure_live/shared/shared.dart' show MusicHeroBanner, MusicSectionHead, browseSettingsExtentForWidth;
 import 'package:pure_live/shared/widgets/search_condition_menu.dart' show SearchConditionMenu;
@@ -604,8 +605,10 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     // Below the shared 560 mark the four verbs fold behind one overflow
-    // button, the recent page's grammar.
-    final compact = MediaQuery.sizeOf(context).width < 560;
+    // button, the recent page's grammar. The pane's own width decides it,
+    // not the window's: beside an open sidebar the two disagree, and the
+    // rows would keep four verbs in a pane with no room for them.
+    final compact = AdaptiveLayoutScope.of(context).area.size.width < 560;
     // The clamp keeps a page whose ask failed from showing an empty pane:
     // the pager sits at the last whole page the hand holds.
     final shownPage = search.hits.length <= (_asked - 1) * _kSearchPageSize
@@ -686,7 +689,8 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
   ) {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    final compact = MediaQuery.sizeOf(context).width < 560;
+    // The pane's own width folds the rows, the paged table's own rule.
+    final compact = AdaptiveLayoutScope.of(context).area.size.width < 560;
     return ListView.builder(
       // The search results' own slot, keyed by the ask: a re-ask under a new
       // word, order or duration clears the list and lands on a fresh slot

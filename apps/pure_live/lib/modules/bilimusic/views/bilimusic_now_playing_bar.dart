@@ -567,25 +567,31 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
             onPressed: () => unawaited(biliOpenEqQuickSheet(context)),
           ),
         ),
-        if (expanded) ...[
-          DsTooltip(
-            message: playback.muted ? t.player.unmute : t.player.mute,
-            excludeFromSemantics: true,
-            child: DsButton.icon(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              semanticLabel: playback.muted ? t.player.unmute : t.player.mute,
-              icon: DsIcon(
-                effectiveVolume <= 0
-                    ? DsIcons.volumeX
-                    : effectiveVolume < 0.5
-                    ? DsIcons.volume1
-                    : DsIcons.volume2,
-                size: 16,
-              ),
-              onPressed: () => unawaited(controller.setMuted(muted: !playback.muted)),
+        // The mute stands wherever this group does (the wide bar, from 720):
+        // under the expanded bar's floor the whole sound end used to fold
+        // away with the slider, and a desktop's narrow window — the bar
+        // beside a rail — had no mute at all, the overflow menu included.
+        // The slider alone waits for the expanded bar: its seat is what the
+        // mid band has no room for.
+        DsTooltip(
+          message: playback.muted ? t.player.unmute : t.player.mute,
+          excludeFromSemantics: true,
+          child: DsButton.icon(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            semanticLabel: playback.muted ? t.player.unmute : t.player.mute,
+            icon: DsIcon(
+              effectiveVolume <= 0
+                  ? DsIcons.volumeX
+                  : effectiveVolume < 0.5
+                  ? DsIcons.volume1
+                  : DsIcons.volume2,
+              size: 16,
             ),
+            onPressed: () => unawaited(controller.setMuted(muted: !playback.muted)),
           ),
+        ),
+        if (expanded)
           // The slider yields before the row does: 84 px is only its
           // ceiling, the music bar's own rule.
           Flexible(
@@ -605,7 +611,6 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
               ),
             ),
           ),
-        ],
         queueButton(),
         moreButton(includeRate: !expanded, includeQuality: false, includeEq: false),
       ],
@@ -775,6 +780,13 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                           unawaited(controller.seek(Duration(milliseconds: (progress * totalMs).round() + 1000))),
                       onDecrease: () =>
                           unawaited(controller.seek(Duration(milliseconds: (progress * totalMs).round() - 1000))),
+                      // What the two actions reach: an adjustable that names
+                      // a value and an adjust action names the result too,
+                      // or the framework refuses the node each time it moves.
+                      increasedValue:
+                          '${biliFormatClock(((progress * totalMs).round() + 1000).clamp(0, totalMs))} / ${biliFormatClock(totalMs)}',
+                      decreasedValue:
+                          '${biliFormatClock(((progress * totalMs).round() - 1000).clamp(0, totalMs))} / ${biliFormatClock(totalMs)}',
                       // The strip is the mini bar's only seek: it must take a
                       // focus, and the arrows step it the way the reader's
                       // nudge does — narrow bars and 1080p TV boxes read as

@@ -235,13 +235,17 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
                 // player. The shell already mounts the module's own bar under
                 // every page, so the music bar joins only while a device
                 // track is on air — two idle bars would just be seam lines.
+                // And one transport a screen: while the B站 bar holds a song
+                // of its own, the inner bar stands down, or the local tab
+                // stacked two live bars — two seek lines, two play states.
                 BiliMusicView.local => Consumer(
                   builder: (context, ref, _) {
                     final onAir = ref.watch(musicPlayerProvider.select((state) => state.track != null));
+                    final biliIdle = ref.watch(biliMusicPlaybackProvider.select((state) => state.song == null));
                     return Column(
                       children: [
                         const Expanded(child: MusicLocalView()),
-                        if (onAir) const MusicNowPlayingBar(),
+                        if (onAir && biliIdle) const MusicNowPlayingBar(),
                       ],
                     );
                   },
