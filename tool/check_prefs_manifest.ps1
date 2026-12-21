@@ -23,7 +23,7 @@ $issues = [System.Collections.Generic.List[string]]::new()
 $appLib = Join-Path $Root "apps/pure_live/lib"
 $packagesRoot = Join-Path $Root "packages"
 $backupFile = Join-Path $appLib "features/backup/document/backup_settings.dart"
-$refreshFile = Join-Path $appLib "app/providers/settings/settings_refresh.dart"
+$refreshFile = Join-Path $appLib "app/providers/settings/refresh/settings_refresh.dart"
 
 foreach ($required in @($appLib, $backupFile, $refreshFile)) {
     if (-not (Test-Path $required)) {
@@ -41,6 +41,17 @@ if (Test-Path $packagesRoot) {
         Where-Object { -not $_.Name.EndsWith(".g.dart") -and $_.FullName -notmatch "\\live_storage\\" })
 }
 
+# riverpod_generator writes the provider itself into the library's `.g.dart`
+# part and leaves the `@Riverpod` annotation and the controller in the
+# hand-written file. The key scan stays on the hand-written files (generated
+# code reads no pref); the provider scans below read the parts, so a generated
+# provider is neither stale nor unprobed.
+$generatedFiles = @(Get-ChildItem -Path $appLib -Recurse -File -Filter "*.g.dart")
+if (Test-Path $packagesRoot) {
+    $generatedFiles += @(Get-ChildItem -Path $packagesRoot -Recurse -File -Filter "*.g.dart" |
+        Where-Object { $_.FullName -notmatch "\\live_storage\\" })
+}
+
 $kindOf = {
     param($method)
     switch ($method) {
@@ -56,6 +67,37 @@ $kindOf = {
         "setStringList" { "stringList" }
         default { "any" }
     }
+}
+
+# The body of a controller class: from its declaration — `final class`,
+# `base class` or the bare `class`, each at a line's start and matched to the
+# whole name — to the next top-level declaration or the end of the text.
+$classBodyOf = {
+    param($text, $class)
+    $start = -1
+    foreach ($anchor in @("final class $class", "base class $class", "sealed class $class", "class $class")) {
+        $at = $text.IndexOf("`n$anchor")
+        if ($at -lt 0) {
+            continue
+        }
+        $after = $at + 1 + $anchor.Length
+        if ($after -lt $text.Length -and $text[$after] -match '\w') {
+            continue
+        }
+        $start = $at + 1
+        break
+    }
+    if ($start -lt 0) {
+        return $null
+    }
+    $end = $text.Length
+    foreach ($marker in @("`nfinal class ", "`nbase class ", "`nsealed class ", "`nabstract class ", "`nclass ", "`nenum ", "`nmixin ", "`ntypedef ")) {
+        $next = $text.IndexOf($marker, $start + 1)
+        if ($next -ge 0 -and $next -lt $end) {
+            $end = $next
+        }
+    }
+    return $text.Substring($start, $end - $start)
 }
 
 $methodNames = "getString|setString|getBool|setBool|getInt|setInt|getDouble|setDouble|getStringList|setStringList|getAnyPref|setAnyPref|remove|containsKey"
@@ -88,6 +130,16 @@ foreach ($file in $dartFiles) {
     # and the provider drops out of the map, surfacing as a stale entry.
     foreach ($match in [regex]::Matches($text, "(?m)^\s*(\w+Provider)\s*=\s*$")) {
         $providerFiles[$match.Groups[1].Value] = $file.FullName.Substring($Root.Length + 1).Replace("\", "/")
+    }
+}
+
+# The generated providers, one part per annotated library: `final fooProvider
+# = FooProvider._();` is the declaration the stale check looks for.
+foreach ($file in $generatedFiles) {
+    $text = Get-Content -Raw $file.FullName
+    $relative = $file.FullName.Substring($Root.Length + 1).Replace("\", "/")
+    foreach ($match in [regex]::Matches($text, "final\s+(\w+Provider)\s*=")) {
+        $providerFiles[$match.Groups[1].Value] = $relative
     }
 }
 $globalConsts = @{}
@@ -153,6 +205,9 @@ $observedSites = @{}
 $dynamicSites = [System.Collections.Generic.List[string]]::new()
 $packagePrefSites = [System.Collections.Generic.List[string]]::new()
 $prefsProviders = @{}
+# The key templates a call site interpolates (`'playback.${module.name}…'`),
+# collected so a registered template can be held to the tree.
+$interpolatedKeys = [System.Collections.Generic.HashSet[string]]::new()
 
 function Add-Observation {
     param($key, $kind, $site)
@@ -166,6 +221,9 @@ function Add-Observation {
 
 foreach ($file in $dartFiles) {
     $text = Get-Content -Raw $file.FullName
+    foreach ($match in [regex]::Matches($text, '\x27([a-zA-Z0-9_.]*\$\{[A-Za-z_][\w.]*\}[a-zA-Z0-9_.]*)\x27')) {
+        [void]$interpolatedKeys.Add($match.Groups[1].Value)
+    }
     $callsHelper = $false
     foreach ($entry in $globalHelpers.GetEnumerator()) {
         if ($text -match [regex]::Escape($entry.Value.Import) -and $text -match "\b$([regex]::Escape($entry.Key))\s*\(") {
@@ -357,6 +415,50 @@ foreach ($file in $dartFiles) {
     }
 }
 
+# A generated provider's controller is the class the part names between the
+# angle brackets (`extends $NotifierProvider<FooController, State>`); its body
+# is in the part's own library (foo.g.dart is a part of foo.dart), and a body
+# that names StoragePrefs owns settings like any hand-written controller's.
+# The segment read for one declaration runs to the next, so a functional
+# provider's part — no NotifierProvider in its segment — is skipped.
+foreach ($file in $generatedFiles) {
+    $text = Get-Content -Raw $file.FullName
+    $declarations = [regex]::Matches($text, "final\s+(\w+Provider)\s*=")
+    if ($declarations.Count -eq 0) {
+        continue
+    }
+    $sourcePath = $file.FullName -replace '\.g\.dart$', '.dart'
+    if (-not (Test-Path $sourcePath)) {
+        continue
+    }
+    $source = Get-Content -Raw $sourcePath
+    $relative = $sourcePath.Substring($Root.Length + 1).Replace("\", "/")
+    for ($d = 0; $d -lt $declarations.Count; $d++) {
+        $end = $(if ($d + 1 -lt $declarations.Count) { $declarations[$d + 1].Index } else { $text.Length })
+        $segment = $text.Substring($declarations[$d].Index, $end - $declarations[$d].Index)
+        $notifier = [regex]::Match($segment, 'extends\s+\$(?:Async)?NotifierProvider\s*<\s*(\w+)\s*,')
+        if (-not $notifier.Success) {
+            continue
+        }
+        $bodyText = & $classBodyOf $source $notifier.Groups[1].Value
+        if (-not $bodyText) {
+            continue
+        }
+        $readsPrefs = $bodyText -match "StoragePrefs"
+        if (-not $readsPrefs) {
+            foreach ($name in $globalHelpers.Keys) {
+                if ($source -match [regex]::Escape($globalHelpers[$name].Import) -and $bodyText -match "\b$([regex]::Escape($name))\s*\(") {
+                    $readsPrefs = $true
+                    break
+                }
+            }
+        }
+        if ($readsPrefs) {
+            $prefsProviders[$declarations[$d].Groups[1].Value] = $relative
+        }
+    }
+}
+
 # The backup manifest: key plus the kind capture and restore speak.
 $backupKinds = @{}
 foreach ($match in [regex]::Matches((Get-Content -Raw $backupFile), "\('([a-zA-Z0-9_.]+)',\s*BackupPrefKind\.(\w+)\)")) {
@@ -414,10 +516,50 @@ foreach ($key in ($observedKinds.Keys | Sort-Object)) {
     }
 }
 
-foreach ($key in ($backupKinds.Keys | Sort-Object)) {
-    if (-not $observedKinds.ContainsKey($key)) {
-        $issues.Add("Stale backup entry '$key': no StoragePrefs call site uses it any more; drop it from kBackedUpPrefs.")
+# Keys a call site composes from a template the text scan cannot follow — a
+# getter's interpolation, `'playback.${module.name}.controlsAutoHide'` — are
+# listed in kBackedUpPrefs by hand, one entry per value the template's
+# variable takes. A template names its literal frame with its variable as a
+# `*`, and carries the reason the gate would otherwise print as a stale
+# entry; it holds only while some call site still spells it.
+$computedTemplates = @{
+    "playback.*.controlsAutoHide" = "module_playback_settings.dart spells it from the PlayerModule it is built with; the six modules' keys are listed by hand."
+    "playback.*.volume" = "the same controller's volume key, the same spelling."
+}
+
+$computedTemplateOf = {
+    param($key)
+    foreach ($template in $computedTemplates.Keys) {
+        $pattern = '^' + (($template.Split([char]'*') | ForEach-Object { [regex]::Escape($_) }) -join '[^.]+') + '$'
+        if ($key -match $pattern) {
+            return $template
+        }
     }
+    return $null
+}
+
+foreach ($template in ($computedTemplates.Keys | Sort-Object)) {
+    $pattern = '^' + (($template.Split([char]'*') | ForEach-Object { [regex]::Escape($_) }) -join '\$\{[\w.]+\}') + '$'
+    $spelled = $false
+    foreach ($literal in $interpolatedKeys) {
+        if ($literal -match $pattern) {
+            $spelled = $true
+            break
+        }
+    }
+    if (-not $spelled) {
+        $issues.Add("Computed template '$template' matches no interpolated key in the tree; drop it or point it at the call site that spells the keys now.")
+    }
+}
+
+foreach ($key in ($backupKinds.Keys | Sort-Object)) {
+    if ($observedKinds.ContainsKey($key)) {
+        continue
+    }
+    if (& $computedTemplateOf $key) {
+        continue
+    }
+    $issues.Add("Stale backup entry '$key': no StoragePrefs call site uses it any more; drop it from kBackedUpPrefs.")
 }
 
 foreach ($site in ($packagePrefSites | Sort-Object -Unique)) {
@@ -475,7 +617,7 @@ if ($dynamicSites.Count -gt 0) {
     # The computed-key families a backup family entry carries
     # (backup_settings.darts kBackedUpPrefFamilies): keys under these
     # prefixes travel in the document, so their call sites are covered.
-    $familyPrefixes = @("vod.progress.", "vod.season.progress.", "vod.skip.")
+    $familyPrefixes = @("vod.progress.", "vod.season.progress.", "vod.skip.", "player.preset.")
     Write-Host "Computed-key call sites, for review rather than failure:" -ForegroundColor DarkGray
     foreach ($site in ($dynamicSites | Sort-Object -Unique | Where-Object {
             $covered = $false

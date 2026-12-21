@@ -169,8 +169,10 @@ foreach ($entry in $childrenOf.GetEnumerator()) {
 }
 
 # --- the pane dispatch ----------------------------------------------------
-$dispatchMatch = [regex]::Match($page, '(?s)final body = switch \(section\) \{(.*?)\r?\n    \};')
-if (-not $dispatchMatch.Success) { Write-Error 'settings IA gate: the pane dispatch in settings_page.dart no longer parses' }
+# The dispatch is `settingsPaneBody`: one switch every surface renders a
+# section through (the opened pane and the category page's inline stack).
+$dispatchMatch = [regex]::Match($page, '(?s)Widget settingsPaneBody\(SettingsSection section\) \{\s*return switch \(section\) \{(.*?)\r?\n  \};')
+if (-not $dispatchMatch.Success) { Write-Error 'settings IA gate: the pane dispatch (settingsPaneBody) in settings_page.dart no longer parses' }
 $dispatch = [ordered]@{}
 $pending = [System.Collections.Generic.List[string]]::new()
 foreach ($line in ($dispatchMatch.Groups[1].Value -split "\r?\n")) {
@@ -211,7 +213,8 @@ foreach ($entry in $parents.GetEnumerator()) {
 }
 
 # --- the search catalogue --------------------------------------------------
-$hits = @([regex]::Matches($search, '_hit\(\s*SettingsSection\.(\w+),\s*([A-Za-z_.]+)') | ForEach-Object {
+# A label key may carry digits (preferH264): the first character is a letter.
+$hits = @([regex]::Matches($search, '_hit\(\s*SettingsSection\.(\w+),\s*([A-Za-z_][A-Za-z0-9_.]*)') | ForEach-Object {
         @{ Section = $_.Groups[1].Value; Key = (@($_.Groups[2].Value -split '\.')[-1]) }
     })
 $declared = [regex]::Matches($search, '_hit\(').Count - 1   # one occurrence is the helper's own declaration

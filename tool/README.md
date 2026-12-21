@@ -76,8 +76,31 @@ the call site, since one file reuses `prefsKey` across classes; unambiguous
 cross-file names resolve too), and a file-local helper that takes the key as a
 `String key` parameter (its call-site values are collected under the kind the
 helper's own body speaks). A computed key — `window.pip.<orientation>`,
-`vod.progress.<bvid>` — cannot be resolved this way, so it is printed for review
-instead of failed on; adding such a key to a backup is a deliberate edit.
+`vod.progress.<bvid>`, `player.preset.<scope>` — cannot be resolved this way, so
+it is printed for review instead of failed on; one enters the document as a
+prefix in `kBackedUpPrefFamilies`, never as a bare entry (a bare entry no call
+site spells reads as stale).
+
+Generated providers count too. Since the move to riverpod_generator the provider
+itself is written into the library's `.g.dart` part (`final fooProvider =
+FooProvider._();` over a class extending `$NotifierProvider<FooController, …>`)
+and the hand-written file keeps only the `@Riverpod` annotation and the
+controller. The gate reads the parts for the provider names and each part's own
+source for the controller's body, so a listed generated provider is not stale
+and a generated controller that reads `StoragePrefs` is probed like a
+hand-written one. The key scan stays on the hand-written files — generated code
+reads no pref. A controller that reads its pref through a top-level function
+beside it is still outside the body scan: `musicSmartPlaylistsProvider` and
+`vodLocalProvider` were found by reading, not by the gate.
+
+A computed key that is a number or a bool cannot ride a family (a family
+travels as text), so it is listed by hand under a registered template. The
+gate's `$computedTemplates` table names each template's literal frame with its
+variable as a `*` — `playback.*.controlsAutoHide` is spelled
+`'playback.${module.name}.controlsAutoHide'` in `module_playback_settings.dart`
+— and a manifest key under a template is not read as stale. The table cuts both
+ways: a template no call site interpolates any more fails, so it cannot outlive
+its keys.
 
 Two exemptions are tables in the script, each with the sentence that justifies it:
 `recorder.saveDir` (a legacy fallback read, never written) and the controllers a
@@ -138,9 +161,10 @@ they do not prove the claim is the design anyone wants — that is still review.
 The last line is how the settings gate's checks were proven to bite: `-Root` points it at a
 throwaway copy of the tree, where a drift can be injected without touching the working tree.
 
-`check_architecture.ps1` runs as a fatal gate in `.github/workflows/architecture.yml`.
-`validate_packages.ps1` runs in the same job as a report (`continue-on-error`) because
-it currently lists 57 pre-existing gaps — packages without `README.md`/`CHANGELOG.md`/`test/`,
+None of the gates runs in CI. The workflow that ran `check_architecture.ps1` as a fatal
+gate, with `validate_packages.ps1` beside it as a report (`architecture.yml`), was removed
+as obsolete, so they are run by hand. `validate_packages.ps1` reports instead of failing
+while it lists pre-existing gaps — packages without `README.md`/`CHANGELOG.md`/`test/`,
 and `live_pagination`, whose name has no `live_` prefix. Flip it to fatal when its
 count reaches zero; until then a hard gate would only teach people to ignore red CI.
 
