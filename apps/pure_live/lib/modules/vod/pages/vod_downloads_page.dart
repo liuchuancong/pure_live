@@ -654,102 +654,115 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
         // recording centre's task list does; a table of columns is the one
         // form this page never grew back.
         final queue = shown.isEmpty ? _empty(t, tasks, directory, filterActive) : _cards(shown, missing);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (inlineWord != null)
-              Padding(
-                padding: const EdgeInsets.only(top: DsSpace.s12),
-                child: InlineFilterBar(
-                  word: inlineWord,
-                  onClear: () => ref.read(inlineFilterProvider(NavigationItem.vodDownloads).notifier).clear(),
-                ),
-              ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(_inset, DsSpace.s12, _inset, DsSpace.s8),
-              child: DownloadQueueHeader(
-                summary: [
-                  t.settings.downloadTaskCount(count: tasks.length, active: moving),
-                  if (finishedBytes > 0) formatDownloadBytes(finishedBytes),
-                  if (speed > 0) t.common.downloadSpeed(speed: '${formatDownloadBytes(speed)}/s'),
-                ].join(' · '),
-                searchHint: t.settings.downloadSearchPlaceholder,
-                query: _query,
-                searchController: _searchController,
-                onQuery: (value) => setState(() => _query = value),
-                actions: [
-                  DownloadQueueAction(
-                    label: t.settings.downloadManagerOpenFolder,
-                    icon: DsIcons.folderOpen,
-                    onPressed: () => unawaited(openDownloadedPath(context, directory)),
+        // The module's reading pages keep to the content width on a wide
+        // window — the queue is one of them, and the room it leaves splits
+        // to either side.
+        return Align(
+          alignment: AlignmentDirectional.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: LiveWindow.content + 2 * _inset),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (inlineWord != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: DsSpace.s12),
+                    child: InlineFilterBar(
+                      word: inlineWord,
+                      onClear: () => ref.read(inlineFilterProvider(NavigationItem.vodDownloads).notifier).clear(),
+                    ),
                   ),
-                  if (moving > 0)
-                    DownloadQueueAction(
-                      label: t.settings.downloadPauseAll,
-                      icon: DsIcons.pause,
-                      onPressed: () => unawaited(controller.pauseAll()),
-                    ),
-                  if (stopped)
-                    DownloadQueueAction(
-                      label: t.settings.downloadResumeAll,
-                      icon: DsIcons.play,
-                      onPressed: () => unawaited(controller.resumeAll()),
-                    ),
-                  if (finished.isNotEmpty)
-                    DownloadQueueAction(
-                      label: t.settings.downloadClearFinished,
-                      icon: DsIcons.trash2,
-                      destructive: true,
-                      onPressed: () => unawaited(
-                        confirmClearFinished(
-                          context,
-                          title: t.settings.downloadClearFinished,
-                          clear: controller.clearFinished,
-                        ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(_inset, DsSpace.s12, _inset, DsSpace.s8),
+                  child: DownloadQueueHeader(
+                    summary: [
+                      t.settings.downloadTaskCount(count: tasks.length, active: moving),
+                      if (finishedBytes > 0) formatDownloadBytes(finishedBytes),
+                      if (speed > 0) t.common.downloadSpeed(speed: '${formatDownloadBytes(speed)}/s'),
+                    ].join(' · '),
+                    searchHint: t.settings.downloadSearchPlaceholder,
+                    query: _query,
+                    searchController: _searchController,
+                    onQuery: (value) => setState(() => _query = value),
+                    actions: [
+                      DownloadQueueAction(
+                        label: t.settings.downloadManagerOpenFolder,
+                        icon: DsIcons.folderOpen,
+                        onPressed: () => unawaited(openDownloadedPath(context, directory)),
                       ),
-                    ),
-                  // The recheck re-stats the done rows' files: a queue with
-                  // none has nothing to answer for, and a verb the queue
-                  // cannot answer is left out rather than greyed.
-                  if (finished.isNotEmpty)
-                    DownloadQueueAction(
-                      label: t.settings.downloadRecheck,
-                      icon: DsIcons.refresh,
-                      // The recheck invalidates the cached file-presence answers;
-                      // progress ticks keep using the same queue shape. The word
-                      // after it says the run happened: a recheck that flips no
-                      // row must not read as a button that does nothing.
-                      onPressed: () {
-                        setState(() => _recheck++);
-                        showDsToast(context: context, title: t.settings.downloadRecheckDone, status: DsStatus.success);
-                      },
-                    ),
-                ],
-                settingsLabel: t.settings.downloadSettings,
-                onSettings: () => openSettingsSectionStandalone(context, ref, SettingsSection.vodDownload),
-              ),
+                      if (moving > 0)
+                        DownloadQueueAction(
+                          label: t.settings.downloadPauseAll,
+                          icon: DsIcons.pause,
+                          onPressed: () => unawaited(controller.pauseAll()),
+                        ),
+                      if (stopped)
+                        DownloadQueueAction(
+                          label: t.settings.downloadResumeAll,
+                          icon: DsIcons.play,
+                          onPressed: () => unawaited(controller.resumeAll()),
+                        ),
+                      if (finished.isNotEmpty)
+                        DownloadQueueAction(
+                          label: t.settings.downloadClearFinished,
+                          icon: DsIcons.trash2,
+                          destructive: true,
+                          onPressed: () => unawaited(
+                            confirmClearFinished(
+                              context,
+                              title: t.settings.downloadClearFinished,
+                              clear: controller.clearFinished,
+                            ),
+                          ),
+                        ),
+                      // The recheck re-stats the done rows' files: a queue with
+                      // none has nothing to answer for, and a verb the queue
+                      // cannot answer is left out rather than greyed.
+                      if (finished.isNotEmpty)
+                        DownloadQueueAction(
+                          label: t.settings.downloadRecheck,
+                          icon: DsIcons.refresh,
+                          // The recheck invalidates the cached file-presence answers;
+                          // progress ticks keep using the same queue shape. The word
+                          // after it says the run happened: a recheck that flips no
+                          // row must not read as a button that does nothing.
+                          onPressed: () {
+                            setState(() => _recheck++);
+                            showDsToast(
+                              context: context,
+                              title: t.settings.downloadRecheckDone,
+                              status: DsStatus.success,
+                            );
+                          },
+                        ),
+                    ],
+                    settingsLabel: t.settings.downloadSettings,
+                    onSettings: () => openSettingsSectionStandalone(context, ref, SettingsSection.vodDownload),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(_inset, 0, _inset, DsSpace.s8),
+                  child: stackedFilters
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: DsSpace.s8,
+                          children: [
+                            statusTabs,
+                            Align(alignment: AlignmentDirectional.centerEnd, child: playable),
+                          ],
+                        )
+                      : Row(
+                          spacing: DsSpace.s8,
+                          children: [
+                            Expanded(child: statusTabs),
+                            playable,
+                          ],
+                        ),
+                ),
+                Expanded(child: queue),
+              ],
             ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(_inset, 0, _inset, DsSpace.s8),
-              child: stackedFilters
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: DsSpace.s8,
-                      children: [
-                        statusTabs,
-                        Align(alignment: AlignmentDirectional.centerEnd, child: playable),
-                      ],
-                    )
-                  : Row(
-                      spacing: DsSpace.s8,
-                      children: [
-                        Expanded(child: statusTabs),
-                        playable,
-                      ],
-                    ),
-            ),
-            Expanded(child: queue),
-          ],
+          ),
         );
       },
     );

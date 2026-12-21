@@ -514,91 +514,100 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
         // A head over no rows is not a queue at all, so the empty state stays
         // the card list's own.
         final queue = shown.isEmpty ? _empty(t, tasks, directory, filterActive) : _cards(shown, missing);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(_inset, DsSpace.s12, _inset, DsSpace.s8),
-              child: DownloadQueueHeader(
-                summary: [
-                  t.settings.downloadTaskCount(count: tasks.length, active: moving),
-                  if (finishedBytes > 0) formatDownloadBytes(finishedBytes),
-                  if (speed > 0) t.common.downloadSpeed(speed: '${formatDownloadBytes(speed)}/s'),
-                ].join(' · '),
-                settingsLabel: t.settings.downloadSettings,
-                onSettings: () {
-                  ref.read(selectedNavItemProvider.notifier).select(NavigationItem.settings);
-                  openSettingsChild(context, ref, SettingsSection.hongguoDownload);
-                },
-                searchHint: t.settings.downloadSearchPlaceholder,
-                query: _query,
-                onQuery: (value) => setState(() => _query = value),
-                actions: [
-                  DownloadQueueAction(
-                    label: t.settings.downloadManagerOpenFolder,
-                    icon: DsIcons.folderOpen,
-                    onPressed: () => unawaited(openDownloadedPath(context, directory)),
-                  ),
-                  if (moving > 0)
-                    DownloadQueueAction(
-                      label: t.settings.downloadPauseAll,
-                      icon: DsIcons.pause,
-                      onPressed: () => unawaited(controller.pauseAll()),
-                    ),
-                  if (stopped)
-                    DownloadQueueAction(
-                      label: t.settings.downloadResumeAll,
-                      icon: DsIcons.play,
-                      onPressed: () => unawaited(controller.resumeAll()),
-                    ),
-                  if (finished.isNotEmpty)
-                    DownloadQueueAction(
-                      label: t.settings.downloadClearFinished,
-                      icon: DsIcons.trash2,
-                      destructive: true,
-                      onPressed: () => unawaited(
-                        confirmClearFinished(
-                          context,
-                          title: t.settings.downloadClearFinished,
-                          clear: controller.clearFinished,
-                        ),
-                      ),
-                    ),
-                  DownloadQueueAction(
-                    label: t.settings.downloadRecheck,
-                    icon: DsIcons.refresh,
-                    // The recheck is the rebuild itself — but the read's
-                    // fingerprint gate must reopen too: rows whose queue
-                    // record did not change keep their old disk answer,
-                    // which is exactly the staleness a recheck asks about.
-                    onPressed: () {
-                      _missingFingerprint = '';
-                      setState(() {});
+        // The module's reading pages keep to the content width on a wide
+        // window — the queue is one of them, and the room it leaves splits
+        // to either side.
+        return Align(
+          alignment: AlignmentDirectional.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: LiveWindow.content + 2 * _inset),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(_inset, DsSpace.s12, _inset, DsSpace.s8),
+                  child: DownloadQueueHeader(
+                    summary: [
+                      t.settings.downloadTaskCount(count: tasks.length, active: moving),
+                      if (finishedBytes > 0) formatDownloadBytes(finishedBytes),
+                      if (speed > 0) t.common.downloadSpeed(speed: '${formatDownloadBytes(speed)}/s'),
+                    ].join(' · '),
+                    settingsLabel: t.settings.downloadSettings,
+                    onSettings: () {
+                      ref.read(selectedNavItemProvider.notifier).select(NavigationItem.settings);
+                      openSettingsChild(context, ref, SettingsSection.hongguoDownload);
                     },
+                    searchHint: t.settings.downloadSearchPlaceholder,
+                    query: _query,
+                    onQuery: (value) => setState(() => _query = value),
+                    actions: [
+                      DownloadQueueAction(
+                        label: t.settings.downloadManagerOpenFolder,
+                        icon: DsIcons.folderOpen,
+                        onPressed: () => unawaited(openDownloadedPath(context, directory)),
+                      ),
+                      if (moving > 0)
+                        DownloadQueueAction(
+                          label: t.settings.downloadPauseAll,
+                          icon: DsIcons.pause,
+                          onPressed: () => unawaited(controller.pauseAll()),
+                        ),
+                      if (stopped)
+                        DownloadQueueAction(
+                          label: t.settings.downloadResumeAll,
+                          icon: DsIcons.play,
+                          onPressed: () => unawaited(controller.resumeAll()),
+                        ),
+                      if (finished.isNotEmpty)
+                        DownloadQueueAction(
+                          label: t.settings.downloadClearFinished,
+                          icon: DsIcons.trash2,
+                          destructive: true,
+                          onPressed: () => unawaited(
+                            confirmClearFinished(
+                              context,
+                              title: t.settings.downloadClearFinished,
+                              clear: controller.clearFinished,
+                            ),
+                          ),
+                        ),
+                      DownloadQueueAction(
+                        label: t.settings.downloadRecheck,
+                        icon: DsIcons.refresh,
+                        // The recheck is the rebuild itself — but the read's
+                        // fingerprint gate must reopen too: rows whose queue
+                        // record did not change keep their old disk answer,
+                        // which is exactly the staleness a recheck asks about.
+                        onPressed: () {
+                          _missingFingerprint = '';
+                          setState(() {});
+                        },
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(_inset, 0, _inset, DsSpace.s8),
+                  child: stackedFilters
+                      ? Column(
+                          spacing: DsSpace.s8,
+                          children: [
+                            statusTabs,
+                            Align(alignment: AlignmentDirectional.centerEnd, child: playable),
+                          ],
+                        )
+                      : Row(
+                          spacing: DsSpace.s8,
+                          children: [
+                            Expanded(child: statusTabs),
+                            playable,
+                          ],
+                        ),
+                ),
+                Expanded(child: queue),
+              ],
             ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(_inset, 0, _inset, DsSpace.s8),
-              child: stackedFilters
-                  ? Column(
-                      spacing: DsSpace.s8,
-                      children: [
-                        statusTabs,
-                        Align(alignment: AlignmentDirectional.centerEnd, child: playable),
-                      ],
-                    )
-                  : Row(
-                      spacing: DsSpace.s8,
-                      children: [
-                        Expanded(child: statusTabs),
-                        playable,
-                      ],
-                    ),
-            ),
-            Expanded(child: queue),
-          ],
+          ),
         );
       },
     );

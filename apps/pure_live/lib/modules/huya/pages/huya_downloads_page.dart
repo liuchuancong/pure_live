@@ -18,6 +18,7 @@ import 'package:pure_live/shared/shared.dart'
         DownloadStatusGroup,
         DownloadStatusTab,
         DownloadStatusTabs,
+        LiveWindow,
         NavigationItem,
         downloadRowGroupOf,
         downloadStatusTabLabel,
@@ -181,77 +182,86 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
           );
     return ColoredBox(
       color: colors.canvas,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (inlineWord != null)
-            InlineFilterBar(
-              word: inlineWord,
-              onClear: () => ref.read(inlineFilterProvider(NavigationItem.huyaDownloads).notifier).clear(),
-            ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(_inset, DsSpace.s12, _inset, DsSpace.s8),
-            child: DownloadQueueHeader(
-              summary: [
-                t.settings.downloadTaskCount(count: tasks.length, active: moving),
-                if (finishedBytes > 0) formatDownloadBytes(finishedBytes),
-                if (speed > 0) t.common.downloadSpeed(speed: '${formatDownloadBytes(speed)}/s'),
-              ].join(' · '),
-              searchHint: t.settings.downloadSearchPlaceholder,
-              searchController: _searchController,
-              query: _query,
-              onQuery: (value) => setState(() => _query = value),
-              actions: [
-                DownloadQueueAction(
-                  label: t.settings.downloadManagerOpenFolder,
-                  icon: DsIcons.folderOpen,
-                  onPressed: () => unawaited(openDownloadedPath(context, directory)),
+      // The module's reading pages keep to the content width on a wide
+      // window — the queue is one of them — and the room it leaves splits to
+      // either side over the page's own ink.
+      child: Align(
+        alignment: AlignmentDirectional.topCenter,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: LiveWindow.content + 2 * _inset),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (inlineWord != null)
+                InlineFilterBar(
+                  word: inlineWord,
+                  onClear: () => ref.read(inlineFilterProvider(NavigationItem.huyaDownloads).notifier).clear(),
                 ),
-                if (moving > 0)
-                  DownloadQueueAction(
-                    label: t.settings.downloadPauseAll,
-                    icon: DsIcons.pause,
-                    onPressed: () => unawaited(ref.read(huyaDownloadsProvider.notifier).pauseAll()),
-                  ),
-                if (tasks.any(
-                  (task) => task.phase == HuyaDownloadPhase.paused || task.phase == HuyaDownloadPhase.failed,
-                ))
-                  DownloadQueueAction(
-                    label: t.settings.downloadResumeAll,
-                    icon: DsIcons.play,
-                    onPressed: () => unawaited(ref.read(huyaDownloadsProvider.notifier).resumeAll()),
-                  ),
-                if (finishedCount > 0)
-                  DownloadQueueAction(
-                    label: t.settings.downloadClearFinished,
-                    icon: DsIcons.trash2,
-                    destructive: true,
-                    onPressed: () => unawaited(_clearFinished()),
-                  ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(_inset, 0, _inset, DsSpace.s8),
-            child: Row(
-              spacing: DsSpace.s8,
-              children: [
-                Expanded(
-                  child: DownloadStatusTabs<DownloadStatusGroup>(
-                    value: _statusGroup,
-                    semanticLabel: t.settings.downloadFilterLabel,
-                    onChanged: (group) => setState(() => _statusGroup = group),
-                    tabs: [
-                      for (final group in DownloadStatusGroup.values)
-                        DownloadStatusTab(group, downloadStatusTabLabel(t, group), counts[group] ?? 0),
-                    ],
-                  ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(_inset, DsSpace.s12, _inset, DsSpace.s8),
+                child: DownloadQueueHeader(
+                  summary: [
+                    t.settings.downloadTaskCount(count: tasks.length, active: moving),
+                    if (finishedBytes > 0) formatDownloadBytes(finishedBytes),
+                    if (speed > 0) t.common.downloadSpeed(speed: '${formatDownloadBytes(speed)}/s'),
+                  ].join(' · '),
+                  searchHint: t.settings.downloadSearchPlaceholder,
+                  searchController: _searchController,
+                  query: _query,
+                  onQuery: (value) => setState(() => _query = value),
+                  actions: [
+                    DownloadQueueAction(
+                      label: t.settings.downloadManagerOpenFolder,
+                      icon: DsIcons.folderOpen,
+                      onPressed: () => unawaited(openDownloadedPath(context, directory)),
+                    ),
+                    if (moving > 0)
+                      DownloadQueueAction(
+                        label: t.settings.downloadPauseAll,
+                        icon: DsIcons.pause,
+                        onPressed: () => unawaited(ref.read(huyaDownloadsProvider.notifier).pauseAll()),
+                      ),
+                    if (tasks.any(
+                      (task) => task.phase == HuyaDownloadPhase.paused || task.phase == HuyaDownloadPhase.failed,
+                    ))
+                      DownloadQueueAction(
+                        label: t.settings.downloadResumeAll,
+                        icon: DsIcons.play,
+                        onPressed: () => unawaited(ref.read(huyaDownloadsProvider.notifier).resumeAll()),
+                      ),
+                    if (finishedCount > 0)
+                      DownloadQueueAction(
+                        label: t.settings.downloadClearFinished,
+                        icon: DsIcons.trash2,
+                        destructive: true,
+                        onPressed: () => unawaited(_clearFinished()),
+                      ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(_inset, 0, _inset, DsSpace.s8),
+                child: Row(
+                  spacing: DsSpace.s8,
+                  children: [
+                    Expanded(
+                      child: DownloadStatusTabs<DownloadStatusGroup>(
+                        value: _statusGroup,
+                        semanticLabel: t.settings.downloadFilterLabel,
+                        onChanged: (group) => setState(() => _statusGroup = group),
+                        tabs: [
+                          for (final group in DownloadStatusGroup.values)
+                            DownloadStatusTab(group, downloadStatusTabLabel(t, group), counts[group] ?? 0),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(child: queue),
+            ],
           ),
-          Expanded(child: queue),
-        ],
+        ),
       ),
     );
   }

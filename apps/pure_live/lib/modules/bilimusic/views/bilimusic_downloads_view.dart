@@ -345,85 +345,94 @@ final class _BiliMusicDownloadsViewState extends ConsumerState<BiliMusicDownload
           );
         }
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(_inset, DsSpace.s12, _inset, DsSpace.s8),
-              child: DownloadQueueHeader(
-                summary: [
-                  t.settings.downloadSummaryMoving(total: '${tasks.length}', running: '$runningCount'),
-                  if (finishedBytes > 0) formatDownloadBytes(finishedBytes),
-                  if (speed > 0) t.common.downloadSpeed(speed: '${formatDownloadBytes(speed)}/s'),
-                ].join(' · '),
-                settingsLabel: t.settings.downloadSettings,
-                onSettings: () => openSettingsSectionStandalone(context, ref, SettingsSection.biliMusic),
-                searchHint: t.bilimusic.downloadsSearchHint,
-                query: _query,
-                onQuery: (value) => setState(() => _query = value),
-                actions: [
-                  DownloadQueueAction(
-                    label: t.settings.downloadManagerOpenFolder,
-                    icon: DsIcons.folderOpen,
-                    onPressed: () => unawaited(openDownloadedPath(context, baseDir)),
-                  ),
-                  if (runningCount > 0)
-                    DownloadQueueAction(
-                      label: t.settings.downloadPauseAll,
-                      icon: DsIcons.pause,
-                      onPressed: () => unawaited(controller.pauseAll()),
-                    ),
-                  if (pausedCount > 0)
-                    DownloadQueueAction(
-                      label: t.settings.downloadResumeAll,
-                      icon: DsIcons.play,
-                      onPressed: () => unawaited(controller.resumeAll()),
-                    ),
-                  if (failedCount > 0)
-                    DownloadQueueAction(
-                      label: t.settings.downloadRetryAllFailed,
-                      icon: DsIcons.refresh,
-                      onPressed: () => unawaited(controller.retryFailed()),
-                    ),
-                  if (doneCount > 0)
-                    DownloadQueueAction(
-                      label: t.settings.downloadClearFinished,
-                      icon: DsIcons.trash2,
-                      destructive: true,
-                      onPressed: () => unawaited(
-                        confirmClearFinished(
-                          context,
-                          title: t.settings.downloadClearFinished,
-                          clear: controller.clearFinished,
-                        ),
+        // The module's reading pages keep to the content width on a wide
+        // window — the queue is one of them, and the room it leaves splits
+        // to either side.
+        return Align(
+          alignment: AlignmentDirectional.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: LiveWindow.content + 2 * _inset),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(_inset, DsSpace.s12, _inset, DsSpace.s8),
+                  child: DownloadQueueHeader(
+                    summary: [
+                      t.settings.downloadSummaryMoving(total: '${tasks.length}', running: '$runningCount'),
+                      if (finishedBytes > 0) formatDownloadBytes(finishedBytes),
+                      if (speed > 0) t.common.downloadSpeed(speed: '${formatDownloadBytes(speed)}/s'),
+                    ].join(' · '),
+                    settingsLabel: t.settings.downloadSettings,
+                    onSettings: () => openSettingsSectionStandalone(context, ref, SettingsSection.biliMusic),
+                    searchHint: t.bilimusic.downloadsSearchHint,
+                    query: _query,
+                    onQuery: (value) => setState(() => _query = value),
+                    actions: [
+                      DownloadQueueAction(
+                        label: t.settings.downloadManagerOpenFolder,
+                        icon: DsIcons.folderOpen,
+                        onPressed: () => unawaited(openDownloadedPath(context, baseDir)),
                       ),
-                    ),
-                  DownloadQueueAction(
-                    label: t.settings.downloadRecheck,
-                    icon: DsIcons.refresh,
-                    onPressed: () => setState(() => _recheck++),
+                      if (runningCount > 0)
+                        DownloadQueueAction(
+                          label: t.settings.downloadPauseAll,
+                          icon: DsIcons.pause,
+                          onPressed: () => unawaited(controller.pauseAll()),
+                        ),
+                      if (pausedCount > 0)
+                        DownloadQueueAction(
+                          label: t.settings.downloadResumeAll,
+                          icon: DsIcons.play,
+                          onPressed: () => unawaited(controller.resumeAll()),
+                        ),
+                      if (failedCount > 0)
+                        DownloadQueueAction(
+                          label: t.settings.downloadRetryAllFailed,
+                          icon: DsIcons.refresh,
+                          onPressed: () => unawaited(controller.retryFailed()),
+                        ),
+                      if (doneCount > 0)
+                        DownloadQueueAction(
+                          label: t.settings.downloadClearFinished,
+                          icon: DsIcons.trash2,
+                          destructive: true,
+                          onPressed: () => unawaited(
+                            confirmClearFinished(
+                              context,
+                              title: t.settings.downloadClearFinished,
+                              clear: controller.clearFinished,
+                            ),
+                          ),
+                        ),
+                      DownloadQueueAction(
+                        label: t.settings.downloadRecheck,
+                        icon: DsIcons.refresh,
+                        onPressed: () => setState(() => _recheck++),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(_inset, 0, _inset, DsSpace.s8),
+                  child: stackedFilters
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: DsSpace.s8,
+                          children: [statusTabs, playableChip],
+                        )
+                      : Row(
+                          spacing: DsSpace.s12,
+                          children: [
+                            Expanded(child: statusTabs),
+                            playableChip,
+                          ],
+                        ),
+                ),
+                Expanded(child: listBody),
+              ],
             ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(_inset, 0, _inset, DsSpace.s8),
-              child: stackedFilters
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: DsSpace.s8,
-                      children: [statusTabs, playableChip],
-                    )
-                  : Row(
-                      spacing: DsSpace.s12,
-                      children: [
-                        Expanded(child: statusTabs),
-                        playableChip,
-                      ],
-                    ),
-            ),
-            Expanded(child: listBody),
-          ],
+          ),
         );
       },
     );
