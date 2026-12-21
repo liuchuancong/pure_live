@@ -5649,7 +5649,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, 0, DsSpace.s12, 0),
           decoration: BoxDecoration(
             color: lit ? colors.hover : null,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(DsRadii.pill),
             border: Border.all(color: colors.borderControl),
           ),
           child: child,
@@ -5705,7 +5705,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, 0, DsSpace.s12, 0),
           decoration: BoxDecoration(
             color: lit ? OnVideoColors.inkHover : null,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(DsRadii.pill),
             border: Border.all(color: OnVideoColors.foreground.withValues(alpha: 0.24)),
           ),
           child: child,
