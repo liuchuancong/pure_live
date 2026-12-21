@@ -16,10 +16,12 @@ import 'package:pure_live/modules/hongguo/client/hongguo_client.dart'
 import 'package:pure_live/modules/hongguo/covers/hongguo_covers.dart' show hongguoCoverImage;
 import 'package:pure_live/modules/hongguo/danmaku/hongguo_danmaku.dart' show hongguoDanmakuSettingsProvider;
 import 'package:pure_live/modules/hongguo/decoder/hongguo_decoder.dart' show hongguoDecoderLessonsProvider;
-import 'package:pure_live/modules/hongguo/library/hongguo_library.dart' show HongguoWatchProgress, hongguoLibraryProvider;
+import 'package:pure_live/modules/hongguo/library/hongguo_library.dart'
+    show HongguoLibraryController, HongguoWatchProgress, hongguoLibraryProvider;
 import 'package:pure_live/modules/hongguo/models/hongguo_models.dart'
     show HongguoEpisode, HongguoSeries, HongguoSeriesDetail;
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show HongguoRendition, kHongguoSite;
+import 'package:pure_live/modules/hongguo/official/hongguo_proxy.dart' show HongguoStreamProxy;
 import 'package:pure_live/modules/hongguo/settings/hongguo_settings.dart' show hongguoSettingsProvider;
 import 'package:pure_live/modules/hongguo/social/hongguo_social.dart'
     show HongguoDanmakuController, hongguoDanmakuProvider;
@@ -81,13 +83,24 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
   /// slow beat so a crash keeps most of the position.
   Timer? _saveTicker;
 
-  /// The danmaku chain's owner, held from the mount: dispose may not read
+  /// The danmaku chain's owner, taken at the mount: dispose may not read
   /// `ref`, and the feed's leave stops the walk with whatever it holds.
-  late final HongguoDanmakuController _danmakuNotifier = ref.read(hongguoDanmakuProvider.notifier);
+  /// Taken in [initState] rather than on first use — its only use is the
+  /// leave, and a field filled on first use is filled from dispose.
+  late final HongguoDanmakuController _danmakuNotifier;
+
+  /// The two the leave still needs — the library the leaving card
+  /// checkpoints into and the proxy its address goes back to — the same
+  /// rule as the chain's owner: taken at the mount, never from dispose.
+  late final HongguoLibraryController _library;
+  late final HongguoStreamProxy _proxy;
 
   @override
   void initState() {
     super.initState();
+    _danmakuNotifier = ref.read(hongguoDanmakuProvider.notifier);
+    _library = ref.read(hongguoLibraryProvider.notifier);
+    _proxy = ref.read(hongguoStreamProxyProvider);
     // A feed mounted onto a stream the provider already holds — a window
     // narrowed over a loaded wall, a tab returned to — opens its first card
     // at once; the listener below only sees changes, not what was there.
@@ -162,7 +175,12 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
     _routeObserver?.unsubscribe(this);
     _saveTicker?.cancel();
     _danmakuNotifier.stop();
-    _checkpoint();
+    // The leaving card's checkpoint waits for the frame to close: a
+    // provider's state may not change while the tree is being finalised —
+    // the assert would leave the rest of this dispose unrun — and the
+    // transport's last word is read now, before its engine goes.
+    final checkpoint = _checkpointRow();
+    if (checkpoint != null) unawaited(Future.microtask(() => _library.saveProgress(checkpoint)));
     unawaited(_transportSub?.cancel() ?? Future<void>.value());
     unawaited(_eventSub?.cancel() ?? Future<void>.value());
     final handle = _handle;
@@ -179,7 +197,7 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
   void _forgetProxy() {
     final url = _proxyUrl;
     _proxyUrl = null;
-    if (url != null) ref.read(hongguoStreamProxyProvider).forget(url);
+    if (url != null) _proxy.forget(url);
   }
 
   bool _alive(int epoch) => mounted && !_disposed && epoch == _epoch;
@@ -423,32 +441,35 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
     }
   }
 
-  /// Writes the card's moment into the library, the play page's own
-  /// checkpoint row — the history shelf, the card's own return and the play
-  /// page's resume all read the one row. The cloud write-back stays with
-  /// the play page: a glance through the feed is not a session to sync.
-  void _checkpoint() {
+  /// The card's moment as the play page's own checkpoint row — the history
+  /// shelf, the card's own return and the play page's resume all read the
+  /// one row — or null while the card holds nothing worth a row. The cloud
+  /// write-back stays with the play page: a glance through the feed is not a
+  /// session to sync.
+  HongguoWatchProgress? _checkpointRow() {
     final detail = _detail;
     final episode = _episode;
     final transport = _transport;
-    if (detail == null || episode == null || transport == null) return;
-    if (!transport.initialized || transport.duration.inMilliseconds <= 0) return;
-    ref
-        .read(hongguoLibraryProvider.notifier)
-        .saveProgress(
-          HongguoWatchProgress(
-            seriesId: detail.meta.seriesId,
-            title: detail.meta.title,
-            cover: detail.meta.cover,
-            episodeIndex: detail.episodes.indexOf(episode) + 1,
-            episodeVid: episode.vid,
-            positionMs: transport.position.inMilliseconds,
-            durationMs: transport.duration.inMilliseconds,
-            completed: false,
-            updatedAt: DateTime.now().millisecondsSinceEpoch,
-            episodeCount: detail.episodes.length,
-          ),
-        );
+    if (detail == null || episode == null || transport == null) return null;
+    if (!transport.initialized || transport.duration.inMilliseconds <= 0) return null;
+    return HongguoWatchProgress(
+      seriesId: detail.meta.seriesId,
+      title: detail.meta.title,
+      cover: detail.meta.cover,
+      episodeIndex: detail.episodes.indexOf(episode) + 1,
+      episodeVid: episode.vid,
+      positionMs: transport.position.inMilliseconds,
+      durationMs: transport.duration.inMilliseconds,
+      completed: false,
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
+      episodeCount: detail.episodes.length,
+    );
+  }
+
+  /// Writes the card's moment into the library.
+  void _checkpoint() {
+    final row = _checkpointRow();
+    if (row != null) _library.saveProgress(row);
   }
 
   void _markComplete() {

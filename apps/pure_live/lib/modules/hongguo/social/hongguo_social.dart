@@ -172,7 +172,16 @@ final class HongguoDanmakuController extends _$HongguoDanmakuController {
   int _failures = 0;
 
   @override
-  HongguoDanmakuState build() => const HongguoDanmakuState();
+  HongguoDanmakuState build() {
+    // The poll is the chain's own: it goes with the provider, so a page that
+    // leaves — and stops the chain from a microtask behind its own disposal —
+    // never finds the tick still walking a disposed chain.
+    ref.onDispose(() {
+      _poll?.cancel();
+      _poll = null;
+    });
+    return const HongguoDanmakuState();
+  }
 
   /// Starts the chain for the series/episode pair at [durationMs]; the
   /// poll walks the windows while [positionMs] answers where playback is.
@@ -217,6 +226,10 @@ final class HongguoDanmakuController extends _$HongguoDanmakuController {
     _key = '';
     _failures = 0;
     _generation++;
+    // The page schedules this stop behind its own disposal; with no other
+    // reader left, the chain has already gone by then and has nothing to
+    // clear.
+    if (!ref.mounted) return;
     state = const HongguoDanmakuState();
   }
 
