@@ -85,17 +85,16 @@ PageInlineSearch? pageInlineSearch(
       if (!filterable.contains(page)) return null;
       return (hint: t.vod.searchHint, take: (word) => ref.read(inlineFilterProvider(page).notifier).search(word));
     case AppModule.huya:
-      // The video station's three views share the one grid, so they share
-      // the one slot; the downloads page keeps its own.
+      // The video station's three views share the one grid, and each reads
+      // its own slot: written to the home's alone, a word typed over 专区
+      // or 排行 narrowed nothing on the page it was typed on and waited on
+      // the home wall instead. The downloads page keeps its own, as before.
       const videoViews = {NavigationItem.huyaHome, NavigationItem.huyaChannels, NavigationItem.huyaRank};
       if (page == NavigationItem.huyaDownloads) {
         return (hint: t.huya.searchHint, take: (word) => ref.read(inlineFilterProvider(page).notifier).search(word));
       }
       if (!videoViews.contains(page)) return null;
-      return (
-        hint: t.huya.searchHint,
-        take: (word) => ref.read(inlineFilterProvider(NavigationItem.huyaHome).notifier).search(word),
-      );
+      return (hint: t.huya.searchHint, take: (word) => ref.read(inlineFilterProvider(page).notifier).search(word));
     case AppModule.music:
       // The search surface carries its own field — the discover page's
       // embedded bar, the library's field under its own — so the toolbar's

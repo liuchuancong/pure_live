@@ -216,8 +216,8 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
     );
     // The toolbar's word narrows the loaded videos in place - the live
     // module's list pages' way; the shelf's own walk is not re-asked. The
-    // three views (推荐, 专区, 排行) share the one grid, so they share the
-    // one slot.
+    // three views (推荐, 专区, 排行) share the one grid, and each reads its
+    // own slot.
     final filter = ref.watch(inlineFilterProvider(NavigationItem.huyaHome));
     final shown = [
       for (final video in videos)
@@ -467,6 +467,15 @@ final class _ChannelsView extends ConsumerWidget {
     final group = state.groups.where((group) => group.setId == state.groupId).firstOrNull ?? state.groups.first;
     final channel = group.channels.where((item) => item.id == state.channelId).firstOrNull;
     final list = state.current;
+    // The toolbar's word narrows the loaded rows in place, the home view's
+    // rule — and this view reads its own slot. The three views used to
+    // share the home's: a word typed over 专区 narrowed nothing here and
+    // waited on the home wall instead, where it surfaced unasked.
+    final filter = ref.watch(inlineFilterProvider(entry));
+    final shown = [
+      for (final video in list.videos)
+        if (inlineFilterKeeps(filter, [video.title, video.uploaderName])) video,
+    ];
     final facts = [
       group.title,
       if (channel != null && channel.id != kHuyaAllChannelId) channel.name,
@@ -549,7 +558,7 @@ final class _ChannelsView extends ConsumerWidget {
           ref,
           entry: entry,
           title: t.huya.channels,
-          description: '$facts · ${t.huya.headVideos(count: list.videos.length)}',
+          description: '$facts · ${t.huya.headVideos(count: shown.length)}',
           actions: [refresh],
         ),
         Padding(
@@ -567,14 +576,18 @@ final class _ChannelsView extends ConsumerWidget {
           ),
         ),
         Padding(padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, 0), child: toolbar),
+        if (filter != null)
+          InlineFilterBar(word: filter, onClear: () => ref.read(inlineFilterProvider(entry).notifier).clear()),
         Expanded(
           child: HuyaVideoGrid(
             scrollController: scrollController,
             // A channel, a stand or an order is a new feed: the pager and
-            // the scroll start over (the areas page's own rule).
-            storageKey: 'huya-channels-${state.groupId}-${state.channelId}-${state.order.name}',
+            // the scroll start over (the areas page's own rule). The word is
+            // part of the slot with them — a deep offset held across a
+            // narrowed reading would land inside rows it never named.
+            storageKey: 'huya-channels-${state.groupId}-${state.channelId}-${state.order.name}-${filter ?? ''}',
             preview: true,
-            videos: list.videos,
+            videos: shown,
             loading: list.loading,
             hasMore: list.hasMore,
             onLoadMore: controller.loadMore,
@@ -647,6 +660,13 @@ final class _RankView extends ConsumerWidget {
       ),
     );
     final updated = state.updatedAt;
+    // This view's own slot, the channels view's rule: the word narrows the
+    // board's loaded rows in place.
+    final filter = ref.watch(inlineFilterProvider(entry));
+    final shown = [
+      for (final video in state.videos)
+        if (inlineFilterKeeps(filter, [video.title, video.uploaderName])) video,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -669,13 +689,16 @@ final class _RankView extends ConsumerWidget {
             ),
           ),
         ),
+        if (filter != null)
+          InlineFilterBar(word: filter, onClear: () => ref.read(inlineFilterProvider(entry).notifier).clear()),
         Expanded(
           child: HuyaVideoGrid(
             scrollController: scrollController,
-            // A board is a new feed: the pager and the scroll start over.
-            storageKey: 'huya-rank-${state.boardId}',
+            // A board is a new feed: the pager and the scroll start over —
+            // the word with it.
+            storageKey: 'huya-rank-${state.boardId}-${filter ?? ''}',
             preview: true,
-            videos: state.videos,
+            videos: shown,
             loading: state.loading,
             hasMore: state.hasMore,
             onLoadMore: controller.loadMore,
