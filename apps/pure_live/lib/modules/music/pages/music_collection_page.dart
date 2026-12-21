@@ -17,7 +17,7 @@ import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart';
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
 import 'package:pure_live/modules/music/widgets/music_smart_rules.dart' show showSmartPlaylistPanel;
 import 'package:pure_live/modules/music/widgets/music_table_band.dart' show MusicDetailScroll;
-import 'package:pure_live/modules/music/widgets/music_tag_edit.dart' show showEditTrackTagsDialog;
+import 'package:pure_live/modules/music/widgets/music_tag_edit.dart' show showEditTrackTagsPanel;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart' show MusicSongRow, musicFileNameOf, musicTrackCredits;
 import 'package:pure_live/shared/widgets/app_dialog.dart' show showAppConfirm;
 
@@ -210,7 +210,7 @@ final class _CollectionBody extends ConsumerWidget {
           onFavourite: () => unawaited(favouritesController.toggle(song)),
           onPlayNext: () => unawaited(player.playNext(song)),
           onAddToPlaylist: () => unawaited(showAddTracksToPlaylistDialog(context, ref, [song])),
-          onEditTags: song.isLocal ? () => unawaited(showEditTrackTagsDialog(context, ref, song)) : null,
+          onEditTags: song.isLocal ? () => unawaited(showEditTrackTagsPanel(context, ref, song)) : null,
           // The folder shelf is the one place the file's own name still
           // matters; the credits lead everywhere a tag line exists.
           subtitle: target == MusicCollectionTarget.folder

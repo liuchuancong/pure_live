@@ -652,7 +652,7 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
           onFavourite: () => unawaited(favouritesController.toggle(song)),
           onPlayNext: () => unawaited(player.playNext(song)),
           onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, song)),
-          onEditTags: song.isLocal ? () => unawaited(showEditTrackTagsDialog(context, ref, song)) : null,
+          onEditTags: song.isLocal ? () => unawaited(showEditTrackTagsPanel(context, ref, song)) : null,
         );
       },
     );
@@ -1023,7 +1023,7 @@ final class _FolderSongRow extends ConsumerWidget {
       onPlayNext: () => unawaited(player.playNext(track)),
       onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, track)),
       onDownload: () => unawaited(downloadTrackWithToast(context, ref, track)),
-      onEditTags: track.isLocal ? () => unawaited(showEditTrackTagsDialog(context, ref, track)) : null,
+      onEditTags: track.isLocal ? () => unawaited(showEditTrackTagsPanel(context, ref, track)) : null,
     );
   }
 }

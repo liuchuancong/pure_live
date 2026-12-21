@@ -16,20 +16,23 @@ import 'package:pure_live/modules/music/library/tags/music_tag_writer.dart';
 import 'package:pure_live/modules/music/sources/models/music_source_match.dart' show findSameSong;
 import 'package:pure_live/modules/music/sources/registry/music_source.dart' show musicSourceListProvider;
 import 'package:pure_live/shared/utils/utils.dart' show avatarInitials;
-import 'package:pure_live/shared/widgets/app_dialog.dart';
+import 'package:pure_live/shared/widgets/app_panel.dart';
 
 /// Edits a local song's tags in place — the reference's 编辑歌曲标签.
 ///
-/// The dialog reads the file's current tags first, and only the parts the
-/// viewer actually changed are written back; a saved edit rescans the local
+/// The editor is a panel, the smart list's own editor's shape: four fields,
+/// a cover with three verbs and a lyric box never fit a dialog's fixed
+/// width, and the panel's actions stay in sight under any keyboard. It
+/// reads the file's current tags first, and only the parts the viewer
+/// actually changed are written back; a saved edit rescans the local
 /// library so the row follows the file.
-Future<void> showEditTrackTagsDialog(BuildContext context, WidgetRef ref, audio.MusicTrack track) async {
-  // Captured before the dialog: the caller may be gone when it closes, and
+Future<void> showEditTrackTagsPanel(BuildContext context, WidgetRef ref, audio.MusicTrack track) async {
+  // Captured before the panel: the caller may be gone when it closes, and
   // a disposed WidgetRef cannot be asked again — the rescan must still run.
   final local = ref.read(musicLocalProvider.notifier);
-  final saved = await showAppDialog<bool>(
+  final saved = await showAppPanel<bool>(
     context: context,
-    builder: (context) => _EditTagsDialog(track: track),
+    builder: (_) => _EditTagsPanel(track: track),
   );
   if (saved != true) return;
   unawaited(local.rescan());
@@ -37,16 +40,16 @@ Future<void> showEditTrackTagsDialog(BuildContext context, WidgetRef ref, audio.
   showDsToast(context: context, title: context.t.music.tagEditSaved, status: DsStatus.success);
 }
 
-final class _EditTagsDialog extends ConsumerStatefulWidget {
-  const _EditTagsDialog({required this.track});
+final class _EditTagsPanel extends ConsumerStatefulWidget {
+  const _EditTagsPanel({required this.track});
 
   final audio.MusicTrack track;
 
   @override
-  ConsumerState<_EditTagsDialog> createState() => _EditTagsDialogState();
+  ConsumerState<_EditTagsPanel> createState() => _EditTagsPanelState();
 }
 
-final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
+final class _EditTagsPanelState extends ConsumerState<_EditTagsPanel> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _singer = TextEditingController();
   final TextEditingController _album = TextEditingController();
@@ -218,7 +221,7 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
     final t = context.t;
     try {
       final found = await _findOnline();
-      // The lookup is a network round-trip; past a closed dialog the element
+      // The lookup is a network round-trip; past a closed panel the element
       // is gone and ref would throw before the guarded tail ever runs.
       if (!mounted) return;
       final cover = found?.$1.coverUri;
@@ -295,44 +298,107 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
     ),
   );
 
+  /// The artist and the album share a line when the panel has the room for
+  /// two names — a desktop's side panel and a tablet's sheet do, a narrow
+  /// phone's does not — and the lines they save go to the lyric box.
+  Widget _credits(BuildContext context) {
+    final t = context.t;
+    final singer = _field(
+      t.music.tagEditSinger,
+      TvInputField(
+        controller: _singer,
+        clearable: true,
+        maxLength: 150,
+        placeholder: t.music.tagEditSinger,
+        semanticLabel: t.music.tagEditSinger,
+      ),
+    );
+    final album = _field(
+      t.music.tagEditAlbum,
+      TvInputField(
+        controller: _album,
+        clearable: true,
+        maxLength: 150,
+        placeholder: t.music.tagEditAlbum,
+        semanticLabel: t.music.tagEditAlbum,
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 340) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [singer, album]);
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: DsSpace.s12,
+          children: [
+            Expanded(child: singer),
+            Expanded(child: album),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final picture = _newPicture ?? (_removedPicture ? null : _filePicture);
-    return AppDialog(
-      title: Text(t.music.tagEditTitle),
-      description: _loading
-          ? const SizedBox(height: 96, child: Center(child: DsSpinner()))
-          : _failed
-          ? ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 96),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: DsSpace.s8,
-                  children: [
-                    Text(t.music.tagEditReadFailed, style: theme.typography.body.copyWith(color: colors.textMuted)),
-                    DsButton(
-                      variant: DsButtonVariant.secondary,
-                      size: DsSize.sm,
-                      onPressed: () => unawaited(_load()),
-                      child: Text(t.common.retry),
-                    ),
-                  ],
-                ),
+    // The reading and the failed read keep the room an open form takes, so
+    // the panel does not jump from a sliver to its height when the tags land.
+    final waiting = SizedBox(
+      height: kAppPanelContentFloor,
+      child: Center(
+        child: _loading
+            ? const DsSpinner()
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: DsSpace.s8,
+                children: [
+                  Text(t.music.tagEditReadFailed, style: theme.typography.body.copyWith(color: colors.textMuted)),
+                  DsButton(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    onPressed: () => unawaited(_load()),
+                    child: Text(t.common.retry),
+                  ),
+                ],
               ),
-            )
+      ),
+    );
+    return AppPanel(
+      title: Text(t.music.tagEditTitle),
+      semanticLabel: t.music.tagEditTitle,
+      footer: Row(
+        spacing: DsSpace.s8,
+        children: [
+          Expanded(
+            child: DsButton(
+              variant: DsButtonVariant.secondary,
+              onPressed: _saving ? null : () => Navigator.of(context).pop(),
+              child: Text(t.common.cancel),
+            ),
+          ),
+          Expanded(
+            child: DsButton(
+              onPressed: _saving || _loading || _failed || _name.text.trim().isEmpty ? null : () => unawaited(_save()),
+              child: Text(t.music.tagEditConfirm),
+            ),
+          ),
+        ],
+      ),
+      child: _loading || _failed
+          ? waiting
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
               children: [
                 _field(
                   t.music.tagEditFileName,
                   // The file's own name, not the whole road to it: the
-                  // dialog's fixed width would ellipsis a long path's tail —
-                  // the very part this field exists to show.
+                  // panel's width would ellipsis a long path's tail — the
+                  // very part this field exists to show.
                   Text(
                     widget.track.localPath?.split(Platform.pathSeparator).last ?? '',
                     maxLines: 1,
@@ -371,26 +437,7 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
                     ],
                   ),
                 ),
-                _field(
-                  t.music.tagEditSinger,
-                  TvInputField(
-                    controller: _singer,
-                    clearable: true,
-                    maxLength: 150,
-                    placeholder: t.music.tagEditSinger,
-                    semanticLabel: t.music.tagEditSinger,
-                  ),
-                ),
-                _field(
-                  t.music.tagEditAlbum,
-                  TvInputField(
-                    controller: _album,
-                    clearable: true,
-                    maxLength: 150,
-                    placeholder: t.music.tagEditAlbum,
-                    semanticLabel: t.music.tagEditAlbum,
-                  ),
-                ),
+                _credits(context),
                 _field(
                   t.music.tagEditPic,
                   Wrap(
@@ -449,7 +496,11 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
                       // The `_field` labelling only reaches a bare field;
                       // inside its button Column the lyric box names itself,
                       // or a reader lands on a nameless field.
-                      TvInputField(controller: _lyric, minLines: 4, maxLines: 8, semanticLabel: t.music.tagEditLyric),
+                      //
+                      // The panel is taller than a dialog ever was, and the
+                      // box takes the room: a lyric reads whole lines at
+                      // once, where four of them showed before.
+                      TvInputField(controller: _lyric, minLines: 6, maxLines: 14, semanticLabel: t.music.tagEditLyric),
                       Wrap(
                         alignment: WrapAlignment.end,
                         spacing: DsSpace.s8,
@@ -475,17 +526,6 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
                 ),
               ],
             ),
-      actions: [
-        DsButton(
-          variant: DsButtonVariant.secondary,
-          onPressed: _saving ? null : () => Navigator.of(context).pop(),
-          child: Text(t.common.cancel),
-        ),
-        DsButton(
-          onPressed: _saving || _loading || _failed || _name.text.trim().isEmpty ? null : () => unawaited(_save()),
-          child: Text(t.music.tagEditConfirm),
-        ),
-      ],
     );
   }
 }
