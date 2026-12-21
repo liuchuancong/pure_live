@@ -9,6 +9,11 @@ import 'package:pure_live/shared/widgets/app_dialog_host.dart' show appDialogHos
 /// short sheet reads as a sliver, not a panel.
 const double kAppPanelContentFloor = 280;
 
+/// The room above the keyboard under which a panel draws itself compact:
+/// the content's floor and a panel's own chrome at full size — its padding,
+/// the grabber, the title row and the gaps between them.
+const double kAppPanelCompactFrom = 400;
+
 /// The app's panel: the kit's [DsPanel] with a floor under the content. A
 /// bottom sheet that hugs its content never drops below [minChildHeight]
 /// (pass 0 to keep the kit's hug); content taller than the floor grows the
@@ -71,13 +76,27 @@ class AppPanel extends StatelessWidget {
             margin: EdgeInsets.fromLTRB(DsSpace.s8, kTitleBarHeight + DsSpace.s8, DsSpace.s8, DsSpace.s8),
           ).merge(style)
         : style;
+    // Over a keyboard in a short window — a phone held sideways — the room
+    // above the keyboard barely holds the panel's own header: the content
+    // was squeezed to nothing, and with it the field being typed in. While
+    // that lasts the panel draws itself compact, its padding and its gaps
+    // halved, and the room it saves goes to the content. The caller's own
+    // style keeps its own numbers (its fields win the merge).
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final room = MediaQuery.sizeOf(context).height - keyboard - MediaQuery.paddingOf(context).top;
+    final dressed = keyboard > 0 && room < kAppPanelCompactFrom
+        ? const DsPanelStyle(
+            padding: EdgeInsets.symmetric(horizontal: DsSpace.s20, vertical: DsSpace.s8),
+            gap: DsSpace.s8,
+          ).merge(lifted)
+        : lifted;
     return DsPanel(
       title: title,
       footer: footer,
       showClose: showClose,
       scrollable: scrollable,
       semanticLabel: semanticLabel,
-      style: lifted,
+      style: dressed,
       child: floored,
     );
   }
