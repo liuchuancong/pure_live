@@ -9,6 +9,7 @@ import 'dart:async' show TimeoutException;
 import 'package:live_net/live_net.dart' show ConnectFailure, ProtocolFailure, TimeoutFailure, TlsFailure;
 import 'package:live_sites/live_sites.dart' show LiveSiteRateLimitError;
 import 'package:live_vod/live_vod.dart' show VodFailure;
+import 'package:media_core/media_core.dart' show PlayerAdapterOpenException;
 import 'package:pure_live/l10n/translations.dart';
 
 /// The verdicts a playback controller records in its own words — the word is
@@ -36,13 +37,18 @@ String networkFailureText(Object error) => switch (error) {
 /// ([VodFailure.message], often the platform's answer quoted in its words)
 /// keeps its message instead of the `VodFailure(...)` wrapper its
 /// `toString` wears; the controllers' stable verdicts read as sentences of
-/// their own; every other kind reads as its [networkFailureText] sentence.
+/// their own; an engine that would not open the video is an expected
+/// failure too and reads in the app's words (its normalized error names a
+/// code and the platform's raw answer, which the log keeps and the picture
+/// does not need); every other kind reads as its [networkFailureText]
+/// sentence.
 String vodFailureText(Object? error) => switch (error) {
   null => '',
   VodFailure(message: kVodFailureNoRendition) => t.player.renditionNone,
   VodFailure(message: kVodFailureRenditionGone) => t.player.renditionGone,
   VodFailure(message: kVodFailureVideoReplaced) => t.player.videoReplaced,
   TimeoutException(message: kVodSeekRecoveryStuck) => t.player.seekRecoveryStuck,
+  PlayerAdapterOpenException() => t.vod.openFailed,
   VodFailure(:final message) => message,
   _ => networkFailureText(error),
 };
