@@ -624,15 +624,24 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
     // shell state, not routes, so the back retreats them one level first
     // (the same ladder the title bar's arrow walks) and only a bare root
     // asks about leaving.
-    if (!tv) return shell;
+    //
+    // A phone and a tablet walk the same ladder: their module pages are
+    // shell state too, and a back that skipped it took the whole app to the
+    // background from every page but the first. At a bare root the system's
+    // own pop stands — the platform's way of leaving — and only the TV,
+    // whose shell route never pops, asks instead.
+    final handheld = formFactor == FormFactor.phone || formFactor == FormFactor.tablet;
+    if (!tv && !handheld) return shell;
+    final deep = (inSettings && sectionOpen) || _cursor > 0;
     return PopScope(
-      canPop: false,
+      canPop: !tv && !deep,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if ((inSettings && sectionOpen) || _cursor > 0) {
+        if (deep) {
           goBack();
           return;
         }
+        if (!tv) return;
         unawaited(showTvExitConfirm(context));
       },
       child: shell,

@@ -24,7 +24,7 @@ import 'package:pure_live/app/configuration/env.dart' show Env;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/providers.dart';
 import 'package:pure_live/app/routing/navigation/route_observer.dart' show plFlightCoordinatorProvider;
-import 'package:pure_live/app/routing/router/app_router.dart' show RecorderRoute, appRouterProvider;
+import 'package:pure_live/app/routing/router/app_router.dart' show RecorderRoute, appRouterConfig, appRouterProvider;
 import 'package:pure_live/app/theme/fonts/font_defaults.dart' show loadGoogleFont;
 import 'package:pure_live/app/theme/fonts/free/store/free_font_store.dart' show freeFontStoreProvider;
 import 'package:pure_live/app/theme/settings/stored_theme.dart' show readStoredAppThemeSettings;
@@ -461,7 +461,9 @@ final class _PureLiveAppState extends ConsumerState<PureLiveApp> {
     // the entry points): slang keys it with a process-wide GlobalKey, so a
     // second copy inside a second window's tree is a duplicate key.
     return DsApp.router(
-      routerConfig: ref.watch(appRouterProvider),
+      // The app's own wrapper: its back key reaches the root navigator while
+      // a module's page stands where the routed shell would be.
+      routerConfig: appRouterConfig(ref.watch(appRouterProvider)),
       onGenerateTitle: (context) => context.t.common.appTitle,
       // Every list drags with the mouse and the trackpad, which Flutter's
       // own behavior leaves to the wheel alone.

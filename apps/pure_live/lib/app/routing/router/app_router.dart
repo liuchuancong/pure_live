@@ -910,6 +910,89 @@ GoRouter appRouter(Ref ref) {
   return router;
 }
 
+/// The router as the widget tree mounts it: go_router's own delegates behind
+/// a back key that knows the shell may be off screen.
+///
+/// One configuration per router, so a rebuild hands the `Router` the same
+/// delegates it already listens to.
+RouterConfig<RouteMatchList> appRouterConfig(GoRouter router) =>
+    _mountedConfigs[router] ??= RootBackRouterDelegate.config(router);
+
+final Expando<RouterConfig<RouteMatchList>> _mountedConfigs = Expando('appRouterConfig');
+
+/// The router's delegate, answering the system back key where go_router's own
+/// answer cannot.
+///
+/// go_router's back walks the shell matches of the standing location and asks
+/// each shell's navigator for a route to pop. A module of this app is not a
+/// route: its page stands where the routed shell would be, and the shell —
+/// the live module's branches — leaves the tree while another module shows.
+/// The location still ends on that shell's match, so the walk asked a
+/// navigator with no state, threw before any route was reached, and the key
+/// did nothing it should have: a panel stayed open, the shell's own ladder (a
+/// settings section, the destination trail) was never consulted, and the TV
+/// left without its exit question — the framework moved the app out instead.
+///
+/// The root navigator is the only one standing in that state, so it answers
+/// alone: its pushed routes pop as on any page, and its bottom route's scope
+/// speaks for the root — the phone's and the tablet's ladder, the TV's exit
+/// question, or the system's own pop where the scope has nothing to say.
+final class RootBackRouterDelegate extends RouterDelegate<RouteMatchList> {
+  /// Wraps [router]'s own delegate.
+  RootBackRouterDelegate(this.router) : inner = router.routerDelegate;
+
+  /// Builds the configuration the `Router` widget takes.
+  static RouterConfig<RouteMatchList> config(GoRouter router) {
+    final delegate = RootBackRouterDelegate(router);
+    return RouterConfig<RouteMatchList>(
+      routeInformationProvider: router.routeInformationProvider,
+      routeInformationParser: router.routeInformationParser,
+      routerDelegate: delegate,
+      backButtonDispatcher: router.backButtonDispatcher,
+    );
+  }
+
+  /// The router whose delegate this stands in front of.
+  final GoRouter router;
+
+  /// go_router's delegate: every other call is its.
+  final GoRouterDelegate inner;
+
+  @override
+  void addListener(VoidCallback listener) => inner.addListener(listener);
+
+  @override
+  void removeListener(VoidCallback listener) => inner.removeListener(listener);
+
+  @override
+  RouteMatchList? get currentConfiguration => inner.currentConfiguration;
+
+  @override
+  Future<void> setInitialRoutePath(RouteMatchList configuration) => inner.setInitialRoutePath(configuration);
+
+  @override
+  Future<void> setRestoredRoutePath(RouteMatchList configuration) => inner.setRestoredRoutePath(configuration);
+
+  @override
+  Future<void> setNewRoutePath(RouteMatchList configuration) => inner.setNewRoutePath(configuration);
+
+  @override
+  Widget build(BuildContext context) => inner.build(context);
+
+  @override
+  Future<bool> popRoute() {
+    final matches = inner.currentConfiguration.matches;
+    if (matches.isEmpty || !_shellOffStage(matches.last)) return inner.popRoute();
+    final root = inner.navigatorKey.currentState;
+    return root == null ? Future<bool>.syncValue(false) : root.maybePop();
+  }
+
+  /// Whether [match] is a shell whose navigator is not in the tree: the
+  /// state go_router's own walk reads and finds missing.
+  static bool _shellOffStage(RouteMatchBase match) =>
+      match is ShellRouteMatch && match.navigatorKey.currentState == null;
+}
+
 /// A player route keeps the window's caption strip while it is a windowed
 /// page; a presentation that fills the window hides it, exactly as the system
 /// caption would — fullscreen and the in-window fullscreen both do, and so
