@@ -560,6 +560,13 @@ final class _ChannelsToolbar extends ConsumerWidget {
             ],
           );
         }
+        // The chip and the order are the secondary filters. Where the line
+        // cannot hold them beside a usable field — the chip runs to its own
+        // cap and the order to its label's width — the field keeps the line
+        // (the list's primary filter) and the two share the next, the chip
+        // bending first. On one line the chip pinned the field to a sliver
+        // on a phone, and a long group name at its cap striped the row.
+        final sharesLine = constraints.maxWidth >= LiveWindow.table;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s8,
@@ -569,17 +576,28 @@ final class _ChannelsToolbar extends ConsumerWidget {
             // under it. The order button used to ride the tabs' end, where
             // it read as a third tab and sat off their baseline.
             scope,
-            // The search and the groups chip share the second line: two
-            // filters of the same list, not two stray rows. The order closes
-            // the line, beside the field it orders.
-            Row(
-              spacing: DsSpace.s8,
-              children: [
-                Expanded(child: field),
-                ?groupsEntry,
-                orderButton,
-              ],
-            ),
+            if (sharesLine)
+              // The search and the groups chip share the second line: two
+              // filters of the same list, not two stray rows. The order
+              // closes the line, beside the field it orders.
+              Row(
+                spacing: DsSpace.s8,
+                children: [
+                  Expanded(child: field),
+                  if (groupsEntry case final entry?) Flexible(child: entry),
+                  orderButton,
+                ],
+              )
+            else ...[
+              field,
+              Row(
+                spacing: DsSpace.s8,
+                children: [
+                  if (groupsEntry case final entry?) Flexible(child: entry),
+                  orderButton,
+                ],
+              ),
+            ],
           ],
         );
       },

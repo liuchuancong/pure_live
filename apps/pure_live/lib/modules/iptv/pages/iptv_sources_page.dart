@@ -18,7 +18,7 @@ import 'package:pure_live/modules/iptv/source_updates/iptv_source_updates.dart';
 import 'package:pure_live/modules/iptv/sources/iptv_sources_controller.dart';
 import 'package:pure_live/modules/iptv/views/iptv_import_dialog.dart';
 import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvIconAction, syncAllIptvSources;
-import 'package:pure_live/shared/shared.dart' show ModulePageHead, NavigationItem, SkeletonRows;
+import 'package:pure_live/shared/shared.dart' show LiveWindow, ModulePageHead, NavigationItem, SkeletonRows;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/app_panel.dart' show AppPanel, showAppPanel;
 import 'package:pure_live/shared/widgets/choice_dialog.dart' show showChoiceDialog;
@@ -135,133 +135,144 @@ final class _IptvSourcesPageState extends ConsumerState<IptvSourcesPage> {
             // in MediaQuery; the scroll keeps it clear so the last card is
             // reachable.
             padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s16,
-              children: [
-                if (!narrow) _searchAndFilter(t),
-                DsListSection(
-                  header: Text(t.iptv.sourceUpdatePolicy),
+            // The settings surface's own cap: a page of switches and rows
+            // keeps to the content width on a wide window, centred under its
+            // head the way the settings page centres its column — stretched
+            // edge to edge the switches stood a screen away from their rows.
+            child: Align(
+              alignment: AlignmentDirectional.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: LiveWindow.content),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: DsSpace.s16,
                   children: [
-                    SettingsConfigRow(
-                      leading: const DsIcon(DsIcons.refreshCw),
-                      title: t.iptv.autoSyncTitle,
-                      description: t.iptv.autoSyncDesc,
-                      control: DsSwitch(
-                        value: autoSync,
-                        onChanged: (value) => unawaited(ref.read(iptvAutoSyncProvider.notifier).set(value: value)),
-                      ),
+                    if (!narrow) _searchAndFilter(t),
+                    DsListSection(
+                      header: Text(t.iptv.sourceUpdatePolicy),
+                      children: [
+                        SettingsConfigRow(
+                          leading: const DsIcon(DsIcons.refreshCw),
+                          title: t.iptv.autoSyncTitle,
+                          description: t.iptv.autoSyncDesc,
+                          control: DsSwitch(
+                            value: autoSync,
+                            onChanged: (value) => unawaited(ref.read(iptvAutoSyncProvider.notifier).set(value: value)),
+                          ),
+                        ),
+                        if (autoSync)
+                          SettingsChoiceRow<IptvUpdateInterval>(
+                            leading: const DsIcon(DsIcons.timer),
+                            title: t.iptv.updateInterval,
+                            description: t.iptv.autoUpdateHint,
+                            value: interval,
+                            options: [
+                              for (final value in IptvUpdateInterval.values)
+                                DsSelectOption(value: value, label: value.label(t)),
+                            ],
+                            onChanged: (value) =>
+                                unawaited(ref.read(iptvUpdateIntervalProvider.notifier).select(value)),
+                          ),
+                        SettingsConfigRow(
+                          leading: const DsIcon(DsIcons.calendarClock),
+                          title: t.iptv.autoUpdate,
+                          description: remote.isEmpty
+                              ? t.iptv.autoUpdateNoRemote
+                              : t.iptv.sourcesAutoSummary(enabled: autoOn, total: remote.length),
+                          control: DsSwitch(
+                            value: remote.isNotEmpty && autoOn == remote.length,
+                            onChanged: remote.isEmpty || busy.isNotEmpty
+                                ? null
+                                : (value) => unawaited(_setAllAutoUpdate(value)),
+                          ),
+                        ),
+                      ],
                     ),
-                    if (autoSync)
-                      SettingsChoiceRow<IptvUpdateInterval>(
-                        leading: const DsIcon(DsIcons.timer),
-                        title: t.iptv.updateInterval,
-                        description: t.iptv.autoUpdateHint,
-                        value: interval,
-                        options: [
-                          for (final value in IptvUpdateInterval.values)
-                            DsSelectOption(value: value, label: value.label(t)),
+                    if (sources.syncAll case final round?)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s4),
+                        child: Row(
+                          spacing: DsSpace.s8,
+                          children: [
+                            const DsSpinner(style: DsSpinnerStyle(size: 14)),
+                            Flexible(
+                              child: Text(t.iptv.sourcesSyncProgress(done: round.done, total: round.total)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (loading)
+                      const SkeletonRows(rows: 6)
+                    else if (failed)
+                      Center(
+                        child: DsEmptyState(
+                          icon: const DsIcon(DsIcons.cloudOff),
+                          title: Text(t.iptv.openFailed),
+                          description: Text(t.iptv.openFailedDescription),
+                          actions: [
+                            DsButton(onPressed: () => ref.invalidate(iptvLibraryProvider), child: Text(t.common.retry)),
+                          ],
+                        ),
+                      )
+                    else if (all.isEmpty)
+                      Center(
+                        child: DsEmptyState(
+                          icon: const DsIcon(DsIcons.server),
+                          title: Text(t.iptv.sourcesEmptyTitle),
+                          description: Text(t.iptv.sourcesEmptyDescription),
+                          actions: [
+                            DsButton(
+                              onPressed: () => unawaited(runIptvPlaylistImport(context)),
+                              child: Text(t.iptv.importPlaylist),
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (shown.isEmpty)
+                      Center(
+                        child: DsEmptyState(
+                          icon: const DsIcon(DsIcons.search),
+                          title: Text(t.iptv.sourcesNoMatch),
+                          actions: [
+                            DsButton(
+                              variant: DsButtonVariant.secondary,
+                              onPressed: () => setState(() {
+                                _query = '';
+                                _filter = _SourceFilter.all;
+                                _searchController.clear();
+                              }),
+                              child: Text(t.iptv.sourceFilterAll),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      DsListSection(
+                        header: Text(t.iptv.sourcesSection),
+                        children: [
+                          for (final source in shown)
+                            _SourceRow(
+                              source: source,
+                              failure: failures[source.key],
+                              busy: busy.contains(source.key),
+                              blocked: blocked,
+                              // A playlist row has no guide of its own, and
+                              // `epg.activeId` is null while no guide is in use:
+                              // the plain comparison would mark every playlist
+                              // row "in use" on a lists-only library.
+                              activeGuide: source.guide != null && epg.activeId == source.guide!.id,
+                              onSync: () => unawaited(_sync(source)),
+                              onAutoUpdate: (value) => unawaited(_setAutoUpdate(source, value)),
+                              onDelete: () => unawaited(_delete(source)),
+                              onSelectGuide: source.guide == null
+                                  ? null
+                                  : () => unawaited(ref.read(iptvEpgProvider.notifier).selectGuide(source.guide)),
+                            ),
                         ],
-                        onChanged: (value) => unawaited(ref.read(iptvUpdateIntervalProvider.notifier).select(value)),
                       ),
-                    SettingsConfigRow(
-                      leading: const DsIcon(DsIcons.calendarClock),
-                      title: t.iptv.autoUpdate,
-                      description: remote.isEmpty
-                          ? t.iptv.autoUpdateNoRemote
-                          : t.iptv.sourcesAutoSummary(enabled: autoOn, total: remote.length),
-                      control: DsSwitch(
-                        value: remote.isNotEmpty && autoOn == remote.length,
-                        onChanged: remote.isEmpty || busy.isNotEmpty
-                            ? null
-                            : (value) => unawaited(_setAllAutoUpdate(value)),
-                      ),
-                    ),
                   ],
                 ),
-                if (sources.syncAll case final round?)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: DsSpace.s4),
-                    child: Row(
-                      spacing: DsSpace.s8,
-                      children: [
-                        const DsSpinner(style: DsSpinnerStyle(size: 14)),
-                        Flexible(
-                          child: Text(t.iptv.sourcesSyncProgress(done: round.done, total: round.total)),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (loading)
-                  const SkeletonRows(rows: 6)
-                else if (failed)
-                  Center(
-                    child: DsEmptyState(
-                      icon: const DsIcon(DsIcons.cloudOff),
-                      title: Text(t.iptv.openFailed),
-                      description: Text(t.iptv.openFailedDescription),
-                      actions: [
-                        DsButton(onPressed: () => ref.invalidate(iptvLibraryProvider), child: Text(t.common.retry)),
-                      ],
-                    ),
-                  )
-                else if (all.isEmpty)
-                  Center(
-                    child: DsEmptyState(
-                      icon: const DsIcon(DsIcons.server),
-                      title: Text(t.iptv.sourcesEmptyTitle),
-                      description: Text(t.iptv.sourcesEmptyDescription),
-                      actions: [
-                        DsButton(
-                          onPressed: () => unawaited(runIptvPlaylistImport(context)),
-                          child: Text(t.iptv.importPlaylist),
-                        ),
-                      ],
-                    ),
-                  )
-                else if (shown.isEmpty)
-                  Center(
-                    child: DsEmptyState(
-                      icon: const DsIcon(DsIcons.search),
-                      title: Text(t.iptv.sourcesNoMatch),
-                      actions: [
-                        DsButton(
-                          variant: DsButtonVariant.secondary,
-                          onPressed: () => setState(() {
-                            _query = '';
-                            _filter = _SourceFilter.all;
-                            _searchController.clear();
-                          }),
-                          child: Text(t.iptv.sourceFilterAll),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  DsListSection(
-                    header: Text(t.iptv.sourcesSection),
-                    children: [
-                      for (final source in shown)
-                        _SourceRow(
-                          source: source,
-                          failure: failures[source.key],
-                          busy: busy.contains(source.key),
-                          blocked: blocked,
-                          // A playlist row has no guide of its own, and
-                          // `epg.activeId` is null while no guide is in use:
-                          // the plain comparison would mark every playlist
-                          // row "in use" on a lists-only library.
-                          activeGuide: source.guide != null && epg.activeId == source.guide!.id,
-                          onSync: () => unawaited(_sync(source)),
-                          onAutoUpdate: (value) => unawaited(_setAutoUpdate(source, value)),
-                          onDelete: () => unawaited(_delete(source)),
-                          onSelectGuide: source.guide == null
-                              ? null
-                              : () => unawaited(ref.read(iptvEpgProvider.notifier).selectGuide(source.guide)),
-                        ),
-                    ],
-                  ),
-              ],
+              ),
             ),
           ),
         ),

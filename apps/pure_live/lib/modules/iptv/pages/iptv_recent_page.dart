@@ -18,7 +18,7 @@ import 'package:pure_live/modules/iptv/views/iptv_group_rail.dart';
 import 'package:pure_live/modules/iptv/views/iptv_guide_panel.dart' show iptvStartOfDay;
 import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvChannelLogo, IptvNowCell;
 import 'package:pure_live/shared/shared.dart'
-    show ModulePageHead, NavigationItem, PlOnAirEqualizer, SectionHeader, SkeletonRows;
+    show LiveWindow, ModulePageHead, NavigationItem, PlOnAirEqualizer, SectionHeader, SkeletonRows;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// One watched channel and the record that says when.
@@ -235,45 +235,54 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
                     description: Text(t.iptv.recentEmptyDescription),
                   ),
                 )
-              : CustomScrollView(
-                  // A filter change is a new answer, not a longer one: the
-                  // group key swaps the slot so the list opens at its own
-                  // head (the channel page's per-group ValueKey rule — the
-                  // null fallback after the last row's removal resets too).
-                  key: ValueKey(filter.selectedGroup),
-                  slivers: [
-                    for (final section in _daySections(t, shown, DateTime.now())) ...[
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s4),
-                        sliver: SliverToBoxAdapter(
-                          child: SectionHeader(title: section.label, count: section.rows.length),
-                        ),
-                      ),
-                      SliverPadding(
-                        padding: EdgeInsets.symmetric(horizontal: inset),
-                        sliver: SliverList.separated(
-                          itemCount: section.rows.length,
-                          separatorBuilder: (_, _) => const DsDivider(),
-                          itemBuilder: (context, index) => _row(
-                            context,
-                            ref,
-                            section.rows[index],
-                            browse,
-                            slots,
-                            onAir: nowPlayingId == section.rows[index].channel.id,
-                            nameGroup: filter.selectedGroup == null,
-                            // 今天 and 昨天 name the very day the rows
-                            // happened on, so their rows only owe the clock;
-                            // 更早 spans days and has to say which.
-                            namedDay: section.oneDay,
+              // The downloads pages' own cap: a reading list keeps to the
+              // content width on a wide window and sits centred under its
+              // head, the way the download pages centre their rows.
+              : Align(
+                  alignment: AlignmentDirectional.topCenter,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: LiveWindow.content + inset * 2),
+                    child: CustomScrollView(
+                      // A filter change is a new answer, not a longer one: the
+                      // group key swaps the slot so the list opens at its own
+                      // head (the channel page's per-group ValueKey rule — the
+                      // null fallback after the last row's removal resets too).
+                      key: ValueKey(filter.selectedGroup),
+                      slivers: [
+                        for (final section in _daySections(t, shown, DateTime.now())) ...[
+                          SliverPadding(
+                            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s4),
+                            sliver: SliverToBoxAdapter(
+                              child: SectionHeader(title: section.label, count: section.rows.length),
+                            ),
                           ),
-                        ),
-                      ),
-                    ],
-                    // The glass tab shell names the strip its floating nav
-                    // bar covers in MediaQuery; the tail keeps it clear.
-                    SliverToBoxAdapter(child: SizedBox(height: DsSpace.s24 + MediaQuery.paddingOf(context).bottom)),
-                  ],
+                          SliverPadding(
+                            padding: EdgeInsets.symmetric(horizontal: inset),
+                            sliver: SliverList.separated(
+                              itemCount: section.rows.length,
+                              separatorBuilder: (_, _) => const DsDivider(),
+                              itemBuilder: (context, index) => _row(
+                                context,
+                                ref,
+                                section.rows[index],
+                                browse,
+                                slots,
+                                onAir: nowPlayingId == section.rows[index].channel.id,
+                                nameGroup: filter.selectedGroup == null,
+                                // 今天 and 昨天 name the very day the rows
+                                // happened on, so their rows only owe the clock;
+                                // 更早 spans days and has to say which.
+                                namedDay: section.oneDay,
+                              ),
+                            ),
+                          ),
+                        ],
+                        // The glass tab shell names the strip its floating nav
+                        // bar covers in MediaQuery; the tail keeps it clear.
+                        SliverToBoxAdapter(child: SizedBox(height: DsSpace.s24 + MediaQuery.paddingOf(context).bottom)),
+                      ],
+                    ),
+                  ),
                 ),
         ),
       ],
