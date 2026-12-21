@@ -455,11 +455,13 @@ final class _FindViewState extends ConsumerState<_FindView> {
     }
     if (state.groups.isNotEmpty) _held = state.groups;
     final groups = _held;
-    final chosen = <String>[
+    // The conditions in force, each with the row it narrows and the name
+    // its chip wears.
+    final picked = <({HongguoFilterRow row, String name})>[
       for (final row in groups)
         if (state.selection[row.type] case final id?)
           for (final option in row.items)
-            if (option.id == id) option.name,
+            if (option.id == id) (row: row, name: option.name),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -549,12 +551,37 @@ final class _FindViewState extends ConsumerState<_FindView> {
                   return PageHeadActionsScope(owner: NavigationItem.hongguoFind, actions: entries, child: toolbar);
                 },
               ),
-              Text(
-                chosen.isEmpty ? t.hongguo.filterNone : chosen.join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
-              ),
+              // The conditions in force, each a chip switched off from the
+              // page, and the one control that drops them all: a line of
+              // names ellipsized past its first few on a phone, and could
+              // only be undone inside the panel. The rows wrap, so every
+              // condition stays readable.
+              if (picked.isEmpty)
+                Text(
+                  t.hongguo.filterNone,
+                  style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
+                )
+              else
+                Wrap(
+                  spacing: DsSpace.s8,
+                  runSpacing: DsSpace.s8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final (:row, :name) in picked)
+                      DsChip(
+                        label: Text('${hongguoDimensionLabel(row.type) ?? row.type} · $name'),
+                        selected: true,
+                        onChanged: (_) => unawaited(controller.select(_genre, row.type, null)),
+                      ),
+                    DsButton(
+                      size: DsSize.sm,
+                      variant: DsButtonVariant.ghost,
+                      leading: const DsIcon(DsIcons.x, size: 14),
+                      onPressed: () => unawaited(controller.clear(_genre)),
+                      child: Text(t.hongguo.filterReset),
+                    ),
+                  ],
+                ),
             ],
           ),
         ),
@@ -766,7 +793,8 @@ final class _LatestViewState extends ConsumerState<_LatestView> {
       return null;
     }
 
-    final chosen = <String>[for (final row in conditions) ?pickedNameOf(row)];
+    // No conditions line under the bar: each condition's own chip above
+    // already names its pick.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -820,12 +848,6 @@ final class _LatestViewState extends ConsumerState<_LatestView> {
                   if (!narrow) return toolbar;
                   return PageHeadActionsScope(owner: NavigationItem.hongguoLatest, actions: chips, child: toolbar);
                 },
-              ),
-              Text(
-                chosen.isEmpty ? t.hongguo.filterNone : chosen.join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
               ),
             ],
           ),
