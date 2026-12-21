@@ -1,5 +1,6 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 
 /// The app's one in-place page head: the 44px line a module page opens
 /// with — the title, a muted description beside it, and the page's verbs at
@@ -12,6 +13,11 @@ import 'package:flutter/widgets.dart';
 /// give way first, so the verbs stay visible to the width the page already
 /// supports — and a page whose verbs ride the shell's head instead passes
 /// none.
+///
+/// A narrow page is named by the shell's head line — its bar names the tab,
+/// its breadcrumb the page — so there the head drops the title and answers
+/// with what the shell cannot say: the description as one muted line, and
+/// the verbs. With neither it draws nothing.
 final class ModulePageHead extends StatelessWidget {
   const ModulePageHead({required this.title, this.description, this.actions = const <Widget>[], super.key});
 
@@ -29,40 +35,54 @@ final class ModulePageHead extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
+    final narrow = PageLayoutScope.isNarrow(context);
+    if (narrow && description == null && actions.isEmpty) return const SizedBox.shrink();
     return Semantics(
-      header: true,
+      // The narrow line carries facts, not the page's name.
+      header: !narrow,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
+        // A facts line takes the height of its text; only a titled head
+        // holds the 44px line.
+        constraints: BoxConstraints(minHeight: narrow ? 0 : 44),
         child: Row(
           spacing: DsSpace.s8,
           children: [
             Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    // The page declares itself at the heading's voice: the
-                    // label's 13px line read as a row caption, and the page
-                    // — the hottest thing in the window — opened smaller
-                    // than the cards it lists.
-                    TextSpan(
-                      text: title,
-                      style: theme.typography.heading.copyWith(color: colors.text),
+              child: narrow
+                  ? (description == null
+                        ? const SizedBox.shrink()
+                        : Text(
+                            description!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.small.copyWith(color: colors.textMuted),
+                          ))
+                  : Text.rich(
+                      TextSpan(
+                        children: [
+                          // The page declares itself at the heading's voice: the
+                          // label's 13px line read as a row caption, and the page
+                          // — the hottest thing in the window — opened smaller
+                          // than the cards it lists.
+                          TextSpan(
+                            text: title,
+                            style: theme.typography.heading.copyWith(color: colors.text),
+                          ),
+                          if (description != null) ...[
+                            TextSpan(
+                              text: '  ·  ',
+                              style: theme.typography.small.copyWith(color: colors.textSubtle),
+                            ),
+                            TextSpan(
+                              text: description,
+                              style: theme.typography.small.copyWith(color: colors.textMuted),
+                            ),
+                          ],
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    if (description != null) ...[
-                      TextSpan(
-                        text: '  ·  ',
-                        style: theme.typography.small.copyWith(color: colors.textSubtle),
-                      ),
-                      TextSpan(
-                        text: description,
-                        style: theme.typography.small.copyWith(color: colors.textMuted),
-                      ),
-                    ],
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
             ),
             ...actions,
           ],

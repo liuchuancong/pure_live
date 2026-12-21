@@ -8,6 +8,7 @@ import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 
 import 'package:pure_live/app/app.dart' show RouteNames, selectedNavItemProvider;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/bilimusic/downloads/bilimusic_downloads.dart';
 import 'package:pure_live/modules/bilimusic/library/bilimusic_library.dart';
@@ -59,7 +60,12 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
     ref.listenManual<String?>(biliMusicSearchHandoffProvider, (_, _) => _arriveAtSearch());
     WidgetsBinding.instance.addPostFrameCallback((_) => _arriveAtSearch());
     _handDeepLink(widget.initialSearch);
-    _syncNavigation();
+    // The rail's selection is a provider write, and initState runs inside the
+    // frame's build: the write waits for the frame, as the word's take above
+    // does, or the first build throws the scope's "modified while building".
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncNavigation();
+    });
   }
 
   /// The rail's own answer to the view being shown: the tabs' choice is the
@@ -110,7 +116,11 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.view != widget.view) {
       _view = widget.view;
-      _syncNavigation();
+      // A rebuild's didUpdateWidget is the frame's build too: the rail's
+      // write waits for it, as initState's does.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncNavigation();
+      });
     }
     final deepLink = widget.initialSearch.trim();
     if (deepLink.isNotEmpty && oldWidget.initialSearch.trim() != deepLink) {
@@ -139,11 +149,29 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
     final narrow = PageLayoutScope.isNarrow(context);
     final library = ref.watch(biliMusicLibraryProvider);
 
+    // The head's one verb — clearing the recent plays. A narrow page hands it
+    // to the shell's head, where it wears as a square; the wide head keeps the
+    // button with its words.
+    final actions = <Widget>[
+      if (_view == BiliMusicView.recent && library.records.isNotEmpty)
+        if (narrow)
+          HeadVerb(icon: DsIcons.trash2, label: t.bilimusic.recentClear, onPressed: () => unawaited(_clearRecent()))
+        else
+          DsButton(
+            variant: DsButtonVariant.dangerSoft,
+            size: DsSize.sm,
+            leading: const DsIcon(DsIcons.trash2, size: 14),
+            onPressed: () => unawaited(_clearRecent()),
+            child: Text(t.bilimusic.recentClear),
+          ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (narrow ||
-            (_view != BiliMusicView.search && _view != BiliMusicView.downloads && _view != BiliMusicView.local))
+        // A narrow page keeps no head of its own: the shell's bar names the
+        // view and the tabs row under it names it again, so a head line said
+        // it a third time.
+        if (_view != BiliMusicView.search && _view != BiliMusicView.downloads && _view != BiliMusicView.local)
           Padding(
             padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s4),
             child: ModulePageHead(
@@ -156,38 +184,33 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
                 BiliMusicView.downloads => t.bilimusic.downloadsTitle,
                 BiliMusicView.local => t.bilimusic.navLocal,
               },
-              description: narrow ? null : t.bilimusic.description,
-              actions: [
-                if (_view == BiliMusicView.recent && library.records.isNotEmpty)
-                  DsButton(
-                    variant: DsButtonVariant.dangerSoft,
-                    size: DsSize.sm,
-                    leading: const DsIcon(DsIcons.trash2, size: 14),
-                    onPressed: () => unawaited(_clearRecent()),
-                    child: Text(t.bilimusic.recentClear),
-                  ),
-              ],
+              description: t.bilimusic.description,
+              actions: actions,
             ),
           ),
         if (narrow)
           Padding(
-            padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-            child: DsTabs<BiliMusicView>(
-              value: _view,
-              onChanged: (view) {
-                setState(() => _view = view);
-                _syncNavigation();
-              },
-              semanticLabel: t.bilimusic.title,
-              tabs: [
-                DsTab(value: BiliMusicView.search, label: Text(t.bilimusic.navSearch)),
-                DsTab(value: BiliMusicView.charts, label: Text(t.bilimusic.navCharts)),
-                DsTab(value: BiliMusicView.radio, label: Text(t.bilimusic.navRadio)),
-                DsTab(value: BiliMusicView.songlists, label: Text(t.bilimusic.navSonglists)),
-                DsTab(value: BiliMusicView.recent, label: Text(t.bilimusic.navRecent)),
-                DsTab(value: BiliMusicView.downloads, label: Text(t.bilimusic.navDownloads)),
-                DsTab(value: BiliMusicView.local, label: Text(t.bilimusic.navLocal)),
-              ],
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
+            child: PageHeadActionsScope(
+              owner: _navigationItem,
+              actions: actions,
+              child: DsTabs<BiliMusicView>(
+                value: _view,
+                onChanged: (view) {
+                  setState(() => _view = view);
+                  _syncNavigation();
+                },
+                semanticLabel: t.bilimusic.title,
+                tabs: [
+                  DsTab(value: BiliMusicView.search, label: Text(t.bilimusic.navSearch)),
+                  DsTab(value: BiliMusicView.charts, label: Text(t.bilimusic.navCharts)),
+                  DsTab(value: BiliMusicView.radio, label: Text(t.bilimusic.navRadio)),
+                  DsTab(value: BiliMusicView.songlists, label: Text(t.bilimusic.navSonglists)),
+                  DsTab(value: BiliMusicView.recent, label: Text(t.bilimusic.navRecent)),
+                  DsTab(value: BiliMusicView.downloads, label: Text(t.bilimusic.navDownloads)),
+                  DsTab(value: BiliMusicView.local, label: Text(t.bilimusic.navLocal)),
+                ],
+              ),
             ),
           ),
         Expanded(
