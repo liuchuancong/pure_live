@@ -5,7 +5,8 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flame_barrage/flame_barrage.dart'
     show BarrageConfig, BarrageController, BarrageItem, EmojiAtlas, FlameBarrageWidget;
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
+import 'package:flutter/services.dart'
+    show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey, TextInputAction;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -316,6 +317,19 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// Keyboard focus inside the controls keeps the auto-hide timer disarmed.
   bool _controlsFocused = false;
 
+  /// Whether keys drove the page last: a key press says so, a pointer press
+  /// takes it back. The focus the page hands its play button on arrival is no
+  /// walk, and neither is the focus a click parks on the control it hit — a
+  /// bar held by either would never fold for a viewer at the mouse.
+  bool _keysDriving = false;
+
+  /// Keys reach the page through the focus chain only until a shortcut
+  /// handles one; the global handler sees every press, handled or not.
+  bool _keyTap(KeyEvent event) {
+    if (event is KeyDownEvent) _keysDrive(true);
+    return false;
+  }
+
   /// The watching lock, the room's own rule: locked, the strip, the bar and
   /// the picture's gestures all stand down, and the unlock pill on the
   /// picture's right edge is the only thing left to press.
@@ -368,7 +382,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// zero is 常显 — the clock never arms while the video plays.
   late final ChromeAutoHide _autoHide = ChromeAutoHide(
     holds: () =>
-        _isTv || _controlsFocused || _error != null || _openPanel != null || !(_transport?.isPlaying ?? false),
+        _isTv ||
+        (_controlsFocused && _keysDriving) ||
+        _error != null ||
+        _openPanel != null ||
+        !(_transport?.isPlaying ?? false),
     delay: () => Duration(seconds: ref.read(modulePlaybackSettingsProvider(PlayerModule.vod)).controlsAutoHideSeconds),
     onHide: () => setState(() => _controlsVisible = false),
   );
@@ -524,6 +542,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_keyTap);
     _presentationNotifier = ref.read(roomPresentationProvider.notifier);
     _audioArbiter = ref.read(audioArbiterProvider.notifier);
     // The sleep timer must stop this video, not some global notion of one.
@@ -793,6 +812,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         unawaited(_moduleSettings.setVolume(_volume));
       }
       WidgetsBinding.instance.removeObserver(this);
+      HardwareKeyboard.instance.removeHandler(_keyTap);
       _backgroundGate?.dispose();
       _backgroundGate = null;
       // The fire slot is one callback on the app-scope timer, and a page
@@ -1370,37 +1390,49 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         // playing edge may restart the auto-hide clock — a tick-fed timer
         // would be reset every beat and the bar would never fold.
         final wasPlaying = _transport?.isPlaying ?? false;
-        setState(() {
-          _transport = state;
-          // A recovered engine keeps playing; the notice belongs to the
-          // failure that stopped it, not to a session that healed. The
-          // playing edge is what says "healed": clearing on every playing
-          // tick would also wipe an action failure (a refused seek, a play
-          // conflict) before the retry alert survives one beat.
-          if (state.isPlaying && wasPlaying != state.isPlaying) _error = null;
-          // A finished part the viewer drags back into plays again: the end
-          // state must unlock, or the rewatch saves nothing (the pending
-          // next-part checkpoint refuses every write, dispose included) and
-          // its own tail moment never comes. The metadata length stands in
-          // for the mirror's swallowed duration — a zero reading must not
-          // leave the finish latched forever.
-          if (_finished) {
-            final total = _durationOf(state).inMilliseconds / 1000;
-            if (total > 0) {
-              final tail = _tailSeconds ?? total;
-              final rewindLine = tail > 30 ? tail - 30 : total / 2;
-              if (state.position.inMilliseconds / 1000 < rewindLine) {
-                _finished = false;
-                _archiveCompleted = false;
-                _nextPartCheckpointPending = false;
-                // The finished state had armed the auto-advance countdown; the
-                // rewatch cancels it, or it fires mid-rewatch and yanks the
-                // player to the next part against the drag.
-                _cancelCountdown();
-              }
+        final edge = playerTransportEdgeBetween(_transport, state);
+        _transport = state;
+        // A recovered engine keeps playing; the notice belongs to the
+        // failure that stopped it, not to a session that healed. The
+        // playing edge is what says "healed": clearing on every playing
+        // tick would also wipe an action failure (a refused seek, a play
+        // conflict) before the retry alert survives one beat.
+        final healed = state.isPlaying && wasPlaying != state.isPlaying && _error != null;
+        if (state.isPlaying && wasPlaying != state.isPlaying) _error = null;
+        var rewatched = false;
+        // A finished part the viewer drags back into plays again: the end
+        // state must unlock, or the rewatch saves nothing (the pending
+        // next-part checkpoint refuses every write, dispose included) and
+        // its own tail moment never comes. The metadata length stands in
+        // for the mirror's swallowed duration — a zero reading must not
+        // leave the finish latched forever.
+        if (_finished) {
+          final total = _durationOf(state).inMilliseconds / 1000;
+          if (total > 0) {
+            final tail = _tailSeconds ?? total;
+            final rewindLine = tail > 30 ? tail - 30 : total / 2;
+            if (state.position.inMilliseconds / 1000 < rewindLine) {
+              _finished = false;
+              _archiveCompleted = false;
+              _nextPartCheckpointPending = false;
+              // The finished state had armed the auto-advance countdown; the
+              // rewatch cancels it, or it fires mid-rewatch and yanks the
+              // player to the next part against the drag.
+              _cancelCountdown();
+              rewatched = true;
             }
           }
-        });
+        }
+        // The tick lands in the field either way. A rebuild is only wanted
+        // where the beat can be seen — the bar's clock and slider while the
+        // chrome is up, or the small window's own chrome — or where it is an
+        // edge (the archive page's own rule), a healed failure or a rewatch
+        // unlocking the finish. With the chrome down, a playing page builds
+        // nothing a beat.
+        final chromeUp =
+            (!_locked && (_controlsVisible || !state.isPlaying)) ||
+            (ref.read(roomPresentationProvider) == PresentationMode.pip && _presentationNotifier.pipOwnsWindow());
+        if (edge || healed || rewatched || chromeUp) setState(() {});
         _syncSubtitle(state.position);
         _watchTail();
         if (state.isPlaying && wasPlaying != state.isPlaying) _autoHide.schedule();
@@ -2517,6 +2549,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     }
   }
 
+  /// The system's back key takes [_leave] — Escape's own way out, held the
+  /// way the channel page holds its stage: the open catalogue folds first,
+  /// a standing window mode folds into the page next, and only a bare page
+  /// is left. The route never pops behind the ladder's back, or a pop of
+  /// its own would take the panel and the window mode down with the page.
+  void _onSystemBack(bool didPop, Object? result) {
+    if (didPop) return;
+    _leave();
+  }
+
   /// Passes the archive on: the season page's same shape — the system
   /// sheet where the platform has one, the clipboard where it doesn't. One
   /// action wearing one form across the two pages.
@@ -2936,12 +2978,17 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         ),
       );
     }
+    // A pointer press anywhere on the page puts the pointer at the wheel.
     return TrayPlaybackBinding(
       sessionId: 'vod-video:${widget.bvid}',
       module: AppModule.vod,
       snapshot: (_) => _traySnapshot(),
       execute: _executeTray,
-      child: page,
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: _onSystemBack,
+        child: Listener(onPointerDown: (_) => _keysDrive(false), child: page),
+      ),
     );
   }
 
@@ -3220,7 +3267,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                   // pushes a 16:9 picture past the window's height, and an
                   // ultrawide column reads as a banner, not a page.
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1100),
+                    constraints: const BoxConstraints(maxWidth: kPlaybackColumnMaxWidth),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: DsSpace.s20,
@@ -4612,10 +4659,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           final control = PlayerBarTier.controlFootprint(context);
           final pip = presentation == PresentationMode.pip;
           // The bar's own width is the ladder's ruler, the one every surface
-          // reads: the volume slider 96 px when the bar is roomy, 72 when it
-          // bends, and gone under 480, where the mute and the wheel still
-          // carry the sound.
-          final volumeWidth = barWidth >= 720 ? 96.0 : (barWidth >= 480 ? 72.0 : null);
+          // reads — the shared volume ladder.
+          final volumeWidth = playerBarVolumeWidth(barWidth);
           // The catalogues' extents, with their words and with the glyph
           // alone — measured by the control that draws them, so the line's
           // count and the drawing cannot drift (the siblings' shared
@@ -5195,8 +5240,22 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   void _onControlsFocus(bool focused) {
     if (!mounted || _controlsFocused == focused) return;
     setState(() => _controlsFocused = focused);
-    if (focused) {
+    if (focused && _keysDriving) {
       _autoHide.cancel();
+    } else {
+      _autoHide.schedule();
+    }
+  }
+
+  /// Records which hand drove the page last. Under keys a focused bar is a
+  /// bar being walked: it is shown and held. Under a pointer the focus a
+  /// click left on a control holds nothing — the clock runs its course.
+  void _keysDrive(bool keys) {
+    if (_keysDriving == keys) return;
+    _keysDriving = keys;
+    if (!mounted) return;
+    if (keys) {
+      if (_controlsFocused) _wake();
     } else {
       _autoHide.schedule();
     }
@@ -5643,10 +5702,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 unawaited(followed == null ? ref.read(vodFollowUpProvider(mid).notifier).reload() : _toggleFollowUp()),
       builder: (context, states, child) {
         final lit = !loading && (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused));
+        // The pill keeps its 32 as a least height and grows with its word: a
+        // fixed one let a large text scale's label paint past the border.
         return Container(
-          height: 32,
+          constraints: const BoxConstraints(minHeight: 32),
           alignment: AlignmentDirectional.center,
-          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, 0, DsSpace.s12, 0),
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s4, DsSpace.s12, DsSpace.s4),
           decoration: BoxDecoration(
             color: lit ? colors.hover : null,
             borderRadius: BorderRadius.circular(DsRadii.pill),
@@ -5700,9 +5761,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 unawaited(followed == null ? ref.read(vodFollowUpProvider(mid).notifier).reload() : _toggleFollowUp()),
       builder: (context, states, child) {
         final lit = !loading && (states.contains(WidgetState.hovered) || states.contains(WidgetState.focused));
+        // The pill keeps its 32 as a least height and grows with its word: a
+        // fixed one let a large text scale's label paint past the border.
         return Container(
-          height: 32,
-          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, 0, DsSpace.s12, 0),
+          constraints: const BoxConstraints(minHeight: 32),
+          alignment: AlignmentDirectional.center,
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s4, DsSpace.s12, DsSpace.s4),
           decoration: BoxDecoration(
             color: lit ? OnVideoColors.inkHover : null,
             borderRadius: BorderRadius.circular(DsRadii.pill),
@@ -6880,7 +6944,10 @@ final class _VideoSkeleton extends ConsumerWidget {
               child: Center(
                 // The body's own cap, mirrored: the loaded column lands
                 // exactly where this one stands.
-                child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1100), child: column),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: kPlaybackColumnMaxWidth),
+                  child: column,
+                ),
               ),
             ),
           ),

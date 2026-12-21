@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -55,13 +55,15 @@ import 'package:pure_live/shared/motion/pl_motion.dart';
 import 'package:pure_live/shared/motion/pl_shared_element.dart';
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/player/control_bar/player_bar_choice.dart' show PlayerBarChoice;
-import 'package:pure_live/shared/player/control_bar/player_bar_tier.dart' show PlayerBarButton, PlayerBarTier;
+import 'package:pure_live/shared/player/control_bar/player_bar_tier.dart'
+    show PlayerBarButton, PlayerBarTier, playerBarVolumeWidth;
 import 'package:pure_live/shared/player/control_bar/player_control_bar.dart' show PlayerBarRows, PlayerControlBar;
 import 'package:pure_live/shared/player/overlay/chrome_auto_hide.dart';
 import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 import 'package:pure_live/shared/player/overlay/player_overlay.dart'
-    show PlayerOverlayPanel, PlayerPanelHost, PlayerPanelOption;
+    show PlayerOverlayPanel, PlayerPanelHost, PlayerPanelOption, kPlayerPanelChoiceWidth, kPlayerPanelSpeedWidth;
 import 'package:pure_live/shared/player/seek/player_seek_layer.dart' show PlayerSeekLayer;
+import 'package:pure_live/shared/player/transport/player_transport_edges.dart' show playerTransportEdgeBetween;
 import 'package:pure_live/shared/shared.dart'
     show
         AdaptiveLayoutScope,
@@ -93,6 +95,7 @@ import 'package:pure_live/shared/shared.dart'
         SectionHeader,
         cachedImage,
         capturePlayerFrame,
+        kPlaybackColumnMaxWidth,
         kPlaybackCompactBreakpoint,
         kRoomCoverScrim,
         playerBarLine,
@@ -225,12 +228,30 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   bool _controlsVisible = true;
   bool _controlsFocused = false;
 
+  /// Whether keys drove the page last: a key press says so, a pointer press
+  /// takes it back. The focus a click parks on the control it hit is no
+  /// walk — a bar held by it would never fold for a viewer at the mouse (the
+  /// video page's own rule).
+  bool _keysDriving = false;
+
+  /// Keys reach the page through the focus chain only until a shortcut
+  /// handles one; the global handler sees every press, handled or not.
+  bool _keyTap(KeyEvent event) {
+    if (event is KeyDownEvent) _keysDrive(true);
+    return false;
+  }
+
   /// The bars' idle clock, the shared shape every playback surface keeps
   /// (`ChromeAutoHide`): armed on wake, held by the states that must keep
   /// the bars up, fired only if those states still hold at the end. The
   /// delay is the viewer's own rest length; its zero is 常显.
   late final ChromeAutoHide _autoHide = ChromeAutoHide(
-    holds: () => _isTv || _controlsFocused || _openPanel != null || _error != null || !(_transport?.isPlaying ?? false),
+    holds: () =>
+        _isTv ||
+        (_controlsFocused && _keysDriving) ||
+        _openPanel != null ||
+        _error != null ||
+        !(_transport?.isPlaying ?? false),
     delay: () => Duration(seconds: ref.read(modulePlaybackSettingsProvider(PlayerModule.vod)).controlsAutoHideSeconds),
     onHide: () => setState(() => _controlsVisible = false),
   );
@@ -444,6 +465,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_keyTap);
     _presentationNotifier = ref.read(roomPresentationProvider.notifier);
     _audioArbiter = ref.read(audioArbiterProvider.notifier);
     // The sleep timer must stop this cinema, not some global notion of one:
@@ -700,6 +722,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     _route = null;
     try {
       WidgetsBinding.instance.removeObserver(this);
+      HardwareKeyboard.instance.removeHandler(_keyTap);
       _backgroundGate?.dispose();
       _backgroundGate = null;
       _gestureTimer?.cancel();
@@ -1107,8 +1130,22 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   void _onControlsFocus(bool focused) {
     if (!mounted || _controlsFocused == focused) return;
     setState(() => _controlsFocused = focused);
-    if (focused) {
+    if (focused && _keysDriving) {
       _autoHide.cancel();
+    } else {
+      _autoHide.schedule();
+    }
+  }
+
+  /// Records which hand drove the page last. Under keys a focused bar is a
+  /// bar being walked: it is shown and held. Under a pointer the focus a
+  /// click left on a control holds nothing — the clock runs its course.
+  void _keysDrive(bool keys) {
+    if (_keysDriving == keys) return;
+    _keysDriving = keys;
+    if (!mounted) return;
+    if (keys) {
+      if (_controlsFocused) _wake();
     } else {
       _autoHide.schedule();
     }
@@ -1732,6 +1769,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         final duration = _durationOf(state);
         final reengaged =
             state.isPlaying && duration > Duration.zero && state.position + const Duration(seconds: 15) < duration;
+        var unlocked = false;
         if (reengaged && (_countdown > 0 || _finished)) {
           _cancelCountdown();
           // Rewatching stands the whole finish down — including the season
@@ -1741,13 +1779,29 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
           _nextEpisodeCheckpointPending = false;
           _seasonCompleted = false;
           setState(() => _finished = false);
+          unlocked = true;
         }
-        setState(() {
-          _transport = state;
-          if (state.isPlaying) _error = null;
-        });
+        // The tick lands in the field either way. A rebuild is only wanted
+        // where the beat can be seen — the bar's clock and slider while the
+        // chrome is up, or the small window's own chrome — or where it is an
+        // edge (the archive page's own rule), a healed failure or the
+        // rewatch above unlocking the finish. With the chrome down, a
+        // playing page builds nothing a beat.
+        final edge = playerTransportEdgeBetween(_transport, state);
+        final wasPlaying = _transport?.isPlaying ?? false;
+        final healed = state.isPlaying && _error != null;
+        _transport = state;
+        if (state.isPlaying) _error = null;
+        final chromeUp =
+            (!_locked && (_controlsVisible || !state.isPlaying)) ||
+            (_presentationMode == PresentationMode.pip && _presentationNotifier.pipOwnsWindow());
+        if (edge || healed || unlocked || chromeUp) setState(() {});
         if (state.isPlaying) {
-          _autoHide.schedule();
+          // Only the playing edge restarts the idle clock: the timer rearms
+          // on every call, so a tick-fed one would be reset every beat and
+          // the bar would never fold (the video page's own rule — this page
+          // fed it every beat, and its bar stood through every episode).
+          if (wasPlaying != state.isPlaying) _autoHide.schedule();
           if (_routeCovered) unawaited(_pauseForRoute(handle));
         }
         if (_openedGeneration == generation && _openedIdentity != null) _savePosition();
@@ -2023,6 +2077,16 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     } else {
       context.go(RouteNames.popular);
     }
+  }
+
+  /// The system's back key takes [_leave] — Escape's own way out, held the
+  /// way the channel page holds its stage: the open panel folds first, a
+  /// standing window mode folds into the page next, and only a bare page
+  /// is left. The route never pops behind the ladder's back, or a pop of
+  /// its own would take the panel and the window mode down with the page.
+  void _onSystemBack(bool didPop, Object? result) {
+    if (didPop) return;
+    _leave();
   }
 
   /// Keeps the frame the episode is showing in the viewer's screenshot
@@ -2549,7 +2613,12 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       module: AppModule.vod,
       snapshot: (_) => _traySnapshot(),
       execute: _executeTray,
-      child: page,
+      // A pointer press anywhere on the page puts the pointer at the wheel.
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: _onSystemBack,
+        child: Listener(onPointerDown: (_) => _keysDrive(false), child: page),
+      ),
     );
   }
 
@@ -2634,7 +2703,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1100),
+              constraints: const BoxConstraints(maxWidth: kPlaybackColumnMaxWidth),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: DsSpace.s20,
@@ -2663,7 +2732,10 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                     DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
                   ),
                   child: Center(
-                    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1100), child: stage()),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: kPlaybackColumnMaxWidth),
+                      child: stage(),
+                    ),
                   ),
                 ),
               ),
@@ -3103,10 +3175,9 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                               final pip = _presentationMode == PresentationMode.pip;
                               final previous = _hasPreviousEpisode;
                               final next = _hasNextEpisode;
-                              // The bar's own width is the volume ladder's ruler:
-                              // 96 px when it is roomy, 72 when it bends, and gone
-                              // under 480, where the mute and the wheel still speak.
-                              final volumeWidth = barWidth >= 720 ? 96.0 : (barWidth >= 480 ? 72.0 : null);
+                              // The bar's own width is the shared volume ladder's
+                              // ruler.
+                              final volumeWidth = playerBarVolumeWidth(barWidth);
                               // The catalogues' three answers, as their chips
                               // draw them.
                               final qualityLabel = _qualityMenuLabel(t);
@@ -3319,13 +3390,6 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                     ),
                   ),
                 ),
-              // Locked, the bar stands down but the step to the next
-              // episode must still speak: an auto-advance with no offer
-              // to cancel reads as the picture changing its own mind.
-              // The small window's centered notice is the shape that
-              // carries it — the cancel is a one-time offer, not a
-              // watching verb, the unlock pill's own reading.
-              if (!smallWindow && _locked && _countdown > 0) Positioned.fill(child: Center(child: _countdownNotice(t))),
               // The bar's pickers hang their cards over the picture: a tap
               // anywhere else closes whichever one stands. The small window
               // has no bar to hang a card from and no room for one — its
@@ -3343,7 +3407,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                 PlayerPanelHost(
                   anchorKey: _qualityAnchor,
                   barKey: _barAnchor,
-                  width: 220,
+                  width: kPlayerPanelChoiceWidth,
                   child: PlayerOverlayPanel(
                     title: t.player.quality,
                     children: [
@@ -3366,7 +3430,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                 PlayerPanelHost(
                   anchorKey: _speedAnchor,
                   barKey: _barAnchor,
-                  width: 180,
+                  width: kPlayerPanelSpeedWidth,
                   // Hung on the button rather than the bar's top: the seek
                   // row sits above the transport row, and the card reads as
                   // the speed button's own menu.
@@ -3486,7 +3550,12 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                   },
                 ),
               // The offer rides out the lock, the main stage's reading: the
-              // step to the next episode is announced wherever it is made.
+              // step to the next episode is announced wherever it is made —
+              // the bar stands down when locked, and an auto-advance with no
+              // offer to cancel reads as the picture changing its own mind.
+              // The cancel is a one-time offer, not a watching verb, the
+              // unlock pill's own reading. One notice, whatever gates are
+              // open: a second copy of it painted the pill twice over.
               if ((showBar || _locked) && _countdown > 0) Positioned.fill(child: Center(child: _countdownNotice(t))),
             ],
           ),
@@ -4369,7 +4438,7 @@ final class _SeasonSkeleton extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1100),
+          constraints: const BoxConstraints(maxWidth: kPlaybackColumnMaxWidth),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: DsSpace.s20,
