@@ -13,6 +13,7 @@ import 'package:media_core/media_core.dart' show PresentationMode;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:path/path.dart' as p;
 import 'package:pure_live/app/background/glass/live_glass.dart' show kLiveGlassHeroFrostSigma;
+import 'package:pure_live/app/configuration/env.dart' show Env;
 import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/app/providers/window/presentation/presentation_providers.dart'
@@ -138,17 +139,23 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
         const SingleActivator(LogicalKeyboardKey.f11): () => unawaited(_presentation.toggleBareFullscreen()),
         const SingleActivator(LogicalKeyboardKey.keyM): () =>
             unawaited(ref.read(musicPlayerProvider.notifier).setMuted(muted: !ref.read(musicPlayerProvider).muted)),
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
-          final current = ref.read(musicPlayerProvider).position;
-          final target = current - const Duration(seconds: 5);
-          unawaited(controller.seek(target.isNegative ? Duration.zero : target));
-        },
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () {
-          final state = ref.read(musicPlayerProvider);
-          final target = state.position + const Duration(seconds: 5);
-          final clamped = state.duration > Duration.zero && target > state.duration ? state.duration : target;
-          unawaited(controller.seek(clamped));
-        },
+        // The bare arrows seek on a keyboard. A remote's arrows are the way
+        // focus walks the bar and the top line, and a page-wide binding
+        // here takes them before any traversal can — so on a TV the seek
+        // answers from the strip that holds the focus, not from the page.
+        if (!Env.isTv)
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
+            final current = ref.read(musicPlayerProvider).position;
+            final target = current - const Duration(seconds: 5);
+            unawaited(controller.seek(target.isNegative ? Duration.zero : target));
+          },
+        if (!Env.isTv)
+          const SingleActivator(LogicalKeyboardKey.arrowRight): () {
+            final state = ref.read(musicPlayerProvider);
+            final target = state.position + const Duration(seconds: 5);
+            final clamped = state.duration > Duration.zero && target > state.duration ? state.duration : target;
+            unawaited(controller.seek(clamped));
+          },
         const SingleActivator(LogicalKeyboardKey.escape): _leave,
       },
       child: Focus(
