@@ -36,6 +36,7 @@ import 'package:pure_live/modules/music/widgets/music_table_band.dart' show Musi
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/shared.dart' show NavigationItem;
+import 'package:pure_live/shared/widgets/action_panel.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 final class MusicPlaylistsView extends ConsumerStatefulWidget {
@@ -516,6 +517,69 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     ),
   );
 
+  /// The exports' four choices where the head hands the verb: rows in the
+  /// app's action panel, the recorder's take verbs' surface. Each row
+  /// closes the panel from the panel's own context before it writes — the
+  /// panel rides the root navigator, and this page's context sits in a
+  /// shell branch whose stack has nothing to pop.
+  Future<void> _showExportPanel(BuildContext context) {
+    final t = context.t;
+    Widget row({required DsIconData icon, required String label, required VoidCallback onPressed}) => Builder(
+      builder: (panelContext) => DsListRow(
+        leading: DsIcon(icon, size: 16),
+        title: Text(label),
+        onPressed: () {
+          Navigator.of(panelContext).pop();
+          onPressed();
+        },
+      ),
+    );
+    return showActionsPanel(
+      context,
+      title: t.music.playlistExport,
+      children: [
+        DsListSection(
+          children: [
+            row(
+              icon: DsIcons.fileText,
+              label: t.music.exportTextAll,
+              onPressed: () =>
+                  unawaited(_exportAll((path) => ref.read(musicPlaylistsProvider.notifier).exportToTextFile(path))),
+            ),
+            row(
+              icon: DsIcons.fileText,
+              label: t.music.exportCsvAll,
+              onPressed: () => unawaited(
+                _exportAll(
+                  (path) =>
+                      ref.read(musicPlaylistsProvider.notifier).exportToCsvFile(path, header: t.music.exportCsvHeader),
+                ),
+              ),
+            ),
+            row(
+              icon: DsIcons.folderOutput,
+              label: t.music.exportTextEach,
+              onPressed: () => unawaited(
+                _exportEach((directory) => ref.read(musicPlaylistsProvider.notifier).exportToTextDirectory(directory)),
+              ),
+            ),
+            row(
+              icon: DsIcons.folderOutput,
+              label: t.music.exportCsvEach,
+              onPressed: () => unawaited(
+                _exportEach(
+                  (directory) => ref
+                      .read(musicPlaylistsProvider.notifier)
+                      .exportToCsvDirectory(directory, header: t.music.exportCsvHeader),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   /// The reference's 重复歌曲 dialog: duplicate titles in one list, picked
   /// ones removable in place.
   Future<void> _showDuplicates(MusicPlaylist playlist) async {
@@ -894,7 +958,8 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       icon: DsIcons.wand,
       onPressed: () => unawaited(_createSmart()),
     );
-    final exportButton = _exportAllMenu(hasLists: playlists.isNotEmpty && !_online);
+    final hasLists = playlists.isNotEmpty && !_online;
+    final exportButton = _exportAllMenu(hasLists: hasLists);
     final Widget toolbar = PageHeadActionsScope(
       owner: NavigationItem.musicSonglist,
       actions: headActions
@@ -911,6 +976,17 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                 available: true,
                 onPressed: () => unawaited(_createSmart()),
               ),
+              // The export is the third verb, not the one a narrow page
+              // drops: it rode the toolbar's own drop-down alone, so a phone
+              // and a large-text window lost the whole library's export. On
+              // the head it is a row like the others; its four choices open
+              // as a panel — the drop-down has no anchor to hang from there.
+              if (hasLists)
+                HeadVerb(
+                  icon: DsIcons.upload,
+                  label: t.music.playlistExport,
+                  onPressed: () => unawaited(_showExportPanel(context)),
+                ),
             ]
           : const <Widget>[],
       active: headActions,
