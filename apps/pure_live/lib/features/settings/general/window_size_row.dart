@@ -8,6 +8,8 @@ import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
+import 'package:pure_live/shared/layout/window_breakpoints.dart' show LiveWindow;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The General pane's window-size row and its dialog: pick one of the
@@ -138,65 +140,58 @@ final class _WindowSizeDialogState extends ConsumerState<_WindowSizeDialog> {
                 ),
             ],
           ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: DsSpace.s8,
-            children: [
-              Expanded(
-                child: Column(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              Widget field(String label, TextEditingController controller) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: DsSpace.s4,
+                children: [
+                  Text(label, style: theme.typography.small.copyWith(color: colors.textMuted)),
+                  if (tv)
+                    TvInputField(
+                      controller: controller,
+                      semanticLabel: label,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onChanged: (_) => _clearError(),
+                    )
+                  else
+                    DsTextField(
+                      controller: controller,
+                      semanticLabel: label,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onChanged: (_) => _clearError(),
+                    ),
+                ],
+              );
+              final width = field(t.settings.windowWidth, _width);
+              final height = field(t.settings.windowHeight, _height);
+              // Width beside height while the dialog can hold the pair; under
+              // that mark, or under a text scale that outgrows the row, the
+              // two stack — the forms' own rule.
+              final sideBySide =
+                  constraints.maxWidth >= LiveWindow.pair && AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
+              if (!sideBySide) {
+                return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: DsSpace.s4,
-                  children: [
-                    Text(t.settings.windowWidth, style: theme.typography.small.copyWith(color: colors.textMuted)),
-                    if (tv)
-                      TvInputField(
-                        controller: _width,
-                        semanticLabel: t.settings.windowWidth,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                        onChanged: (_) => _clearError(),
-                      )
-                    else
-                      DsTextField(
-                        controller: _width,
-                        semanticLabel: t.settings.windowWidth,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                        onChanged: (_) => _clearError(),
-                      ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: DsSpace.s12),
-                child: Text('×', style: theme.typography.body.copyWith(color: colors.textSubtle)),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: DsSpace.s4,
-                  children: [
-                    Text(t.settings.windowHeight, style: theme.typography.small.copyWith(color: colors.textMuted)),
-                    if (tv)
-                      TvInputField(
-                        controller: _height,
-                        semanticLabel: t.settings.windowHeight,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                        onChanged: (_) => _clearError(),
-                      )
-                    else
-                      DsTextField(
-                        controller: _height,
-                        semanticLabel: t.settings.windowHeight,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                        onChanged: (_) => _clearError(),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+                  spacing: DsSpace.s12,
+                  children: [width, height],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: DsSpace.s8,
+                children: [
+                  Expanded(child: width),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: DsSpace.s12),
+                    child: Text('×', style: theme.typography.body.copyWith(color: colors.textSubtle)),
+                  ),
+                  Expanded(child: height),
+                ],
+              );
+            },
           ),
           Text(
             _error ?? t.settings.windowSizeRangeHint,
