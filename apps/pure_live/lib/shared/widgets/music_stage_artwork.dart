@@ -32,6 +32,11 @@ final class MusicStageArtwork extends StatefulWidget {
   final bool vinyl;
   final VoidCallback? onToggleStyle;
 
+  /// The record's diameter as a share of [size], in vinyl: the tonearm and
+  /// the halo ride in the rest of the box. A stage that measures its record
+  /// against the room it has divides by this.
+  static const double discShare = 0.90;
+
   @override
   State<MusicStageArtwork> createState() => _MusicStageArtworkState();
 }
@@ -39,16 +44,30 @@ final class MusicStageArtwork extends StatefulWidget {
 final class _MusicStageArtworkState extends State<MusicStageArtwork> with SingleTickerProviderStateMixin {
   late final AnimationController _spin = AnimationController(vsync: this, duration: PlLoops.vinylSpin);
 
+  /// Whether the theme asked for reduced motion, refreshed on dependency
+  /// changes: the sync below runs from [didChangeDependencies], the first
+  /// phase where the theme may be read.
+  bool _reduced = false;
+
   @override
-  void initState() {
-    super.initState();
-    if (widget.playing && widget.vinyl) _spin.repeat();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduced = DsTheme.motionOf(context).reduced;
+    _syncSpin();
   }
 
   @override
   void didUpdateWidget(covariant MusicStageArtwork oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final shouldSpin = widget.playing && widget.vinyl;
+    _syncSpin();
+  }
+
+  /// A running ticker keeps the frame pipeline alive at refresh rate: the
+  /// disc turns only while it plays, in vinyl, and motion is allowed — a
+  /// paused record, a floating cover or a reduce-motion switch stops it
+  /// instead of ticking through a still frame.
+  void _syncSpin() {
+    final shouldSpin = widget.playing && widget.vinyl && !_reduced;
     if (shouldSpin && !_spin.isAnimating) {
       _spin.repeat();
     } else if (!shouldSpin && _spin.isAnimating) {
@@ -142,7 +161,7 @@ final class _MusicStageArtworkState extends State<MusicStageArtwork> with Single
     }
 
     Widget buildVinyl() {
-      final discSize = size * 0.90;
+      final discSize = size * MusicStageArtwork.discShare;
       final labelSize = discSize * 0.62;
       final armLength = size * 0.40;
       return SizedBox(

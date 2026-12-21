@@ -63,12 +63,14 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
 
   /// The reduce-motion setting is dependencies-scoped: the ticker only runs
   /// while motion is allowed, the sample is playing, and the card is on
-  /// screen. A running ticker keeps the frame pipeline alive at refresh
-  /// rate, so an accessibility switch — or a scroll — must actually stop it,
-  /// not tick through an unchanged frame.
+  /// screen. The theme carries the platform's own switch (and the app's), so
+  /// it is read there, the way every other loop reads it. A running ticker
+  /// keeps the frame pipeline alive at refresh rate, so an accessibility
+  /// switch — or a scroll — must actually stop it, not tick through an
+  /// unchanged frame.
   void _syncTicker() {
-    final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final shouldRun = !disableAnim && _playing && _onScreen;
+    final reduced = DsTheme.motionOf(context).reduced;
+    final shouldRun = !reduced && _playing && _onScreen;
     if (shouldRun && !_ticker.isActive) {
       _lastTick = Duration.zero;
       _ticker.start();
