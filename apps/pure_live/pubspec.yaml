@@ -224,6 +224,8 @@ flutter:
 
 # 启动图标：assets/icon/app_icon.png 是唯一母图，各平台的图标资源全部由它生成。
 # 换图标只改母图，然后跑：dart run icons_launcher:launch
+# 托盘图标（assets/tray/）出自同一张母图，换完母图还要跑（平时这个测试会核对两者一致）：
+#   flutter test test/assets/tray_icons_test.dart --dart-define=tray_icons.write=true
 icons_launcher:
   image_path: assets/icon/app_icon.png
   platforms:
