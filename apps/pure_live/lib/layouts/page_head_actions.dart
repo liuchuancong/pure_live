@@ -65,12 +65,18 @@ final class PageHeadActionsScope extends StatefulWidget {
 final class _PageHeadActionsScopeState extends State<PageHeadActionsScope> {
   final Object _registration = Object();
   late final ProviderContainer _container;
+
+  /// Open while the container lives: the scope's container goes with its
+  /// window, and a withdrawal a disposal scheduled finds nothing left to
+  /// withdraw once this has been closed with it.
+  late final ProviderSubscription<Map<Object, PageHeadActions>> _liveness;
   int _generation = 0;
 
   @override
   void initState() {
     super.initState();
     _container = ProviderScope.containerOf(context, listen: false);
+    _liveness = _container.listen(pageHeadActionsProvider, (_, _) {});
     _schedulePublish();
   }
 
@@ -102,7 +108,13 @@ final class _PageHeadActionsScopeState extends State<PageHeadActionsScope> {
   void dispose() {
     _generation++;
     final container = _container;
+    final liveness = _liveness;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // A window that closed took its container with it before this frame:
+      // the registration went with the scope, and there is nothing left to
+      // withdraw.
+      if (liveness.closed) return;
+      liveness.close();
       if (!container.read(pageHeadActionsProvider.exists)) return;
       container.read(pageHeadActionsProvider.notifier).unregister(_registration);
     });
