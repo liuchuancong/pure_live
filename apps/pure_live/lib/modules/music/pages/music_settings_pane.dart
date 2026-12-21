@@ -22,7 +22,7 @@ import 'package:pure_live/app/providers/settings/storage/storage_folder_provider
     show storageFolderOverridesProvider;
 import 'package:pure_live/app/providers/settings/storage/storage_folder_provider.dart' show StorageFolder;
 import 'package:pure_live/app/routing/navigation/route_names.dart' show RouteNames;
-import 'package:pure_live/features/settings/dialogs/danmaku_color_dialog.dart' show showDanmakuColorDialog;
+import 'package:pure_live/features/settings/dialogs/danmaku_color_dialog.dart' show showDanmakuColorPanel;
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection, settingsChildrenOf;
 import 'package:pure_live/features/settings/surface/settings_widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
@@ -1721,7 +1721,7 @@ final class _DesktopLyricSection extends ConsumerWidget {
   }
 
   Future<void> _pickCustomColor(BuildContext context, int current, Future<void> Function(int) onPicked) async {
-    final picked = await showDanmakuColorDialog(context, initial: current);
+    final picked = await showDanmakuColorPanel(context, initial: current);
     if (picked != null) {
       await onPicked(picked);
     }

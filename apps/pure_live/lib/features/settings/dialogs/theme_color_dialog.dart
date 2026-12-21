@@ -6,7 +6,7 @@ import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/dialogs/color_picker.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
-import 'package:pure_live/shared/widgets/app_dialog.dart';
+import 'package:pure_live/shared/widgets/app_panel.dart';
 
 /// The reference's accent presets (`AppConsts.themeColors`), in its order.
 ///
@@ -40,22 +40,25 @@ String themeSeedToneLabel(Translations t, String name) => switch (name) {
   _ => name,
 };
 
-/// Opens the accent-colour picker: the system accent, the named tones,
-/// the reference's preset swatches, and an arbitrary colour picked from an
-/// HSV field, a hue bar or a hex value. A choice is applied only on
-/// Confirm, so closing the dialog leaves the theme as it was.
-Future<void> showThemeColorDialog(
+/// Opens the accent-colour picker — the kit's panel, a side sheet on a wide
+/// window and a bottom sheet on a narrow one, since tones, swatches, a hex
+/// field and an HSV field are a surface to work on, not a quick answer. It
+/// offers the system accent, the named tones, the reference's preset swatches,
+/// and an arbitrary colour picked from an HSV field, a hue bar or a hex
+/// value. A choice is applied only on Confirm, so closing the panel leaves
+/// the theme as it was.
+Future<void> showThemeColorPanel(
   BuildContext context, {
   required AppThemeSettings settings,
   required Color? seedColor,
   required ValueChanged<AppThemeSettings> onChanged,
-}) => showAppDialog<void>(
+}) => showAppPanel<void>(
   context: context,
-  builder: (context) => _ThemeColorDialog(settings: settings, seedColor: seedColor, onChanged: onChanged),
+  builder: (context) => _ThemeColorPanel(settings: settings, seedColor: seedColor, onChanged: onChanged),
 );
 
-final class _ThemeColorDialog extends StatefulWidget {
-  const _ThemeColorDialog({required this.settings, required this.seedColor, required this.onChanged});
+final class _ThemeColorPanel extends StatefulWidget {
+  const _ThemeColorPanel({required this.settings, required this.seedColor, required this.onChanged});
 
   final AppThemeSettings settings;
 
@@ -66,10 +69,10 @@ final class _ThemeColorDialog extends StatefulWidget {
   final ValueChanged<AppThemeSettings> onChanged;
 
   @override
-  State<_ThemeColorDialog> createState() => _ThemeColorDialogState();
+  State<_ThemeColorPanel> createState() => _ThemeColorPanelState();
 }
 
-final class _ThemeColorDialogState extends State<_ThemeColorDialog> {
+final class _ThemeColorPanelState extends State<_ThemeColorPanel> {
   late final TextEditingController _hex;
   late HSVColor _hsv;
   late final String? _initialNamed;
@@ -205,128 +208,124 @@ final class _ThemeColorDialogState extends State<_ThemeColorDialog> {
     final sectionStyle = theme.typography.small.copyWith(color: colors.textMuted, fontWeight: FontWeight.w600);
     final preview = _custom ?? _hsv.toColor();
     final system = _named == null && _custom == null;
-    return AppDialog(
+    return AppPanel(
       title: Text(t.settings.themeColorTitle),
-      // The preset list, chips, hex row and the HSV field together tower over
-      // a phone in landscape; the box caps the description so the actions
-      // stay on screen and the content scrolls (the config preview's own
-      // rule, the prefer-platform dialog's same shape).
-      description: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 420),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DsSpace.s16,
+      footer: Row(
+        spacing: DsSpace.s8,
+        children: [
+          Expanded(
+            child: DsButton(
+              variant: DsButtonVariant.secondary,
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(t.common.cancel),
+            ),
+          ),
+          Expanded(
+            child: DsButton(onPressed: _hexInvalid ? null : _apply, child: Text(t.common.confirm)),
+          ),
+        ],
+      ),
+      // The system row, tones, swatches, the hex row and the HSV field travel
+      // as one list the panel scrolls, the actions kept along its foot.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: DsSpace.s16,
+        children: [
+          DsListSection(
             children: [
-              DsListSection(
-                children: [
-                  DsListRow(
-                    leading: const DsIcon(DsIcons.monitor),
-                    title: Text(t.settings.themeSeedSystem),
-                    selected: system,
-                    trailing: system ? const DsIcon(DsIcons.check) : null,
-                    onPressed: _selectSystem,
-                  ),
-                ],
-              ),
-              Text(t.settings.themeColorPresets, style: sectionStyle),
-              Wrap(
-                spacing: DsSpace.s8,
-                runSpacing: DsSpace.s8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  for (final (name, seed) in kNamedSeeds)
-                    DsChip(
-                      label: Text(themeSeedToneLabel(t, name)),
-                      leading: _SeedDot(seed: seed),
-                      selected: _named == name,
-                      onChanged: (on) {
-                        if (on) _selectNamed(name, seed);
-                      },
-                    ),
-                  for (final color in kThemeColorPresets)
-                    _PresetSwatch(
-                      // Compare through the seed, not raw sRGB: the stored pick
-                      // round-trips sRGB→OKLCH→sRGB on reopen and is not
-                      // guaranteed bit-exact, so an exact Color equality would
-                      // drop the check mark off the swatch that is in force.
-                      color: color,
-                      selected: _custom != null && DsSeed.color(_custom!) == DsSeed.color(color),
-                      onPressed: () => _selectColor(color),
-                    ),
-                ],
-              ),
-              Text(t.settings.themeColorCustom, style: sectionStyle),
-              Row(
-                spacing: DsSpace.s12,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: preview,
-                      borderRadius: BorderRadius.circular(theme.radii.card / 2),
-                      border: Border.all(color: colors.borderField),
-                    ),
-                  ),
-                  Expanded(
-                    // A TV build reads the field as text until OK: a live field
-                    // would eat the remote's arrows for caret moves, and the box
-                    // may never raise a soft keyboard (the TvInputField contract).
-                    // The hex gate keeps announcing through the line below.
-                    child: Consumer(
-                      builder: (context, ref, _) {
-                        final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
-                        return tv
-                            ? TvInputField(
-                                controller: _hex,
-                                placeholder: '#RRGGBB',
-                                semanticLabel: t.settings.themeColorHex,
-                                onChanged: _onHexChanged,
-                                onSubmitted: (_) {
-                                  if (!_hexInvalid) _apply();
-                                },
-                              )
-                            : DsTextField(
-                                controller: _hex,
-                                placeholder: '#RRGGBB',
-                                clearable: true,
-                                semanticLabel: t.settings.themeColorHex,
-                                error: _hexInvalid,
-                                onChanged: _onHexChanged,
-                                onSubmitted: (_) {
-                                  if (!_hexInvalid) _apply();
-                                },
-                              );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              if (_hexInvalid)
-                Text(
-                  t.settings.themeColorHexInvalid,
-                  style: theme.typography.small.copyWith(color: colors.danger.text),
-                ),
-              ColorPickerField(hsv: _hsv, onChanged: _pickHsv, semanticLabel: t.settings.themeColorSaturation),
-              ColorPickerHueBar(
-                hue: _hsv.hue,
-                onChanged: (hue) => _pickHsv(_hsv.withHue(hue)),
-                semanticLabel: t.settings.themeColorHue,
+              DsListRow(
+                leading: const DsIcon(DsIcons.monitor),
+                title: Text(t.settings.themeSeedSystem),
+                selected: system,
+                trailing: system ? const DsIcon(DsIcons.check) : null,
+                onPressed: _selectSystem,
               ),
             ],
           ),
-        ),
+          Text(t.settings.themeColorPresets, style: sectionStyle),
+          Wrap(
+            spacing: DsSpace.s8,
+            runSpacing: DsSpace.s8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final (name, seed) in kNamedSeeds)
+                DsChip(
+                  label: Text(themeSeedToneLabel(t, name)),
+                  leading: _SeedDot(seed: seed),
+                  selected: _named == name,
+                  onChanged: (on) {
+                    if (on) _selectNamed(name, seed);
+                  },
+                ),
+              for (final color in kThemeColorPresets)
+                _PresetSwatch(
+                  // Compare through the seed, not raw sRGB: the stored pick
+                  // round-trips sRGB→OKLCH→sRGB on reopen and is not
+                  // guaranteed bit-exact, so an exact Color equality would
+                  // drop the check mark off the swatch that is in force.
+                  color: color,
+                  selected: _custom != null && DsSeed.color(_custom!) == DsSeed.color(color),
+                  onPressed: () => _selectColor(color),
+                ),
+            ],
+          ),
+          Text(t.settings.themeColorCustom, style: sectionStyle),
+          Row(
+            spacing: DsSpace.s12,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: preview,
+                  borderRadius: BorderRadius.circular(theme.radii.card / 2),
+                  border: Border.all(color: colors.borderField),
+                ),
+              ),
+              Expanded(
+                // A TV build reads the field as text until OK: a live field
+                // would eat the remote's arrows for caret moves, and the box
+                // may never raise a soft keyboard (the TvInputField contract).
+                // The hex gate keeps announcing through the line below.
+                child: Consumer(
+                  builder: (context, ref, _) {
+                    final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+                    return tv
+                        ? TvInputField(
+                            controller: _hex,
+                            placeholder: '#RRGGBB',
+                            semanticLabel: t.settings.themeColorHex,
+                            onChanged: _onHexChanged,
+                            onSubmitted: (_) {
+                              if (!_hexInvalid) _apply();
+                            },
+                          )
+                        : DsTextField(
+                            controller: _hex,
+                            placeholder: '#RRGGBB',
+                            clearable: true,
+                            semanticLabel: t.settings.themeColorHex,
+                            error: _hexInvalid,
+                            onChanged: _onHexChanged,
+                            onSubmitted: (_) {
+                              if (!_hexInvalid) _apply();
+                            },
+                          );
+                  },
+                ),
+              ),
+            ],
+          ),
+          if (_hexInvalid)
+            Text(t.settings.themeColorHexInvalid, style: theme.typography.small.copyWith(color: colors.danger.text)),
+          ColorPickerField(hsv: _hsv, onChanged: _pickHsv, semanticLabel: t.settings.themeColorSaturation),
+          ColorPickerHueBar(
+            hue: _hsv.hue,
+            onChanged: (hue) => _pickHsv(_hsv.withHue(hue)),
+            semanticLabel: t.settings.themeColorHue,
+          ),
+        ],
       ),
-      style: const DsDialogStyle(width: 560),
-      actions: [
-        DsButton(
-          variant: DsButtonVariant.secondary,
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(t.common.cancel),
-        ),
-        DsButton(onPressed: _hexInvalid ? null : _apply, child: Text(t.common.confirm)),
-      ],
     );
   }
 }

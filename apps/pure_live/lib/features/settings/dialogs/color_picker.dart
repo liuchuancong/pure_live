@@ -33,13 +33,27 @@ final class ColorPickerField extends StatelessWidget {
         return Semantics(
           label: semanticLabel,
           value: '${(hsv.saturation * 100).round()}% / ${(hsv.value * 100).round()}%',
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(theme.radii.card / 2),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onPanDown: (details) => pick(details.localPosition),
-              onPanUpdate: (details) => pick(details.localPosition),
-              child: CustomPaint(size: Size(width, height), painter: _ColorFieldPainter(hsv)),
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Stack(
+              // Only the gradient takes the rounded clip. The marker's centre
+              // is the exact colour, so at full saturation or value it sits on
+              // the border itself; clipped with the gradient, the ring would
+              // show as a bitten crescent there.
+              clipBehavior: Clip.none,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(theme.radii.card / 2),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onPanDown: (details) => pick(details.localPosition),
+                    onPanUpdate: (details) => pick(details.localPosition),
+                    child: CustomPaint(size: Size(width, height), painter: _ColorFieldPainter(hsv)),
+                  ),
+                ),
+                _Marker(position: Offset(hsv.saturation * width, (1 - hsv.value) * height), radius: 8),
+              ],
             ),
           ),
         );
@@ -68,11 +82,49 @@ final class _ColorFieldPainter extends CustomPainter {
             colors: [Color(0x00000000), Color(0xFF000000)],
           ).createShader(rect),
       );
-    final center = Offset(hsv.saturation * size.width, (1 - hsv.value) * size.height);
+  }
+
+  @override
+  bool shouldRepaint(_ColorFieldPainter oldDelegate) => oldDelegate.hsv.hue != hsv.hue;
+}
+
+/// Where a picker's current value sits, as a ring the picker paints above its
+/// own clip: centred on [position], free to overhang the strip by the ring.
+/// It takes no pointer, so a drag that starts on it still reaches the picker.
+final class _Marker extends StatelessWidget {
+  const _Marker({required this.position, required this.radius});
+
+  final Offset position;
+
+  /// The white ring's radius; a hairline of shade a little wider keeps it
+  /// readable on white and on black alike.
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final extent = radius + 2;
+    return Positioned(
+      left: position.dx - extent,
+      top: position.dy - extent,
+      width: extent * 2,
+      height: extent * 2,
+      child: IgnorePointer(child: CustomPaint(painter: _MarkerPainter(radius))),
+    );
+  }
+}
+
+final class _MarkerPainter extends CustomPainter {
+  const _MarkerPainter(this.radius);
+
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
     canvas
       ..drawCircle(
         center,
-        8,
+        radius,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2
@@ -80,7 +132,7 @@ final class _ColorFieldPainter extends CustomPainter {
       )
       ..drawCircle(
         center,
-        9.5,
+        radius + 1.5,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1
@@ -89,7 +141,7 @@ final class _ColorFieldPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ColorFieldPainter oldDelegate) => oldDelegate.hsv != hsv;
+  bool shouldRepaint(_MarkerPainter oldDelegate) => oldDelegate.radius != radius;
 }
 
 /// The hue strip: the full colour circle across the width, with the current
@@ -127,9 +179,21 @@ final class ColorPickerHueBar extends StatelessWidget {
               width: width,
               height: targetHeight,
               child: Center(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(DsRadii.pill),
-                  child: CustomPaint(size: Size(width, height), painter: _HueBarPainter(hue)),
+                child: SizedBox(
+                  width: width,
+                  height: height,
+                  child: Stack(
+                    // As the field does: the strip is clipped to its pill, the
+                    // marker rides above it, whole at both ends of the hue.
+                    clipBehavior: Clip.none,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(DsRadii.pill),
+                        child: CustomPaint(size: Size(width, height), painter: const _HueBarPainter()),
+                      ),
+                      _Marker(position: Offset(hue / 360 * width, height / 2), radius: 7),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -141,9 +205,7 @@ final class ColorPickerHueBar extends StatelessWidget {
 }
 
 final class _HueBarPainter extends CustomPainter {
-  const _HueBarPainter(this.hue);
-
-  final double hue;
+  const _HueBarPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -163,28 +225,10 @@ final class _HueBarPainter extends CustomPainter {
           ],
         ).createShader(rect),
     );
-    final center = Offset(hue / 360 * size.width, size.height / 2);
-    canvas
-      ..drawCircle(
-        center,
-        7,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
-          ..color = const Color(0xFFFFFFFF),
-      )
-      ..drawCircle(
-        center,
-        8.5,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = const Color(0x99000000),
-      );
   }
 
   @override
-  bool shouldRepaint(_HueBarPainter oldDelegate) => oldDelegate.hue != hue;
+  bool shouldRepaint(_HueBarPainter oldDelegate) => false;
 }
 
 /// One colour as a dot; a rim keeps white readable on white.

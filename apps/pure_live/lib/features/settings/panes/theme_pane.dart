@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/dialogs/theme_color_dialog.dart'
-    show showThemeColorDialog, themeSeedToneLabel;
+    show showThemeColorPanel, themeSeedToneLabel;
 import 'package:pure_live/features/settings/pages/font_manager_page.dart' show fontFamilyLabel, showFontManagerPage;
 import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';
@@ -314,7 +314,7 @@ final class ThemePane extends ConsumerWidget {
               showChevron: dynamicSeed == null,
               onPressed: dynamicSeed == null
                   ? () => unawaited(
-                      showThemeColorDialog(
+                      showThemeColorPanel(
                         context,
                         settings: settings,
                         seedColor: customSeed,

@@ -13,7 +13,7 @@ import 'package:pure_live/features/settings/browse/sites/sites_display_provider.
     show sitesDisplayProvider, sitesOrderProvider;
 import 'package:pure_live/features/settings/dialogs/prefer_platform_dialog.dart' show showPreferPlatformDialog;
 import 'package:pure_live/features/settings/dialogs/twitch_languages_dialog.dart'
-    show showTwitchLanguagesDialog, twitchLanguagesSummary;
+    show showTwitchLanguagesPanel, twitchLanguagesSummary;
 import 'package:pure_live/features/settings/panes/audience_settings_pane.dart' show audienceModeLabel;
 import 'package:pure_live/features/settings/panes/room_card_pane.dart' show showRoomCardPreview;
 import 'package:pure_live/features/settings/surface/settings_child_entry.dart' show SettingsChildEntry;
@@ -251,7 +251,7 @@ final class SitesPane extends ConsumerWidget {
                 // notifier and the initial value are captured before the
                 // await, per pickPreferred's own rule.
                 final controller = ref.read(twitchLanguagesProvider.notifier);
-                final result = await showTwitchLanguagesDialog(context, initial: ref.read(twitchLanguagesProvider));
+                final result = await showTwitchLanguagesPanel(context, initial: ref.read(twitchLanguagesProvider));
                 if (result != null) await controller.set(result);
               },
             ),

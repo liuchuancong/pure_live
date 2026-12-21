@@ -22,7 +22,7 @@ import 'package:pure_live/features/settings/danmaku/hold/danmaku_hold_provider.d
 // name; the engine's one is the one this page builds sample messages with.
 import 'package:pure_live/features/settings/danmaku/style/danmaku_style_providers.dart' hide DanmakuStyle;
 import 'package:pure_live/features/settings/dialogs/color_picker.dart' show ColorDot, colorPickerHexLabel;
-import 'package:pure_live/features/settings/dialogs/danmaku_color_dialog.dart' show showDanmakuColorDialog;
+import 'package:pure_live/features/settings/dialogs/danmaku_color_dialog.dart' show showDanmakuColorPanel;
 import 'package:pure_live/features/settings/pages/font_manager_page.dart' show fontFamilyLabel, showFontManagerPage;
 import 'package:pure_live/features/settings/playback/pip_danmaku/pip_danmaku_scale_provider.dart'
     show kPipDanmakuScaleMax, kPipDanmakuScaleMin, pipDanmakuScaleProvider;
@@ -1027,7 +1027,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
   }
 
   Future<void> _pickColor({required int initial, required ValueChanged<int> onPicked}) async {
-    final picked = await showDanmakuColorDialog(context, initial: initial);
+    final picked = await showDanmakuColorPanel(context, initial: initial);
     if (picked != null) onPicked(picked);
   }
 }

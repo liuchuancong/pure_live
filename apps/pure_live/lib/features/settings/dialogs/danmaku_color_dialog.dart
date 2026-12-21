@@ -9,26 +9,29 @@ import 'package:pure_live/features/settings/danmaku/style/danmaku_style_provider
 import 'package:pure_live/features/settings/dialogs/color_picker.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
-import 'package:pure_live/shared/widgets/app_dialog.dart';
+import 'package:pure_live/shared/widgets/app_panel.dart';
 
-/// Opens the danmaku colour picker: the palette for a quick answer, then any
-/// colour from the HSV field, the hue strip or a hex value. Answers the
-/// chosen opaque ARGB, or null when the viewer cancelled.
-Future<int?> showDanmakuColorDialog(BuildContext context, {required int initial}) => showAppDialog<int>(
+/// Opens the danmaku colour picker — the kit's panel, a side sheet on a wide
+/// window and a bottom sheet on a narrow one, since a palette, a hex field
+/// and an HSV field are a surface to work on, not a quick answer. Offers the
+/// palette for a quick answer, then any colour from the HSV field, the hue
+/// strip or a hex value. Answers the chosen opaque ARGB, or null when the
+/// viewer cancelled.
+Future<int?> showDanmakuColorPanel(BuildContext context, {required int initial}) => showAppPanel<int>(
   context: context,
-  builder: (context) => _DanmakuColorDialog(initial: initial),
+  builder: (context) => _DanmakuColorPanel(initial: initial),
 );
 
-final class _DanmakuColorDialog extends StatefulWidget {
-  const _DanmakuColorDialog({required this.initial});
+final class _DanmakuColorPanel extends StatefulWidget {
+  const _DanmakuColorPanel({required this.initial});
 
   final int initial;
 
   @override
-  State<_DanmakuColorDialog> createState() => _DanmakuColorDialogState();
+  State<_DanmakuColorPanel> createState() => _DanmakuColorPanelState();
 }
 
-final class _DanmakuColorDialogState extends State<_DanmakuColorDialog> {
+final class _DanmakuColorPanelState extends State<_DanmakuColorPanel> {
   late HSVColor _hsv;
   late final TextEditingController _hex;
   bool _hexInvalid = false;
@@ -86,111 +89,107 @@ final class _DanmakuColorDialogState extends State<_DanmakuColorDialog> {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final color = _color;
-    return AppDialog(
+    return AppPanel(
       title: Text(t.settings.danmakuColorTitle),
-      // The preset chips, hex row and the HSV field together tower over a
-      // phone in landscape; the box caps the description so the actions stay
-      // on screen and the content scrolls (the config preview's own rule,
-      // the theme color dialog's same shape).
-      description: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 420),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DsSpace.s16,
+      footer: Row(
+        spacing: DsSpace.s8,
+        children: [
+          Expanded(
+            child: DsButton(
+              variant: DsButtonVariant.secondary,
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(t.common.cancel),
+            ),
+          ),
+          Expanded(
+            child: DsButton(
+              onPressed: _hexInvalid ? null : () => Navigator.of(context).pop(_color),
+              child: Text(t.common.confirm),
+            ),
+          ),
+        ],
+      ),
+      // The preset chips, hex row and the HSV field travel as one list the
+      // panel scrolls, the actions kept along its foot.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: DsSpace.s16,
+        children: [
+          Text(
+            t.settings.danmakuColorPresets,
+            style: theme.typography.small.copyWith(color: colors.textMuted, fontWeight: FontWeight.w600),
+          ),
+          Wrap(
+            spacing: DsSpace.s8,
+            runSpacing: DsSpace.s8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
-                t.settings.danmakuColorPresets,
-                style: theme.typography.small.copyWith(color: colors.textMuted, fontWeight: FontWeight.w600),
-              ),
-              Wrap(
-                spacing: DsSpace.s8,
-                runSpacing: DsSpace.s8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  for (final preset in kDanmakuColorChoices)
-                    DsChip(
-                      label: Text(danmakuColorLabel(t, preset)),
-                      leading: ColorDot(color: preset),
-                      selected: color == preset,
-                      onChanged: (on) {
-                        if (on) _pickPalette(preset);
-                      },
-                    ),
-                ],
-              ),
-              Row(
-                spacing: DsSpace.s12,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Color(color),
-                      borderRadius: BorderRadius.circular(theme.radii.card / 2),
-                      border: Border.all(color: colors.borderField),
-                    ),
-                  ),
-                  Expanded(
-                    // The theme dialog's hex row takes the same TV branch: a live
-                    // field would eat the remote's arrows, and the gate keeps
-                    // announcing through the line below.
-                    child: Consumer(
-                      builder: (context, ref, _) {
-                        final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
-                        return tv
-                            ? TvInputField(
-                                controller: _hex,
-                                placeholder: '#RRGGBB',
-                                semanticLabel: t.settings.danmakuColorHex,
-                                onChanged: _onHexChanged,
-                                onSubmitted: (_) {
-                                  if (!_hexInvalid) Navigator.of(context).pop(_color);
-                                },
-                              )
-                            : DsTextField(
-                                controller: _hex,
-                                placeholder: '#RRGGBB',
-                                clearable: true,
-                                semanticLabel: t.settings.danmakuColorHex,
-                                error: _hexInvalid,
-                                onChanged: _onHexChanged,
-                                onSubmitted: (_) {
-                                  if (!_hexInvalid) Navigator.of(context).pop(_color);
-                                },
-                              );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              if (_hexInvalid)
-                Text(
-                  t.settings.danmakuColorHexInvalid,
-                  style: theme.typography.small.copyWith(color: colors.danger.text),
+              for (final preset in kDanmakuColorChoices)
+                DsChip(
+                  label: Text(danmakuColorLabel(t, preset)),
+                  leading: ColorDot(color: preset),
+                  selected: color == preset,
+                  onChanged: (on) {
+                    if (on) _pickPalette(preset);
+                  },
                 ),
-              ColorPickerField(hsv: _hsv, onChanged: _pick, semanticLabel: t.settings.danmakuColorSaturation),
-              ColorPickerHueBar(
-                hue: _hsv.hue,
-                onChanged: (hue) => _pick(_hsv.withHue(hue)),
-                semanticLabel: t.settings.danmakuColorHue,
+            ],
+          ),
+          Row(
+            spacing: DsSpace.s12,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Color(color),
+                  borderRadius: BorderRadius.circular(theme.radii.card / 2),
+                  border: Border.all(color: colors.borderField),
+                ),
+              ),
+              Expanded(
+                // The theme dialog's hex row takes the same TV branch: a live
+                // field would eat the remote's arrows, and the gate keeps
+                // announcing through the line below.
+                child: Consumer(
+                  builder: (context, ref, _) {
+                    final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+                    return tv
+                        ? TvInputField(
+                            controller: _hex,
+                            placeholder: '#RRGGBB',
+                            semanticLabel: t.settings.danmakuColorHex,
+                            onChanged: _onHexChanged,
+                            onSubmitted: (_) {
+                              if (!_hexInvalid) Navigator.of(context).pop(_color);
+                            },
+                          )
+                        : DsTextField(
+                            controller: _hex,
+                            placeholder: '#RRGGBB',
+                            clearable: true,
+                            semanticLabel: t.settings.danmakuColorHex,
+                            error: _hexInvalid,
+                            onChanged: _onHexChanged,
+                            onSubmitted: (_) {
+                              if (!_hexInvalid) Navigator.of(context).pop(_color);
+                            },
+                          );
+                  },
+                ),
               ),
             ],
           ),
-        ),
+          if (_hexInvalid)
+            Text(t.settings.danmakuColorHexInvalid, style: theme.typography.small.copyWith(color: colors.danger.text)),
+          ColorPickerField(hsv: _hsv, onChanged: _pick, semanticLabel: t.settings.danmakuColorSaturation),
+          ColorPickerHueBar(
+            hue: _hsv.hue,
+            onChanged: (hue) => _pick(_hsv.withHue(hue)),
+            semanticLabel: t.settings.danmakuColorHue,
+          ),
+        ],
       ),
-      style: const DsDialogStyle(width: 560),
-      actions: [
-        DsButton(
-          variant: DsButtonVariant.secondary,
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(t.common.cancel),
-        ),
-        DsButton(
-          onPressed: _hexInvalid ? null : () => Navigator.of(context).pop(_color),
-          child: Text(t.common.confirm),
-        ),
-      ],
     );
   }
 }

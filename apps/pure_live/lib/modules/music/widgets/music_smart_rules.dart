@@ -10,9 +10,9 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/library/smart/music_smart_playlists.dart';
 import 'package:pure_live/modules/music/sources/registry/music_source.dart' show musicSourceListProvider;
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show musicBrowseSourceLabel;
-import 'package:pure_live/shared/widgets/app_dialog.dart' show AppDialog, showAppDialog;
+import 'package:pure_live/shared/widgets/app_panel.dart';
 
-/// The smart playlist's surfaces: the dialog that writes a rule set, the card
+/// The smart playlist's surfaces: the panel that writes a rule set, the card
 /// that rides the mine tab's rail, and the way into a list's page.
 ///
 /// A smart list owns no songs of its own — it is a question the library
@@ -25,138 +25,140 @@ void openMusicSmartList(BuildContext context, {required String id}) {
 }
 
 /// Asks for a smart playlist's name and rules — [existing] present edits that
-/// list, absent creates a new one. The returned playlist is the one written;
-/// null means the viewer backed out or the write failed.
-Future<MusicSmartPlaylist?> showSmartPlaylistDialog(
-  BuildContext context,
-  WidgetRef ref, {
-  MusicSmartPlaylist? existing,
-}) async {
-  final t = context.t;
-  final nameController = TextEditingController(text: existing?.name ?? '');
-  var match = existing?.match ?? MusicSmartMatch.all;
-  final rules = <MusicSmartRule>[
-    if (existing case final smart?) ...smart.rules,
-  ];
-  if (rules.isEmpty) rules.add(const MusicSmartRule(kind: MusicSmartRuleKind.text));
-  var saved = false;
-  final written = await showAppDialog<MusicSmartPlaylist>(
-    context: context,
-    builder: (context) => StatefulBuilder(
-      builder: (context, setState) => AppDialog(
-        title: Text(existing == null ? t.music.smartCreate : t.music.smartEdit),
-        description: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: DsSpace.s8,
-          children: [
-            DsTextField(
-              controller: nameController,
-              clearable: true,
-              autofocus: existing == null,
-              placeholder: t.music.smartNameHint,
-              onSubmitted: (_) => _save(context, ref, nameController, rules, match, existing, () => saved = true),
+/// list, absent creates a new one — in the kit's panel: a side sheet on a
+/// wide window and a bottom sheet on a narrow one, since a rule set is a list
+/// to work through, not a quick answer for a dialog. The returned playlist is
+/// the one written; null means the viewer backed out or the write failed.
+Future<MusicSmartPlaylist?> showSmartPlaylistPanel(BuildContext context, {MusicSmartPlaylist? existing}) {
+  return showAppPanel<MusicSmartPlaylist>(context: context, builder: (context) => _SmartPlaylistPanel(existing: existing));
+}
+
+final class _SmartPlaylistPanel extends ConsumerStatefulWidget {
+  const _SmartPlaylistPanel({required this.existing});
+
+  final MusicSmartPlaylist? existing;
+
+  @override
+  ConsumerState<_SmartPlaylistPanel> createState() => _SmartPlaylistPanelState();
+}
+
+final class _SmartPlaylistPanelState extends ConsumerState<_SmartPlaylistPanel> {
+  late final TextEditingController _name = TextEditingController(text: widget.existing?.name ?? '');
+  late MusicSmartMatch _match = widget.existing?.match ?? MusicSmartMatch.all;
+  late final List<MusicSmartRule> _rules = [if (widget.existing case final smart?) ...smart.rules];
+
+  @override
+  void initState() {
+    super.initState();
+    if (_rules.isEmpty) _rules.add(const MusicSmartRule(kind: MusicSmartRuleKind.text));
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  /// Writes the list — a new one, or the edited one under its own id — and
+  /// hands it back to the caller; a nameless list, a rule set with nothing
+  /// complete in it, or a failed write answers with a toast and stays open.
+  Future<void> _save() async {
+    final t = context.t;
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      showDsToast(context: context, title: t.music.smartNameRequired, status: DsStatus.warning);
+      return;
+    }
+    final kept = _rules.where(_ruleComplete).toList();
+    if (kept.isEmpty) {
+      showDsToast(context: context, title: t.music.smartRulesRequired, status: DsStatus.warning);
+      return;
+    }
+    final controller = ref.read(musicSmartPlaylistsProvider.notifier);
+    final existing = widget.existing;
+    final written = existing == null
+        ? await controller.create(name, kept, match: _match)
+        : await controller.update(existing.id, name: name, rules: kept, match: _match).then(
+            (ok) => ok ? controller.find(existing.id) : null,
+          );
+    if (!mounted) return;
+    if (written == null) {
+      final atLimit = ref.read(musicSmartPlaylistsProvider).length >= kMusicSmartPlaylistLimit;
+      showDsToast(
+        context: context,
+        title: atLimit ? t.music.playlistLimitReached : t.music.smartWriteFailed,
+        status: atLimit ? DsStatus.warning : DsStatus.danger,
+      );
+      return;
+    }
+    Navigator.of(context).pop(written);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return AppPanel(
+      title: Text(widget.existing == null ? t.music.smartCreate : t.music.smartEdit),
+      footer: Row(
+        spacing: DsSpace.s8,
+        children: [
+          Expanded(
+            child: DsButton(
+              variant: DsButtonVariant.secondary,
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(t.common.cancel),
             ),
-            // The rules join with and or with or — the one switch the list's
-            // meaning turns on.
-            DsSegmentedControl<MusicSmartMatch>(
-              value: match,
-              onChanged: (value) => setState(() => match = value),
-              segments: [
-                DsSegment(value: MusicSmartMatch.all, label: Text(t.music.smartMatchAll)),
-                DsSegment(value: MusicSmartMatch.any, label: Text(t.music.smartMatchAny)),
-              ],
-            ),
-            // A rule per line; the list is capped at its own height and
-            // scrolls there — the dialog already scrolls as a whole, so a
-            // longer rule set grows the card until this ceiling and then
-            // takes over.
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 280),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: DsSpace.s4,
-                  children: [
-                    for (var index = 0; index < rules.length; index++)
-                      _RuleLine(
-                        rule: rules[index],
-                        onRule: (rule) => setState(() => rules[index] = rule),
-                        onRemove: rules.length <= 1 ? null : () => setState(() => rules.removeAt(index)),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            DsButton(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              leading: const DsIcon(DsIcons.plus, size: 16),
-              onPressed: () => setState(() {
-                rules.add(const MusicSmartRule(kind: MusicSmartRuleKind.text));
-              }),
-              child: Text(t.music.smartAddRule),
-            ),
-          ],
-        ),
-        actions: [
-          DsButton(
-            variant: DsButtonVariant.secondary,
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(context.t.common.cancel),
           ),
-          DsButton(
-            onPressed: () => _save(context, ref, nameController, rules, match, existing, () => saved = true),
-            child: Text(existing == null ? context.t.common.save : context.t.common.save),
+          Expanded(
+            child: DsButton(
+              onPressed: () => unawaited(_save()),
+              child: Text(t.common.save),
+            ),
           ),
         ],
       ),
-    ),
-  );
-  nameController.dispose();
-  // The pop-only paths (cancel, scrim, escape) wrote nothing and answer null;
-  // the save path hands back the written list so the caller can open it.
-  if (!saved || written == null) return null;
-  return written;
-}
-
-Future<void> _save(
-  BuildContext context,
-  WidgetRef ref,
-  TextEditingController nameController,
-  List<MusicSmartRule> rules,
-  MusicSmartMatch match,
-  MusicSmartPlaylist? existing,
-  void Function() markSaved,
-) async {
-  final t = context.t;
-  final name = nameController.text.trim();
-  if (name.isEmpty) {
-    showDsToast(context: context, title: t.music.smartNameRequired, status: DsStatus.warning);
-    return;
-  }
-  final kept = rules.where(_ruleComplete).toList();
-  if (kept.isEmpty) {
-    showDsToast(context: context, title: t.music.smartRulesRequired, status: DsStatus.warning);
-    return;
-  }
-  final controller = ref.read(musicSmartPlaylistsProvider.notifier);
-  final written = existing == null
-      ? await controller.create(name, kept, match: match)
-      : await controller.update(existing.id, name: name, rules: kept, match: match).then(
-          (ok) => ok ? controller.find(existing.id) : null,
-        );
-  if (!context.mounted) return;
-  if (written == null) {
-    final atLimit = ref.read(musicSmartPlaylistsProvider).length >= kMusicSmartPlaylistLimit;
-    showDsToast(
-      context: context,
-      title: atLimit ? t.music.playlistLimitReached : t.music.smartWriteFailed,
-      status: atLimit ? DsStatus.warning : DsStatus.danger,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: DsSpace.s8,
+        children: [
+          DsTextField(
+            controller: _name,
+            clearable: true,
+            autofocus: widget.existing == null,
+            placeholder: t.music.smartNameHint,
+            onSubmitted: (_) => unawaited(_save()),
+          ),
+          // The rules join with and or with or — the one switch the list's
+          // meaning turns on.
+          DsSegmentedControl<MusicSmartMatch>(
+            value: _match,
+            onChanged: (value) => setState(() => _match = value),
+            segments: [
+              DsSegment(value: MusicSmartMatch.all, label: Text(t.music.smartMatchAll)),
+              DsSegment(value: MusicSmartMatch.any, label: Text(t.music.smartMatchAny)),
+            ],
+          ),
+          // A rule per line; the panel scrolls the set as a whole, so a
+          // longer rule set grows the sheet and then travels.
+          for (var index = 0; index < _rules.length; index++)
+            _RuleLine(
+              rule: _rules[index],
+              onRule: (rule) => setState(() => _rules[index] = rule),
+              onRemove: _rules.length <= 1 ? null : () => setState(() => _rules.removeAt(index)),
+            ),
+          DsButton(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            leading: const DsIcon(DsIcons.plus, size: 16),
+            onPressed: () => setState(() {
+              _rules.add(const MusicSmartRule(kind: MusicSmartRuleKind.text));
+            }),
+            child: Text(t.music.smartAddRule),
+          ),
+        ],
+      ),
     );
-    return;
   }
-  markSaved();
-  Navigator.of(context).pop(written);
 }
 
 /// Whether a rule says enough to be saved: a text rule carries words, a
@@ -284,106 +286,6 @@ final class _RuleLine extends ConsumerWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// One smart list's card on the mine tab's rail: the rules it asks, not a
-/// cover — the wand tile, the name, and the counts line.
-final class MusicSmartCard extends ConsumerWidget {
-  /// Draws the card.
-  const MusicSmartCard({required this.playlist, required this.onOpen, required this.onEdit, required this.onDelete, super.key});
-
-  /// The list the card names.
-  final MusicSmartPlaylist playlist;
-
-  /// Opens the list's page.
-  final VoidCallback onOpen;
-
-  /// Opens the rules dialog again.
-  final VoidCallback onEdit;
-
-  /// Deletes the list, behind the caller's own confirm.
-  final VoidCallback onDelete;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t;
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    // The live count, so the card answers like the page would today.
-    final count = ref.watch(musicSmartTracksProvider(playlist.id)).length;
-    return DsPressable(
-      semanticLabel: playlist.name,
-      onPressed: onOpen,
-      builder: (context, states, _) {
-        final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed);
-        return Container(
-        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
-        decoration: DsBoxDecoration(
-          color: hovered ? Color.alphaBlend(colors.hover, colors.surface) : colors.surface,
-          borderRadius: BorderRadius.circular(theme.radii.card),
-          shadows: [DsShadow.innerRing(hovered ? colors.accentText.withValues(alpha: 0.45) : colors.border)],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 1,
-          children: [
-            Row(
-              spacing: DsSpace.s8,
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: colors.accentTint,
-                    borderRadius: BorderRadius.circular(theme.radii.control(8)),
-                  ),
-                  child: Center(child: DsIcon(DsIcons.wand, size: 15, color: colors.accentText)),
-                ),
-                Expanded(
-                  child: Text(
-                    playlist.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typography.label.copyWith(color: colors.text, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                DsMenuAnchor(
-                  semanticLabel: t.music.moreActions,
-                  items: [
-                    DsMenuItem(
-                      leading: const DsIcon(DsIcons.pencil, size: 15),
-                      label: Text(t.music.smartEdit),
-                      onPressed: onEdit,
-                    ),
-                    DsMenuItem(
-                      leading: const DsIcon(DsIcons.trash2, size: 15),
-                      label: Text(t.music.smartDelete),
-                      onPressed: onDelete,
-                    ),
-                  ],
-                  builder: (context, controller, _) => DsButton.icon(
-                    variant: DsButtonVariant.ghost,
-                    size: DsSize.xs,
-                    semanticLabel: t.music.moreActions,
-                    onPressed: controller.toggle,
-                    icon: const DsIcon(DsIcons.ellipsisVertical, size: 14),
-                  ),
-                ),
-              ],
-            ),
-            Text(
-              '${t.music.smartSummary(match: playlist.match == MusicSmartMatch.all ? t.music.smartMatchAll : t.music.smartMatchAny, count: playlist.rules.length)} · ${t.music.songsCount(count: count)}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.typography.caption.copyWith(color: colors.textMuted),
-            ),
-          ],
-        ),
-        );
-      },
     );
   }
 }

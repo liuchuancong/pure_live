@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:pure_live/features/settings/browse/languages/twitch_languages_provider.dart'
     show kTwitchLanguageCodes, kTwitchLegacyLanguages;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/shared/widgets/app_dialog.dart';
+import 'package:pure_live/shared/widgets/app_panel.dart';
 
 /// The localized name of a Twitch broadcaster-language code.
 String twitchLanguageLabel(Translations t, String code) => switch (code) {
@@ -33,24 +33,26 @@ String twitchLanguagesSummary(Translations t, List<String> codes) => codes.isEmp
     : [for (final code in codes) twitchLanguageLabel(t, code)]
           .join(LocaleSettings.currentLocale.languageCode == 'zh' ? '、' : ', ');
 
-/// Opens the language picker; answers the chosen codes, or null when the
-/// viewer cancelled.
-Future<List<String>?> showTwitchLanguagesDialog(BuildContext context, {required List<String> initial}) =>
-    showAppDialog<List<String>>(
+/// Opens the language picker — the kit's panel, a side sheet on a wide window
+/// and a bottom sheet on a narrow one, since fifteen buttons and two
+/// shortcuts are a list to work through. Answers the chosen codes, or null
+/// when the viewer cancelled.
+Future<List<String>?> showTwitchLanguagesPanel(BuildContext context, {required List<String> initial}) =>
+    showAppPanel<List<String>>(
       context: context,
-      builder: (context) => _TwitchLanguagesDialog(initial: initial),
+      builder: (context) => _TwitchLanguagesPanel(initial: initial),
     );
 
-final class _TwitchLanguagesDialog extends StatefulWidget {
-  const _TwitchLanguagesDialog({required this.initial});
+final class _TwitchLanguagesPanel extends StatefulWidget {
+  const _TwitchLanguagesPanel({required this.initial});
 
   final List<String> initial;
 
   @override
-  State<_TwitchLanguagesDialog> createState() => _TwitchLanguagesDialogState();
+  State<_TwitchLanguagesPanel> createState() => _TwitchLanguagesPanelState();
 }
 
-final class _TwitchLanguagesDialogState extends State<_TwitchLanguagesDialog> {
+final class _TwitchLanguagesPanelState extends State<_TwitchLanguagesPanel> {
   late final Set<String> _selected = {...widget.initial};
 
   @override
@@ -58,76 +60,82 @@ final class _TwitchLanguagesDialogState extends State<_TwitchLanguagesDialog> {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    return AppDialog(
+    return AppPanel(
       title: Text(t.settings.twitchLanguages),
-      actions: [
-        DsButton(
-          variant: DsButtonVariant.secondary,
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(t.common.cancel),
-        ),
-        DsButton(
-          onPressed: () => Navigator.of(context).pop([
-            for (final code in kTwitchLanguageCodes)
-              if (_selected.contains(code)) code,
-          ]),
-          child: Text(t.common.save),
-        ),
-      ],
-      // The hint and fifteen language buttons together tower over a small
-      // window at large text; the box caps the description so the actions
-      // stay on screen and the content scrolls (the config preview's own
-      // rule, the theme color dialog's same shape).
-      description: ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 420),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: DsSpace.s12,
+      footer: Row(
+        spacing: DsSpace.s8,
+        children: [
+          Expanded(
+            child: DsButton(
+              variant: DsButtonVariant.secondary,
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(t.common.cancel),
+            ),
+          ),
+          Expanded(
+            child: DsButton(
+              onPressed: () => Navigator.of(context).pop([
+                for (final code in kTwitchLanguageCodes)
+                  if (_selected.contains(code)) code,
+              ]),
+              child: Text(t.common.save),
+            ),
+          ),
+        ],
+      ),
+      // The hint and fifteen language buttons travel as one list the panel
+      // scrolls, the actions kept along its foot.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: DsSpace.s12,
+        children: [
+          Text(t.settings.twitchLanguagesHint, style: theme.typography.small.copyWith(color: colors.textMuted)),
+          // The two shortcuts are states too, and wear the same choice chip
+          // as the languages below: all languages is the empty set, the
+          // legacy pair the set it fills. A filled button read as an action
+          // and left the current filter unmarked.
+          Wrap(
+            spacing: DsSpace.s8,
+            runSpacing: DsSpace.s8,
             children: [
-              Text(t.settings.twitchLanguagesHint, style: theme.typography.small.copyWith(color: colors.textMuted)),
-              Wrap(
-                spacing: DsSpace.s8,
-                runSpacing: DsSpace.s8,
-                children: [
-                  DsButton(
-                    variant: DsButtonVariant.secondary,
-                    size: DsSize.sm,
-                    onPressed: () => setState(_selected.clear),
-                    child: Text(t.settings.twitchAllLanguages),
-                  ),
-                  DsButton(
-                    variant: DsButtonVariant.secondary,
-                    size: DsSize.sm,
-                    onPressed: () => setState(
-                      () => _selected
-                        ..clear()
-                        ..addAll(kTwitchLegacyLanguages),
-                    ),
-                    child: Text(t.settings.twitchLegacyLanguages),
-                  ),
-                ],
+              DsChip(
+                label: Text(t.settings.twitchAllLanguages),
+                selected: _selected.isEmpty,
+                onChanged: (_) => setState(_selected.clear),
               ),
-              Wrap(
-                spacing: DsSpace.s8,
-                runSpacing: DsSpace.s8,
-                children: [
-                  for (final code in kTwitchLanguageCodes)
-                    DsButton(
-                      variant: _selected.contains(code) ? DsButtonVariant.primary : DsButtonVariant.secondary,
-                      size: DsSize.sm,
-                      onPressed: () => setState(() {
-                        if (!_selected.remove(code)) _selected.add(code);
-                      }),
-                      child: Text(twitchLanguageLabel(t, code)),
-                    ),
-                ],
+              DsChip(
+                label: Text(t.settings.twitchLegacyLanguages),
+                selected:
+                    _selected.length == kTwitchLegacyLanguages.length &&
+                    kTwitchLegacyLanguages.every(_selected.contains),
+                onChanged: (_) => setState(
+                  () => _selected
+                    ..clear()
+                    ..addAll(kTwitchLegacyLanguages),
+                ),
               ),
             ],
           ),
-        ),
+          Wrap(
+            spacing: DsSpace.s8,
+            runSpacing: DsSpace.s8,
+            children: [
+              for (final code in kTwitchLanguageCodes)
+                DsChip(
+                  label: Text(twitchLanguageLabel(t, code)),
+                  selected: _selected.contains(code),
+                  onChanged: (on) => setState(() {
+                    if (on) {
+                      _selected.add(code);
+                    } else {
+                      _selected.remove(code);
+                    }
+                  }),
+                ),
+            ],
+          ),
+        ],
       ),
-      style: const DsDialogStyle(width: 520),
     );
   }
 }
