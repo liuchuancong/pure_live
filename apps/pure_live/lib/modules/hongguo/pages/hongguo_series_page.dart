@@ -59,6 +59,26 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
   /// leaves the upright door at the reading column's end edge.
   bool _railOpen = true;
 
+  /// The rail's two seats: folding hands the keyboard to the upright door,
+  /// opening hands it to the fold button — the season page's own handover.
+  final FocusNode _railDoorFocus = FocusNode(debugLabel: 'hongguo-series-rail-door');
+  final FocusNode _railCloseFocus = FocusNode(debugLabel: 'hongguo-series-rail-close');
+
+  @override
+  void dispose() {
+    _railDoorFocus.dispose();
+    _railCloseFocus.dispose();
+    super.dispose();
+  }
+
+  void _setRailOpen(bool open) {
+    if (_railOpen == open) return;
+    setState(() => _railOpen = open);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) (open ? _railCloseFocus : _railDoorFocus).requestFocus();
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -227,7 +247,7 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
                     ),
                   ),
                   if (!_railOpen)
-                    VodRailDoor(label: t.hongguo.episodes, onOpen: () => setState(() => _railOpen = true)),
+                    VodRailDoor(label: t.hongguo.episodes, focusNode: _railDoorFocus, onOpen: () => _setRailOpen(true)),
                 ],
               ),
             ),
@@ -258,8 +278,9 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
                             child: DsButton.icon(
                               variant: DsButtonVariant.ghost,
                               size: DsSize.sm,
+                              focusNode: _railCloseFocus,
                               semanticExpanded: true,
-                              onPressed: () => setState(() => _railOpen = false),
+                              onPressed: () => _setRailOpen(false),
                               icon: const DsIcon(DsIcons.panelRightClose),
                               semanticLabel: t.common.previewCollapseList,
                             ),
@@ -495,6 +516,17 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
                       semanticLabel: meta.title,
                       fallback: fallback,
                     ),
+                  // The score on the poster's corner, the season page's own
+                  // stamp: the one figure worth reading before the words.
+                  if (rating.isNotEmpty)
+                    PositionedDirectional(
+                      top: DsSpace.s6,
+                      end: DsSpace.s6,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: widget.posterWidth - DsSpace.s12),
+                        child: _scoreBadge(context, rating),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -519,10 +551,10 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
                   style: theme.typography.caption.copyWith(color: colors.textMuted),
                 ),
               // The chips row leads with the rank's trophy — the station's
-              // own billboard — then the categories, then the score in its
-              // stamp: the corner and the row each say the figure once, in
-              // their own place.
-              if (meta.rankLabel.isNotEmpty || meta.categories.isNotEmpty || rating.isNotEmpty)
+              // own billboard — then the categories. The score stays on the
+              // poster's corner: the accent stamp says it once, not twice on
+              // one screen (the season page's own rule).
+              if (meta.rankLabel.isNotEmpty || meta.categories.isNotEmpty)
                 Wrap(
                   spacing: DsSpace.s6,
                   runSpacing: DsSpace.s6,
@@ -534,7 +566,6 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
                         icon: const DsIcon(DsIcons.trophy),
                       ),
                     for (final category in meta.categories) DsBadge(label: Text(category), dot: false),
-                    if (rating.isNotEmpty) _scoreBadge(context, t.hongguo.rating(score: rating)),
                   ],
                 ),
               if (stats.isNotEmpty)
@@ -690,9 +721,9 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
     );
   }
 
-  /// The score in the accent stamp: white digits on the accent fill, the
-  /// poster corner and the chips row saying the same figure once each in
-  /// their own place.
+  /// The score in the accent stamp: white digits on the accent fill, on the
+  /// poster's corner — the season page's one-stamp rule, the figure said
+  /// once per screen.
   Widget _scoreBadge(BuildContext context, String text) {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);

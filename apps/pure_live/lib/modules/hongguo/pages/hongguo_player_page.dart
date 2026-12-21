@@ -657,6 +657,8 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     scheduleMicrotask(_danmakuNotifier.stop);
     _playFocus.dispose();
     _panelFocus.dispose();
+    _railDoorFocus.dispose();
+    _railCloseFocus.dispose();
     super.dispose();
   }
 
@@ -2403,7 +2405,12 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                   children: [player, head, comments],
                 ),
               ),
-              if (!_railOpen) VodRailDoor(label: t.hongguo.episodes, onOpen: () => setState(() => _railOpen = true)),
+              if (!_railOpen)
+                VodRailDoor(
+                  label: t.hongguo.episodes,
+                  focusNode: _railDoorFocus,
+                  onOpen: () => _setRailOpen(true),
+                ),
             ],
           ),
         ),
@@ -2433,7 +2440,8 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                         child: DsButton.icon(
                           variant: DsButtonVariant.ghost,
                           size: DsSize.sm,
-                          onPressed: () => setState(() => _railOpen = false),
+                          focusNode: _railCloseFocus,
+                          onPressed: () => _setRailOpen(false),
                           icon: const DsIcon(DsIcons.panelRightClose),
                           semanticLabel: t.common.previewCollapseList,
                         ),
@@ -2477,6 +2485,19 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   /// width the seam's drag left it at — the series page's rail width, one
   /// stored measure both pages read (the huya video column's provider rule).
   bool _railOpen = true;
+
+  /// The rail's two seats: folding hands the keyboard to the upright door,
+  /// opening hands it to the fold button — the season pages' own handover.
+  final FocusNode _railDoorFocus = FocusNode(debugLabel: 'hongguo-play-rail-door');
+  final FocusNode _railCloseFocus = FocusNode(debugLabel: 'hongguo-play-rail-close');
+
+  void _setRailOpen(bool open) {
+    if (_railOpen == open) return;
+    setState(() => _railOpen = open);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) (open ? _railCloseFocus : _railDoorFocus).requestFocus();
+    });
+  }
 
   /// The width the stage aims to keep beside the rail. Below regular widths
   /// (600–700) the rail's own 280 floor wins first — the clamp order makes
@@ -2561,9 +2582,13 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                   hongguoLibraryProvider.select((library) => library.isFavorite(meta.seriesId)),
                 );
                 return DsButton(
-                  variant: favored ? DsButtonVariant.primary : DsButtonVariant.secondary,
+                  // The series head's own heart reading: the button keeps
+                  // its quiet secondary shape, and the state is the heart —
+                  // accent when the drama is kept (asking loud, answering
+                  // quiet is the season verb's rule, never the reverse).
+                  variant: DsButtonVariant.secondary,
                   size: DsSize.sm,
-                  leading: DsIcon(favored ? DsIcons.heart : DsIcons.heartOff, size: 16),
+                  leading: DsIcon(DsIcons.heart, size: 16, color: favored ? colors.accent : null),
                   onPressed: () {
                     final added = ref
                         .read(hongguoLibraryProvider.notifier)

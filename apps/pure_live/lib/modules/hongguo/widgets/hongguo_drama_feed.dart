@@ -580,19 +580,15 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
     });
     if (home.items.isEmpty) {
       return Center(
+        // The stream's failure is the series page's own empty shape — the
+        // one vocabulary, not a hand-rolled column beside it.
         child: home.error != null
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: DsSpace.s12,
-                children: [
-                  DsIcon(DsIcons.circleAlert, size: 28, color: DsTheme.colorsOf(context).textMuted),
-                  Text(
-                    hongguoFailureText(home.error!),
-                    style: DsTheme.of(context).typography.body,
-                    textAlign: TextAlign.center,
-                  ),
+            ? DsEmptyState(
+                icon: const DsIcon(DsIcons.cloudOff),
+                title: Text(t.hongguo.loadFailed),
+                description: Text(hongguoFailureText(home.error!)),
+                actions: [
                   DsButton(
-                    variant: DsButtonVariant.secondary,
                     onPressed: () => unawaited(ref.read(hongguoHomeProvider.notifier).retry()),
                     child: Text(t.common.retry),
                   ),
