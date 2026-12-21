@@ -755,10 +755,12 @@ final class _FeedCard extends ConsumerWidget {
               ),
             ),
           // The words under the veil: the series' name and what the card is
-          // playing, bottom-left, the station's own arrangement.
+          // playing, bottom-left, the station's own arrangement. They stop
+          // short of the verb column's band: a long title's ellipsis and its
+          // chevron used to run under the discs, which paint after it.
           PositionedDirectional(
             start: DsSpace.s12,
-            end: DsSpace.s16,
+            end: meta != null ? DsSpace.s8 + HongguoActionRail.widthOf(context) + DsSpace.s12 : DsSpace.s16,
             bottom: DsSpace.s16 + (meta != null ? 44.0 : 0),
             child: Column(
               mainAxisSize: MainAxisSize.min,

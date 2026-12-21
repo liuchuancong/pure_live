@@ -1,7 +1,19 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:pure_live/shared/player/control_bar/player_bar_tier.dart' show PlayerBarTier;
 import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
+
+/// The disc's own side, as it is drawn off a TV.
+const double kHongguoRailDiscSide = 38;
+
+/// The room a rail column takes across: the disc, and the figure under it
+/// where that runs a little wider than its disc. The column is this wide
+/// whatever it holds, so a layout that sets words beside a rail — the home
+/// feed's card, with its title beside the verbs — can keep this clear of the
+/// rail's own edge instead of letting a long title run under the discs.
+double hongguoRailWidth(BuildContext context) =>
+    PlayerBarTier.tvOf(context) ? DsTheme.of(context).sizes.lg + DsSpace.s8 : 48;
 
 /// One verb on a drama's edge rail: the disc, its glyph and the figure the
 /// platform counts under it. The rail knows nothing of series or episodes —
@@ -40,10 +52,10 @@ final class HongguoRailAction {
 
 /// The column of verbs over (or beside) a drama's picture: the player page's
 /// episode rail and the home feed's actions are the same column with
-/// different verbs — each disc 38px, the figure under it, and the whole
-/// column scrolling when the picture is shorter than it. Over the picture it
-/// draws in the on-video ink; beside it, on the page's own surface, in the
-/// theme's.
+/// different verbs — each disc 38px (the TV tier's own control size on a
+/// TV, the bars' rule), the figure under it, and the whole column scrolling
+/// when the picture is shorter than it. Over the picture it draws in the
+/// on-video ink; beside it, on the page's own surface, in the theme's.
 final class HongguoActionRail extends StatelessWidget {
   /// A rail showing [actions], top to bottom.
   const HongguoActionRail({required this.actions, this.onVideo = false, super.key});
@@ -55,12 +67,18 @@ final class HongguoActionRail extends StatelessWidget {
   /// page's own surface (theme colours).
   final bool onVideo;
 
+  /// The room this rail takes across, for whatever lays itself out beside it.
+  static double widthOf(BuildContext context) => hongguoRailWidth(context);
+
   @override
   Widget build(BuildContext context) {
-    final rail = Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: DsSpace.s12,
-      children: [for (final action in actions) _HongguoRailDisc(action: action, onVideo: onVideo)],
+    final rail = SizedBox(
+      width: hongguoRailWidth(context),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: DsSpace.s12,
+        children: [for (final action in actions) _HongguoRailDisc(action: action, onVideo: onVideo)],
+      ),
     );
     return onVideo ? SingleChildScrollView(child: rail) : rail;
   }
@@ -106,6 +124,9 @@ final class _HongguoRailDisc extends StatelessWidget {
             disc = lit ? colors.hover : colors.control;
             glyph = colors.text;
           }
+          // A TV's remote reads a bigger disc from the sofa — the bar
+          // controls' own size under the TV tier.
+          final side = PlayerBarTier.tvOf(context) ? theme.sizes.lg : kHongguoRailDiscSide;
           return Column(
             mainAxisSize: MainAxisSize.min,
             spacing: DsSpace.s4,
@@ -113,17 +134,30 @@ final class _HongguoRailDisc extends StatelessWidget {
               AnimatedContainer(
                 duration: theme.motion.toneDuration,
                 curve: theme.motion.toneCurve,
-                width: 38,
-                height: 38,
+                width: side,
+                height: side,
                 alignment: Alignment.center,
-                decoration: DsBoxDecoration(color: disc, borderRadius: BorderRadius.circular(theme.radii.control(38))),
+                decoration: DsBoxDecoration(
+                  color: disc,
+                  borderRadius: BorderRadius.circular(theme.radii.control(side)),
+                ),
                 child: DsIcon(action.icon, size: theme.sizes.iconLg, color: glyph),
               ),
+              // A figure a little wider than the column — 1105.2万 under a
+              // 48px rail — shrinks to the rail rather than losing its tail
+              // to an ellipsis: a count read as "1105...." counts nothing.
               if (action.count case final figure?)
-                Text(
-                  figure,
-                  style: theme.typography.numeric(
-                    theme.typography.caption.copyWith(color: onVideo ? OnVideoColors.foreground : colors.textMuted),
+                SizedBox(
+                  width: hongguoRailWidth(context),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      figure,
+                      maxLines: 1,
+                      style: theme.typography.numeric(
+                        theme.typography.caption.copyWith(color: onVideo ? OnVideoColors.foreground : colors.textMuted),
+                      ),
+                    ),
                   ),
                 ),
             ],
