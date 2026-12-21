@@ -700,6 +700,11 @@ final class _GalleryCard extends ConsumerWidget {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
+    // The glyph's ink follows the tint, read off its lighter end: white over
+    // the palette's vivid pairs, the near-black ink over a light one — the
+    // classical pair's yellow, a pale custom accent — where white sank into
+    // the fill (the settings pane's rule for a chip on its accent).
+    final ink = tint.first.computeLuminance() > 0.55 ? const Color(0xFF111827) : const Color(0xFFFFFFFF);
     return DsPressable(
       semanticLabel: name,
       onPressed: onTap,
@@ -735,7 +740,7 @@ final class _GalleryCard extends ConsumerWidget {
                 gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: tint),
                 borderRadius: BorderRadius.circular(theme.radii.control(36)),
               ),
-              child: Center(child: DsIcon(icon, size: 22, color: const Color(0xFFFFFFFF))),
+              child: Center(child: DsIcon(icon, size: 22, color: ink)),
             ),
             Text(name, style: theme.typography.body, overflow: TextOverflow.ellipsis),
             Text(
