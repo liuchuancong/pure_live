@@ -631,7 +631,12 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> with Vo
           ),
         Expanded(
           child: accountLoading && _tab.needsLogin
-              ? const Padding(padding: EdgeInsets.all(DsSpace.s16), child: SkeletonRows(rows: 5))
+              // The waiting face keeps the page's own gutter (the iptv page's
+              // rule): a fixed 16 sat inside the loaded rows' inset.
+              ? Padding(
+                  padding: EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context), vertical: DsSpace.s16),
+                  child: const SkeletonRows(rows: 5),
+                )
               : accountFailed && _tab.needsLogin
               ? VodStatePane(
                   child: DsEmptyState(

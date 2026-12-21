@@ -426,7 +426,12 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
     final account = ref.watch(vodAccountProvider);
     final login = account.value;
     if (account.isLoading && login == null) {
-      return const Padding(padding: EdgeInsets.all(DsSpace.s16), child: SkeletonRows(rows: 5));
+      // The waiting face keeps the page's own gutter: a fixed 16 sat inside
+      // the loaded rows' inset on a wide window (the iptv page's own rule).
+      return Padding(
+        padding: EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context), vertical: DsSpace.s16),
+        child: const SkeletonRows(rows: 5),
+      );
     }
     if (account.hasError && login == null) {
       return VodStatePane(
@@ -504,7 +509,13 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
       );
     }
     if (state.loading && state.items.isEmpty) {
-      return framed(const Padding(padding: EdgeInsets.all(DsSpace.s16), child: SkeletonRows(rows: 6)));
+      // The waiting face keeps the page's own gutter, the account's above.
+      return framed(
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context), vertical: DsSpace.s16),
+          child: const SkeletonRows(rows: 6),
+        ),
+      );
     }
     if (state.items.isEmpty) {
       return framed(
