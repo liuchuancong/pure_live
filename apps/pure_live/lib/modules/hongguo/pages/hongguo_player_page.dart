@@ -86,6 +86,19 @@ typedef _HongguoOpenRequest = ({
   bool autoplay,
 });
 
+/// The most the stage box stands: tall enough for a 9:16 picture to read as
+/// the phone's own player, and no taller than the shelf's column beside it.
+const double kHongguoStageMostHeight = 640;
+
+/// The share of the window's height the stage box may take at most, so the
+/// bar drawn at its foot is never folded below the edge.
+const double kHongguoStageMostOfHeight = 0.9;
+
+/// The window width from which the episode rail stands open on its own: the
+/// wide class, where the stage keeps its floor beside the rail's least width
+/// and the column's margins. Below it the rail waits at its door.
+const double kHongguoRailOpenFrom = kPlaybackWideBreakpoint;
+
 /// One episode's player page: the stage, its corner cluster and control row,
 /// the action column along its edge and the episode shelf beside or beneath,
 /// pushed from the series page's play card.
@@ -615,7 +628,17 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       unawaited(_kernel.release(handle.id));
     }
     WidgetsBinding.instance.removeObserver(this);
-    _saveProgress(force: true);
+    // The page's last checkpoint waits for the frame to close: a provider's
+    // state may not change while the tree is being finalised — the assert
+    // would leave the rest of this dispose unrun — and the transport's last
+    // word is read now, before its engine goes.
+    final lastPosition = _transport?.position;
+    final lastDuration = _transport?.duration;
+    unawaited(
+      Future.microtask(
+        () => _saveProgress(force: true, positionOverride: lastPosition, durationOverride: lastDuration),
+      ),
+    );
     // The page's own proxy entry goes with it: nobody is left reading the
     // address (the series preview's same forget on done).
     final proxyUrl = _proxyUrl;
@@ -1208,15 +1231,29 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     _transportSub = handle.playbackStream.listen(
       (state) {
         if (!mounted || _boundPlayer != handle.id) return;
-        setState(() {
-          _transport = state;
-          // A recovered engine keeps playing; the notice belongs to the
-          // failure that stopped it, not to a session that healed.
-          if (state.isPlaying) _error = null;
-        });
+        final previous = _transport;
+        final wasPlaying = previous?.isPlaying ?? false;
+        _transport = state;
+        // A recovered engine keeps playing; the notice belongs to the
+        // failure that stopped it, not to a session that healed.
+        final healed = state.isPlaying && _error != null;
+        if (state.isPlaying) _error = null;
+        // The tick lands in the field either way. A rebuild is only wanted
+        // where the beat can be seen — the bar's clock and slider while the
+        // chrome is up, or the small window's own chrome — or where it is an
+        // edge (the archive page's own rule). With the chrome down, a
+        // playing page builds nothing a beat.
+        final chromeUp =
+            (!_locked && (_controlsVisible || !state.isPlaying || _error != null)) ||
+            (_presentationNotifier.pipOwnsWindow() && ref.read(roomPresentationProvider) == PresentationMode.pip);
+        if (healed || chromeUp || playerTransportEdgeBetween(previous, state)) setState(() {});
         _saveProgress();
         if (state.isPlaying) {
-          _autoHide.schedule();
+          // Only the playing edge restarts the idle clock: the timer rearms
+          // on every call, so a tick-fed one would be reset every beat and
+          // the bar would never fold (the vod page's own rule — this page
+          // fed it every beat, and its chrome stood through every episode).
+          if (wasPlaying != state.isPlaying) _autoHide.schedule();
           if (_routeCovered) unawaited(_pauseForRoute(handle));
           // The viewer sought back onto the episode: the end's offer belongs
           // to the end, and a playing picture takes it down.
@@ -1747,6 +1784,26 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     }
   }
 
+  /// Escape and the system's back key talk to the open panel first; the
+  /// panel layer's own focus has usually answered already, this is the
+  /// fall-through path (the room's picker rule) — and with none standing,
+  /// the page is left.
+  void _escape() {
+    if (_openPanel != null) {
+      _closePanel();
+      return;
+    }
+    _leave();
+  }
+
+  /// The route never pops behind the ladder's back, the channel page's own
+  /// rule for its stage: a pop of its own would take the panel and the
+  /// window mode down with the page.
+  void _onSystemBack(bool didPop, Object? result) {
+    if (didPop) return;
+    _escape();
+  }
+
   TrayPlaybackSnapshot? _traySnapshot(WidgetRef ref) {
     final handle = _handle;
     if (!_playerReady || _error != null || handle == null) return null;
@@ -1831,12 +1888,15 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     }
   }
 
+  /// Every tree this page stands in — the page, the sideways window, the
+  /// owned fullscreen and the empty series' own notice — answers the
+  /// system's back from its root.
   Widget _withTrayPlayback(Widget child) => TrayPlaybackBinding(
     sessionId: 'hongguo:${widget.seriesId}',
     module: AppModule.hongguo,
     snapshot: _traySnapshot,
     execute: _trayExecutor,
-    child: child,
+    child: PopScope(canPop: false, onPopInvokedWithResult: _onSystemBack, child: child),
   );
 
   /// The stored checkpoint, when one exists and is worth resuming. A
@@ -2105,13 +2165,6 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       if (_locked || _openPanel != null) return;
       verb();
     };
-    void escape() {
-      if (_openPanel != null) {
-        _closePanel();
-        return;
-      }
-      _leave();
-    }
 
     // One table for both layouts: the owned window (fullscreen) keeps the
     // keyboard its page had, the way the vod page's immersive branch
@@ -2136,7 +2189,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       // Escape talks to the open panel first; the panel layer's own
       // focus has usually answered already, this is the fall-through
       // path (the room's picker rule).
-      const SingleActivator(LogicalKeyboardKey.escape): escape,
+      const SingleActivator(LogicalKeyboardKey.escape): _escape,
       // While the bar is down a TV's arrows and OK have nothing to move
       // through, so they raise it; while it is up they stay with focus.
       if (tv && !_controlsVisible) ...{
@@ -2390,31 +2443,45 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     );
     final railMax = (width - kHongguoSeriesRailStageFloor).clamp(kHongguoSeriesRailMin, kHongguoSeriesRailMax);
     final railWidth = ref.watch(hongguoSeriesRailWidthProvider).clamp(kHongguoSeriesRailMin, railMax);
+    // The rail stands open on its own only where the stage keeps its floor
+    // beside it; under that it waits at its door. An open rail in the
+    // regular band left the picture a couple of hundred pixels wide —
+    // narrower than the stacked page showed it one pixel below the class.
+    final railOpen = _railOpenChoice ?? width >= kHongguoRailOpenFrom;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: Stack(
-            children: [
-              SingleChildScrollView(
-                key: const PageStorageKey('hongguo-play-body'),
-                padding: EdgeInsetsDirectional.fromSTEB(inset, DsSpace.s16, DsSpace.s16, DsSpace.s24),
+          child: SingleChildScrollView(
+            key: const PageStorageKey('hongguo-play-body'),
+            padding: EdgeInsetsDirectional.fromSTEB(inset, DsSpace.s16, DsSpace.s16, DsSpace.s24),
+            // The series page's own cap: the reading column keeps the
+            // watch column's most, and an ultrawide one reads as a banner.
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: kPlaybackColumnMaxWidth),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: DsSpace.s20,
                   children: [player, head, comments],
                 ),
               ),
-              if (!_railOpen)
-                VodRailDoor(
-                  label: t.hongguo.episodes,
-                  focusNode: _railDoorFocus,
-                  onOpen: () => _setRailOpen(true),
-                ),
-            ],
+            ),
           ),
         ),
-        if (_railOpen) ...[
+        // The folded rail's door takes a column of its own rather than lying
+        // over the content's end edge: the action verbs hang at the picture's
+        // side here, and a door laid on that edge stood on them.
+        if (!railOpen)
+          SizedBox(
+            width: VodRailDoor.widthOf(context),
+            child: Stack(
+              children: [
+                VodRailDoor(label: t.hongguo.episodes, focusNode: _railDoorFocus, onOpen: () => _setRailOpen(true)),
+              ],
+            ),
+          ),
+        if (railOpen) ...[
           ChatSplitter(
             width: railWidth,
             minWidth: kHongguoSeriesRailMin,
@@ -2475,8 +2542,13 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   Widget _stage(BuildContext context, {bool overlayActions = true}) {
     final aspect = _aspectRatio > 0 ? _aspectRatio : 9 / 16;
     final shaped = aspect < 1 ? math.max(aspect, 9 / 16) : aspect;
+    // The box is never taller than the window it is read in either: a window
+    // shorter than the box would fold the bar at its foot below the edge — a
+    // narrow desktop window pulled down to its least height does. A phone
+    // never meets that second bound; its picture already stands under it.
+    final room = AdaptiveLayoutScope.of(context).area.size.height * kHongguoStageMostOfHeight;
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 640),
+      constraints: BoxConstraints(maxHeight: math.min(kHongguoStageMostHeight, room)),
       child: _playerSurface(context, immersive: false, aspectRatio: shaped, overlayActions: overlayActions),
     );
   }
@@ -2484,7 +2556,11 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   /// The wide window's episode rail: open or folded to its door, and the
   /// width the seam's drag left it at — the series page's rail width, one
   /// stored measure both pages read (the huya video column's provider rule).
-  bool _railOpen = true;
+  ///
+  /// Null until the viewer folds or opens it by hand: until then the rail
+  /// follows the window, standing open only from [kHongguoRailOpenFrom]. A
+  /// hand's choice stays whatever the window does.
+  bool? _railOpenChoice;
 
   /// The rail's two seats: folding hands the keyboard to the upright door,
   /// opening hands it to the fold button — the season pages' own handover.
@@ -2492,8 +2568,8 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   final FocusNode _railCloseFocus = FocusNode(debugLabel: 'hongguo-play-rail-close');
 
   void _setRailOpen(bool open) {
-    if (_railOpen == open) return;
-    setState(() => _railOpen = open);
+    if (_railOpenChoice == open) return;
+    setState(() => _railOpenChoice = open);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) (open ? _railCloseFocus : _railDoorFocus).requestFocus();
     });
@@ -3036,22 +3112,33 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                 // in a capsule at the start, the frame's verbs at the end.
                 // With this on the picture the page needs no app bar, and
                 // the way out stays where a viewer's eye already is.
+                // The fill shape — a phone held sideways — is the one stage
+                // that already names what plays: its page draws the way back
+                // and the title as one capsule, inset for the status bar and
+                // the notch. There the strip keeps the picture's verbs alone
+                // and takes the same insets; drawn whole it put a second back
+                // and a second title at the same corner, its own under the
+                // bar the capsule clears.
                 if (!immersive && showBar)
                   PositionedDirectional(
                     top: 0,
                     start: 0,
                     end: 0,
-                    child: MouseRegion(
-                      onEnter: (_) => _autoHide.cancel(),
-                      onExit: (_) => _autoHide.schedule(),
-                      child: PlayerChromeReveal(
-                        shift: -12,
-                        child: PlayerTitleStrip(
-                          title: _stageTitle(t, detail),
-                          onBack: _leave,
-                          clusterKey: _panelAnchors[_HongguoPanel.sleep],
-                          verbs: (context, {required compact}) =>
-                              detail == null ? const <Widget>[] : _stageCornerVerbs(t, detail),
+                    child: SafeArea(
+                      bottom: false,
+                      child: MouseRegion(
+                        onEnter: (_) => _autoHide.cancel(),
+                        onExit: (_) => _autoHide.schedule(),
+                        child: PlayerChromeReveal(
+                          shift: -12,
+                          child: PlayerTitleStrip(
+                            title: fills ? null : _stageTitle(t, detail),
+                            showBack: !fills,
+                            onBack: _leave,
+                            clusterKey: _panelAnchors[_HongguoPanel.sleep],
+                            verbs: (context, {required compact}) =>
+                                detail == null ? const <Widget>[] : _stageCornerVerbs(t, detail),
+                          ),
                         ),
                       ),
                     ),
@@ -3137,6 +3224,10 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                 // flick of the thumb reaches the switch the bar's glyph also
                 // carries. The same gate as the column — the lock's unlock
                 // pill, a hanging catalogue and a hold each silence it.
+                // It rides above the bar on every stage, not the immersive
+                // one alone: the in-page stage pinned it to the floor, where
+                // the bar — gated on the same showBar, painted later in the
+                // stack — covered it for as long as it was on screen.
                 if (overlayActions &&
                     showBar &&
                     !smallWindow &&
@@ -3145,7 +3236,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     !_holding)
                   PositionedDirectional(
                     start: immersive ? DsSpace.s8 : DsSpace.s12,
-                    bottom: immersive ? DsSpace.s8 + PlayerBarTier.controlSize(context) + DsSpace.s20 : 0,
+                    bottom: DsSpace.s8 + PlayerBarTier.controlSize(context) + DsSpace.s20,
                     child: PlayerChromeReveal(
                       child: PlayerGlassPill(
                         child: PlayerBarButton(
@@ -3679,10 +3770,8 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
           final control = PlayerBarTier.controlFootprint(context);
           final pip = presentation == PresentationMode.pip;
           // The bar's own width is the ladder's ruler, the one every surface
-          // reads: the volume slider 96 px when the bar is roomy, 72 when it
-          // bends, and gone under 480, where the mute and the wheel still carry
-          // the sound.
-          final volumeWidth = barWidth >= 720 ? 96.0 : (barWidth >= 480 ? 72.0 : null);
+          // reads — the shared volume ladder.
+          final volumeWidth = playerBarVolumeWidth(barWidth);
           // The catalogues: the danmaku trio, then the episode's three
           // choices. The line is read off the bar's own width — the words go
           // first, then the line gives way to the one above.
@@ -3970,9 +4059,9 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   /// The width each catalogue asks for; the anchored host centres the card
   /// on its picker with this measure.
   static double _panelWidth(_HongguoPanel panel) => switch (panel) {
-    _HongguoPanel.sleep => 220,
-    _HongguoPanel.speed => 180,
-    _HongguoPanel.quality => 220,
+    _HongguoPanel.sleep => kPlayerPanelChoiceWidth,
+    _HongguoPanel.speed => kPlayerPanelSpeedWidth,
+    _HongguoPanel.quality => kPlayerPanelChoiceWidth,
     // Five numbered tiles to a row, as the reference's episode grid — a
     // series runs to a hundred and the tiles are what a viewer reads.
     _HongguoPanel.episodes => 300,

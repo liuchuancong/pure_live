@@ -196,7 +196,7 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
             padding: EdgeInsets.fromLTRB(side, DsSpace.s12, side, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1100),
+                constraints: const BoxConstraints(maxWidth: kPlaybackColumnMaxWidth),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: DsSpace.s16,
@@ -238,7 +238,7 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
                       DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
                     ),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1100),
+                      constraints: const BoxConstraints(maxWidth: kPlaybackColumnMaxWidth),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: DsSpace.s16,
@@ -568,8 +568,15 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
                     for (final category in meta.categories) DsBadge(label: Text(category), dot: false),
                   ],
                 ),
+              // The figures wrap the way the chips above them do: all four
+              // with their captions outgrow the narrow info column a phone's
+              // portrait gives them, and a row would stripe.
               if (stats.isNotEmpty)
-                Row(spacing: DsSpace.s20, children: [for (final stat in stats) _stat(theme, colors, stat)]),
+                Wrap(
+                  spacing: DsSpace.s20,
+                  runSpacing: DsSpace.s8,
+                  children: [for (final stat in stats) _stat(theme, colors, stat)],
+                ),
               // The one place the page says where the viewer stopped, set
               // above the actions as its own strip — the stripe is the
               // history row's own reading of it.

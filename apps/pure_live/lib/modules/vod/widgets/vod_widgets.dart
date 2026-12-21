@@ -201,14 +201,24 @@ final class VodRailDoor extends StatelessWidget {
   /// The focus slot restored to after the open rail folds away.
   final FocusNode? focusNode;
 
+  /// The upright caption's width: the caption's own line height, and never
+  /// narrower than a chevron.
+  static double _captionWidthOf(BuildContext context) {
+    final caption = DsTheme.of(context).typography.caption;
+    final captionLine = AdaptiveLayoutScope.textScalerOf(context)
+        .scale((caption.fontSize ?? 12) * (caption.height ?? 1.2));
+    return math.max<double>(28, captionLine);
+  }
+
+  /// The door's width — for a layout that seats a folded rail's door in its
+  /// own column instead of over the content's end edge.
+  static double widthOf(BuildContext context) => math.max<double>(44, _captionWidthOf(context) + DsSpace.s16);
+
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    final caption = theme.typography.caption;
-    final captionLine = AdaptiveLayoutScope.textScalerOf(context)
-        .scale((caption.fontSize ?? 12) * (caption.height ?? 1.2));
-    final captionWidth = math.max<double>(28, captionLine);
+    final captionWidth = _captionWidthOf(context);
     return PositionedDirectional(
       top: 0,
       bottom: 0,
@@ -226,10 +236,10 @@ final class VodRailDoor extends StatelessWidget {
             final hovered = states.contains(WidgetState.hovered);
             return DsFocusRing(
               focused: states.contains(WidgetState.focused),
-              child: SizedBox(
-                width: math.max<double>(44, captionWidth + DsSpace.s16),
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
+                    child: SizedBox(
+                      width: widthOf(context),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
                   child: AnimatedContainer(
                     duration: PlMotion.of(context).tone,
                     curve: PlMotion.of(context).toneCurve,
