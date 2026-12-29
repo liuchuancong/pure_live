@@ -430,6 +430,90 @@ abstract class _$HuyaFollowedUploadersController
   }
 }
 
+/// The videos the viewer favourited on this station, newest first — the
+/// B 站 page's own shelf's twin. The station is a third party with no
+/// collection of its own to call, so the shelf is this device's. It follows
+/// the store's change stream, the vod shelf's own rule: a restored backup
+/// writes the key straight into the preference store, and a shelf still
+/// holding its pre-restore snapshot would stamp the restored list flat on
+/// the next toggle.
+
+@ProviderFor(HuyaFavouritesController)
+final huyaFavouritesProvider = HuyaFavouritesControllerProvider._();
+
+/// The videos the viewer favourited on this station, newest first — the
+/// B 站 page's own shelf's twin. The station is a third party with no
+/// collection of its own to call, so the shelf is this device's. It follows
+/// the store's change stream, the vod shelf's own rule: a restored backup
+/// writes the key straight into the preference store, and a shelf still
+/// holding its pre-restore snapshot would stamp the restored list flat on
+/// the next toggle.
+final class HuyaFavouritesControllerProvider
+    extends $NotifierProvider<HuyaFavouritesController, List<HuyaSavedVideo>> {
+  /// The videos the viewer favourited on this station, newest first — the
+  /// B 站 page's own shelf's twin. The station is a third party with no
+  /// collection of its own to call, so the shelf is this device's. It follows
+  /// the store's change stream, the vod shelf's own rule: a restored backup
+  /// writes the key straight into the preference store, and a shelf still
+  /// holding its pre-restore snapshot would stamp the restored list flat on
+  /// the next toggle.
+  HuyaFavouritesControllerProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'huyaFavouritesProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$huyaFavouritesControllerHash();
+
+  @$internal
+  @override
+  HuyaFavouritesController create() => HuyaFavouritesController();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(List<HuyaSavedVideo> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<List<HuyaSavedVideo>>(value),
+    );
+  }
+}
+
+String _$huyaFavouritesControllerHash() =>
+    r'164297162591306153bc2bcd738c4cc24e73a091';
+
+/// The videos the viewer favourited on this station, newest first — the
+/// B 站 page's own shelf's twin. The station is a third party with no
+/// collection of its own to call, so the shelf is this device's. It follows
+/// the store's change stream, the vod shelf's own rule: a restored backup
+/// writes the key straight into the preference store, and a shelf still
+/// holding its pre-restore snapshot would stamp the restored list flat on
+/// the next toggle.
+
+abstract class _$HuyaFavouritesController
+    extends $Notifier<List<HuyaSavedVideo>> {
+  List<HuyaSavedVideo> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<List<HuyaSavedVideo>, List<HuyaSavedVideo>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<List<HuyaSavedVideo>, List<HuyaSavedVideo>>,
+              List<HuyaSavedVideo>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// One uploader's card — the follower count, the video count, the plays and
 /// the signature the video page's row reads — read by id, apart from the
 /// uploader page's own controller. A station that refuses answers null.

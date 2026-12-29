@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart'
     show confirmClearFinished, openDownloadedPath;
+import 'package:pure_live/features/settings/settings.dart' show SettingsSection, openSettingsSectionStandalone;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/huya/downloads/huya_downloads.dart';
@@ -123,8 +124,7 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
                   .length,
     };
     final queue = shown.isEmpty
-        ? Expanded(
-            child: Center(
+        ? Center(
               child: DsEmptyState(
                 icon: const DsIcon(DsIcons.download),
                 title: Text(tasks.isEmpty ? t.settings.downloadQueueEmpty : t.settings.downloadFilterEmpty),
@@ -154,31 +154,23 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
                   ),
                 ],
               ),
-            ),
           )
-        : Expanded(
-            child: ListView(
-              // The queue files its scroll under a key like every sibling
-              // download page's list (the vod queue's same-shaped body).
-              // The filter is part of the slot: a viewer parked deep over
-              // one reading must not hold an offset into the next filter's
-              // shorter one (the search results' slot rule; the recorder
-              // tasks' table carries its status filter and platform cut
-              // for the same reason).
-              key: PageStorageKey('huya-downloads-$_statusGroup-$_query-${inlineWord ?? ''}'),
-              padding: EdgeInsets.only(
-                left: _inset,
-                right: _inset,
-                bottom: DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
-              ),
-              children: [
-                DsListSection(
-                  children: [
-                    for (final task in shown) huyaTaskCard(context, ref, task, missing: missing[task.videoId] ?? false),
-                  ],
-                ),
-              ],
+        : ListView(
+            // The queue files its scroll under a key like every sibling
+            // download page's list (the vod queue's same-shaped body).
+            key: PageStorageKey('huya-downloads-$_statusGroup-$_query-${inlineWord ?? ''}'),
+            padding: EdgeInsets.only(
+              left: _inset,
+              right: _inset,
+              bottom: DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
             ),
+            children: [
+              DsListSection(
+                children: [
+                  for (final task in shown) huyaTaskCard(context, ref, task, missing: missing[task.videoId] ?? false),
+                ],
+              ),
+            ],
           );
     return ColoredBox(
       color: colors.canvas,
@@ -209,6 +201,7 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
                   searchController: _searchController,
                   query: _query,
                   onQuery: (value) => setState(() => _query = value),
+                  onSettings: () => openSettingsSectionStandalone(context, ref, SettingsSection.huyaDownload),
                   actions: [
                     DownloadQueueAction(
                       label: t.settings.downloadManagerOpenFolder,

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/module_route_chrome.dart' show ModuleRouteChrome;
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/huya/video/huya_video.dart';
@@ -23,10 +24,14 @@ import 'package:pure_live/shared/widgets/search_history_wall.dart' show SearchHi
 final class HuyaSearchPage extends ConsumerStatefulWidget {
   /// The search page; [initialWord] names the query a deep link arrived
   /// with, searched as though typed here.
-  const HuyaSearchPage({this.initialWord, super.key});
+  const HuyaSearchPage({this.initialWord, this.standalone = false, super.key});
 
   /// The query the route's `?q=` carried; null arrives from the menu.
   final String? initialWord;
+
+  /// Whether this page is a pushed route hosting its own chrome bar, or a
+  /// shell menu body drawn inside the shell's chrome.
+  final bool standalone;
 
   @override
   ConsumerState<HuyaSearchPage> createState() => _HuyaSearchPageState();
@@ -133,8 +138,7 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
     final inset = PageLayoutScope.insetOf(context);
     final state = ref.watch(huyaSearchProvider);
     final controller = ref.read(huyaSearchProvider.notifier);
-    return PageSurface(
-      child: Column(
+    final body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
@@ -250,7 +254,6 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
                 child: HuyaVideoGrid(
                   // A word is a new feed: the grid starts over.
                   storageKey: 'huya-search-$_word',
-                  preview: true,
                   videos: state.videos,
                   loading: state.loading,
                   hasMore: false,
@@ -272,7 +275,13 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
               Expanded(child: _HuyaSearchIdle(onPick: _run)),
           ],
         ],
-      ),
+    );
+    if (!widget.standalone) return body;
+    return ModuleRouteChrome(
+      module: AppModule.huya,
+      navItem: NavigationItem.huyaSearch,
+      title: t.huya.search,
+      child: body,
     );
   }
 }

@@ -10,7 +10,6 @@ import 'package:pure_live/layouts/page_head_actions.dart' show PageHeadActionsSc
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/huya/video/huya_video.dart';
 import 'package:pure_live/modules/huya/widgets/huya_widgets.dart';
-import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show vodWatchStamp;
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -299,16 +298,18 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
               PageLayoutScope.insetOf(context),
               DsSpace.s8,
             ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
-              child: DsTopNav<int>(
-                value: selected ?? -1,
-                items: [
-                  DsTopNavItem(value: -1, label: Text(t.huya.recommend)),
-                  for (final (index, item) in shelves.indexed) DsTopNavItem(value: index, label: Text(item.title)),
-                ],
-                onChanged: (value) => setState(() => _shelf = value < 0 ? null : value),
-              ),
+            // The 专区 bar as the station's content tabs — the video station's
+            // and the 短剧 station's own tab row, so a viewer crossing the
+            // stations reads one tab language.
+            child: DsTabs<int>(
+              value: selected ?? -1,
+              style: kModuleTabsStyle,
+              semanticLabel: t.huya.home,
+              tabs: [
+                DsTab(value: -1, label: Text(t.huya.recommend)),
+                for (final (index, item) in shelves.indexed) DsTab(value: index, label: Text(item.title)),
+              ],
+              onChanged: (value) => setState(() => _shelf = value < 0 ? null : value),
             ),
           ),
         if (filter != null)
@@ -319,7 +320,7 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
         Expanded(
           child: HuyaVideoGrid(
             scrollController: widget.scrollController,
-            preview: true,
+
             // One feed one grid: a shelf switch is a new feed (fresh pager,
             // top of its own scroll), the areas page's own rule.
             // The toolbar's word is part of the slot: the word narrows the
@@ -500,36 +501,17 @@ final class _ChannelsView extends ConsumerWidget {
       ],
       onChanged: (order) => unawaited(controller.selectOrder(order)),
     );
-    final channelStrip = ShaderMask(
-      // The strip's end fades under the order control beside it. A dstIn
-      // mask reads only the shader's alpha — the whites here are the mask
-      // idiom's constant, not theme ink.
-      shaderCallback: (bounds) => const LinearGradient(
-        begin: AlignmentDirectional.centerStart,
-        end: AlignmentDirectional.centerEnd,
-        colors: [Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
-        stops: [0.0, 0.92, 1.0],
-      ).createShader(bounds),
-      blendMode: BlendMode.dstIn,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsetsDirectional.only(end: DsSpace.s20),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: DsSpace.s8,
-          children: [
-            for (final channel in group.channels)
-              DsChip(
-                label: Text(channel.name),
-                selected:
-                    channel.id == state.channelId && (channel.id != kHuyaAllChannelId || state.setId == group.setId),
-                onChanged: (on) {
-                  if (on) unawaited(controller.selectChannel(group, channel));
-                },
-              ),
-          ],
-        ),
-      ),
+    // The group's channels as the station's choice strip — the regions'
+    // sub-partition row and the live areas' category row, self-scrolling
+    // with its own edge fade.
+    final channelStrip = DsChoiceChips<String>(
+      value: state.channelId,
+      semanticLabel: t.huya.channels,
+      onChanged: (id) {
+        final channel = group.channels.where((item) => item.id == id).firstOrNull;
+        if (channel != null) unawaited(controller.selectChannel(group, channel));
+      },
+      options: [for (final channel in group.channels) DsChipOption(value: channel.id, label: Text(channel.name))],
     );
     // One toolbar line while the window pays for it — the channels narrowing
     // and the order beside it; under the toolbar width the two stack, the
@@ -563,16 +545,15 @@ final class _ChannelsView extends ConsumerWidget {
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, 0),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: DsTopNav<int>(
-              value: group.setId,
-              items: [for (final item in state.groups) DsTopNavItem(value: item.setId, label: Text(item.title))],
-              onChanged: (setId) {
-                final next = state.groups.where((item) => item.setId == setId).firstOrNull;
-                if (next != null) unawaited(controller.selectGroup(next));
-              },
-            ),
+          child: DsTabs<int>(
+            value: group.setId,
+            style: kModuleTabsStyle,
+            semanticLabel: t.huya.channels,
+            tabs: [for (final item in state.groups) DsTab(value: item.setId, label: Text(item.title))],
+            onChanged: (setId) {
+              final next = state.groups.where((item) => item.setId == setId).firstOrNull;
+              if (next != null) unawaited(controller.selectGroup(next));
+            },
           ),
         ),
         Padding(padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, 0), child: toolbar),
@@ -586,7 +567,7 @@ final class _ChannelsView extends ConsumerWidget {
             // part of the slot with them — a deep offset held across a
             // narrowed reading would land inside rows it never named.
             storageKey: 'huya-channels-${state.groupId}-${state.channelId}-${state.order.name}-${filter ?? ''}',
-            preview: true,
+
             videos: shown,
             loading: list.loading,
             hasMore: list.hasMore,
@@ -680,13 +661,12 @@ final class _RankView extends ConsumerWidget {
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, 0),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: DsTopNav<String>(
-              value: state.boardId,
-              items: [for (final board in state.boards) DsTopNavItem(value: board.id, label: Text(board.name))],
-              onChanged: (id) => unawaited(controller.select(id)),
-            ),
+          child: DsTabs<String>(
+            value: state.boardId,
+            style: kModuleTabsStyle,
+            semanticLabel: t.huya.rank,
+            tabs: [for (final board in state.boards) DsTab(value: board.id, label: Text(board.name))],
+            onChanged: (id) => unawaited(controller.select(id)),
           ),
         ),
         if (filter != null)
@@ -697,7 +677,7 @@ final class _RankView extends ConsumerWidget {
             // A board is a new feed: the pager and the scroll start over —
             // the word with it.
             storageKey: 'huya-rank-${state.boardId}-${filter ?? ''}',
-            preview: true,
+
             videos: shown,
             loading: state.loading,
             hasMore: state.hasMore,
@@ -726,4 +706,4 @@ String huyaOrderLabel(Translations t, HuyaVideoOrder order) => switch (order) {
 
 /// A wall clock the station prints, as the board's own line reads it: the
 /// shared date, the clock beside it.
-String _stamp(DateTime time) => vodWatchStamp(time, namedDay: false);
+String _stamp(DateTime time) => mediaWatchStamp(time, namedDay: false);

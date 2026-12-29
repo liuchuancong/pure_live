@@ -1,17 +1,18 @@
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodVideoCard, kVodCardInfoExtent, kVodCardListDesignHeight;
+import 'package:pure_live/modules/huya/widgets/huya_video_card.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// One card in a Huya grid, with the stand it holds on a board.
-typedef HuyaCard = ({VodVideo video, int rank});
+typedef HuyaCard = ({HuyaVideo source, VodVideo video, int rank});
 
 /// The widest a video card gets on the station's pages: denser than the
 /// shared browse ceiling, because the station's cards are a 16:9 cover over
@@ -74,7 +75,11 @@ final class HuyaLoadPanes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    if (error case final message?) {
+    // A blank line is the failure-text layer's "nothing failed" — the pages
+    // feed the mapped string straight through, so the no-failure case
+    // arrives as an empty message, not a null one.
+    final message = error?.trim();
+    if (message != null && message.isNotEmpty) {
       return Center(
         child: DsEmptyState(
           icon: DsIcon(icon),
@@ -171,8 +176,36 @@ final class HuyaVideoGrid extends ConsumerWidget {
     final t = context.t;
     final browse = ref.watch(browseSettingsProvider);
     final cards = <HuyaCard>[
-      for (final (index, video) in videos.indexed) (video: video.asVideo(), rank: ranked ? index + 1 : 0),
+      for (final (index, video) in videos.indexed)
+        (source: video, video: video.asVideo(), rank: ranked ? index + 1 : 0),
     ];
+    Widget huyaMenu(BuildContext context, HuyaVideo source, VoidCallback open) {
+      final t = context.t;
+      final link = 'https://www.huya.com/video/play/${Uri.encodeComponent(source.id)}.html';
+      return MusicCoverCardMenu(
+        semanticLabel: t.common.more,
+        items: [
+          DsMenuItem(leading: const DsIcon(DsIcons.play), label: Text(t.player.play), onPressed: open),
+          if (source.uploaderId.isNotEmpty)
+            DsMenuItem(
+              leading: const DsIcon(DsIcons.user),
+              label: Text(t.huya.upHome),
+              onPressed: () => pushFromOverlay(context, '/huya/u/${Uri.encodeComponent(source.uploaderId)}'),
+            ),
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.link2),
+            label: Text(t.huya.copyLink),
+            onPressed: () => unawaited(
+              Clipboard.setData(ClipboardData(text: link)).then((_) {
+                if (!context.mounted) return;
+                showDsToast(context: context, title: t.huya.linkCopied, status: DsStatus.success);
+              }),
+            ),
+          ),
+        ],
+      );
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
         // The station's own measure, over the content the page really has;
@@ -188,10 +221,14 @@ final class HuyaVideoGrid extends ConsumerWidget {
           listMatchesGridWidth: true,
           // The list row is the room card's: avatar-led, coverless, its own
           // design height.
-          listMainAxisExtent: kVodCardListDesignHeight,
-          listItemBuilder: (context, card) =>
-              VodVideoCard(video: card.video, onOpen: () => onOpen(card.video.id), listRow: true),
-          infoExtent: kVodCardInfoExtent,
+          listMainAxisExtent: kHuyaCardListDesignHeight,
+          listItemBuilder: (context, card) => HuyaVideoCard(
+            video: card.video,
+            onOpen: () => onOpen(card.video.id),
+            listRow: true,
+            menuBuilder: (menuContext) => huyaMenu(menuContext, card.source, () => onOpen(card.video.id)),
+          ),
+          infoExtent: kHuyaCardInfoExtent,
           crossSpacing: browse.crossSpacing,
           mainSpacing: browse.mainSpacing,
           isLoading: loading,
@@ -204,11 +241,11 @@ final class HuyaVideoGrid extends ConsumerWidget {
           emptyIcon: DsIcons.film,
           emptyTitle: emptyTitle ?? t.common.empty,
           emptyDescription: emptyDescription,
-          itemBuilder: (context, card) => VodVideoCard(
+          itemBuilder: (context, card) => HuyaVideoCard(
             video: card.video,
             rank: card.rank == 0 ? null : card.rank,
             onOpen: () => onOpen(card.video.id),
-            preview: preview,
+            menuBuilder: (menuContext) => huyaMenu(menuContext, card.source, () => onOpen(card.video.id)),
           ),
         );
         if (storageKey == null) return grid;

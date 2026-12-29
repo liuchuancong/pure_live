@@ -1,9 +1,11 @@
+import 'dart:async' show Completer, StreamSubscription, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:live_net/live_net.dart' show ClientProfile;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart';
+import 'package:pure_live/shared/utils/storage_reload.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'huya_video.g.dart';
@@ -760,6 +762,223 @@ final class HuyaFollowedUploadersController extends _$HuyaFollowedUploadersContr
   }
 }
 
+/// The storage key of the viewer's favourited videos.
+const String kHuyaFavouritesKey = 'huya.favouriteVideos';
+
+/// One video the viewer kept on this device's shelf: what the shelf's rows
+/// draw and what opens the video again.
+final class HuyaSavedVideo {
+  /// A kept video.
+  const HuyaSavedVideo({
+    required this.id,
+    required this.title,
+    required this.updatedAt,
+    this.coverUrl,
+    this.uploaderId,
+    this.uploaderName,
+    this.uploaderAvatar,
+    this.durationSeconds,
+  });
+
+  /// The record for [video], kept [at].
+  factory HuyaSavedVideo.of(HuyaVideo video, {DateTime? at}) => HuyaSavedVideo(
+    id: video.id,
+    title: video.title,
+    coverUrl: video.cover.isEmpty ? null : video.cover,
+    uploaderId: video.uploaderId.isEmpty ? null : video.uploaderId,
+    uploaderName: video.uploaderName.isEmpty ? null : video.uploaderName,
+    uploaderAvatar: video.uploaderAvatar.isEmpty ? null : video.uploaderAvatar,
+    durationSeconds: video.duration == Duration.zero ? null : video.duration.inMilliseconds / 1000,
+    updatedAt: at ?? DateTime.now(),
+  );
+
+  /// The station's own id of the video — the player route's parameter.
+  final String id;
+
+  /// Its title.
+  final String title;
+
+  /// Its cover.
+  final String? coverUrl;
+
+  /// The maker's id, name and face — the row's second line and the door to
+  /// their page.
+  final String? uploaderId;
+  final String? uploaderName;
+  final String? uploaderAvatar;
+
+  /// Its length in seconds, when the source gave one.
+  final double? durationSeconds;
+
+  /// When it was kept.
+  final DateTime updatedAt;
+
+  /// The shape the app's video rows draw — the station's own `asVideo()`.
+  VodVideo get video => VodVideo(
+    id: id,
+    title: title,
+    coverUrl: coverUrl,
+    uploader: uploaderName,
+    uploaderAvatar: uploaderAvatar,
+    duration: durationSeconds == null ? null : Duration(milliseconds: (durationSeconds! * 1000).round()),
+  );
+
+  /// Reads a stored entry; null when it is damaged. A wrong-typed field is
+  /// this row's fault, not the file's: the row is skipped and the rest of the
+  /// shelf survives (the vod shelf's own gate).
+  static HuyaSavedVideo? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final id = json['id'];
+    final title = json['title'];
+    final updatedAt = json['updatedAt'];
+    final duration = json['durationSeconds'];
+    if (id is! String || id.isEmpty || title is! String) return null;
+    // Numbers that decode but cannot build — the vod shelf's own bounds.
+    final durationSeconds = duration is num && duration.isFinite && (duration * 1000).isFinite
+        ? duration.toDouble()
+        : null;
+    final stamp = updatedAt is num && updatedAt.isFinite
+        ? updatedAt.toInt().clamp(-8640000000000000, 8640000000000000)
+        : 0;
+    String? text(String key) => json[key] is String ? json[key] as String : null;
+    return HuyaSavedVideo(
+      id: id,
+      title: title,
+      coverUrl: text('coverUrl'),
+      uploaderId: text('uploaderId'),
+      uploaderName: text('uploaderName'),
+      uploaderAvatar: text('uploaderAvatar'),
+      durationSeconds: durationSeconds,
+      // A stamp the record lost reads as the epoch, not as now: the list
+      // sorts latest-first.
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(stamp),
+    );
+  }
+
+  /// The stored shape.
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'title': title,
+    'coverUrl': coverUrl,
+    'uploaderId': uploaderId,
+    'uploaderName': uploaderName,
+    'uploaderAvatar': uploaderAvatar,
+    'durationSeconds': durationSeconds,
+    'updatedAt': updatedAt.millisecondsSinceEpoch,
+  };
+}
+
+/// The videos the viewer favourited on this station, newest first — the
+/// B 站 page's own shelf's twin. The station is a third party with no
+/// collection of its own to call, so the shelf is this device's. It follows
+/// the store's change stream, the vod shelf's own rule: a restored backup
+/// writes the key straight into the preference store, and a shelf still
+/// holding its pre-restore snapshot would stamp the restored list flat on
+/// the next toggle.
+@Riverpod(name: 'huyaFavouritesProvider')
+final class HuyaFavouritesController extends _$HuyaFavouritesController {
+  HuyaFavouritesController({Future<void> Function(String key, String value)? write})
+    : _write = write ?? StoragePrefs.setString;
+
+  final Future<void> Function(String key, String value) _write;
+  Future<void> _pending = Future<void>.value();
+  StreamSubscription<Set<String>>? _subscription;
+
+  /// The read after a write, settled as one read shortly after a burst of
+  /// broadcasts instead of one per broadcast.
+  late final StorageReload _reload = StorageReload(() {
+    if (ref.mounted) state = _read();
+  });
+
+  @override
+  List<HuyaSavedVideo> build() {
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(kHuyaFavouritesKey)) return;
+        _reload.schedule();
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the shelf on its last read; the
+        // next start brings it back.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload.cancel();
+    });
+    return _read();
+  }
+
+  List<HuyaSavedVideo> _read() {
+    try {
+      final raw = StoragePrefs.getString(kHuyaFavouritesKey);
+      if (raw == null || raw.isEmpty) return const [];
+      final json = jsonDecode(raw);
+      if (json is! List) return const [];
+      return [for (final entry in json) ?HuyaSavedVideo.fromJson(entry)];
+    } on Object catch (error) {
+      appLog
+          .forCategory('huya.favourites')
+          .warning('the favourites shelf unreadable; reading as empty', fields: {'error': '$error'});
+      return const [];
+    }
+  }
+
+  /// Whether the video [id] is kept.
+  bool contains(String id) => state.any((video) => video.id == id);
+
+  /// Keeps [video], or drops it when it is kept already.
+  Future<bool> toggle(HuyaVideo video) => _enqueue(() async {
+    final before = state;
+    final kept = contains(video.id);
+    final next = kept
+        ? [
+            for (final entry in before)
+              if (entry.id != video.id) entry,
+          ]
+        : [HuyaSavedVideo.of(video), ...before];
+    state = next;
+    try {
+      await _persist(next);
+      return !kept;
+    } on Object {
+      if (ref.mounted) state = before;
+      rethrow;
+    }
+  });
+
+  /// Drops one video.
+  Future<void> remove(String id) => _enqueue(() async {
+    final before = state;
+    final next = [
+      for (final entry in before)
+        if (entry.id != id) entry,
+    ];
+    state = next;
+    try {
+      await _persist(next);
+    } on Object {
+      if (ref.mounted) state = before;
+      rethrow;
+    }
+  });
+
+  Future<T> _enqueue<T>(Future<T> Function() action) {
+    final result = Completer<T>();
+    _pending = _pending.then((_) async {
+      try {
+        result.complete(await action());
+      } on Object catch (error, stack) {
+        result.completeError(error, stack);
+      }
+    });
+    return result.future;
+  }
+
+  Future<void> _persist(List<HuyaSavedVideo> videos) =>
+      _write(kHuyaFavouritesKey, jsonEncode([for (final video in videos) video.toJson()]));
+}
+
 /// One uploader's card — the follower count, the video count, the plays and
 /// the signature the video page's row reads — read by id, apart from the
 /// uploader page's own controller. A station that refuses answers null.
@@ -950,6 +1169,7 @@ final class HuyaReplayState {
         duration: record.duration,
         uploaderId: record.authorId,
         uploaderName: record.authorName,
+        publishedAt: DateTime.tryParse(record.date),
       ),
   ];
 }
@@ -1132,10 +1352,11 @@ final class HuyaBatchController extends _$HuyaBatchController {
 
 /// How narrow and how wide the player page's information column may be
 /// dragged, and where it starts — the room's chat column measures, applied
-/// to the video page's own column.
+/// to the video page's own column: it opens at the room column's own 360,
+/// the width the identity head and the tabs were dressed for.
 const double kHuyaVideoColumnMin = 320;
 const double kHuyaVideoColumnMax = 520;
-const double kHuyaVideoColumnDefault = 380;
+const double kHuyaVideoColumnDefault = 360;
 
 /// The stage's own floor: however wide the window, the picture keeps at
 /// least this much before the information column takes its share — the

@@ -97,53 +97,46 @@ final class _HuyaMaterialPageState extends ConsumerState<HuyaMaterialPage> {
           // 精选 leads, the landing page the library itself opens with. A
           // search keeps the strip visible, so leaving the answer is one tap
           // back onto the stand it began at.
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 40),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.symmetric(horizontal: inset),
-              child: Row(
-                children: [
-                  for (var index = 0; index < state.channels.length + 1; index++) ...[
-                    if (index > 0) const SizedBox(width: DsSpace.s8),
-                    Builder(
-                      builder: (context) {
-                        final hot = index == 0;
-                        final channel = hot ? null : state.channels[index - 1];
-                        final id = hot ? '' : channel!.id;
-                        final selected = !searching && state.channelId == id;
-                        return DsChip(
-                          label: Text(hot ? t.huya.materialHot : channel!.label),
-                          selected: selected,
-                          onChanged: (on) {
-                            if (!on) return;
-                            _field.clear();
-                            unawaited(hot ? controller.backToHot() : controller.select(channel!));
-                          },
-                        );
-                      },
+          // The stands as the station's choice strip, the channel page's.
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: inset),
+            child: Row(
+              spacing: DsSpace.s8,
+              children: [
+                Expanded(
+                  child: DsChoiceChips<String?>(
+                    // A word on the screen selects no stand: the answer is
+                    // the search's, not a shelf's.
+                    value: searching ? null : state.channelId,
+                    semanticLabel: t.huya.materialHot,
+                    onChanged: (id) {
+                      _field.clear();
+                      final channel = state.channels.where((item) => item.id == id).firstOrNull;
+                      unawaited(channel == null ? controller.backToHot() : controller.select(channel));
+                    },
+                    options: [
+                      DsChipOption(value: '', label: Text(t.huya.materialHot)),
+                      for (final channel in state.channels) DsChipOption(value: channel.id, label: Text(channel.label)),
+                    ],
+                  ),
+                ),
+                // The stands' first read can fail quietly (the page keeps
+                // its shelf): while no stand ever landed, a way back rides
+                // the strip's end — an empty strip alone reads as the
+                // library having no stands at all.
+                if (state.channels.isEmpty)
+                  DsTooltip(
+                    message: t.common.retry,
+                    excludeFromSemantics: true,
+                    child: DsButton.icon(
+                      variant: DsButtonVariant.secondary,
+                      size: DsSize.sm,
+                      semanticLabel: t.common.retry,
+                      onPressed: () => unawaited(controller.open()),
+                      icon: const DsIcon(DsIcons.refreshCw, size: 15),
                     ),
-                  ],
-                  // The stands' first read can fail quietly (the page keeps
-                  // its shelf): while no stand ever landed, a way back rides
-                  // the strip's tail — an empty strip alone reads as the
-                  // library having no stands at all.
-                  if (state.channels.isEmpty) ...[
-                    const SizedBox(width: DsSpace.s8),
-                    DsTooltip(
-                      message: t.common.retry,
-                      excludeFromSemantics: true,
-                      child: DsButton.icon(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        semanticLabel: t.common.retry,
-                        onPressed: () => unawaited(controller.open()),
-                        icon: const DsIcon(DsIcons.refreshCw, size: 15),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
           // The count line reads as an answer, so it waits for one: a word
@@ -163,7 +156,7 @@ final class _HuyaMaterialPageState extends ConsumerState<HuyaMaterialPage> {
             child: HuyaVideoGrid(
               // A stand or a search word is a new feed: the grid starts over.
               storageKey: 'huya-material-${state.word.isEmpty ? 'hot-${state.channelId}' : 'search-${state.word}'}',
-              preview: true,
+
               videos: state.videos,
               loading: state.loading,
               hasMore: false,

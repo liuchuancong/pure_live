@@ -98,6 +98,13 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
   @override
   Object? error;
 
+  /// Whether the standing failure is an engine load — an open that never
+  /// landed. Only this kind can the kernel's own backend recovery answer
+  /// (it swaps the engine underneath and the source simply opens); a
+  /// refused rendition switch or a stalled seek walk stands over a live
+  /// picture, and its tick must not read as recovery.
+  bool _engineLoadFailure = false;
+
   @override
   Duration get position => _pending ?? session.position;
 
@@ -181,6 +188,7 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
         _pending = null;
         _lastSaved = session.playbackStream.value.position;
         error = failure;
+        _engineLoadFailure = true;
       }
     } finally {
       if (_current(generation)) {
@@ -281,6 +289,7 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
         // reported.
         if (!opened) qualityId = previous;
         error = failure;
+        _engineLoadFailure = false;
         _pending = null;
         // The clock sits near the new open's start: re-basing the save
         // anchor keeps the five-second drift gate from reading the whole
@@ -365,6 +374,7 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
           if (!current() || _pending == null) return;
           _pending = null;
           error = TimeoutException(kVodSeekRecoveryStuck);
+          _engineLoadFailure = false;
           notifyListeners();
         });
       }
@@ -372,6 +382,7 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
       if (current()) {
         _pending = null;
         error = failure;
+        _engineLoadFailure = false;
         // The same asymmetry selectQuality guards above: once the open
         // landed the fresh source is what plays, so the controls come back
         // and the save anchor re-bases on the new open's start — a recovery
@@ -415,10 +426,28 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
         unawaited(record().catchError((Object _) {}));
       }
     }
+    // The kernel's own recovery can answer an engine load failure this
+    // controller recorded: the engine swaps the backend underneath and the
+    // source simply opens on the next one. The transport's word of life
+    // outranks that standing failure — a picture that opened again is not
+    // a failure the retry sheet should keep holding over it. Only load
+    // failures clear this way: a refused rendition switch or a stalled
+    // seek walk stands over a live picture of its own.
+    if (_engineLoadFailure &&
+        error != null &&
+        !busy &&
+        !session.state.hasError &&
+        !state.command.isLoading &&
+        !state.command.isIdle &&
+        !state.command.isStopped) {
+      error = null;
+      _engineLoadFailure = false;
+      settled = true;
+    }
     // The tick itself is no news: the clock reaches the bar through the
     // page's own transport setState, and every control field notifies on
     // its own change — the surface rebuilds here only when a standing ask
-    // settles.
+    // settles or a standing failure clears.
     if (settled) notifyListeners();
   }
 

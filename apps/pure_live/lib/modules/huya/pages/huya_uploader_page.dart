@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -9,10 +10,11 @@ import 'package:live_vod/live_vod.dart' show HuyaUploader;
 import 'package:pure_live/app/app.dart' show browseSettingsProvider;
 import 'package:pure_live/app/routing/navigation/route_observer.dart' show routeObserverProvider;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/module_route_chrome.dart' show ModuleRouteChrome;
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/huya/video/huya_video.dart';
+import 'package:pure_live/modules/huya/widgets/huya_video_card.dart';
 import 'package:pure_live/modules/huya/widgets/huya_widgets.dart';
-import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show VodVideoCard, kVodCardInfoExtent;
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -116,11 +118,12 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> with 
     final videosLabel = uploader == null || uploader.videoCount <= 0
         ? t.huya.tabVideos
         : '${t.huya.tabVideos}(${AudienceFormat.format(uploader.videoCount)})';
-    return PageSurface(
+    return ModuleRouteChrome(
+      module: AppModule.huya,
+      title: t.huya.personalSpace,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PageHeader(title: uploader?.name ?? t.common.moduleHuya),
           if (uploader != null)
             Padding(
               padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s8),
@@ -131,6 +134,7 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> with 
             child: DsTabs<_UploaderTab>(
               value: _tab,
               onChanged: _select,
+              style: kModuleTabsStyle,
               tabs: [
                 DsTab(value: _UploaderTab.home, label: Text(t.huya.profileHome)),
                 DsTab(value: _UploaderTab.videos, label: Text(videosLabel)),
@@ -166,7 +170,6 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> with 
                         // One uid one feed: the shared provider changing
                         // hands is a new grid (the areas page's own rule).
                         storageKey: 'huya-uploader-videos-${widget.uid}',
-                        preview: true,
                         videos: state.videos,
                         loading: state.loading,
                         hasMore: state.hasMore,
@@ -184,7 +187,6 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> with 
               _UploaderTab.replays => HuyaVideoGrid(
                 scrollController: _replays,
                 storageKey: 'huya-uploader-replays-${widget.uid}',
-                preview: true,
                 videos: replay.videoRows,
                 loading: replay.loading,
                 hasMore: replay.hasMore,
@@ -239,7 +241,7 @@ final class _HomeTab extends ConsumerWidget {
     if (uploader == null) {
       // The waiting face is the module's skeleton, the panes' siblings' way
       // — a bare spinner left the first paint reading as a hang.
-      return const Center(child: SkeletonRows(rows: 6, trailing: false));
+      return const Center(child: FeedWallSkeleton(layout: CardLayout.grid));
     }
     final recommended = state.recommended;
     final videos = state.videos;
@@ -256,96 +258,119 @@ final class _HomeTab extends ConsumerWidget {
         ],
       ),
     );
-    return ListView(
-      controller: scrollController,
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-      children: [
-        if (recommended.isNotEmpty) ...[
-          head(t.huya.hotRecommend),
+    return NotificationListener<ScrollUpdateNotification>(
+      onNotification: (notification) {
+        // The feed walls' own lead before the tail, so the station's lists
+        // ask for their next page alike.
+        if (notification.metrics.extentAfter < kCardFeedLoadMoreThreshold && state.hasMore && !state.loading) {
+          unawaited(ref.read(huyaUploaderProvider.notifier).loadMore());
+        }
+        return false;
+      },
+      child: ListView(
+        controller: scrollController,
+        padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+        children: [
+          if (recommended.isNotEmpty) ...[
+            head(t.huya.hotRecommend),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final content = constraints.hasBoundedWidth ? constraints.maxWidth : 0.0;
+                if (content <= 0) return const SizedBox.shrink();
+                final width = browseSettingsExtentForWidth(content, browse, crossSpacing: browse.crossSpacing);
+                final height = coverCardTileHeight(
+                  context,
+                  width,
+                  coverAspect: 16 / 9,
+                  infoExtent: kHuyaCardInfoExtent,
+                );
+                return SizedBox(
+                  height: height,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    clipBehavior: Clip.none,
+                    itemCount: recommended.length,
+                    separatorBuilder: (context, index) => const SizedBox(width: DsSpace.s12),
+                    itemBuilder: (context, index) {
+                      final video = recommended[index];
+                      return SizedBox(
+                        width: width,
+                        child: HuyaVideoCard(video: video.asVideo(), onOpen: () => onOpen(video.id)),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: DsSpace.s24),
+          ],
+          head(t.huya.greatVideos, more: videos.isEmpty ? null : onMoreVideos),
           LayoutBuilder(
             builder: (context, constraints) {
               final content = constraints.hasBoundedWidth ? constraints.maxWidth : 0.0;
               if (content <= 0) return const SizedBox.shrink();
-              // The rail's cards read at the walls' own measure, the shelf
-              // below's same width — one card size on the page, the browse
-              // settings' density driving both.
-              final width = browseSettingsExtentForWidth(content, browse, crossSpacing: browse.crossSpacing);
-              final height = coverCardTileHeight(context, width, coverAspect: 16 / 9, infoExtent: kVodCardInfoExtent);
-              return SizedBox(
-                height: height,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  clipBehavior: Clip.none,
-                  itemCount: recommended.length,
-                  separatorBuilder: (context, index) => const SizedBox(width: DsSpace.s12),
-                  itemBuilder: (context, index) {
-                    final video = recommended[index];
-                    return SizedBox(
-                      width: width,
-                      child: VodVideoCard(video: video.asVideo(), onOpen: () => onOpen(video.id)),
-                    );
-                  },
+              final spacing = browse.crossSpacing;
+              final width =
+                  huyaVideoCardExtent(content, browse) ??
+                  browseSettingsExtentForWidth(content, browse, crossSpacing: spacing) - .01;
+              final columns = math.max(1, ((content + spacing) / (width + spacing)).floor());
+              final cellWidth = (content - spacing * (columns - 1)) / columns;
+              final cellHeight = coverCardTileHeight(
+                context,
+                cellWidth,
+                coverAspect: 16 / 9,
+                infoExtent: kHuyaCardInfoExtent,
+              );
+              return GridView.builder(
+                padding: EdgeInsets.zero,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: spacing,
+                  mainAxisSpacing: spacing,
+                  mainAxisExtent: cellHeight,
                 ),
+                itemCount: videos.length,
+                itemBuilder: (context, index) =>
+                    HuyaVideoCard(video: videos[index].asVideo(), onOpen: () => onOpen(videos[index].id)),
               );
             },
           ),
-          const SizedBox(height: DsSpace.s24),
-        ],
-        head(t.huya.greatVideos, more: videos.isEmpty ? null : onMoreVideos),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final content = constraints.hasBoundedWidth ? constraints.maxWidth : 0.0;
-            if (content <= 0) return const SizedBox.shrink();
-            final spacing = browse.crossSpacing;
-            // The station's own card measure, so the shelf follows the
-            // grids' density; a pane too narrow for two cards falls to the
-            // shared answer, as the grids themselves do.
-            final width =
-                huyaVideoCardExtent(content, browse) ??
-                browseSettingsExtentForWidth(content, browse, crossSpacing: spacing) - .01;
-            final height = coverCardTileHeight(context, width, coverAspect: 16 / 9, infoExtent: kVodCardInfoExtent);
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: [
-                for (final video in videos)
-                  SizedBox(
-                    width: width,
-                    height: height,
-                    child: VodVideoCard(video: video.asVideo(), onOpen: () => onOpen(video.id)),
-                  ),
-              ],
-            );
-          },
-        ),
-        if (videos.isEmpty && state.loading)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: DsSpace.s24),
-            child: Center(child: SkeletonRows(rows: 4, trailing: false)),
-          )
-        else if (videos.isEmpty && state.error != null)
-          // A wall whose read failed is not an uploader who never posted:
-          // the videos tab's own word and retry, kept in the scroll so the
-          // profile above stays on stage.
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: DsSpace.s24),
-            child: SizedBox(
-              height: 220,
-              child: HuyaLoadPanes(loading: false, error: vodFailureText(state.error), onRetry: onRetry),
-            ),
-          )
-        else if (videos.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: DsSpace.s24),
-            child: Center(
-              child: DsEmptyState(
-                icon: const DsIcon(DsIcons.film),
-                title: Text(t.huya.uploaderEmptyTitle),
-                description: Text(t.huya.uploaderEmptyDesc),
+          if (videos.isEmpty && state.loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: DsSpace.s24),
+              child: Center(child: FeedWallSkeleton(layout: CardLayout.grid)),
+            )
+          else if (videos.isEmpty && state.error != null)
+            // A wall whose read failed is not an uploader who never posted:
+            // the videos tab's own word and retry, kept in the scroll so the
+            // profile above stays on stage.
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: DsSpace.s24),
+              child: SizedBox(
+                height: 220,
+                child: HuyaLoadPanes(loading: false, error: vodFailureText(state.error), onRetry: onRetry),
+              ),
+            )
+          else if (videos.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: DsSpace.s24),
+              child: Center(
+                child: DsEmptyState(
+                  icon: const DsIcon(DsIcons.film),
+                  title: Text(t.huya.uploaderEmptyTitle),
+                  description: Text(t.huya.uploaderEmptyDesc),
+                ),
               ),
             ),
-          ),
-      ],
+          if (state.loading && videos.isNotEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: DsSpace.s16),
+              child: Center(child: SkeletonRows(rows: 1, trailing: false)),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -405,7 +430,12 @@ final class _Head extends ConsumerWidget {
                   style: theme.typography.caption.copyWith(color: colors.textMuted),
                 ),
               if (lines.isNotEmpty)
-                Text(lines.join(' · '), style: theme.typography.caption.copyWith(color: colors.textMuted)),
+                Text(
+                  lines.join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+                ),
             ],
           ),
         ),

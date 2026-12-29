@@ -112,7 +112,7 @@ final class HuyaDownloadsControllerProvider
 }
 
 String _$huyaDownloadsControllerHash() =>
-    r'df28fd336fd6389c80c097d01c65ecd7c743bd76';
+    r'f4a032ac01c5f3327f2252ae4e744799574aedc1';
 
 /// The station's video download queue.
 ///

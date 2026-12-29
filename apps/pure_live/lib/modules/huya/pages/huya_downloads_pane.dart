@@ -142,7 +142,7 @@ String huyaDownloadError(Translations t, String? error) {
   // before the codes rode a FormatException carry the class prefix, so the
   // match is a containment rather than an equality.
   final line = error ?? '';
-  if (line.contains(kHuyaHlsDownloadUnsupported)) return t.room.replayDownloadUnsupported;
+  if (line.contains(kHuyaHlsDownloadUnsupported)) return t.huya.hlsDownloadUnsupported;
   if (line.contains(kHuyaNoDownloadQuality)) return t.huya.downloadNoQuality;
   final text = downloadFailureText(line);
   return text.isEmpty ? t.settings.downloadStatusFailed : text;
@@ -212,7 +212,7 @@ Widget huyaTaskCard(BuildContext context, WidgetRef ref, HuyaDownloadItem task, 
                       case HuyaDownloadEnqueue.duplicate:
                         showDsToast(context: context, title: t.player.downloadDuplicate);
                       case HuyaDownloadEnqueue.unsupported:
-                        showDsToast(context: context, title: t.room.replayDownloadUnsupported, status: DsStatus.danger);
+                        showDsToast(context: context, title: t.huya.hlsDownloadUnsupported, status: DsStatus.danger);
                       case HuyaDownloadEnqueue.failed:
                         showDsToast(
                           context: context,

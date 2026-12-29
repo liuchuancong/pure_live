@@ -8,7 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/modules/huya/video/huya_video.dart' show huyaVideoApiProvider;
-import 'package:pure_live/modules/vod/downloads/vod_download.dart' show freeDownloadFile, vodDownloadFileName;
+import 'package:pure_live/shared/utils/download_file.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'huya_downloads.g.dart';
@@ -300,9 +300,13 @@ final class HuyaDownloadsController extends _$HuyaDownloadsController {
       // not later inside the download sink.
       await directory.create(recursive: true);
       final safeExtension = format == 'mp4' ? format : extension;
-      final name = vodDownloadFileName(title: title, part: '', extension: safeExtension);
+      final name = downloadFileName(title: title, part: '', extension: safeExtension, fallback: 'huya');
+      // A scratch (.part) may only resume into a file for the SAME quality:
+      // concatenating two renditions' bytes into one target corrupts the file.
       final sameTarget =
-          existing != null && p.extension(existing.filePath).toLowerCase() == '.$safeExtension'.toLowerCase();
+          existing != null &&
+          existing.qualityId == quality.id &&
+          p.extension(existing.filePath).toLowerCase() == '.$safeExtension'.toLowerCase();
       final target = existing != null && sameTarget
           ? File(existing.filePath)
           : freeDownloadFile(directory, name, reservedPaths: _items.map((item) => item.filePath).toSet());
@@ -751,10 +755,11 @@ final class HuyaDownloadsController extends _$HuyaDownloadsController {
     }
     final stripped = baseName.split('?').first.split('#').first;
     final rawExt = p.extension(stripped).replaceFirst('.', '');
-    final cleanName = vodDownloadFileName(
+    final cleanName = downloadFileName(
       title: item.title.trim().isEmpty ? item.videoId : item.title,
       part: '',
       extension: rawExt.isEmpty ? 'mp4' : rawExt,
+      fallback: 'huya',
     );
     final dirPath = p.dirname(item.filePath);
     final dir = dirPath.isEmpty || dirPath == '.' ? ref.read(appPathsProvider).videos : Directory(dirPath);
