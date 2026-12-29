@@ -18,6 +18,12 @@ import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 /// its breadcrumb the page — so there the head drops the title and answers
 /// with what the shell cannot say: the description as one muted line, and
 /// the verbs. With neither it draws nothing.
+/// The content tabs a module page wears under its head: the head line's own
+/// 44, flush with the page's inset, the hairline running under the row. One
+/// style for every station's list — the video station's feed toolbar keeps
+/// its own copy beside the verbs that share its row.
+const DsTabsStyle kModuleTabsStyle = DsTabsStyle(height: 44, padding: EdgeInsets.zero);
+
 final class ModulePageHead extends StatelessWidget {
   const ModulePageHead({required this.title, this.description, this.actions = const <Widget>[], super.key});
 

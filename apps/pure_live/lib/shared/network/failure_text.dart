@@ -53,6 +53,34 @@ String vodFailureText(Object? error) => switch (error) {
   _ => networkFailureText(error),
 };
 
+/// The line a refused like, coin, save, share or comment write shows. The
+/// station numbers its refusals; the ones a viewer can act on — too few
+/// coins, a daily limit, a closed floor, a too-eager keyboard — read as
+/// sentences of their own, and everything else keeps [vodFailureText]
+/// (which quotes the station's own message for a [VodFailure]).
+String vodActionFailureText(Object? error) {
+  final line = switch (error) {
+    VodFailure(code: -352) => t.vod.actionRiskControl,
+    VodFailure(code: -101) => t.vod.actionNeedLogin,
+    VodFailure(code: -104) => t.vod.coinNotEnough,
+    VodFailure(code: 34002) => t.vod.coinOwnVideo,
+    VodFailure(code: 34003) => t.vod.coinInvalidCount,
+    VodFailure(code: 34004) => t.vod.coinTooFast,
+    VodFailure(code: 34005) => t.vod.coinDailyLimit,
+    VodFailure(code: 11201 || 11202 || 11203) => t.vod.favFolderLimit,
+    VodFailure(code: 12002 || 12052) => t.vod.commentClosed,
+    VodFailure(code: 12015) => t.vod.commentCaptcha,
+    VodFailure(code: 12016) => t.vod.commentSensitive,
+    VodFailure(code: 12025) => t.vod.commentTooLong,
+    VodFailure(code: 12035) => t.vod.commentBlacklisted,
+    VodFailure(code: 12051) => t.vod.commentDuplicate,
+    VodFailure(code: -509) => t.vod.commentTooFrequent,
+    VodFailure(code: 12045) => t.vod.commentPurchaseRequired,
+    _ => null,
+  };
+  return line ?? vodFailureText(error);
+}
+
 /// The line a stored download-task error shows a viewer. The queue's stable
 /// shapes (a status the source refused, a part file the system would not
 /// write, the source's own separated-stream verdict) read as sentences; a
@@ -62,6 +90,11 @@ String downloadFailureText(String? raw) {
   final line = raw?.trim() ?? '';
   if (line.isEmpty) return '';
   if (line == 'the download source separated video and audio') return t.vod.downloadSourceSeparated;
+  // The station's own "nothing there" (-404's words) coming out of the
+  // download door: charging-exclusive and region-locked titles answer the
+  // play fetch with it, and the raw words read like the app broke — the
+  // queue's row says what the wall is instead.
+  if (line.contains('啥都木')) return t.vod.downloadRefused;
   if (line.startsWith('FileSystemException')) return t.common.downloadFileFailed;
   if (RegExp(r'\bHTTP \d+\b').hasMatch(line)) return t.common.networkFailed;
   // A polite early close reads as the transport dropping the transfer

@@ -1,10 +1,15 @@
+import 'dart:async' show Completer;
 import 'dart:convert' show jsonDecode;
-import 'dart:ui' show Rect;
+import 'dart:ui' show Image, Rect;
 
 import 'package:flame_barrage/flame_barrage.dart';
+import 'package:flutter/painting.dart' show ImageConfiguration, ImageStreamListener;
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
+import 'package:pure_live/shared/danmaku/danmaku_entry.dart' show BiliDanmakuEmoji;
+import 'package:pure_live/shared/images/app_image_cache.dart' show cachedImage;
 
 /// The bundled emoticon atlas, one sprite sheet for every platform's
 /// emoticons (`live_sites` packs it with `tool/pack_emoji_atlas.py`).
@@ -92,5 +97,58 @@ Future<void> _load() async {
     // text, and the memo clears so a later room can retry.
     appLog.forCategory('player').error('the emoticon atlas could not load', error: error);
     _pending = null;
+  }
+}
+
+/// A danmaku track's own emoticon codes this session already fetched —
+/// landed or not. One attempt per code keeps a picture host that answers
+/// nothing from being asked again for every line that carries it.
+final Set<String> _segEmoteTried = <String>{};
+
+/// Registers [emoji], a danmaku track's own emoticon table (the seg
+/// window's field 20), with the flying layer. Each code's picture is
+/// fetched through the app's image cache, and only a landed picture is
+/// registered — a code whose picture never lands keeps flying as its text.
+Future<void> registerDanmakuEmoji(List<BiliDanmakuEmoji> emoji) async {
+  for (final emote in emoji) {
+    if (_segEmoteTried.contains(emote.text)) continue;
+    _segEmoteTried.add(emote.text);
+    final image = await _segEmotePicture(emote.url);
+    if (image == null) continue;
+    final info = EmojiInfo(
+      id: 'bili-dm-${emote.text}',
+      asset: emote.url,
+      keys: [emote.text],
+      sourceType: EmojiSourceType.network,
+      width: emote.width > 0 ? emote.width.toDouble() : 24,
+      height: emote.height > 0 ? emote.height.toDouble() : 24,
+    );
+    // The pair lands together: a code registered ahead of its picture
+    // would render as a blank box where its text used to be.
+    EmojiAtlas.instance.registerAll([info]);
+    EmojiAtlas.instance.resolveLoadedImage(info, image);
+  }
+}
+
+/// One emoticon's picture, decoded through the app's image cache — `null`
+/// when the fetch fails or does not answer within a beat.
+Future<Image?> _segEmotePicture(String url) async {
+  if (url.isEmpty) return null;
+  final done = Completer<Image?>();
+  final stream = cachedImage(url, policy: ImageCachePolicies.chatEmote).resolve(ImageConfiguration.empty);
+  late final ImageStreamListener listener;
+  listener = ImageStreamListener(
+    (info, _) {
+      if (!done.isCompleted) done.complete(info.image);
+    },
+    onError: (error, stackTrace) {
+      if (!done.isCompleted) done.complete(null);
+    },
+  );
+  stream.addListener(listener);
+  try {
+    return await done.future.timeout(const Duration(seconds: 8), onTimeout: () => null);
+  } finally {
+    stream.removeListener(listener);
   }
 }

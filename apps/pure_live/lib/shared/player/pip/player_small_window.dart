@@ -1,9 +1,10 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
+import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/images/app_image_cache.dart' show cachedImage;
 import 'package:pure_live/shared/player/control_bar/player_bar_tier.dart' show PlayerBarButton, PlayerBarTier;
 import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
-import 'package:pure_live/shared/player/overlay/player_overlay.dart' show PlayerGlassPill;
 import 'package:pure_live/shared/player/pip/player_pip_chrome.dart' show PlayerPipChrome, PlayerPipVerb;
 
 /// The desktop's small window (小窗播放) over a replay page's picture: the
@@ -16,10 +17,12 @@ import 'package:pure_live/shared/player/pip/player_pip_chrome.dart' show PlayerP
 /// module carries one, the mute, and the level where the window is wide
 /// enough to trim it (480 and over; the mute pill alone names the sound
 /// under that). A drag out of a mute unmutes, the control bar's own slider
-/// rule, and the level speaks in whole percents. The window's pin, its
-/// close and the progress line above the bar stay the host's to describe —
-/// the close ladder (pause, then the shell's leave, then the page) and the
-/// line's rows are the content's business.
+/// rule, and the level speaks in whole percents. The frame's copy floats at
+/// the picture's right-middle edge, off the bar — the live room's small
+/// window keeps it there. The window's pin, its close and the progress line
+/// above the bar stay the host's to describe — the close ladder (pause, then
+/// the shell's leave, then the page) and the line's rows are the content's
+/// business.
 ///
 /// The picture underneath keeps every gesture it has on the page; the
 /// chrome's strip, transport and sliders are the window's own.
@@ -41,9 +44,14 @@ final class PlayerSmallWindowSurface extends StatelessWidget {
     this.onUnmute,
     this.danmakuOn,
     this.onToggleDanmaku,
+    this.audioOnly = false,
+    this.onToggleAudioOnly,
     this.progress,
     this.pinned = false,
     this.onTogglePin,
+    this.cover = '',
+    this.onScreenshot,
+    this.topTrailing = const <Widget>[],
     super.key,
   });
 
@@ -57,6 +65,11 @@ final class PlayerSmallWindowSurface extends StatelessWidget {
 
   /// What plays: the bar names it, yielding inside the one surface.
   final String title;
+
+  /// The content's cover — the video's own picture, drawn as a small tile
+  /// before the name on the top strip (the live room's small window carries
+  /// the streamer's avatar there). Empty leaves the name alone.
+  final String cover;
 
   /// The way back: out of the small window and into the picture's page.
   final VoidCallback onRestore;
@@ -99,6 +112,15 @@ final class PlayerSmallWindowSurface extends StatelessWidget {
   /// Toggles the danmaku; null holds the switch disabled.
   final VoidCallback? onToggleDanmaku;
 
+  /// Whether the window plays sound alone — the audio mode the page's own
+  /// dock names, put away here with the same verb. False keeps the switch
+  /// unlit.
+  final bool audioOnly;
+
+  /// Toggles the audio mode; null draws no verb — a module whose kernel
+  /// carries no audio-only answer has nothing to switch.
+  final VoidCallback? onToggleAudioOnly;
+
   /// The line along the bottom edge above the bar — the content's own seek
   /// line and whatever rows ride over it.
   final Widget? progress;
@@ -108,6 +130,14 @@ final class PlayerSmallWindowSurface extends StatelessWidget {
 
   /// Toggles the window's always-on-top z-order (desktop hosts).
   final VoidCallback? onTogglePin;
+
+  /// Copies the frame; null draws no verb (the host's picture cannot be
+  /// captured, or its page keeps the verb elsewhere).
+  final VoidCallback? onScreenshot;
+
+  /// The module's own verbs for the top strip, before the close — where a
+  /// page has a mode worth a corner of so small a window.
+  final List<Widget> topTrailing;
 
   @override
   Widget build(BuildContext context) {
@@ -120,7 +150,9 @@ final class PlayerSmallWindowSurface extends StatelessWidget {
         // Play and pause: the bar's first control on a desktop's window, the
         // middle of the picture on a phone's.
         Widget transportButton({double? size, double? glyph}) => PlayerBarButton(
-          icon: playing ? DsIcons.pause : DsIcons.play,
+          // The station's own play and pause drawings — the one face every
+          // player's biggest button wears, the dock's and the small window's.
+          iconAsset: playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
           label: playing ? t.player.pause : t.player.play,
           size: size,
           iconSize: glyph,
@@ -128,32 +160,48 @@ final class PlayerSmallWindowSurface extends StatelessWidget {
         );
         final volume = this.volume;
         final onVolume = this.onVolume;
+        final screenshot = onScreenshot;
+        // The name's room: what the two corner controls and the window's
+        // insets leave of the window.
+        final nameMax = (width - 2 * control - 56).clamp(0, double.infinity).toDouble();
         final chrome = PlayerPipChrome(
           visible: visible,
           width: width,
           control: control,
+          // The replay pages' window wears the room's solid chrome too — one
+          // look across every small window, the way back the same arrow.
+          solid: true,
           onRestore: onRestore,
           onClose: onClose,
           onWake: onWake,
           onDragStart: onDragStart,
-          // The name's room: what the two corner pills and the window's
-          // insets leave of the window.
-          identity: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: (width - 2 * control - 56).clamp(0, double.infinity).toDouble()),
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.typography.labelStrong.copyWith(color: OnVideoColors.foreground),
-            ),
-          ),
+          topTrailing: topTrailing,
+          identity: PlayerSmallWindowIdentity(cover: cover, name: title, maxWidth: nameMax),
           leading: transportButton(),
-          playPause: PlayerGlassPill(
-            child: Padding(
-              padding: const EdgeInsets.all(DsSpace.s8),
-              child: transportButton(size: theme.sizes.lg, glyph: DsSpace.s24),
+          playPause: Container(
+            padding: const EdgeInsets.all(DsSpace.s8),
+            decoration: BoxDecoration(
+              color: OnVideoColors.dimLight,
+              shape: BoxShape.circle,
+              border: Border.all(color: OnVideoColors.edge),
             ),
+            child: transportButton(size: theme.sizes.lg, glyph: DsSpace.s24),
           ),
+          // The frame's copy floats at the picture's right-middle edge,
+          // between the two bars — the live room's small window keeps it
+          // there, where neither bar crowds it.
+          sideVerb: screenshot == null
+              ? null
+              : PlayerBarButton(
+                  icon: DsIcons.camera,
+                  label: t.player.screenshot,
+                  size: 34,
+                  iconSize: 18,
+                  onPressed: () {
+                    onWake();
+                    screenshot();
+                  },
+                ),
           verbs: [
             if (danmakuOn case final danmakuOn?)
               PlayerPipVerb(
@@ -161,6 +209,18 @@ final class PlayerSmallWindowSurface extends StatelessWidget {
                   iconAsset: danmakuOn ? 'assets/icons/danmaku-on.svg' : 'assets/icons/danmaku-off.svg',
                   label: danmakuOn ? t.common.danmakuOff : t.common.danmakuOn,
                   onPressed: onToggleDanmaku,
+                ),
+              ),
+            if (onToggleAudioOnly != null)
+              PlayerPipVerb(
+                child: PlayerBarButton(
+                  icon: DsIcons.headphones,
+                  label: audioOnly ? t.player.restoreVideo : t.player.audioOnlyMode,
+                  selected: audioOnly,
+                  onPressed: () {
+                    onWake();
+                    onToggleAudioOnly!();
+                  },
                 ),
               ),
             PlayerPipVerb(
@@ -228,6 +288,71 @@ final class PlayerSmallWindowSurface extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// The name beside the way back on a small window's top strip — the live
+/// room's compact identity carried to the replay: the video's own cover as a
+/// small tile and the title in the width the strip has left. The title
+/// ellipsizes inside the strip instead of fighting the verbs for the edge. A
+/// slot too narrow to read keeps nothing rather than painting stripes.
+final class PlayerSmallWindowIdentity extends StatelessWidget {
+  const PlayerSmallWindowIdentity({required this.cover, required this.name, required this.maxWidth, super.key});
+
+  /// The narrowest slot that still reads: the tile and a character or two.
+  static const double _floor = 60;
+
+  /// The video's cover; empty draws no tile.
+  final String cover;
+
+  /// What plays.
+  final String name;
+
+  /// What the strip's corners leave of the window.
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = name.trim();
+    final art = cover.trim();
+    if (title.isEmpty && art.isEmpty) return const SizedBox.shrink();
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < _floor) return const SizedBox.shrink();
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: DsSpace.s6,
+            children: [
+              if (art.isNotEmpty)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: Image(
+                      image: cachedImage(art, policy: ImageCachePolicies.videoCover),
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                ),
+              if (title.isNotEmpty)
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: DsTheme.of(context).typography.labelStrong.copyWith(color: OnVideoColors.foreground),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

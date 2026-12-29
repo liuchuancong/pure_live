@@ -16,6 +16,8 @@ final class AdaptiveDeviceFacts {
 
   bool get isTv => formFactor == FormFactor.tv;
   bool get isHandheld => formFactor == FormFactor.phone || formFactor == FormFactor.tablet;
+  bool get isPhone => formFactor == FormFactor.phone;
+  bool get isTablet => formFactor == FormFactor.tablet;
 
   @override
   bool operator ==(Object other) =>

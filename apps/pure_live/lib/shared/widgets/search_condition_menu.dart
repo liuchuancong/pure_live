@@ -65,7 +65,7 @@ final class SearchConditionMenu<T> extends StatelessWidget {
     final colors = DsTheme.colorsOf(context);
     final ink = filtered ? colors.accentText : colors.textMuted;
     return DsButton(
-      variant: DsButtonVariant.ghost,
+      variant: filtered ? DsButtonVariant.tinted : DsButtonVariant.secondary,
       size: DsSize.sm,
       onPressed: onTap,
       trailing: DsIcon(DsIcons.chevronDown, size: 14, color: ink),

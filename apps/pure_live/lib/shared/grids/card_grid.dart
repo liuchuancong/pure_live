@@ -642,12 +642,18 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
   void _fillViewportIfShort() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _asking) return;
-      if (widget.error != null || widget.items.isEmpty) return;
+      if (_hasPaneError || widget.items.isEmpty) return;
       final controller = _scroll;
       if (!controller.hasClients || controller.position.maxScrollExtent > 0) return;
       _askForMore();
     });
   }
+
+  /// Whether the pane's failure line carries a failure. A blank line is the
+  /// text layer's "nothing failed" — the walls fed straight from a mapped
+  /// failure read an empty string when there is none — and an empty reason
+  /// shows no pane and raises no bar.
+  bool get _hasPaneError => widget.error != null && widget.error!.trim().isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -680,7 +686,7 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
         ),
       );
     }
-    if (widget.items.isEmpty && widget.error != null) {
+    if (widget.items.isEmpty && _hasPaneError) {
       return _MessagePane(
         icon: const DsIcon(DsIcons.cloudOff),
         title: Text(context.t.common.loadFailed),
@@ -801,6 +807,9 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
         ? collection
         : CustomRefreshIndicator(onRefresh: refresh, builder: buildDsRefreshIndicator, child: collection);
     final error = widget.refreshError;
+    // The blank line again: no failure, no bar — the same "nothing" the
+    // pane reads, the walls' mapped failures wear.
+    final hasRefreshError = error != null && error.trim().isNotEmpty;
     final retry = widget.onRetry ?? (refresh == null ? null : () => unawaited(refresh()));
     // One Stack for good: the error bar is a keyed layer over the collection,
     // never a wrapper swapped in and out around it. A wrapper would change
@@ -817,7 +826,7 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
           const Positioned(top: 0, left: 0, right: 0, child: RefreshProgressBar()),
         // The bar rides over the kept cards: a failed refresh or page load
         // never empties the grid, it explains itself on top of it.
-        if (error != null && error != _dismissedRefreshError)
+        if (hasRefreshError && error != _dismissedRefreshError)
           Positioned(
             key: const ValueKey('cardGridRefreshError'),
             top: _gutter.top,

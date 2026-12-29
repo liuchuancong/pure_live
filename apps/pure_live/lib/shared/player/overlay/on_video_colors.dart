@@ -93,6 +93,9 @@ abstract final class OnVideoColors {
   /// reads through a word list).
   static const Color menuPlate = Color(0xF2131519);
 
+  /// The solid top and bottom chrome bars of an immersive media stage.
+  static const Color solidBar = Color(0xFF181B1E);
+
   /// The shade a bar hangs along [edge] of the picture: [strong] at the
   /// edge, fading straight out into the picture (the reference shades with
   /// a mid stop; the app's bars fade in two, the look the room mocks fixed).

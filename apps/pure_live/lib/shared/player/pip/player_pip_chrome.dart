@@ -166,9 +166,9 @@ final class PlayerPipChrome extends StatelessWidget {
     const gap = playerPipGap;
     final topControl = (host || solid) ? math.min(control, 32).toDouble() : control;
     final restore = PlayerBarButton(
-      // The room's small windows return with an explicit back arrow at the
-      // top-right corner; the shared PiP windows of the other players keep
-      // their exit-PiP glyph at the left.
+      // Every small window returns the same way: an explicit back arrow that
+      // leads the bar's top-left corner, the browser PiP's own spot — the
+      // room's solid bar used to keep it at the right, and now matches.
       icon: solid ? DsIcons.arrowLeft : DsIcons.pictureInPicture2,
       label: restoreLabel ?? (host ? t.player.pipOff : t.player.backToApp),
       size: topControl,
@@ -295,7 +295,7 @@ final class PlayerPipChrome extends StatelessWidget {
                     child: Row(
                       spacing: DsSpace.s3,
                       children: [
-                        if (!solid) restore,
+                        restore,
                         if (identity != null)
                           Expanded(
                             child: Padding(
@@ -314,7 +314,6 @@ final class PlayerPipChrome extends StatelessWidget {
                           const Spacer(),
                         ...topTrailing,
                         close,
-                        if (solid) restore,
                       ],
                     ),
                   ),

@@ -74,11 +74,11 @@ final class DownloadQueueHeader extends StatefulWidget {
   /// centre's head carries its own.
   const DownloadQueueHeader({
     required this.summary,
-    required this.searchHint,
-    required this.query,
-    required this.onQuery,
     required this.actions,
+    this.searchHint,
+    this.query,
     this.searchController,
+    this.onQuery,
     this.settingsLabel,
     this.onSettings,
     super.key,
@@ -94,21 +94,23 @@ final class DownloadQueueHeader extends StatefulWidget {
   /// Opens the manager's settings page; null keeps the entry off.
   final VoidCallback? onSettings;
 
-  /// The search box's own name.
-  final String searchHint;
+  /// The search box's own name; null keeps the search off — a page whose
+  /// shell head already carries the word (the video station's queue) passes
+  /// none, the word would live twice on the screen.
+  final String? searchHint;
 
   /// What the search box holds; when the queue hands in no
   /// [searchController] the head follows this across rebuilds, so a
   /// queue-side reset clears the box along with the list.
-  final String query;
+  final String? query;
 
   /// The page-owned search controller when the queue can reset its query;
   /// null makes the head own one that tracks [query] instead of a seed that
   /// only lands on the first frame.
   final TextEditingController? searchController;
 
-  /// Takes the typed search to the queue.
-  final ValueChanged<String> onQuery;
+  /// Takes the typed search to the queue; null keeps the search off.
+  final ValueChanged<String>? onQuery;
 
   /// The verbs that act on the whole queue.
   final List<DownloadQueueAction> actions;
@@ -129,7 +131,7 @@ final class _DownloadQueueHeaderState extends State<DownloadQueueHeader> {
   void initState() {
     super.initState();
     if (widget.searchController == null) {
-      _owned = TextEditingController(text: widget.query);
+      _owned = TextEditingController(text: widget.query ?? '');
     }
   }
 
@@ -140,13 +142,14 @@ final class _DownloadQueueHeaderState extends State<DownloadQueueHeader> {
   void didUpdateWidget(covariant DownloadQueueHeader oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.searchController != null) return;
+    final word = widget.query ?? '';
     final owned = _owned;
     if (owned == null) {
-      _owned = TextEditingController(text: widget.query);
-    } else if (owned.text != widget.query) {
+      _owned = TextEditingController(text: word);
+    } else if (owned.text != word) {
       owned
-        ..text = widget.query
-        ..selection = TextSelection.collapsed(offset: widget.query.length);
+        ..text = word
+        ..selection = TextSelection.collapsed(offset: word.length);
     }
   }
 
@@ -169,31 +172,30 @@ final class _DownloadQueueHeaderState extends State<DownloadQueueHeader> {
         // Never null: a queue that can't reset its query gets the head-owned
         // controller from initState, so the seed path of DsSearchField's
         // controller/initialValue pair never comes up here.
-        final controller = widget.searchController ?? _owned!;
-        final search = SizedBox(
-          width: compact ? 132 : 220,
-          // A TV build reads the field as text until OK: a live search field
-          // would eat the remote's arrows for caret moves. The other form
-          // factors keep the search field's own shape.
-          child: Consumer(
-            builder: (context, ref, _) {
-              final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
-              return tv
-                  ? TvInputField(
-                      controller: controller,
-                      onChanged: widget.onQuery,
-                      placeholder: widget.searchHint,
-                      semanticLabel: widget.searchHint,
-                    )
-                  : DsSearchField(
-                      controller: controller,
-                      onChanged: widget.onQuery,
-                      placeholder: widget.searchHint,
-                      semanticLabel: widget.searchHint,
-                    );
-            },
-          ),
-        );
+        final query = widget.onQuery;
+        final hint = widget.searchHint;
+        final search = query == null || hint == null
+            ? null
+            : SizedBox(
+                width: compact ? 132 : 220,
+                // A TV build reads the field as text until OK: a live search field
+                // would eat the remote's arrows for caret moves. The other form
+                // factors keep the search field's own shape.
+                child: Consumer(
+                  builder: (context, ref, _) {
+                    final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+                    final controller = widget.searchController ?? _owned!;
+                    return tv
+                        ? TvInputField(controller: controller, onChanged: query, placeholder: hint, semanticLabel: hint)
+                        : DsSearchField(
+                            controller: controller,
+                            onChanged: query,
+                            placeholder: hint,
+                            semanticLabel: hint,
+                          );
+                  },
+                ),
+              );
         // The queue's whole-queue verbs, folded behind one glyph: a strip of
         // five labelled buttons read as a toolbar bolted onto the page, and the
         // recording centre's head keeps its batch verbs in one menu for the
@@ -214,7 +216,7 @@ final class _DownloadQueueHeaderState extends State<DownloadQueueHeader> {
             excludeFromSemantics: true,
             message: t.common.more,
             child: DsButton.icon(
-              variant: DsButtonVariant.ghost,
+              variant: DsButtonVariant.secondary,
               size: DsSize.sm,
               semanticLabel: t.common.more,
               onPressed: live.isEmpty ? null : controller.toggle,
@@ -240,13 +242,13 @@ final class _DownloadQueueHeaderState extends State<DownloadQueueHeader> {
                     style: theme.typography.caption.copyWith(color: colors.textMuted),
                   ),
                 ),
-                search,
+                ?search,
                 if (!compact && hasSettings)
                   DsTooltip(
                     excludeFromSemantics: true,
                     message: widget.settingsLabel!,
                     child: DsButton.icon(
-                      variant: DsButtonVariant.ghost,
+                      variant: DsButtonVariant.secondary,
                       size: DsSize.sm,
                       onPressed: widget.onSettings,
                       icon: const DsIcon(DsIcons.settings),

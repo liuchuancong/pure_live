@@ -18,8 +18,9 @@ import 'package:pure_live/shared/layout/layout.dart';
 import 'package:pure_live/shared/player/control_bar/player_bar_tier.dart' show PlayerBarButton, PlayerBarTier;
 import 'package:pure_live/shared/player/layout/playback_layout.dart';
 import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
-import 'package:pure_live/shared/player/overlay/player_overlay.dart' show PlayerGlassPill;
 import 'package:pure_live/shared/player/pip/player_pip_chrome.dart' show PlayerPipChrome, PlayerPipVerb;
+import 'package:pure_live/shared/player/pip/player_small_window.dart' show PlayerSmallWindowIdentity;
+import 'package:pure_live/shared/player/screenshot/player_screenshot.dart' show capturePlayerFrame;
 import 'package:pure_live/shared/player/seek/player_seek_layer.dart' show PlayerSeekLayer;
 import 'package:pure_live/shared/player/teardown/player_teardown.dart' show silencePlayer;
 
@@ -44,11 +45,17 @@ final class FloatingVideoHandoff {
     this.volume,
     this.module = AppModule.vod,
     this.live = false,
+    this.cover = '',
     this.onClose,
   });
 
   /// What the window's drag bar says.
   final String title;
+
+  /// The content's cover — the video's own picture, a small tile before the
+  /// name on the window's top strip, the way the live room's floating window
+  /// carries the streamer's avatar. Empty leaves the name alone.
+  final String cover;
 
   /// The module the content came from, so the tray's entry names the right
   /// station: the window itself lives above every module, but the sound is
@@ -259,6 +266,9 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
   Duration _duration = Duration.zero;
   bool _muted = false;
 
+  /// The handle's own level, for the slider the wider window draws.
+  double _volume = 1;
+
   /// The length the line and the completion read: the handle's own answer
   /// while it has one, else the handing page's metadata — a composite DASH
   /// open can swallow the engine's one-shot duration event, and a zero
@@ -274,6 +284,15 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
   /// The width the viewer pulled, or null to follow the size preset.
   double? _width;
   Offset? _origin;
+
+  /// The rim a drag is pulling, where the window stood when the drag began,
+  /// and how far the pointer has travelled since — the rim math is all
+  /// relative to the start, so a rebuild mid-drag cannot drift the edge (the
+  /// live room's floating window's own rule).
+  _FloatingResizeEdge? _resizeEdge;
+  Offset? _resizeStartOrigin;
+  double? _resizeStartWidth;
+  Offset _resizeDelta = Offset.zero;
 
   /// Whether the pointer is over the window.
   bool _hovered = false;
@@ -357,23 +376,26 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
         _position = handle.position;
         _duration = handle.duration;
         _muted = handle.muted;
+        _volume = handle.volume;
         _transportSub = handle.playbackStream.listen(
           (_) {
             if (!mounted) return;
             // The stream ticks per frame; the window redraws when a fact the
-            // chrome reads has turned — the transport, the mute, the length, or
-            // the second the line is drawn at.
+            // chrome reads has turned — the transport, the mute, the level,
+            // the length, or the second the line is drawn at.
             final playing = handle.isPlaying;
             final position = handle.position;
             final turned =
                 playing != _playing ||
                 handle.muted != _muted ||
+                (handle.volume - _volume).abs() >= 0.005 ||
                 handle.duration != _duration ||
                 position.inSeconds != _position.inSeconds;
             _playing = playing;
             _position = position;
             _duration = handle.duration;
             _muted = handle.muted;
+            _volume = handle.volume;
             if (turned) setState(() {});
           },
           onError: (Object _) {
@@ -496,6 +518,80 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
 
   void _returnToVideo() => _close(reopen: true);
 
+  /// Starts a rim drag with the window as it stands. The edge follows the
+  /// pointer; the parallel side follows the picture's ratio.
+  void _beginResize(_FloatingResizeEdge edge, double left, double top, double width) {
+    _resizeEdge = edge;
+    _resizeStartOrigin = Offset(left, top);
+    _resizeStartWidth = width;
+    _resizeDelta = Offset.zero;
+  }
+
+  /// One update of a rim drag: the pulled edge follows the pointer, the
+  /// opposite rim stays put, and the window never leaves [bounds]. Which rim
+  /// anchors the drag is what keeps a left or top pull from sliding the whole
+  /// window instead of resizing it.
+  void _dragResize(Offset delta, {required double ratio, required Rect bounds}) {
+    final edge = _resizeEdge;
+    final startOrigin = _resizeStartOrigin;
+    final startWidth = _resizeStartWidth;
+    if (edge == null || startOrigin == null || startWidth == null) return;
+    _resizeDelta += delta;
+    final startHeight = startWidth / ratio;
+    var origin = startOrigin;
+    final double ceiling;
+    final double width;
+    switch (edge) {
+      case _FloatingResizeEdge.right || _FloatingResizeEdge.bottom:
+        ceiling = math.min(720, math.min(bounds.right - startOrigin.dx, (bounds.bottom - startOrigin.dy) * ratio));
+        final pulled = edge == _FloatingResizeEdge.bottom ? _resizeDelta.dy * ratio : _resizeDelta.dx;
+        width = (startWidth + pulled).clamp(200.0, math.max(200.0, ceiling)).toDouble();
+      case _FloatingResizeEdge.left:
+        final rightEdge = startOrigin.dx + startWidth;
+        ceiling = math.min(720, math.min(rightEdge - bounds.left, (bounds.bottom - startOrigin.dy) * ratio));
+        width = (startWidth - _resizeDelta.dx).clamp(200.0, math.max(200.0, ceiling)).toDouble();
+        origin = Offset(rightEdge - width, startOrigin.dy);
+      case _FloatingResizeEdge.top:
+        final bottomEdge = startOrigin.dy + startHeight;
+        ceiling = math.min(720, math.min(bounds.right - startOrigin.dx, (bottomEdge - bounds.top) * ratio));
+        width = (startWidth - _resizeDelta.dy * ratio).clamp(200.0, math.max(200.0, ceiling)).toDouble();
+        origin = Offset(startOrigin.dx, bottomEdge - width / ratio);
+    }
+    setState(() {
+      _width = width;
+      _origin = origin;
+    });
+  }
+
+  /// Ends a rim drag and remembers the pulled size for the next entry, the
+  /// way the corner puller does.
+  void _endResize({required bool portrait, required double base}) {
+    final pulled = _width;
+    final active = _resizeEdge != null;
+    _resizeEdge = null;
+    _resizeStartOrigin = null;
+    _resizeStartWidth = null;
+    _resizeDelta = Offset.zero;
+    if (!active || pulled == null) return;
+    unawaited(ref.read(floatingWindowSettingsProvider.notifier).setScale(portrait: portrait, value: pulled / base));
+  }
+
+  /// Copies the frame the window shows — the pages' own verb, under the
+  /// window's own file prefix, so a capture from here and one from a page
+  /// never share a name.
+  Future<void> _screenshot() async {
+    final handle = _handle;
+    if (handle == null) return;
+    final file = await capturePlayerFrame(handle, ref.read(appPathsProvider).screenshots, prefix: 'pure_live_mini');
+    if (!mounted) return;
+    final t = context.t;
+    showDsToast(
+      context: context,
+      title: file == null ? t.player.screenshotFailed : t.player.screenshotSaved(name: file.uri.pathSegments.last),
+      status: file == null ? DsStatus.danger : DsStatus.success,
+    );
+  }
+
   // The window rides the same tray registry a page's own session does: with
   // the handing page gone, this was the one surface the tray could not
   // reach — the viewer closed the window to the tray and the sound went on
@@ -512,8 +608,10 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
         TrayPlaybackAction.show,
         TrayPlaybackAction.togglePlay,
         TrayPlaybackAction.mute,
+        TrayPlaybackAction.screenshot,
         TrayPlaybackAction.close,
       },
+      disabled: {if (!handle.canCaptureScreenshot) TrayPlaybackAction.screenshot},
     );
   }
 
@@ -528,9 +626,10 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
         }
       case TrayPlaybackAction.mute:
         if (handle != null) await handle.setMute(muted: !_muted);
+      case TrayPlaybackAction.screenshot:
+        await _screenshot();
       case TrayPlaybackAction.close:
         _close(reopen: false);
-      case TrayPlaybackAction.screenshot:
       case TrayPlaybackAction.rewind:
       case TrayPlaybackAction.forward:
       case TrayPlaybackAction.previous:
@@ -570,11 +669,19 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
     final maxWidth = math.min(screen.width - 16, math.max(220, (screen.height - 16) * ratio)).toDouble();
     final width = (_width ?? base * scale).clamp(200, math.max(200, maxWidth)).toDouble();
     final height = width / ratio;
-    final maxX = math.max(0, screen.width - width - 8).toDouble();
-    final maxY = math.max(0, screen.height - height - 8).toDouble();
+    // The overlay spans the whole screen, system bars included. The home
+    // corner and the drag range stay inside the safe area — the live room's
+    // floating window's own rule: on a phone the default bottom-right landing
+    // would put the drag band under the notch's side and the resize corner
+    // under the gesture bar, where neither can be reached. (Both bounds keep
+    // min ≤ max so the clamp never throws on a window the inset leaves no
+    // room for.)
+    final insets = MediaQuery.paddingOf(context);
+    final maxX = math.max(insets.left, screen.width - width - 8 - insets.right);
+    final maxY = math.max(insets.top, screen.height - height - 8 - insets.bottom);
     final origin = _origin ?? Offset(maxX, maxY);
-    final left = origin.dx.clamp(0, maxX).toDouble();
-    final top = origin.dy.clamp(0, maxY).toDouble();
+    final left = math.max(insets.left, math.min(origin.dx, maxX));
+    final top = math.max(insets.top, math.min(origin.dy, maxY));
     final playing = handle != null && _playing;
     final muted = _muted;
     final theme = DsTheme.of(context);
@@ -594,6 +701,7 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
               unawaited(playing ? handle.pause() : handle.play());
             },
     );
+    final resizeLimit = math.max(200, math.min(720, maxWidth)).toDouble();
 
     return TrayPlaybackBinding(
       sessionId: 'floating-video',
@@ -624,12 +732,35 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final control = PlayerBarTier.controlFootprint(context);
-                      // The name's room: what the two corner pills and the
+                      final windowWidth = constraints.maxWidth;
+                      // The name's room: what the two corner controls and the
                       // window's insets leave of the window.
-                      final nameMax = (constraints.maxWidth - 2 * control - 56).clamp(0, double.infinity).toDouble();
+                      final nameMax = (windowWidth - 2 * control - 56).clamp(0, double.infinity).toDouble();
                       // The line reads where the drag stands, the picture
                       // where it is.
                       final scrub = _scrub;
+                      // A rim handle: dragging it resizes the window along
+                      // that edge, the opposite rim staying put. The pointer's
+                      // cursor names the pull; a finger gets the same strip.
+                      Widget rim(_FloatingResizeEdge edge, MouseCursor cursor) {
+                        final bounds = Rect.fromLTRB(
+                          insets.left,
+                          insets.top,
+                          screen.width - 8 - insets.right,
+                          screen.height - 8 - insets.bottom,
+                        );
+                        return MouseRegion(
+                          cursor: cursor,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onPanStart: (_) => _beginResize(edge, left, top, width),
+                            onPanUpdate: (details) => _dragResize(details.delta, ratio: ratio, bounds: bounds),
+                            onPanEnd: (_) => _endResize(portrait: portrait, base: base),
+                            onPanCancel: () => _endResize(portrait: portrait, base: base),
+                          ),
+                        );
+                      }
+
                       return Stack(
                         fit: StackFit.expand,
                         children: [
@@ -675,32 +806,51 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
                               onFocusChange: _onControlsFocus,
                               child: PlayerPipChrome(
                                 visible: _chromeVisible,
-                                width: constraints.maxWidth,
+                                width: windowWidth,
                                 control: control,
+                                // The app's floating window wears the room's
+                                // solid chrome as well: flat bars, and the way
+                                // back to the page an explicit arrow.
+                                solid: true,
                                 onRestore: _returnToVideo,
                                 // In the app's own window the way back is to the
                                 // page, not out of a picture-in-picture.
                                 restoreLabel: t.common.backToVideo,
                                 onClose: () => _close(reopen: false),
                                 onWake: _pokeChrome,
-                                identity: ConstrainedBox(
-                                  constraints: BoxConstraints(maxWidth: nameMax),
-                                  child: Text(
-                                    handoff.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.typography.labelStrong.copyWith(color: OnVideoColors.foreground),
-                                  ),
+                                identity: PlayerSmallWindowIdentity(
+                                  cover: handoff.cover,
+                                  name: handoff.title,
+                                  maxWidth: nameMax,
                                 ),
                                 leading: handle == null ? null : transport(),
+                                // The thumb's play, the live room's own: a
+                                // scrim disc rather than a glass pill.
                                 playPause: handle == null
                                     ? null
-                                    : PlayerGlassPill(
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(DsSpace.s8),
-                                          child: transport(size: theme.sizes.lg, glyph: DsSpace.s24),
+                                    : Container(
+                                        padding: const EdgeInsets.all(DsSpace.s8),
+                                        decoration: BoxDecoration(
+                                          color: OnVideoColors.dimLight,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: OnVideoColors.edge),
                                         ),
+                                        child: transport(size: theme.sizes.lg, glyph: DsSpace.s24),
                                       ),
+                                // The frame's copy floats at the picture's
+                                // right-middle edge, between the two bars.
+                                sideVerb: handle != null && handle.canCaptureScreenshot
+                                    ? PlayerBarButton(
+                                        icon: DsIcons.camera,
+                                        label: t.player.screenshot,
+                                        size: 34,
+                                        iconSize: 18,
+                                        onPressed: () {
+                                          _pokeChrome();
+                                          unawaited(_screenshot());
+                                        },
+                                      )
+                                    : null,
                                 verbs: [
                                   PlayerPipVerb(
                                     child: PlayerBarButton(
@@ -714,6 +864,34 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
                                             },
                                     ),
                                   ),
+                                  // The level where the window is wide enough
+                                  // to trim it; the mute alone names the sound
+                                  // where it is not (the live room's window's
+                                  // own rule).
+                                  if (handle != null && windowWidth >= 480)
+                                    PlayerPipVerb(
+                                      extent: 88,
+                                      child: SizedBox(
+                                        width: 88,
+                                        child: DsSlider(
+                                          value: muted ? 0 : _volume.clamp(0.0, 1.0),
+                                          style: const DsSliderStyle(
+                                            height: 24,
+                                            trackHeight: 4,
+                                            trackColor: OnVideoColors.track,
+                                            fillColor: OnVideoColors.foreground,
+                                            thumbColor: OnVideoColors.foreground,
+                                            thumbSize: 12,
+                                          ),
+                                          onChanged: (value) {
+                                            _pokeChrome();
+                                            unawaited(handle.setVolume(value));
+                                          },
+                                          semanticFormatter: (value) => '${(value * 100).round()}%',
+                                          semanticLabel: t.player.volume,
+                                        ),
+                                      ),
+                                    ),
                                 ],
                                 // The take's line along the bottom edge: how far
                                 // it has run, the drag seeking. A picture with no
@@ -769,10 +947,9 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,
                                 onPanUpdate: (details) {
-                                  final limit = math.max(200, math.min(720, maxWidth)).toDouble();
                                   setState(() {
                                     final current = _width ?? width;
-                                    _width = (current + details.delta.dx).clamp(200, limit).toDouble();
+                                    _width = (current + details.delta.dx).clamp(200, resizeLimit).toDouble();
                                   });
                                 },
                                 onPanEnd: (_) {
@@ -791,9 +968,8 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
                                   size: 44,
                                   iconSize: 12,
                                   onPressed: () {
-                                    final limit = math.max(200, math.min(720, maxWidth)).toDouble();
-                                    final smallest = math.min(240, limit);
-                                    final next = (width + 48 >= limit ? smallest : width + 48).toDouble();
+                                    final smallest = math.min(240, resizeLimit).toDouble();
+                                    final next = width + 48 >= resizeLimit ? smallest : width + 48;
                                     if (next == width) return;
                                     setState(() => _width = next);
                                     unawaited(
@@ -805,6 +981,39 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
                                 ),
                               ),
                             ),
+                          ),
+                          // The window's rim: every edge pulls the size along the
+                          // picture's ratio, so a viewer reaches the nearest
+                          // edge to the pointer instead of hunting the one
+                          // corner. They sit above the chrome, whose controls
+                          // stay clear of the rim.
+                          PositionedDirectional(
+                            top: 0,
+                            start: 0,
+                            end: 0,
+                            height: _kFloatingRim,
+                            child: rim(_FloatingResizeEdge.top, SystemMouseCursors.resizeUpDown),
+                          ),
+                          PositionedDirectional(
+                            bottom: 0,
+                            start: 0,
+                            end: 0,
+                            height: _kFloatingRim,
+                            child: rim(_FloatingResizeEdge.bottom, SystemMouseCursors.resizeUpDown),
+                          ),
+                          PositionedDirectional(
+                            top: 0,
+                            bottom: 0,
+                            start: 0,
+                            width: _kFloatingRim,
+                            child: rim(_FloatingResizeEdge.left, SystemMouseCursors.resizeLeftRight),
+                          ),
+                          PositionedDirectional(
+                            top: 0,
+                            bottom: 0,
+                            end: 0,
+                            width: _kFloatingRim,
+                            child: rim(_FloatingResizeEdge.right, SystemMouseCursors.resizeLeftRight),
                           ),
                         ],
                       );
@@ -819,3 +1028,11 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
     );
   }
 }
+
+/// The rim of the floating window a drag is pulling: each edge sets the
+/// window's size along the picture's own ratio, the opposite rim staying put
+/// (the live room's floating window's own rim).
+enum _FloatingResizeEdge { top, bottom, left, right }
+
+/// How thick the window's draggable rim is, in logical pixels.
+const double _kFloatingRim = 6;

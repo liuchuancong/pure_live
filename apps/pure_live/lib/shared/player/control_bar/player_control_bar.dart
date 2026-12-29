@@ -10,7 +10,14 @@ import 'package:pure_live/shared/player/overlay/on_video_colors.dart' show OnVid
 /// tiers; the chrome is the app's, not the page's.
 final class PlayerControlBar extends StatelessWidget {
   /// The chrome around [child].
-  const PlayerControlBar({required this.child, super.key, this.padding, this.onFocusChange, this.shaded = true});
+  const PlayerControlBar({
+    required this.child,
+    super.key,
+    this.padding,
+    this.onFocusChange,
+    this.shaded = true,
+    this.solid = false,
+  });
 
   /// The bar's inset. The default is the shape a bar with a seek line
   /// wears; a bar standing alone passes its own.
@@ -28,12 +35,24 @@ final class PlayerControlBar extends StatelessWidget {
   /// of two (the doubled slope read as a slab at the foot).
   final bool shaded;
 
+  /// Whether the bar wears the docks' solid slab instead — the face every
+  /// station's dock and top strip wear, a hairline along its top edge — so
+  /// a bar over a stage's picture reads as the stage's foot, not a veil
+  /// over the picture. The solid face wins over the shade; the two never
+  /// paint together.
+  final bool solid;
+
   @override
   Widget build(BuildContext context) {
     final child = this.child;
     return Container(
       padding: padding ?? const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s4, DsSpace.s12, DsSpace.s12),
-      decoration: shaded
+      decoration: solid
+          ? const BoxDecoration(
+              color: OnVideoColors.solidBar,
+              border: Border(top: BorderSide(color: OnVideoColors.edge)),
+            )
+          : shaded
           ? const BoxDecoration(
               // The plate holds deep across the row's lower half instead of
               // fading linearly from the bar's top: a linear two-stop fade

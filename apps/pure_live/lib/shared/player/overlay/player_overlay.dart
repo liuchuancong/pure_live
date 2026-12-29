@@ -54,6 +54,130 @@ final class PlayerGlassPill extends StatelessWidget {
   }
 }
 
+/// The edge square's own plate — the live room's `RoomOverlaySquareButton`
+/// recipe in one place: a neutral scrim plate with a hairline, the square's
+/// own corners and a soft drop; the hot states are white washes, and a
+/// selected square turns white, for a black glyph to sit on.
+BoxDecoration playerOverlaySquarePlate({
+  required double size,
+  bool selected = false,
+  bool hot = false,
+  bool pressed = false,
+}) {
+  return BoxDecoration(
+    color: selected
+        ? OnVideoColors.foreground
+        : hot
+        ? (pressed ? OnVideoColors.inkPressed : const Color(0x33FFFFFF))
+        : OnVideoColors.dimLight,
+    borderRadius: BorderRadius.circular(size * 0.28),
+    border: Border.all(color: selected ? OnVideoColors.clear : const Color(0x29FFFFFF)),
+    boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 14, offset: Offset(0, 4))],
+  );
+}
+
+/// One square floating control over the picture — the live room's own edge
+/// square (`RoomOverlaySquareButton`), carried to the replay pages so the
+/// capture-and-lock column reads the same on every player: a neutral scrim
+/// plate with a hairline, the square's own corners and a soft drop; the hot
+/// states are white washes, and a selected square turns white with a black
+/// glyph (the lock, taken).
+final class PlayerOverlaySquareButton extends StatelessWidget {
+  const PlayerOverlaySquareButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.selected = false,
+    this.size = 36,
+    this.iconSize = 20,
+    this.tooltipSide = DsSide.start,
+    super.key,
+  });
+
+  final DsIconData icon;
+
+  /// The word a screen reader reads and the tooltip says.
+  final String label;
+
+  final VoidCallback? onPressed;
+
+  /// A lit state that holds without the pointer — the lock taken.
+  final bool selected;
+
+  final double size;
+  final double iconSize;
+
+  /// Where the tooltip opens: toward the picture's middle for an edge square
+  /// (the default), wherever a host's corner needs it.
+  final DsSide tooltipSide;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    final corners = BorderRadius.circular(size * 0.28);
+    final button = SizedBox(
+      width: size,
+      height: size,
+      child: DsPressable(
+        semanticLabel: label,
+        selected: selected,
+        onPressed: onPressed,
+        builder: (context, states, _) {
+          final hovered = states.contains(WidgetState.hovered);
+          final pressed = states.contains(WidgetState.pressed);
+          final focused = states.contains(WidgetState.focused);
+          final hot = enabled && (hovered || focused);
+          final glyph = !enabled
+              ? OnVideoColors.iconDim
+              : selected
+              ? const Color(0xFF000000)
+              : OnVideoColors.foreground;
+          return Container(
+            decoration: playerOverlaySquarePlate(size: size, selected: selected, hot: hot, pressed: pressed),
+            foregroundDecoration: focused
+                ? BoxDecoration(
+                    border: Border.all(color: OnVideoColors.foreground, width: 1.5),
+                    borderRadius: corners,
+                  )
+                : null,
+            child: Center(
+              child: DsIcon(icon, size: iconSize, color: glyph),
+            ),
+          );
+        },
+      ),
+    );
+    return DsTooltip(message: label, side: tooltipSide, excludeFromSemantics: true, child: button);
+  }
+}
+
+/// The edge square's plate around a control another widget already draws —
+/// the live room's top-right verbs are these squares. A strip verb built as a
+/// `PlayerBarButton` (a bundled svg glyph, a latched tint, a tooltip of its
+/// own) takes the square's own box without being rebuilt: the plate sits
+/// behind it, and the control keeps its hover, its focus and its state. The
+/// plate never takes the selected white itself — a latched verb says so with
+/// its own white wash and glyph, which white would swallow.
+final class PlayerOverlaySquareFrame extends StatelessWidget {
+  const PlayerOverlaySquareFrame({required this.child, this.size = 34, super.key});
+
+  /// The control on the plate.
+  final Widget child;
+
+  /// The plate's side — the room's own top squares are 34, its edge ones 36.
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: playerOverlaySquarePlate(size: size),
+      child: child,
+    );
+  }
+}
+
 /// Keeps a player's mounted overlay layer out of the pointer, semantics and
 /// focus trees while it is hidden. Hosts that keep a bar mounted preserve its
 /// state; the invisible controls can no longer be tapped, announced or reached
@@ -652,6 +776,7 @@ final class PlayerPanelSlider extends StatelessWidget {
     required this.onChanged,
     this.divisions,
     this.formatter,
+    this.dark = true,
     super.key,
   });
 
@@ -679,9 +804,17 @@ final class PlayerPanelSlider extends StatelessWidget {
   /// A new value, as the thumb moves.
   final ValueChanged<double> onChanged;
 
+  /// Whether the seat is the player's dark plate — white inks and the
+  /// dark-ground slider, the overlays' own reading. False reads the app
+  /// theme's own slider and inks: a panel that stands on the page's light
+  /// ground (the windowed rail's seat) instead of over the picture.
+  final bool dark;
+
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
+    final muted = dark ? OnVideoColors.inkMuted : theme.colors.textMuted;
+    final ink = dark ? OnVideoColors.foreground : theme.colors.text;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s4,
@@ -693,7 +826,7 @@ final class PlayerPanelSlider extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.typography.caption.copyWith(color: OnVideoColors.inkMuted),
+                style: theme.typography.caption.copyWith(color: muted),
               ),
             ),
             const SizedBox(width: DsSpace.s8),
@@ -702,7 +835,7 @@ final class PlayerPanelSlider extends StatelessWidget {
                 value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.typography.caption.copyWith(color: OnVideoColors.foreground),
+                style: theme.typography.caption.copyWith(color: ink),
               ),
             ),
           ],
@@ -714,13 +847,17 @@ final class PlayerPanelSlider extends StatelessWidget {
           divisions: divisions,
           semanticLabel: label,
           semanticFormatter: formatter,
-          style: const DsSliderStyle(
-            trackColor: OnVideoColors.inkHover,
-            fillColor: OnVideoColors.foreground,
-            thumbColor: OnVideoColors.foreground,
-            tickColor: OnVideoColors.inkMuted,
-            tickFilledColor: OnVideoColors.foreground,
-          ),
+          // The dark plate's own grounds; null gives the light seat the
+          // theme's own slider, which already reads on it.
+          style: dark
+              ? const DsSliderStyle(
+                  trackColor: OnVideoColors.inkHover,
+                  fillColor: OnVideoColors.foreground,
+                  thumbColor: OnVideoColors.foreground,
+                  tickColor: OnVideoColors.inkMuted,
+                  tickFilledColor: OnVideoColors.foreground,
+                )
+              : null,
           onChanged: onChanged,
         ),
       ],
@@ -937,10 +1074,14 @@ final class _PanelEnter extends StatelessWidget {
     final theme = DsTheme.of(context);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: theme.motion.toneDuration,
-      curve: theme.motion.toneCurve,
+      duration: theme.motion.moveDuration,
+      curve: theme.motion.moveCurve,
       builder: (context, t, child) => Opacity(
-        opacity: t,
+        // The move spring overshoots past one on purpose — the scale's hair
+        // of growth rides that bounce — but the fade may not: Opacity
+        // refuses anything outside 0–1, and a theme with a bouncing move
+        // crashed the entrance on every frame of the overshoot.
+        opacity: t.clamp(0.0, 1.0),
         child: Transform.scale(
           scale: 0.96 + 0.04 * t,
           alignment: up ? Alignment.bottomCenter : Alignment.topCenter,

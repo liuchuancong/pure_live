@@ -29,8 +29,20 @@ final class PageSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Idempotent: an outer WindowChromeFrame / AppShell / ModuleRouteChrome may
+    // already own the surface. A second TvPageShell below it would compete for
+    // D-pad opening focus on TV.
+    if (context.getElementForInheritedWidgetOfExactType<_PageSurfaceMarker>() != null) return child;
     final surface = ColoredBox(color: const Color(0x00000000), child: child);
-    if (!Env.isTv) return surface;
-    return TvPageShell(child: surface);
+    return _PageSurfaceMarker(
+      child: Env.isTv ? TvPageShell(child: surface) : surface,
+    );
   }
+}
+
+final class _PageSurfaceMarker extends InheritedWidget {
+  const _PageSurfaceMarker({required super.child});
+
+  @override
+  bool updateShouldNotify(_PageSurfaceMarker oldWidget) => false;
 }

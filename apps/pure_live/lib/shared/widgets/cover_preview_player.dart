@@ -103,13 +103,15 @@ final class _CoverPreviewPlayerState extends ConsumerState<CoverPreviewPlayer> {
       handle = await kernel.create(
         config: const PlayerConfig(
           name: 'preview',
-          autoPlay: true,
           muted: true,
           volume: 0,
           enableAudio: false,
           enableRecovery: false,
           pauseWhenBackgrounded: false,
         ),
+        // The viewer's own engine answers the glance: the preview kernel
+        // carries the same registry the room kernel does, so the pick
+        // selects the engine instead of refusing it.
         preferredBackend: ref.read(playerKernelBackendProvider).id,
       );
       if (!mounted || epoch != _epoch) {
@@ -125,7 +127,11 @@ final class _CoverPreviewPlayerState extends ConsumerState<CoverPreviewPlayer> {
           proxy: widget.viaPlayerProxy ? ref.read(playerProxyProvider) : null,
         ),
       );
-      await handle.open(answer.source, autoPlay: true);
+      // Paused first, silence second, start third: the stream cannot sound
+      // a frame before the mute has landed on the engine.
+      await handle.open(answer.source, autoPlay: false);
+      await handle.setMute(muted: true);
+      await handle.play();
       // The open awaited; the widget may have left the tree while the engine
       // loaded it. The assign below is the only path that keeps the handle,
       // so a stale arrival here retires it the same way the early guards do —

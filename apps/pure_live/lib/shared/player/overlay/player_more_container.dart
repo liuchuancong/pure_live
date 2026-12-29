@@ -133,6 +133,10 @@ abstract final class PlayerMoreHues {
   /// Handing the picture out: a share, a link.
   static const share = Color(0xFF1F9D63);
 
+  /// The like pair's one-tap three — coin, like and favourite together.
+  /// The station's own pink, deep enough for the white glyph's 3:1.
+  static const triple = Color(0xFFC2325E);
+
   /// The address on the clipboard.
   static const copyLink = Color(0xFF4F8CFF);
 
@@ -149,8 +153,14 @@ abstract final class PlayerMoreHues {
   /// Sound without the picture.
   static const audio = Color(0xFFE11D48);
 
+  /// The page's own facts, read in one sheet.
+  static const info = Color(0xFF64748B);
+
   /// A copy kept on the disk.
   static const download = Color(0xFF0F766E);
+
+  /// Kept for later on the account's own shelf — 稍后再看.
+  static const watchLater = Color(0xFF4338CA);
 
   /// Where the files are.
   static const folder = Color(0xFFA16207);
@@ -165,22 +175,24 @@ abstract final class PlayerMoreHues {
   static const loop = Color(0xFF0E7490);
 }
 
-/// One action of the more panel: a round tile in the verb's own hue, its glyph
-/// over its word — the share sheet's shape. [lit] wears the theme's accent
-/// instead of the verb's hue: the on state of a verb that toggles.
+/// One action of the more panel: a round tile, its glyph over its word —
+/// the share sheet's shape. [color] is the verb's hue ([PlayerMoreHues]);
+/// null keeps the tile neutral — the theme's own ground under the theme's
+/// ink, the station's sheet's quiet circle. [lit] wears the theme's accent
+/// whatever the hue: the on state of a verb that toggles.
 final class PlayerMoreTile extends StatelessWidget {
   /// The tile for one verb.
   const PlayerMoreTile({
-    required this.color,
     required this.icon,
     required this.label,
     required this.onTap,
+    this.color,
     this.lit = false,
     super.key,
   });
 
-  /// The verb's hue ([PlayerMoreHues]).
-  final Color color;
+  /// The verb's hue ([PlayerMoreHues]); null keeps the tile neutral.
+  final Color? color;
 
   /// The verb's glyph.
   final DsIconData icon;
@@ -199,6 +211,7 @@ final class PlayerMoreTile extends StatelessWidget {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final enabled = onTap != null;
+    final neutral = color == null;
     return DsPressable(
       semanticLabel: label,
       selected: enabled && lit,
@@ -216,9 +229,13 @@ final class PlayerMoreTile extends StatelessWidget {
                   ? colors.border
                   : lit
                   ? colors.accent
-                  : color,
+                  : (neutral ? colors.hover : color),
             ),
-            child: DsIcon(icon, size: 20, color: enabled ? const Color(0xFFFFFFFF) : colors.textMuted),
+            child: DsIcon(
+              icon,
+              size: 20,
+              color: !enabled ? colors.textMuted : (neutral ? colors.text : const Color(0xFFFFFFFF)),
+            ),
           ),
           Text(
             label,
@@ -279,14 +296,33 @@ final class PlayerChoiceOption {
   /// Whether this is the current choice; its row carries the check.
   final bool selected;
 
-  /// Applies the choice.
-  final VoidCallback onPick;
+  /// Applies the choice; null on a choice this session cannot make — a rung
+  /// the ladder lists but hands no stream for. Its row stays in the list as
+  /// a muted word, its [detail] saying why.
+  final VoidCallback? onPick;
+}
+
+/// One choice's row: a live one carries its check and applies itself; one
+/// this session cannot make stays in the list, muted, with its reason.
+Widget _choiceRow(BuildContext sheetContext, PlayerChoiceOption option, DsColors colors) {
+  final pick = option.onPick;
+  return DsListRow(
+    title: Text(option.label, style: pick == null ? TextStyle(color: colors.textMuted) : null),
+    detail: option.detail == null ? null : Text(option.detail!),
+    trailing: option.selected ? DsIcon(DsIcons.check, size: 16, color: colors.accent) : null,
+    onPressed: pick == null
+        ? null
+        : () {
+            Navigator.of(sheetContext).pop();
+            pick();
+          },
+  );
 }
 
 /// Opens [title]'s own choice panel: the component library's panel — a side
 /// panel on a wide window, a bottom sheet on a narrow one — listing [options]
 /// in one list, the live one check-marked. A pick applies itself and puts the
-/// panel away.
+/// panel away; a choice with nothing to pick stays listed and muted.
 ///
 /// Opened from inside the more container — the usual case, a settings row
 /// handing over to its own list — it closes that container first, the
@@ -315,20 +351,7 @@ Future<void> showPlayerChoicePanel(
           data: DsListRowThemeData(style: DsListRow.defaultStyle(theme)),
           child: DsListSectionTheme(
             data: DsListSectionThemeData(style: _playerListSectionStyle(theme, sheetContext)),
-            child: DsListSection(
-              children: [
-                for (final option in options)
-                  DsListRow(
-                    title: Text(option.label),
-                    detail: option.detail == null ? null : Text(option.detail!),
-                    trailing: option.selected ? DsIcon(DsIcons.check, size: 16, color: colors.accent) : null,
-                    onPressed: () {
-                      Navigator.of(sheetContext).pop();
-                      option.onPick();
-                    },
-                  ),
-              ],
-            ),
+            child: DsListSection(children: [for (final option in options) _choiceRow(sheetContext, option, colors)]),
           ),
         ),
       );

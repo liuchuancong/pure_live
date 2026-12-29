@@ -54,13 +54,28 @@ Future<void> shareRoom(BuildContext context, LiveRoom room) async {
 /// and bangumi, hongguo series, huya videos) — the platforms' own URL,
 /// which a clipboard check or the link parser opens back.
 Future<void> shareVideoLink(BuildContext context, String title, String link) async {
-  final text = [title.trim(), link.trim()].where((part) => part.isNotEmpty).join('\n');
+  // A platform that will copy instead of share carries the address alone:
+  // the clipboard's one line must open the page as pasted, and the address
+  // is what a copy of a link means. A real share sheet keeps the title's
+  // line over the address, the way a shared post reads.
+  final text = shareSheetAvailable
+      ? [title.trim(), link.trim()].where((part) => part.isNotEmpty).join('\n')
+      : link.trim();
   if (text.trim().isEmpty) {
     if (context.mounted) showDsToast(context: context, title: context.t.room.shareFailed);
     return;
   }
   await shareText(context, subject: title.trim(), text: text);
 }
+
+/// Whether this platform really shows the system share sheet — the phones
+/// and Apple's desktops. Windows and Linux answer a share call as if it
+/// landed while nothing appeared, so they copy instead.
+bool get shareSheetAvailable =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS);
 
 /// Hands [text] to the system share sheet on the platforms that have one,
 /// else copies it. The sheet runs where it really shows — the phone and
@@ -71,13 +86,7 @@ Future<void> shareVideoLink(BuildContext context, String title, String link) asy
 /// their own share back (the reference remembers before the sheet shows).
 Future<void> shareText(BuildContext context, {required String subject, required String text}) async {
   OwnClipboardTexts.remember(text);
-  final platform = defaultTargetPlatform;
-  final sheet =
-      !kIsWeb &&
-      (platform == TargetPlatform.android ||
-          platform == TargetPlatform.iOS ||
-          platform == TargetPlatform.macOS);
-  if (sheet) {
+  if (shareSheetAvailable) {
     try {
       await SharePlus.instance.share(ShareParams(text: text, subject: subject.isEmpty ? null : subject));
       return;

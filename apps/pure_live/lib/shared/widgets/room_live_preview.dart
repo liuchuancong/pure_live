@@ -140,6 +140,9 @@ final class _RoomLivePreviewState extends ConsumerState<RoomLivePreview> {
             proxy: ref.read(playerProxyProvider),
           ),
         ),
+        // The viewer's own engine answers the hover: the preview kernel
+        // carries the room kernel's registry, so the pick selects instead
+        // of refusing.
         preferredBackend: ref.read(playerKernelBackendProvider).id,
       );
     } on Object {

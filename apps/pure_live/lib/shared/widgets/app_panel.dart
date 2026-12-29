@@ -31,6 +31,9 @@ class AppPanel extends StatelessWidget {
     this.minChildHeight = kAppPanelContentFloor,
     this.semanticLabel,
     this.style,
+    this.avoidCaption = true,
+    this.bottomClearance = 0,
+    this.margin,
   });
 
   /// The panel's name, shown in the header.
@@ -59,6 +62,18 @@ class AppPanel extends StatelessWidget {
   /// Style laid over the theme and defaults.
   final DsPanelStyle? style;
 
+  /// Whether the panel leaves the window caption strip's height above it.
+  /// Immersive/fullscreen stages where the strip is hidden pass false.
+  final bool avoidCaption;
+
+  /// Extra bottom margin in logical pixels — e.g. a visible player Dock or
+  /// mini bar the panel must sit above rather than cover.
+  final double bottomClearance;
+
+  /// Explicit outer margin; overrides the default margin when non-null
+  /// ([style] still merges last).
+  final EdgeInsetsGeometry? margin;
+
   @override
   Widget build(BuildContext context) {
     final floored = minChildHeight > 0
@@ -71,9 +86,16 @@ class AppPanel extends StatelessWidget {
     // the library floats a panel 8px from every edge, and the strip's drag
     // band and window buttons would stand on the panel's top corner. A
     // caller's own style keeps its own margin (its fields win the merge).
-    final lifted = WindowChromeState.drawsStrip
-        ? const DsPanelStyle(
-            margin: EdgeInsets.fromLTRB(DsSpace.s8, kTitleBarHeight + DsSpace.s8, DsSpace.s8, DsSpace.s8),
+    final lifted = margin != null
+        ? DsPanelStyle(margin: margin).merge(style)
+        : (WindowChromeState.drawsStrip && avoidCaption) || bottomClearance > 0
+        ? DsPanelStyle(
+            margin: EdgeInsets.fromLTRB(
+              DsSpace.s8,
+              WindowChromeState.drawsStrip && avoidCaption ? kTitleBarHeight + DsSpace.s8 : DsSpace.s8,
+              DsSpace.s8,
+              DsSpace.s8 + bottomClearance,
+            ),
           ).merge(style)
         : style;
     // Over a keyboard in a short window — a phone held sideways — the room

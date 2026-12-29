@@ -4,4 +4,7 @@ library;
 
 export 'audience_format.dart';
 export 'avatar_initials.dart';
+export 'download_file.dart';
+export 'media_text.dart';
 export 'room_broadcast_text.dart';
+export 'storage_reload.dart';

@@ -13,6 +13,7 @@ final class RoomCoverChip extends StatelessWidget {
     this.maxWidth = 200,
     this.style,
     this.compact = false,
+    this.iconSize,
     this.maxLines,
     super.key,
   });
@@ -32,6 +33,9 @@ final class RoomCoverChip extends StatelessWidget {
   /// The tighter shape a small thumbnail carries: less padding, a smaller
   /// glyph and caption-size words.
   final bool compact;
+
+  /// Overrides the glyph's size; null reads the compactness rule.
+  final double? iconSize;
 
   /// Limits the words to this many lines; one line by default — a cover
   /// badge wraps nowhere, the words ellipsize instead.
@@ -55,7 +59,7 @@ final class RoomCoverChip extends StatelessWidget {
           background: OnVideoColors.coverMark,
           foreground: OnVideoColors.foreground,
           textStyle: style ?? theme.typography.caption,
-          iconSize: compact ? theme.sizes.iconXs : theme.sizes.iconSm,
+          iconSize: iconSize ?? (compact ? theme.sizes.iconXs : theme.sizes.iconSm),
           gap: compact ? DsSpace.s3 : DsSpace.s4,
         ),
       ),

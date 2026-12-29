@@ -86,3 +86,24 @@ final class DanmakuEntry {
   @override
   String toString() => 'DanmakuEntry(${seconds.toStringAsFixed(2)}s: $text)';
 }
+
+/// One emoticon the danmaku track itself carries: its code ("[黑洞]"), the
+/// picture the station names for it, and the box that picture draws in.
+/// The seg windows answer the whole table beside their lines, and the
+/// flying layer paints the icon wherever a line wrote the code.
+final class BiliDanmakuEmoji {
+  /// One emoticon.
+  const BiliDanmakuEmoji({required this.text, required this.url, this.width = 0, this.height = 0});
+
+  /// The code a line writes, brackets and all.
+  final String text;
+
+  /// The picture's address.
+  final String url;
+
+  /// The picture's own width; 0 when the answer said nothing.
+  final int width;
+
+  /// The picture's own height; 0 when the answer said nothing.
+  final int height;
+}
