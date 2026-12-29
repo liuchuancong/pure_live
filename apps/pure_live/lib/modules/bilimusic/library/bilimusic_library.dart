@@ -3,7 +3,6 @@ import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
-
 import 'package:pure_live/modules/bilimusic/library/bilimusic_models.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -91,8 +90,19 @@ final class BiliMusicLibraryController extends _$BiliMusicLibraryController {
   }
 
   void _commit(BiliMusicLibrary library) {
-    state = library;
-    unawaited(_write(library));
+    // Write-side normalization keeps one row per normalized part on disk too:
+    // legacy `cid:0` rows upgrade in place rather than stacking beside the
+    // resolved song, without ever dropping a playlist or favourite.
+    final normalized = library.copyWith(
+      favorite: library.favorite.copyWith(songs: dedupeBiliSongs(library.favorite.songs)),
+      playlists: [
+        for (final playlist in library.playlists)
+          playlist.copyWith(songs: dedupeBiliSongs(playlist.songs)),
+      ],
+      records: dedupeBiliRecords(library.records).take(kBiliRecordCap).toList(growable: false),
+    );
+    state = normalized;
+    unawaited(_write(normalized));
   }
 
   /// The write itself waits on the store, so a failure at the bridge lands
@@ -115,46 +125,51 @@ final class BiliMusicLibraryController extends _$BiliMusicLibraryController {
   bool isFavorite(BiliSong song) => state.isFavorite(song);
 
   /// Adds [song] to 我喜欢的, or takes it back out. Answers the new state.
+  /// Matches by normalized part identity so a `cid:0` placeholder and its
+  /// resolved song toggle one heart instead of two.
   bool toggleFavorite(BiliSong song) {
     final favorite = state.favorite;
-    final without = favorite.songs.where((entry) => entry.key != song.key).toList();
+    final without = favorite.songs.where((entry) => !biliSongMatches(entry, song)).toList();
     final added = without.length == favorite.songs.length;
     if (added) without.insert(0, song);
     _commit(state.copyWith(favorite: favorite.copyWith(songs: without)));
     return added;
   }
 
-  /// The video faces' favorite: one entry per video, whatever cid each face
-  /// of it carries. The row heart reads the shelf by bvid, so the toggle
-  /// must answer by bvid too — otherwise a face collected from the queue
-  /// (cid 0) and the same video's discover row (real cid) stack as two
-  /// entries while every heart on screen says "collected".
-  bool toggleVideoFavorite(BiliSong song) {
-    final favorite = state.favorite;
-    final without = favorite.songs.where((entry) => entry.bvid != song.bvid).toList();
-    final added = without.length == favorite.songs.length;
-    if (added) without.insert(0, song);
-    _commit(state.copyWith(favorite: favorite.copyWith(songs: without)));
-    return added;
-  }
+  /// Kept for callers that used the video face's verb: shares [toggleFavorite]
+  /// so the heart's judgment and the toggle are one function everywhere.
+  bool toggleVideoFavorite(BiliSong song) => toggleFavorite(song);
 
   /// Adds [song] to the playlist [id], skipping a song already there.
   /// Answers whether anything was added.
   bool addSong(String id, BiliSong song) => addSongs(id, [song]) > 0;
 
-  /// Adds every song in [songs] not already in [id] in one write. Answers how
-  /// many joined.
+  /// Adds every song in [songs] not already in [id] in one write, upgrading
+  /// existing `cid:0` placeholders to resolved metadata in place. Answers how
+  /// many new songs joined.
   int addSongs(String id, List<BiliSong> songs) {
     final playlist = state.playlistOf(id);
     if (playlist == null || songs.isEmpty) return 0;
-    final seen = {for (final entry in playlist.songs) entry.key};
-    final fresh = [
-      for (final song in songs)
-        if (seen.add(song.key)) song,
-    ];
-    if (fresh.isEmpty) return 0;
-    _commit(_replace(playlist.copyWith(songs: [...playlist.songs, ...fresh])));
-    return fresh.length;
+    final next = [...playlist.songs];
+    var added = 0;
+    var changed = false;
+    for (final song in dedupeBiliSongs(songs)) {
+      final at = next.indexWhere((entry) => biliSongMatches(entry, song));
+      if (at < 0) {
+        next.add(song);
+        added++;
+        changed = true;
+      } else {
+        final merged = mergeBiliSong(next[at], song);
+        if (merged.key != next[at].key || merged.aid != next[at].aid) {
+          next[at] = merged;
+          changed = true;
+        }
+      }
+    }
+    if (!changed) return 0;
+    _commit(_replace(playlist.copyWith(songs: next)));
+    return added;
   }
 
   /// Takes the song at [index] out of the playlist [id].
@@ -164,6 +179,33 @@ final class BiliMusicLibraryController extends _$BiliMusicLibraryController {
     final songs = [...playlist.songs]..removeAt(index);
     _commit(_replace(playlist.copyWith(songs: songs)));
   }
+
+  /// Takes the first entry matching [song] out of playlist [id].
+  void removeMatchingSong(String id, BiliSong song) {
+    final playlist = state.playlistOf(id);
+    if (playlist == null) return;
+    final index = playlist.indexOf(song);
+    if (index >= 0) removeSong(id, index);
+  }
+
+  /// Batch removal in one write — used by multi-select bars so removing fifty
+  /// songs persists once rather than fifty times. Answers how many left.
+  int removeSongs(String id, Iterable<BiliSong> targets) {
+    final playlist = state.playlistOf(id);
+    if (playlist == null || targets.isEmpty) return 0;
+    final list = targets.toList(growable: false);
+    final next = [
+      for (final entry in playlist.songs)
+        if (!list.any((target) => biliSongMatches(target, entry))) entry,
+    ];
+    final removed = playlist.songs.length - next.length;
+    if (removed <= 0) return 0;
+    _commit(_replace(playlist.copyWith(songs: next)));
+    return removed;
+  }
+
+  /// Moves the song at [from] to [to] in playlist [id] (drag-to-order).
+  void moveSong(String id, int from, int to) => _move(id, from, to);
 
   /// Moves the song at [index] one slot toward the list's head.
   void moveSongUp(String id, int index) => _move(id, index, index - 1);
@@ -223,9 +265,17 @@ final class BiliMusicLibraryController extends _$BiliMusicLibraryController {
   /// Writes one play record: the song, where it stopped, and now. A song
   /// already in the list moves to its head; the tail past the cap falls off.
   void recordPlay(BiliSong song, {required int positionMs}) {
-    final rest = state.records.where((record) => record.song.key != song.key).toList()
-      ..insert(0, BiliRecord(song: song, positionMs: positionMs, atMs: DateTime.now().millisecondsSinceEpoch));
-    _commit(state.copyWith(records: rest.length > kBiliRecordCap ? rest.sublist(0, kBiliRecordCap) : rest));
+    BiliSong? existing;
+    for (final record in state.records) {
+      if (biliSongMatches(record.song, song)) {
+        existing = record.song;
+        break;
+      }
+    }
+    final merged = existing == null ? song : mergeBiliSong(existing, song);
+    final rest = state.records.where((record) => !biliSongMatches(record.song, song)).toList()
+      ..insert(0, BiliRecord(song: merged, positionMs: positionMs, atMs: DateTime.now().millisecondsSinceEpoch));
+    _commit(state.copyWith(records: rest));
   }
 
   /// Forgets every recent play.

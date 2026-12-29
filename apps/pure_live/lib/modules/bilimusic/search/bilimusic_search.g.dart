@@ -57,7 +57,7 @@ final class BiliMusicSearchControllerProvider
 }
 
 String _$biliMusicSearchControllerHash() =>
-    r'4c2fbac0c1360522ac0bef987465ad57ec8eb6b3';
+    r'3e7b5bce60f6bc98a4b5a1fc1f5d348793df7ed9';
 
 /// The module's search, one ask in charge: the discover view's hand-rolled
 /// state moved here so the view reads state and the controller reads the
@@ -153,3 +153,57 @@ abstract class _$BiliMusicSearchHistoryController
     return element.handleCreate(ref, build);
   }
 }
+
+/// Trending search words from Bilibili's hot search endpoint; a refused
+/// optional chip row reads as empty rather than an error banner on the
+/// discover landing.
+
+@ProviderFor(biliMusicHotWords)
+final biliMusicHotWordsProvider = BiliMusicHotWordsProvider._();
+
+/// Trending search words from Bilibili's hot search endpoint; a refused
+/// optional chip row reads as empty rather than an error banner on the
+/// discover landing.
+
+final class BiliMusicHotWordsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<VodHotWord>>,
+          List<VodHotWord>,
+          FutureOr<List<VodHotWord>>
+        >
+    with $FutureModifier<List<VodHotWord>>, $FutureProvider<List<VodHotWord>> {
+  /// Trending search words from Bilibili's hot search endpoint; a refused
+  /// optional chip row reads as empty rather than an error banner on the
+  /// discover landing.
+  BiliMusicHotWordsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'biliMusicHotWordsProvider',
+        isAutoDispose: true,
+        dependencies: <ProviderOrFamily>[vodClientProvider],
+        $allTransitiveDependencies: <ProviderOrFamily>[
+          BiliMusicHotWordsProvider.$allTransitiveDependencies0,
+        ],
+      );
+
+  static final $allTransitiveDependencies0 = vodClientProvider;
+
+  @override
+  String debugGetCreateSourceHash() => _$biliMusicHotWordsHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<VodHotWord>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<VodHotWord>> create(Ref ref) {
+    return biliMusicHotWords(ref);
+  }
+}
+
+String _$biliMusicHotWordsHash() => r'e191a582fb1b0a1040407b408468a7f27e44d950';

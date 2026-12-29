@@ -12,12 +12,16 @@ import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/bilimusic/downloads/bilimusic_downloads.dart';
 import 'package:pure_live/modules/bilimusic/eq/bilimusic_eq.dart';
+import 'package:pure_live/modules/bilimusic/library/bilimusic_detail_cache.dart';
 import 'package:pure_live/modules/bilimusic/library/bilimusic_library.dart';
 import 'package:pure_live/modules/bilimusic/library/bilimusic_models.dart';
 import 'package:pure_live/modules/bilimusic/settings/bilimusic_settings.dart';
 import 'package:pure_live/modules/music/playback/eq/config/music_eq_config.dart';
 import 'package:pure_live/modules/music/playback/eq/dsp/music_eq_engine_effects.dart';
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart'
+    show MusicPlayerController, MusicPlayerControllerProvider, musicPlayerProvider;
 import 'package:pure_live/modules/vod/browse/vod_controller.dart';
+import 'package:pure_live/shared/network/failure_text.dart' show vodFailureText;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'bilimusic_playback.g.dart';
@@ -120,6 +124,13 @@ final class BiliMusicPlayback {
     this.lyrics = const [],
     this.lyricName = '',
     this.lyricSource = BiliLyricSource.none,
+    this.lyricsLoading = false,
+    this.subtitleTracks = const [],
+    this.selectedSubtitleUrl,
+    this.subtitleEnabled = true,
+    this.needsLoginForSubtitles = false,
+    this.chapters = const [],
+    this.availableQualities = const [],
     this.sleepRemaining,
     this.pauseAfterCurrent = false,
   });
@@ -170,16 +181,50 @@ final class BiliMusicPlayback {
   /// Where the sheet came from, so the page can say so.
   final BiliLyricSource lyricSource;
 
+  /// True while a subtitle track or LRCLIB lookup is in flight — the stage
+  /// shows a spinner rather than flashing "暂无歌词" before the answer lands.
+  final bool lyricsLoading;
+
+  /// All subtitle tracks `playerExtra` offered for the part, kept so the
+  /// listener can switch tracks by hand after the first automatic pick.
+  final List<VodSubtitleTrack> subtitleTracks;
+
+  /// The `url` of the Bilibili subtitle track currently shown, or null when
+  /// lyrics came from LRCLIB, are off, or are not loaded yet.
+  final String? selectedSubtitleUrl;
+
+  /// Whether Bilibili subtitle tracks may be used (`false` in pure-LRCLIB or
+  /// lyrics-off mode).
+  final bool subtitleEnabled;
+
+  /// The station's `need_login_subtitle` verdict for a guest.
+  final bool needsLoginForSubtitles;
+
+  /// Marked chapters of the current part (`VodPlayerExtra.chapters`).
+  final List<VodChapter> chapters;
+
+  /// Audio tiers the current part's play answer actually carried, plus
+  /// `auto` at the head. Empty before the first answer lands.
+  final List<BiliAudioQuality> availableQualities;
+
   /// What remains of the armed sleep timer; null when none is armed.
   final Duration? sleepRemaining;
 
   /// Whether the transport stops after the song on air ends.
   final bool pauseAfterCurrent;
 
-  /// The line [position] is inside, or -1.
+  /// The line [position] is inside, or -1. Lines with an open/zero end
+  /// (`end <= start`) close at the next line's start.
   int lyricIndexAt(Duration position) {
     for (var i = 0; i < lyrics.length; i++) {
-      if (position >= lyrics[i].start && position < lyrics[i].end) return i;
+      final start = lyrics[i].start;
+      var end = lyrics[i].end;
+      if (end <= start) {
+        end = i + 1 < lyrics.length && lyrics[i + 1].start > start
+            ? lyrics[i + 1].start
+            : (duration > start ? duration : start + const Duration(seconds: 6));
+      }
+      if (position >= start && position < end) return i;
     }
     return -1;
   }
@@ -233,12 +278,20 @@ final class BiliMusicPlayback {
     List<BiliLyricLine>? lyrics,
     String? lyricName,
     BiliLyricSource? lyricSource,
+    bool? lyricsLoading,
+    List<VodSubtitleTrack>? subtitleTracks,
+    String? selectedSubtitleUrl,
+    bool? subtitleEnabled,
+    bool? needsLoginForSubtitles,
+    List<VodChapter>? chapters,
+    List<BiliAudioQuality>? availableQualities,
     Duration? sleepRemaining,
     bool? pauseAfterCurrent,
     bool clearSong = false,
     bool clearError = false,
     bool clearServed = false,
     bool clearSleep = false,
+    bool clearSelectedSubtitle = false,
   }) => BiliMusicPlayback(
     song: clearSong ? null : song ?? this.song,
     queue: queue ?? this.queue,
@@ -259,9 +312,102 @@ final class BiliMusicPlayback {
     lyrics: lyrics ?? this.lyrics,
     lyricName: lyricName ?? this.lyricName,
     lyricSource: lyricSource ?? this.lyricSource,
+    lyricsLoading: lyricsLoading ?? this.lyricsLoading,
+    subtitleTracks: subtitleTracks ?? this.subtitleTracks,
+    selectedSubtitleUrl: clearSelectedSubtitle ? null : selectedSubtitleUrl ?? this.selectedSubtitleUrl,
+    subtitleEnabled: subtitleEnabled ?? this.subtitleEnabled,
+    needsLoginForSubtitles: needsLoginForSubtitles ?? this.needsLoginForSubtitles,
+    chapters: chapters ?? this.chapters,
+    availableQualities: availableQualities ?? this.availableQualities,
     sleepRemaining: clearSleep ? null : sleepRemaining ?? this.sleepRemaining,
     pauseAfterCurrent: pauseAfterCurrent ?? this.pauseAfterCurrent,
   );
+}
+
+/// Which audio engine BiliMusic's shell bottom bar (`BiliMusicNowPlayingBar`)
+/// is currently bound to: this module's Bilibili engine or the LX local-file
+/// engine used by the local music page.
+enum BiliMusicBackend { bili, lxLocal }
+
+/// Per-window backend arbiter. Both engines use `AudioOwnerKind.music` on the
+/// global `audioArbiterProvider`, which therefore never pauses one for the
+/// other — this controller explicitly pauses whichever engine did NOT start
+/// last and keeps `BiliMusicNowPlayingBar` bound to the live one.
+@Riverpod(
+  keepAlive: true,
+  name: 'biliMusicActiveBackendProvider',
+  dependencies: [MusicPlayerController, BiliMusicPlaybackController],
+)
+final class BiliMusicActiveBackendController extends _$BiliMusicActiveBackendController {
+  bool _syncQueued = false;
+  bool _switching = false;
+
+  @override
+  BiliMusicBackend build() {
+    ref.listen(musicPlayerProvider.select((s) => (s.track, s.playing)), (_, _) => _scheduleSync());
+    ref.listen(biliMusicPlaybackProvider.select((s) => (s.song?.key, s.playing, s.loading)), (_, _) => _scheduleSync());
+    final lx = ref.read(musicPlayerProvider);
+    return lx.playing && lx.track != null ? BiliMusicBackend.lxLocal : BiliMusicBackend.bili;
+  }
+
+  void _scheduleSync() {
+    if (_syncQueued) return;
+    _syncQueued = true;
+    scheduleMicrotask(() {
+      _syncQueued = false;
+      if (!ref.mounted || _switching) return;
+      final lx = ref.read(musicPlayerProvider);
+      final bili = ref.read(biliMusicPlaybackProvider);
+      final lxPlaying = lx.playing && lx.track != null;
+      if (lxPlaying && !bili.loading && !bili.playing) {
+        if (state != BiliMusicBackend.lxLocal) state = BiliMusicBackend.lxLocal;
+      } else if (bili.playing) {
+        _switching = true;
+        try {
+          if (state != BiliMusicBackend.bili) state = BiliMusicBackend.bili;
+          if (lxPlaying) unawaited(ref.read(musicPlayerProvider.notifier).pause());
+        } finally {
+          _switching = false;
+        }
+      } else if (lxPlaying) {
+        _switching = true;
+        try {
+          if (state != BiliMusicBackend.lxLocal) state = BiliMusicBackend.lxLocal;
+          if (bili.playing) unawaited(ref.read(biliMusicPlaybackProvider.notifier).pause());
+        } finally {
+          _switching = false;
+        }
+      }
+    });
+  }
+
+  /// A Bilibili song is starting (or resuming): switch the bar to B站 and
+  /// pause the LX local engine if it was sounding.
+  void useBili() {
+    _switching = true;
+    try {
+      if (state != BiliMusicBackend.bili) state = BiliMusicBackend.bili;
+      if (ref.read(musicPlayerProvider).playing) {
+        unawaited(ref.read(musicPlayerProvider.notifier).pause());
+      }
+    } finally {
+      _switching = false;
+    }
+  }
+
+  /// A local file is starting on the LX engine: switch the bar to LX local and
+  /// pause B站's engine so only one source makes sound.
+  void useLocal() {
+    _switching = true;
+    try {
+      if (state != BiliMusicBackend.lxLocal) state = BiliMusicBackend.lxLocal;
+      if (ref.read(biliMusicPlaybackProvider).playing) {
+        unawaited(ref.read(biliMusicPlaybackProvider.notifier).pause());
+      }
+    } finally {
+      _switching = false;
+    }
+  }
 }
 
 /// Drives the BiliMusic engine: one kernel handle over an audio stream, a
@@ -309,6 +455,11 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
 
   // -- Queue persistence ----------------------------------------------------
   Timer? _queueSave;
+
+  // -- Lyric & subtitle session selection -----------------------------------
+  String? _manualSubtitleUrl;
+  bool _userDisabledSubtitles = false;
+  int _lyricGen = 0;
 
   /// The playback the last scheduled persist saw. The teardown flush writes
   /// this, not `state` — by the time onDispose runs the state getter is
@@ -668,13 +819,32 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
       await toggle();
       return;
     }
-    final playQueue = queue ?? (state.queue.any((entry) => entry.key == song.key) ? state.queue : <BiliSong>[song]);
-    final playIndex = index ?? playQueue.indexWhere((entry) => entry.key == song.key);
-    final resolvedIndex = playIndex < 0 ? 0 : playIndex;
+    ref.read(biliMusicActiveBackendProvider.notifier).useBili();
+    final streamChanged = current?.bvid != song.bvid || current?.cid != song.cid;
+    if (streamChanged) {
+      _manualSubtitleUrl = null;
+      _userDisabledSubtitles = false;
+      _lyricGen++;
+    }
+    final baseQueue =
+        queue ?? (state.queue.any((entry) => biliSongMatches(entry, song)) ? state.queue : <BiliSong>[song]);
+    final playIndex = index ?? baseQueue.indexWhere((entry) => biliSongMatches(entry, song));
+    final resolvedIndex = playIndex < 0 ? 0 : playIndex.clamp(0, baseQueue.length - 1);
+    final playQueue = [
+      for (var i = 0; i < baseQueue.length; i++)
+        if (i == resolvedIndex)
+          mergeBiliSong(baseQueue[i], song)
+        else if (biliSongMatches(baseQueue[i], song))
+          mergeBiliSong(baseQueue[i], song)
+        else
+          baseQueue[i],
+    ];
+    final effectiveSong = playQueue[resolvedIndex];
     _generation++;
     final generation = _generation;
+    final settings = ref.read(biliMusicSettingsProvider);
     state = BiliMusicPlayback(
-      song: song,
+      song: effectiveSong,
       queue: playQueue,
       index: resolvedIndex,
       mode: state.mode,
@@ -684,6 +854,15 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
       rate: state.rate,
       preservesPitch: state.preservesPitch,
       quality: state.quality,
+      lyrics: streamChanged ? const [] : state.lyrics,
+      lyricName: streamChanged ? '' : state.lyricName,
+      lyricSource: streamChanged ? BiliLyricSource.none : state.lyricSource,
+      lyricsLoading: streamChanged && settings.autoLoadLyrics,
+      subtitleTracks: streamChanged ? const [] : state.subtitleTracks,
+      selectedSubtitleUrl: streamChanged ? null : state.selectedSubtitleUrl,
+      subtitleEnabled: streamChanged || state.subtitleEnabled,
+      chapters: streamChanged ? const [] : state.chapters,
+      availableQualities: streamChanged ? const [] : state.availableQualities,
       sleepRemaining: state.sleepRemaining,
       pauseAfterCurrent: state.pauseAfterCurrent,
     );
@@ -702,7 +881,7 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
       }
     }
     _persistQueueSoon();
-    await _open(song, generation, resumeAt: resumeAt);
+    await _open(effectiveSong, generation, resumeAt: resumeAt, reloadLyrics: streamChanged || state.lyrics.isEmpty);
   }
 
   /// Plays a whole list from its head — a playlist's or a search page's
@@ -728,11 +907,13 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
       await playAll(songs);
       return;
     }
-    final existingKeys = {for (final entry in state.queue) entry.key};
-    final fresh = [
-      for (final song in songs)
-        if (existingKeys.add(song.key)) song,
-    ];
+    final nextQueue = [...state.queue];
+    final fresh = <BiliSong>[];
+    for (final song in songs) {
+      if (nextQueue.any((entry) => biliSongMatches(entry, song))) continue;
+      nextQueue.add(song);
+      fresh.add(song);
+    }
     if (fresh.isEmpty) return;
     final at = (state.index + 1).clamp(0, state.queue.length);
     final queue = [...state.queue]..insertAll(at, fresh);
@@ -781,11 +962,13 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
   /// playNextFromQueue bool's plural).
   Future<int> enqueue(List<BiliSong> songs) async {
     if (songs.isEmpty) return 0;
-    final existingKeys = {for (final entry in state.queue) entry.key};
-    final fresh = [
-      for (final song in songs)
-        if (existingKeys.add(song.key)) song,
-    ];
+    final seen = <BiliSong>[...state.queue];
+    final fresh = <BiliSong>[];
+    for (final song in dedupeBiliSongs(songs)) {
+      if (seen.any((entry) => biliSongMatches(entry, song))) continue;
+      seen.add(song);
+      fresh.add(song);
+    }
     if (fresh.isEmpty) return 0;
     final oldLen = state.queue.length;
     if (state.mode == BiliPlayMode.shuffle && _shuffle.length == oldLen && oldLen > 0) {
@@ -909,7 +1092,17 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
       lyrics: const [],
       lyricName: '',
       lyricSource: BiliLyricSource.none,
+      lyricsLoading: false,
+      subtitleTracks: const [],
+      chapters: const [],
+      needsLoginForSubtitles: false,
+      availableQualities: const [],
+      subtitleEnabled: true,
+      clearSelectedSubtitle: true,
     );
+    _lyricGen++;
+    _manualSubtitleUrl = null;
+    _userDisabledSubtitles = false;
     // The mirror wins the persist — a snapshot taken while the queue still
     // had rows would be written back over the clear and the whole queue
     // would walk in again at the next cold start. The pending debounce is
@@ -1034,17 +1227,25 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
     if (state.playing) {
       await _safeEngine(handle.pause());
     } else {
+      ref.read(biliMusicActiveBackendProvider.notifier).useBili();
       await _safeEngine(handle.play());
     }
   }
 
-  /// Stops the sound where it stands, nothing more — the tray close's verb.
-  /// Closing stops the playback, it does not tear the queue down: the queue
-  /// is user data (reordered, savable), and a pause keeps the restore point
-  /// for the next run (the music module's own tray rule).
+  /// Stops the sound where it stands, nothing more. Also cancels an open
+  /// still in flight so a song paused mid-load never starts sounding seconds
+  /// later when its stream lands.
   Future<void> pause() async {
-    if (!state.playing) return;
-    await toggle();
+    if (!state.playing && !state.loading) return;
+    if (state.loading) {
+      _generation++;
+      _openGeneration = -1;
+      _lyricGen++;
+    }
+    final handle = _handle;
+    if (handle != null) await _safeEngine(handle.pause());
+    state = state.copyWith(playing: false, loading: false, lyricsLoading: false);
+    _persistQueueSoon();
   }
 
   /// A transport verb on the live engine. A handle mid-teardown refuses or
@@ -1120,12 +1321,23 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
     unawaited(engine.setPitchCorrection(value).catchError((Object _) {}));
   }
 
-  /// Asks the play endpoint for [quality] from the next open on — the song
-  /// on air is not re-opened; the pill names requested against served
-  /// rather than pretending.
+  /// Asks for [quality] AND re-opens the current stream at once so the change
+  /// is audible immediately: keeps the current position and play/pause state,
+  /// seeks back after open, and keeps the loaded lyric sheet in place. An
+  /// offline file on disk has a fixed bitrate, so only the preference moves.
   Future<void> setQuality(BiliAudioQuality quality) async {
     state = state.copyWith(quality: quality);
     ref.read(biliMusicSettingsProvider.notifier).setAudioQuality(quality);
+    final song = state.song;
+    if (song == null || state.loading || state.offline) return;
+    final resumeAt = state.position;
+    final wasPlaying = state.playing;
+    ref.read(biliMusicActiveBackendProvider.notifier).useBili();
+    _generation++;
+    final generation = _generation;
+    _openGeneration = -1;
+    state = state.copyWith(loading: true, playing: false, clearError: true);
+    await _open(song, generation, resumeAt: resumeAt, autoPlay: wasPlaying, reloadLyrics: false);
   }
 
   /// Starts, replaces or clears the sleep timer.
@@ -1205,22 +1417,65 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
   }
 
   /// Opens [song]: a downloaded file first (the offline rule — no traffic,
-  /// no expiring address), then the DASH audio track at the settings' tier
-  /// (the muxed answer when DASH served nothing), and the lyrics behind.
-  Future<void> _open(BiliSong song, int generation, {required Duration resumeAt}) async {
+  /// no expiring address), then a real audio stream (DASH audio track by
+  /// default, or a muxed audio-bearing answer when 优先 DASH is off, falling
+  /// back to DASH audio rather than ever playing a picture-only m4s).
+  Future<void> _open(
+    BiliSong song,
+    int generation, {
+    required Duration resumeAt,
+    bool autoPlay = true,
+    bool reloadLyrics = true,
+  }) async {
+    var current = song;
     final settings = ref.read(biliMusicSettingsProvider);
+    final client = ref.read(vodClientProvider);
+
+    // Resolve `cid:0` queue neighbours to their real part cid first so the
+    // queue, recent record, heart and download stem all share one identity.
+    if (current.cid <= 0) {
+      try {
+        final detail = await biliLoadDetailCached(client, current.bvid).timeout(_kBiliFetchTimeout);
+        if (generation != _generation) return;
+        final canonical = canonicalizeBiliSongWithDetail(current, detail);
+        if (canonical.cid > 0) {
+          current = mergeBiliSong(canonical, current);
+          final nextQueue = <BiliSong>[];
+          for (final entry in state.queue) {
+            nextQueue.add(biliSongMatches(entry, current) ? mergeBiliSong(entry, current) : entry);
+          }
+          state = state.copyWith(song: current, queue: nextQueue);
+          _persistQueueSoon();
+        }
+      } on Object {
+        // The play endpoint still tries its own first-cid lookup below and
+        // reports its own failure honestly if the archive cannot be read.
+      }
+    }
+    if (generation != _generation) return;
+
     if (settings.offlineFirst) {
       try {
-        final local = await ref.read(biliMusicDownloadsProvider.notifier).localPathFor(song);
+        final local = await ref.read(biliMusicDownloadsProvider.notifier).localPathFor(current);
         if (local != null && generation == _generation) {
+          var offlineTier = local.toLowerCase().endsWith('.flac') ? BiliAudioQuality.flac : settings.downloadQuality;
+          for (final task in ref.read(biliMusicDownloadsProvider)) {
+            if (task.phase == BiliDownloadPhase.done && biliSongMatches(task.song, current)) {
+              offlineTier = task.quality;
+              break;
+            }
+          }
           await _openUri(
-            song: song,
+            song: current,
             uri: Uri.file(local),
             headers: const {},
             generation: generation,
-            served: local.toLowerCase().endsWith('.flac') ? BiliAudioQuality.flac : BiliAudioQuality.auto,
+            served: offlineTier,
             offline: true,
             resumeAt: resumeAt,
+            autoPlay: autoPlay,
+            reloadLyrics: reloadLyrics,
+            availableQualities: [offlineTier],
           );
           return;
         }
@@ -1229,41 +1484,100 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
       }
     }
     if (generation != _generation) return;
-    final client = ref.read(vodClientProvider);
-    final VodPlayInfo info;
-    try {
-      info = await client.playPart(bvid: song.bvid, cid: song.cid).timeout(_kBiliFetchTimeout);
-    } on Object catch (error) {
-      if (generation != _generation) return;
-      state = state.copyWith(loading: false, playing: false, error: _messageOf(error));
-      return;
+
+    var url = '';
+    var headers = const <String, String>{};
+    BiliAudioQuality? served;
+    var available = const <BiliAudioQuality>[];
+
+    if (!settings.preferDashAudio) {
+      // Muxed mode (preferDashAudio off): ask dash:false so the server answers
+      // a muxed file with sound — never a picture-only video stream.
+      try {
+        final muxed = await client
+            .playPart(bvid: current.bvid, cid: current.cid, dash: false)
+            .timeout(_kBiliFetchTimeout);
+        if (generation != _generation) return;
+        final hasMuxedAudio =
+            muxed.url.isNotEmpty &&
+            !muxed.silent &&
+            !(muxed.format == 'm4s' && muxed.audios.isEmpty && muxed.flac == null && muxed.dolby == null);
+        if (hasMuxedAudio) {
+          url = muxed.url;
+          headers = muxed.headers;
+          served = settings.audioQuality == BiliAudioQuality.auto ? BiliAudioQuality.k132 : settings.audioQuality;
+          available = const [BiliAudioQuality.k192, BiliAudioQuality.k132, BiliAudioQuality.k64];
+        }
+      } on Object {
+        // Muxed door refused: fall through to DASH audio, never to video m4s.
+      }
     }
-    if (generation != _generation) return;
-    final picked = settings.preferDashAudio ? settings.audioQuality.pickFrom(info) : null;
-    final url = picked?.url ?? info.url;
+
     if (url.isEmpty) {
-      state = state.copyWith(loading: false, error: t.bilimusic.partNoAudioTrack);
-      return;
+      try {
+        final info = await client.playPart(bvid: current.bvid, cid: current.cid).timeout(_kBiliFetchTimeout);
+        if (generation != _generation) return;
+        available = _availableTiersOf(info);
+        final picked = settings.audioQuality.pickFrom(info);
+        final pickedUrl = picked?.url ?? '';
+        if (pickedUrl.isEmpty) {
+          state = state.copyWith(
+            loading: false,
+            playing: false,
+            error: t.bilimusic.partNoAudioTrack,
+            availableQualities: available,
+            clearServed: true,
+          );
+          return;
+        }
+        url = pickedUrl;
+        headers = info.headers;
+        served = picked!.tierOfDash();
+      } on Object catch (error) {
+        if (generation != _generation) return;
+        state = state.copyWith(loading: false, playing: false, error: _messageOf(error), clearServed: true);
+        return;
+      }
     }
-    // A CDN answer that is not a URL must read as the missing-audio face,
-    // not as a FormatException flying out of the open chain: play() has
-    // already published loading, and the completed event's unawaited next()
-    // has no catcher — the parse is the one unguarded statement on this
-    // path (the scheme gate below is _openUri's own).
+
+    if (generation != _generation) return;
     final uri = Uri.tryParse(url);
     if (uri == null || uri.scheme.isEmpty) {
-      state = state.copyWith(loading: false, error: t.bilimusic.audioUrlMissing);
+      state = state.copyWith(loading: false, playing: false, error: t.bilimusic.audioUrlMissing, clearServed: true);
       return;
     }
     await _openUri(
-      song: song,
+      song: current,
       uri: uri,
-      headers: info.headers,
+      headers: headers,
       generation: generation,
-      served: picked == null ? BiliAudioQuality.auto : picked.tierOfDash(),
+      served: served ?? settings.audioQuality,
       offline: false,
       resumeAt: resumeAt,
+      autoPlay: autoPlay,
+      reloadLyrics: reloadLyrics,
+      availableQualities: available.isEmpty ? const [BiliAudioQuality.auto] : available,
     );
+  }
+
+  List<BiliAudioQuality> _availableTiersOf(VodPlayInfo info) {
+    final tiers = <BiliAudioQuality>[BiliAudioQuality.auto];
+    if (info.dolby != null) tiers.add(BiliAudioQuality.dolby);
+    if (info.flac != null) tiers.add(BiliAudioQuality.flac);
+    const standardOrder = [BiliAudioQuality.k192, BiliAudioQuality.k132, BiliAudioQuality.k64];
+    for (final tier in standardOrder) {
+      final id = tier.dashId;
+      if (id != null && info.audios.any((audio) => audio.id == id)) tiers.add(tier);
+    }
+    // Non-standard DASH audio ids still name real tracks: include their read-back tier.
+    for (final audio in info.audios) {
+      final tier = audio.tierOfDash();
+      if (tier != BiliAudioQuality.auto && !tiers.contains(tier)) tiers.add(tier);
+    }
+    if (tiers.length == 1 && info.bestAudio != null) {
+      tiers.add(info.bestAudio!.tierOfDash());
+    }
+    return tiers;
   }
 
   /// Names the tier the answer served: the picked track's own audio id read
@@ -1276,6 +1590,9 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
     required BiliAudioQuality served,
     required bool offline,
     required Duration resumeAt,
+    bool autoPlay = true,
+    bool reloadLyrics = true,
+    List<BiliAudioQuality>? availableQualities,
   }) async {
     if (uri.scheme.isEmpty) {
       state = state.copyWith(loading: false, error: t.bilimusic.audioUrlMissing);
@@ -1322,29 +1639,36 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
           headers: headers.isEmpty ? null : SourceHeaders(headers),
           title: song.displayTitle,
         ),
-        autoPlay: true,
+        autoPlay: autoPlay,
       );
       if (generation != _generation) return;
       // From here the handle's completion events speak for this song; the
       // switch window's stale ones stay silent until the next open re-arms.
       _openGeneration = generation;
-      state = state.copyWith(loading: false, clearError: true, servedQuality: served, offline: offline);
+      state = state.copyWith(
+        loading: false,
+        playing: autoPlay,
+        clearError: true,
+        servedQuality: served,
+        offline: offline,
+        availableQualities: availableQualities ?? state.availableQualities,
+      );
       var stamped = true;
       if (resume > Duration.zero) {
         try {
           await handle.seek(resume);
         } on Object {
-          // The resume point missed: the song keeps playing from its head.
           // A failed seek is not a failed open — the source is already on
-          // air, and the error banner must not rise over playing audio.
+          // air (or paused at its head), and the error banner stays down.
           stamped = false;
         }
-        // A newer open took the handle while this seek ran: its song owns
-        // the state and the recent-plays line — this answer's resume stamp
-        // must not land on the other song (every neighbor await here keeps
-        // the same gate).
         if (generation != _generation) return;
         if (stamped) state = state.copyWith(position: resume);
+      }
+      if (!autoPlay) {
+        await _safeEngine(handle.pause());
+        if (generation != _generation) return;
+        state = state.copyWith(playing: false, loading: false);
       }
       ref.read(biliMusicLibraryProvider.notifier).recordPlay(song, positionMs: stamped ? resume.inMilliseconds : 0);
     } on Object catch (error) {
@@ -1370,7 +1694,11 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
         unawaited(engine.setPitchCorrection(state.preservesPitch).catchError((Object _) {}));
       }
     }
-    unawaited(_loadLyrics(ref.read(vodClientProvider), song, generation));
+    if (reloadLyrics) {
+      unawaited(_loadLyrics(ref.read(vodClientProvider), song, generation));
+    } else if (state.lyricsLoading) {
+      state = state.copyWith(lyricsLoading: false);
+    }
   }
 
   /// The configuration the chain should speak: the module's own, or the
@@ -1378,80 +1706,263 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
   MusicEqConfig _eqInForce() =>
       ref.read(biliMusicSettingsProvider).followMusicEq ? ref.read(musicEqProvider) : ref.read(biliMusicEqProvider);
 
-  /// Reads the part's lyric sheet: the archive's subtitle tracks first, a
-  /// Chinese one per the preference; then LRCLIB when the fallback is on
-  /// and the archive kept no words. The sheet's source is named, so the
-  /// page can say where the words came from.
-  Future<void> _loadLyrics(BilibiliVodClient client, BiliSong song, int generation) async {
+  /// Reads the part's extras (chapters, all subtitle tracks, guest gate) and
+  /// then its lyric sheet: a manually chosen B站 track first, else the
+  /// preference's B站 track when enabled, then LRCLIB when allowed. Every
+  /// exit clears `lyricsLoading` for its own generation, and never touches a
+  /// newer song's or newer manual choice's state.
+  Future<void> _loadLyrics(BilibiliVodClient client, BiliSong song, int generation, {bool forceLrclib = false}) async {
+    final lyricGen = ++_lyricGen;
+    bool alive() => ref.mounted && generation == _generation && lyricGen == _lyricGen;
     final settings = ref.read(biliMusicSettingsProvider);
-    if (!settings.autoLoadLyrics) {
-      if (generation == _generation) {
-        state = state.copyWith(lyrics: const [], lyricName: '', lyricSource: BiliLyricSource.none);
-      }
-      return;
+    final off = !forceLrclib && (!settings.autoLoadLyrics || _userDisabledSubtitles);
+    state = state.copyWith(lyricsLoading: true, subtitleEnabled: !forceLrclib && !_userDisabledSubtitles);
+    if (forceLrclib) {
+      state = state.copyWith(
+        lyrics: const [],
+        lyricName: '',
+        lyricSource: BiliLyricSource.none,
+        clearSelectedSubtitle: true,
+      );
     }
+
+    VodPlayerExtra? extra;
     try {
-      // Queue neighbors built from list answers (charts, radio, discover,
-      // search) carry no cid — the subtitle ask refuses `cid <= 0` outright,
-      // so the archive's own words were silently skipped for every song
-      // reached through auto-next. Resolve the first part once, the same
-      // resolution `playPart` runs for the audio before this.
       var cid = song.cid;
       if (cid <= 0) {
-        final detail = await client.detail(song.bvid).timeout(_kBiliFetchTimeout);
-        if (generation != _generation) return;
-        cid = detail.parts.isEmpty ? 0 : detail.parts.first.cid;
-      }
-      if (cid > 0) {
-        final extra = await client.playerExtra(bvid: song.bvid, cid: cid).timeout(_kBiliFetchTimeout);
-        if (generation != _generation) return;
-        final tracks = extra.subtitles;
-        if (tracks.isNotEmpty) {
-          final track = _pickTrack(tracks, settings.subtitlePreference);
-          final lines = await client.subtitleLines(track.url).timeout(_kBiliFetchTimeout);
-          if (generation != _generation) return;
-          state = state.copyWith(lyrics: lines, lyricName: track.languageName, lyricSource: BiliLyricSource.bilibili);
-          return;
+        final detail = await biliLoadDetailCached(client, song.bvid).timeout(_kBiliFetchTimeout);
+        if (!alive()) return;
+        if (detail.parts.isNotEmpty) {
+          final page = song.partIndex;
+          var chosen = detail.parts.first.cid;
+          for (final part in detail.parts) {
+            if (part.page == page) {
+              chosen = part.cid;
+              break;
+            }
+          }
+          cid = chosen;
         }
       }
-    } on Object {
-      // The archive said nothing usable; the lookup is next.
-    }
-    if (!settings.lyricFallback) {
-      if (generation == _generation) {
-        state = state.copyWith(lyrics: const [], lyricName: '', lyricSource: BiliLyricSource.none);
+      if (cid > 0) {
+        extra = await client.playerExtra(bvid: song.bvid, cid: cid).timeout(_kBiliFetchTimeout);
+        if (!alive()) return;
       }
+    } on Object {
+      // Extras failed: still try LRCLIB below so a network hiccup on one
+      // endpoint does not hide public lyrics.
+    }
+
+    if (!alive()) return;
+    final tracks = extra?.subtitles ?? const <VodSubtitleTrack>[];
+    state = state.copyWith(
+      subtitleTracks: tracks,
+      chapters: extra?.chapters ?? state.chapters,
+      needsLoginForSubtitles: extra?.needsLoginForSubtitles ?? false,
+    );
+
+    if (!off && tracks.isNotEmpty) {
+      var track = biliPickSubtitleTrack(tracks, settings.subtitlePreference);
+      if (_manualSubtitleUrl != null) {
+        for (final candidate in tracks) {
+          if (candidate.url == _manualSubtitleUrl) {
+            track = candidate;
+            break;
+          }
+        }
+      }
+      try {
+        final rawLines = await client.subtitleLines(track.url).timeout(_kBiliFetchTimeout);
+        if (!alive()) return;
+        final lines = normalizeBiliLyricLines(rawLines, duration: state.duration);
+        if (lines.isNotEmpty) {
+          state = state.copyWith(
+            lyrics: lines,
+            lyricName: track.languageName,
+            lyricSource: BiliLyricSource.bilibili,
+            selectedSubtitleUrl: track.url,
+            lyricsLoading: false,
+          );
+          return;
+        }
+      } on Object {
+        // Track fetch failed; LRCLIB is next when allowed.
+      }
+    }
+
+    if (!alive()) return;
+    final wantLrclib = forceLrclib || (!off && settings.lyricFallback);
+    if (!wantLrclib) {
+      state = state.copyWith(
+        lyrics: const [],
+        lyricName: '',
+        lyricSource: BiliLyricSource.none,
+        lyricsLoading: false,
+        clearSelectedSubtitle: true,
+      );
       return;
     }
-    // The archive's awaits are neighbors like the rest: a container gone
-    // while they ran must not open a transport it will never read from
-    // (every neighbor await here keeps the same gate).
-    if (generation != _generation) return;
+    await _lookupLrclib(lyricGen, generation);
+  }
+
+  Future<void> _lookupLrclib(int lyricGen, int audioGeneration) async {
+    bool alive() => ref.mounted && audioGeneration == _generation && lyricGen == _lyricGen;
+    final song = state.song;
+    if (song == null) {
+      if (alive()) state = state.copyWith(lyricsLoading: false);
+      return;
+    }
     final http = ref.read(networkFactoryProvider).create(profile: ClientProfile.api);
     try {
       final lookup = LyricLookup(http);
-      final query = LyricQuery.fromVideoTitle(song.title, uploader: song.up.isEmpty ? null : song.up);
+      final queryTitle = song.title.trim().isNotEmpty ? song.title : song.displayTitle;
+      final query = LyricQuery.fromVideoTitle(queryTitle, uploader: song.up.isEmpty ? null : song.up);
       final lyric = await lookup
           .search(query, duration: song.durationMs > 0 ? Duration(milliseconds: song.durationMs) : null)
           .timeout(_kBiliFetchTimeout);
-      if (generation != _generation) return;
-      final lines = parseBiliLrc(lyric);
+      if (!alive()) return;
+      final lines = normalizeBiliLyricLines(parseBiliLrc(lyric), duration: state.duration);
       state = lines.isEmpty
-          ? state.copyWith(lyrics: const [], lyricName: '', lyricSource: BiliLyricSource.none)
-          : state.copyWith(lyrics: lines, lyricName: query.title, lyricSource: BiliLyricSource.lrclib);
+          ? state.copyWith(
+              lyrics: const [],
+              lyricName: '',
+              lyricSource: BiliLyricSource.none,
+              lyricsLoading: false,
+              clearSelectedSubtitle: true,
+            )
+          : state.copyWith(
+              lyrics: lines,
+              lyricName: query.title,
+              lyricSource: BiliLyricSource.lrclib,
+              lyricsLoading: false,
+              clearSelectedSubtitle: true,
+            );
     } on Object {
-      if (generation == _generation) {
-        state = state.copyWith(lyrics: const [], lyricName: '', lyricSource: BiliLyricSource.none);
+      if (alive()) {
+        state = state.copyWith(
+          lyrics: const [],
+          lyricName: '',
+          lyricSource: BiliLyricSource.none,
+          lyricsLoading: false,
+          clearSelectedSubtitle: true,
+        );
       }
     } finally {
-      // The lookup is one ask and done; its transport is nobody's to keep
-      // (every skipped track here leaked a client before this).
       http.close();
     }
   }
 
-  VodSubtitleTrack _pickTrack(List<VodSubtitleTrack> tracks, BiliSubtitlePreference pref) =>
-      biliPickSubtitleTrack(tracks, pref);
+  /// Manually picks one of [BiliMusicPlayback.subtitleTracks] — takes effect immediately
+  /// and replaces whatever auto-pick or LRCLIB sheet was showing.
+  Future<void> selectSubtitleTrack(VodSubtitleTrack track) async {
+    final song = state.song;
+    if (song == null) return;
+    _manualSubtitleUrl = track.url;
+    _userDisabledSubtitles = false;
+    state = state.copyWith(subtitleEnabled: true, lyricsLoading: true, clearError: true);
+    await _loadLyrics(ref.read(vodClientProvider), song, _generation);
+  }
+
+  /// Stops using Bilibili's subtitles for this song: [matchLrclib] true matches
+  /// a LRCLIB sheet ("纯歌词"), false turns lyrics display off entirely.
+  Future<void> setBilibiliSubtitlesEnabled({required bool enabled, bool matchLrclib = true}) async {
+    final song = state.song;
+    if (song == null) return;
+    if (enabled) {
+      _userDisabledSubtitles = false;
+      state = state.copyWith(subtitleEnabled: true);
+      await _loadLyrics(ref.read(vodClientProvider), song, _generation);
+      return;
+    }
+    _userDisabledSubtitles = true;
+    _manualSubtitleUrl = null;
+    if (!matchLrclib) {
+      _lyricGen++;
+      state = state.copyWith(
+        subtitleEnabled: false,
+        lyrics: const [],
+        lyricName: '',
+        lyricSource: BiliLyricSource.none,
+        lyricsLoading: false,
+        clearSelectedSubtitle: true,
+      );
+      return;
+    }
+    state = state.copyWith(subtitleEnabled: false, lyricsLoading: true);
+    await _loadLyrics(ref.read(vodClientProvider), song, _generation, forceLrclib: true);
+  }
+
+  /// Re-runs lyric loading for the song on air (retry button / settings flip).
+  Future<void> reloadLyrics({bool forceLrclib = false}) async {
+    final song = state.song;
+    if (song == null) return;
+    if (forceLrclib) {
+      _userDisabledSubtitles = true;
+      _manualSubtitleUrl = null;
+      state = state.copyWith(subtitleEnabled: false);
+      await _loadLyrics(ref.read(vodClientProvider), song, _generation, forceLrclib: true);
+      return;
+    }
+    await _loadLyrics(ref.read(vodClientProvider), song, _generation);
+  }
+
+  /// Manual LRCLIB match with user-edited [title] and [artist]. Restores the
+  /// previous sheet on a miss and answers whether a lyric landed.
+  Future<bool> matchLyricsManually({required String title, required String artist}) async {
+    final song = state.song;
+    final cleanTitle = title.trim();
+    final cleanArtist = artist.trim();
+    if (song == null || cleanTitle.isEmpty) return false;
+    final lyricGen = ++_lyricGen;
+    final audioGeneration = _generation;
+    final previousLyrics = state.lyrics;
+    final previousName = state.lyricName;
+    final previousSource = state.lyricSource;
+    state = state.copyWith(lyricsLoading: true);
+    final http = ref.read(networkFactoryProvider).create(profile: ClientProfile.api);
+    try {
+      final lyric = await LyricLookup(http)
+          .search(
+            LyricQuery(title: cleanTitle, artist: cleanArtist),
+            duration: song.durationMs > 0 ? Duration(milliseconds: song.durationMs) : null,
+          )
+          .timeout(_kBiliFetchTimeout);
+      if (!ref.mounted || lyricGen != _lyricGen || audioGeneration != _generation) return false;
+      final lines = normalizeBiliLyricLines(parseBiliLrc(lyric), duration: state.duration);
+      if (lines.isEmpty) {
+        state = state.copyWith(
+          lyrics: previousLyrics,
+          lyricName: previousName,
+          lyricSource: previousSource,
+          lyricsLoading: false,
+        );
+        return false;
+      }
+      _manualSubtitleUrl = null;
+      _userDisabledSubtitles = true;
+      state = state.copyWith(
+        lyrics: lines,
+        lyricName: cleanArtist.isEmpty ? cleanTitle : '$cleanTitle - $cleanArtist',
+        lyricSource: BiliLyricSource.lrclib,
+        subtitleEnabled: false,
+        lyricsLoading: false,
+        clearSelectedSubtitle: true,
+      );
+      return true;
+    } on Object {
+      if (ref.mounted && lyricGen == _lyricGen) {
+        state = state.copyWith(
+          lyrics: previousLyrics,
+          lyricName: previousName,
+          lyricSource: previousSource,
+          lyricsLoading: false,
+        );
+      }
+      return false;
+    } finally {
+      http.close();
+    }
+  }
 
   void _bind(PlayerHandle handle) {
     unawaited(_transport?.cancel() ?? Future<void>.value());
@@ -1557,6 +2068,7 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
   }
 
   void _holdSound() {
+    ref.read(biliMusicActiveBackendProvider.notifier).useBili();
     final arbiter = ref.read(audioArbiterProvider.notifier);
     final previous = _soundOwner;
     final song = state.song;
@@ -1617,10 +2129,12 @@ final class BiliMusicPlaybackController extends _$BiliMusicPlaybackController {
   /// 403`) — the line carries the module's own sentence instead, and the
   /// raw words go to the log where a diagnosis can still read them.
   String _messageOf(Object error) {
+    appLog.forCategory('bilimusic.playback').warning('open failed', fields: {'error': '$error'});
+    final line = vodFailureText(error);
+    if (line.trim().isNotEmpty) return line;
     if (error is VodFailure && error.message.isNotEmpty && _moduleWords(error.message)) {
       return error.message;
     }
-    appLog.forCategory('bilimusic.playback').warning('open failed', fields: {'error': '$error'});
     return t.bilimusic.errorTitle;
   }
 
@@ -1664,6 +2178,27 @@ List<VodSubtitleLine> parseBiliLrc(VodLyric? lyric) {
         start: lines[i].$1,
         end: i + 1 < lines.length ? lines[i + 1].$1 : lines[i].$1 + const Duration(seconds: 6),
         text: lines[i].$2,
+      ),
+  ];
+}
+
+/// Closes open-ended lyric lines (`end <= start`) at the next line's start —
+/// or a sensible window on the last line — so both `lyricIndexAt` (mini bar
+/// subtitle) and `flutter_lyric` highlight the same line.
+List<VodSubtitleLine> normalizeBiliLyricLines(List<VodSubtitleLine> lines, {Duration duration = Duration.zero}) {
+  if (lines.isEmpty) return const [];
+  return [
+    for (var i = 0; i < lines.length; i++)
+      VodSubtitleLine(
+        start: lines[i].start,
+        end: lines[i].end > lines[i].start
+            ? lines[i].end
+            : (i + 1 < lines.length && lines[i + 1].start > lines[i].start
+                  ? lines[i + 1].start
+                  : (lines.length == 1 && duration > lines[i].start
+                        ? duration
+                        : lines[i].start + const Duration(seconds: 6))),
+        text: lines[i].text,
       ),
   ];
 }

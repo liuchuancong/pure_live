@@ -5,15 +5,16 @@ import 'dart:io' show Directory, File, FileMode, FileSystemException, HttpClient
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
-import 'package:live_vod/live_vod.dart' show LyricLookup, LyricQuery, VodFailure, VodPlayInfo;
-
+import 'package:live_vod/live_vod.dart' show LyricLookup, LyricQuery, VodDetail, VodFailure, VodPlayInfo;
 import 'package:pure_live/app/app.dart' show networkFactoryProvider;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/modules/bilimusic/library/bilimusic_detail_cache.dart';
 import 'package:pure_live/modules/bilimusic/library/bilimusic_models.dart';
 import 'package:pure_live/modules/bilimusic/settings/bilimusic_settings.dart';
 import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/shared/network/failure_text.dart' show vodFailureText;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'bilimusic_downloads.g.dart';
@@ -68,6 +69,7 @@ final class BiliDownloadTask {
     this.total = 0,
     this.speed = 0,
     this.error,
+    this.fileStem,
   });
 
   BiliDownloadTask.fromJson(Map<String, Object?> json)
@@ -83,11 +85,12 @@ final class BiliDownloadTask {
           'done' => BiliDownloadPhase.done,
           _ => BiliDownloadPhase.queued,
         },
-        received: json['received'] as int? ?? 0,
-        total: json['total'] as int? ?? 0,
+        received: (json['received'] as num?)?.toInt() ?? 0,
+        total: (json['total'] as num?)?.toInt() ?? 0,
         // The verdict a failed row carries survives the restart too — the
         // toJson side has always written it.
         error: json['error'] as String?,
+        fileStem: json['fileStem'] as String?,
       );
 
   /// A stable id: the song's own key plus the tier, so re-asking at another
@@ -111,13 +114,20 @@ final class BiliDownloadTask {
   /// What the last attempt failed with; null while it moves or waits.
   final String? error;
 
+  /// The resolved file stem for new tasks; null on legacy rows so files
+  /// already downloaded under the old naming rule still match on disk.
+  final String? fileStem;
+
+  String get stem => fileStem ?? legacyStem(song);
+
   /// Where the finished file lives — the module's own folder, one file per
   /// song, named after the song's identity so a re-download replaces it.
-  String filePath(String baseDir) => '$baseDir/${_safeName(song)}.${quality == BiliAudioQuality.flac ? 'flac' : 'm4a'}';
+  String filePath(String baseDir) =>
+      '$baseDir/$stem.${quality == BiliAudioQuality.flac ? 'flac' : 'm4a'}';
 
   /// Where the sidecar `.lrc` lives — the audio's own stem with the lyric
   /// suffix, the shape the player's local-file lyric lookup asks for.
-  String lyricPath(String baseDir) => '$baseDir/${_safeName(song)}.lrc';
+  String lyricPath(String baseDir) => '$baseDir/$stem.lrc';
 
   double? get progress => total > 0 ? (received / total).clamp(0.0, 1.0) : null;
 
@@ -138,6 +148,7 @@ final class BiliDownloadTask {
     total: total ?? this.total,
     speed: speed ?? this.speed,
     error: clearError ? null : error ?? this.error,
+    fileStem: fileStem,
   );
 
   Map<String, Object?> toJson() => {
@@ -148,30 +159,51 @@ final class BiliDownloadTask {
     'received': received,
     'total': total,
     if (error != null) 'error': error,
+    if (fileStem != null) 'fileStem': fileStem,
   };
 
-  /// A file name from the song: the uploader and the title, stripped to the
-  /// characters a Windows path accepts, with the part tag kept.
-  static String _safeName(BiliSong song) {
-    final base = song.up.trim().isEmpty ? song.title : '${song.up} - ${song.title}';
-    final raw = song.partCount > 1 ? '$base P${song.partIndex}' : base;
+  static String _clean(String raw, int cap) {
     final cleaned = raw.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
-    // Windows paths cap at 260; a name over ~120 leaves room for the folder.
-    // The cut steps back over an unpaired surrogate: a title cut mid
-    // grapheme would bake a broken character into a file name every retry
-    // of the task keeps.
     var capped = cleaned;
-    if (capped.length > 120) {
-      capped = capped.substring(0, 120);
-      // The 120th unit can be the high half of a surrogate pair: drop the
-      // orphan half, or the name carries a broken character into the file
-      // system every retry of the task keeps.
+    if (capped.length > cap) {
+      capped = capped.substring(0, cap);
       final last = capped.codeUnitAt(capped.length - 1);
       if (last >= 0xD800 && last <= 0xDBFF) capped = capped.substring(0, capped.length - 1);
       capped = capped.trim();
     }
+    return capped;
+  }
+
+  /// The pre-normalization stem format — preserved verbatim so files already
+  /// on disk from legacy `cid:0` or old part rows still resolve.
+  static String legacyStem(BiliSong song) {
+    final base = song.up.trim().isEmpty ? song.title : '${song.up} - ${song.title}';
+    final raw = song.partCount > 1 ? '$base P${song.partIndex}' : base;
+    final capped = _clean(raw, 120);
     return capped.isEmpty ? song.bvid : capped;
   }
+
+  /// The canonical stem for resolved downloads: the part's own title plus
+  /// `bvid` and resolved `cid`, so P1 and P2 never collide and every reader
+  /// derives the same stem from the resolved `cid`.
+  static String resolvedStem(BiliSong song) {
+    final base = song.up.trim().isEmpty ? song.title : '${song.up} - ${song.title}';
+    final cleaned = _clean(base, 72);
+    final label = cleaned.isEmpty ? 'audio' : cleaned;
+    final idPart = song.cid > 0 ? '${song.cid}' : 'p${song.partIndex}';
+    return '${label}_${song.bvid}_$idPart';
+  }
+}
+
+/// The single offline-badge judgment shared by rows, cards, detail and player:
+/// a finished task whose normalized song matches [song]. When [song] carries
+/// no resolved `cid` yet, only the same part position matches.
+bool biliSongOfflineFromTasks(Iterable<BiliDownloadTask> tasks, BiliSong song) {
+  for (final task in tasks) {
+    if (task.phase != BiliDownloadPhase.done) continue;
+    if (biliSongMatches(task.song, song)) return true;
+  }
+  return false;
 }
 
 /// The module's download queue: the transfers, their folder and their
@@ -227,36 +259,68 @@ final class BiliMusicDownloadsController extends _$BiliMusicDownloadsController 
     return null;
   }
 
-  /// The finished file [song] plays from, when one is on the disk — any
-  /// tier's file counts: an offline play prefers what exists over what was
-  /// asked for. Null when nothing landed.
+  /// The finished file [song] plays from, when one is on the disk — matched
+  /// first through completed task records by normalized part identity (so a
+  /// `cid:0` song finds its resolved part's file), then by canonical and
+  /// legacy stems for files whose task records were cleared.
   Future<String?> localPathFor(BiliSong song) async {
     final dir = Directory(_baseDir);
     if (!dir.existsSync()) return null;
-    final stem = BiliDownloadTask._safeName(song);
-    for (final suffix in const ['flac', 'm4a']) {
-      final file = File('${dir.path}${Platform.pathSeparator}$stem.$suffix');
+    bool usable(String path) {
       try {
-        if (file.existsSync() && file.lengthSync() > 0) return file.path;
+        final file = File(path);
+        return file.existsSync() && file.lengthSync() > 0;
       } on Object {
-        // An unaskable path counts as absent.
+        return false;
+      }
+    }
+
+    for (final task in _lastSnapshot) {
+      if (task.phase != BiliDownloadPhase.done) continue;
+      final sameBvid = task.song.bvid == song.bvid;
+      if (!sameBvid) continue;
+      if (!biliSongMatches(task.song, song) && !(song.cid <= 0 && task.song.partIndex == song.partIndex)) {
+        continue;
+      }
+      final path = task.filePath(_baseDir);
+      if (usable(path)) return path;
+    }
+
+    final stems = <String>{
+      if (song.cid > 0) BiliDownloadTask.resolvedStem(song),
+      BiliDownloadTask.legacyStem(song),
+    };
+    for (final stem in stems) {
+      for (final suffix in const ['flac', 'm4a']) {
+        final path = '${dir.path}${Platform.pathSeparator}$stem.$suffix';
+        if (usable(path)) return path;
       }
     }
     return null;
   }
 
   /// Queues [song] at the settings' download tier; false when the song is
-  /// already queued at that tier.
+  /// already queued at that tier. Callers holding `cid:0` quick rows should
+  /// prefer [enqueueResolved] so stems and keys carry real cids.
   bool enqueue(BiliSong song, {BiliAudioQuality? quality}) {
     final tier = quality ?? ref.read(biliMusicSettingsProvider).downloadQuality;
-    final id = '${song.key}:${tier.name}';
-    if (state.any((task) => task.id == id && !task.phase.isTerminal)) return false;
-    // A terminal row of the same song re-joins as one fresh row at the head
-    // — never a second row of itself: `_replace` repaints every row of the
-    // id, so a prepended twin would end up two identical rows after the
-    // first tick, and again on every re-download.
+    final id = '${biliTrackKey(song)}:${tier.name}';
+    if (state.any(
+      (task) =>
+          !task.phase.isTerminal &&
+          task.quality == tier &&
+          (task.id == id || biliSongMatches(task.song, song)),
+    )) {
+      return false;
+    }
     _publish([
-      BiliDownloadTask(id: id, song: song, quality: tier, phase: BiliDownloadPhase.queued),
+      BiliDownloadTask(
+        id: id,
+        song: song,
+        quality: tier,
+        phase: BiliDownloadPhase.queued,
+        fileStem: song.cid > 0 ? BiliDownloadTask.resolvedStem(song) : null,
+      ),
       ...state.where((task) => task.id != id),
     ]);
     _pump();
@@ -265,13 +329,46 @@ final class BiliMusicDownloadsController extends _$BiliMusicDownloadsController 
   }
 
   /// Queues every song in [songs] that is not queued yet; answers how many
-  /// joined.
+  /// joined. Songs must already carry resolved cids — see [enqueueResolved].
   int enqueueAll(List<BiliSong> songs, {BiliAudioQuality? quality}) {
     var joined = 0;
-    for (final song in songs) {
+    for (final song in dedupeBiliSongs(songs)) {
       if (enqueue(song, quality: quality)) joined++;
     }
     return joined;
+  }
+
+  /// Resolves every song's archive detail FIRST (real `cid`, part title,
+  /// `partCount`, `aid`) and only then enqueues the batch atomically. When
+  /// any part cannot be resolved, queues nothing and answers `error` with
+  /// the viewer's failure line — never a `cid:0` placeholder, never a fake
+  /// success toast.
+  Future<({int added, String? error})> enqueueResolved(
+    List<BiliSong> songs, {
+    BiliAudioQuality? quality,
+  }) async {
+    if (songs.isEmpty) return (added: 0, error: null);
+    final client = ref.read(vodClientProvider);
+    final bvids = {for (final song in songs) if (song.bvid.isNotEmpty) song.bvid}.toList();
+    final List<VodDetail> details;
+    try {
+      details = await Future.wait([for (final bvid in bvids) biliLoadDetailCached(client, bvid)]);
+    } on Object catch (error) {
+      return (added: 0, error: vodFailureText(error));
+    }
+    if (!ref.mounted) return (added: 0, error: null);
+    final byBvid = <String, VodDetail>{for (var i = 0; i < bvids.length; i++) bvids[i]: details[i]};
+    final resolved = <BiliSong>[];
+    for (final song in songs) {
+      final detail = byBvid[song.bvid];
+      if (detail == null) continue;
+      final canonical = canonicalizeBiliSongWithDetail(song, detail);
+      if (canonical.cid <= 0) return (added: 0, error: t.bilimusic.partNoAudioTrack);
+      resolved.add(canonical);
+    }
+    final valid = dedupeBiliSongs(resolved);
+    if (valid.isEmpty) return (added: 0, error: t.bilimusic.partNoAudioTrack);
+    return (added: enqueueAll(valid, quality: quality), error: null);
   }
 
   Future<void> pause(String id) => _setPhase(id, BiliDownloadPhase.paused);
@@ -348,7 +445,7 @@ final class BiliMusicDownloadsController extends _$BiliMusicDownloadsController 
       {
         final file = File(task.filePath(_baseDir));
         final scratch = File('${file.path}.part');
-        final stem = BiliDownloadTask._safeName(task.song);
+        final stem = task.stem;
         // The sidecar lyric has no tier in its name: two landed tiers of one
         // song share the one `.lrc`. Only the last record leaving takes it —
         // a sibling tier still downloaded keeps its pair (the settings pane's
@@ -357,7 +454,7 @@ final class BiliMusicDownloadsController extends _$BiliMusicDownloadsController 
           (other) =>
               other.id != task.id &&
               other.phase == BiliDownloadPhase.done &&
-              BiliDownloadTask._safeName(other.song) == stem,
+              other.stem == stem,
         );
         for (final target in [file, scratch, if (!sidecarKept) File(task.lyricPath(_baseDir))]) {
           try {

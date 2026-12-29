@@ -4,7 +4,6 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart' show SiteIds;
-
 import 'package:pure_live/features/account/account.dart' show AccountPane;
 import 'package:pure_live/features/settings/surface/settings_widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
@@ -86,7 +85,7 @@ final class BiliMusicSettingsPane extends ConsumerWidget {
             SettingsConfigRow(
               leading: const DsIcon(DsIcons.waves),
               title: t.bilimusic.settingsPreferDashAudio,
-              description: t.bilimusic.settingsPreferDashAudioDesc,
+              description: t.bilimusic.settingsPreferDashSafeDesc,
               control: DsSwitch(
                 value: settings.preferDashAudio,
                 semanticLabel: t.bilimusic.settingsPreferDashAudio,

@@ -5,7 +5,6 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
-
 import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart'
     show confirmClearFinished, openDownloadedPath;
@@ -14,6 +13,7 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/bilimusic/downloads/bilimusic_downloads.dart';
 import 'package:pure_live/modules/bilimusic/playback/bilimusic_playback.dart';
+import 'package:pure_live/modules/bilimusic/views/bili_song_menu_actions.dart' show biliPlaySongInContext;
 import 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart' show biliQualityLabel, biliQualityShortLabel;
 import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart' show biliFormatClock;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
@@ -158,6 +158,10 @@ final class _BiliMusicDownloadsViewState extends ConsumerState<BiliMusicDownload
     final shown = [
       for (final task in tasks)
         if (_matches(task, missing[task.id] ?? false, needle)) task,
+    ];
+    final playableSongs = [
+      for (final task in shown)
+        if (task.phase == BiliDownloadPhase.done && !(missing[task.id] ?? false)) task.song,
     ];
 
     final working = tasks.where((task) => !task.phase.isTerminal).toList();
@@ -311,7 +315,7 @@ final class _BiliMusicDownloadsViewState extends ConsumerState<BiliMusicDownload
                 playable: playable,
                 actions: DownloadRowActions(
                   onPlay: playable
-                      ? () => unawaited(ref.read(biliMusicPlaybackProvider.notifier).play(task.song, forceReload: true))
+                      ? () => unawaited(biliPlaySongInContext(ref, task.song, queue: playableSongs, index: playableSongs.indexOf(task.song)))
                       : null,
                   onPause: task.phase == BiliDownloadPhase.running || task.phase == BiliDownloadPhase.queued
                       ? () => unawaited(controller.pause(task.id))
@@ -369,6 +373,14 @@ final class _BiliMusicDownloadsViewState extends ConsumerState<BiliMusicDownload
                     query: _query,
                     onQuery: (value) => setState(() => _query = value),
                     actions: [
+                      if (playableSongs.isNotEmpty)
+                        DownloadQueueAction(
+                          label: t.bilimusic.playAll,
+                          icon: DsIcons.play,
+                          onPressed: () => unawaited(
+                            ref.read(biliMusicPlaybackProvider.notifier).playAll(playableSongs),
+                          ),
+                        ),
                       DownloadQueueAction(
                         label: t.settings.downloadManagerOpenFolder,
                         icon: DsIcons.folderOpen,

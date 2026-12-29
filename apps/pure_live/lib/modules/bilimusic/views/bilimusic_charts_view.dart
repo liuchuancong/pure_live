@@ -4,27 +4,20 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_vod/live_vod.dart' show BilibiliVodClient, VodVideo;
-
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/bilimusic/downloads/bilimusic_downloads.dart';
 import 'package:pure_live/modules/bilimusic/library/bilimusic_library.dart';
-import 'package:pure_live/modules/bilimusic/library/bilimusic_models.dart' show BiliMusicLibrary;
 import 'package:pure_live/modules/bilimusic/playback/bilimusic_playback.dart';
-import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_video_actions.dart';
 import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
 import 'package:pure_live/shared/network/failure_text.dart' show vodFailureText;
-import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
-import 'package:pure_live/shared/shared.dart' show MusicSectionHead;
 import 'package:pure_live/shared/widgets/skeletons.dart' show SkeletonRows;
 
 const int _kBiliMusicRankingRid = 3;
 
-/// The BiliMusic charts page: the music region's ranking board, a page of
-/// its own so browsing never has to share the screen with it. The top three
-/// stand on a podium of cover cards with their medal numbers; the rest of
-/// the board reads as the one table.
+/// B站音乐排行榜：一张完整的 1–20 名热歌榜单（不再前三巨幅海报把第 4 名挤出
+/// 首屏），1–3 名用奖牌色阶名次，行点击原地播放全榜上下文队列。
 final class BiliMusicChartsView extends ConsumerStatefulWidget {
   const BiliMusicChartsView({super.key});
 
@@ -36,6 +29,7 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
   List<VodVideo> _list = const [];
   bool _loading = false;
   String? _error;
+  final ScrollController _boardScroll = ScrollController();
 
   @override
   void initState() {
@@ -47,10 +41,6 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
 
   BilibiliVodClient get _client => ref.read(vodClientProvider);
 
-  /// The board's own scroll: a refresh replaces it under the viewer, and
-  /// the jump after it needs a handle (the songlists index's landed gate).
-  final ScrollController _boardScroll = ScrollController();
-
   @override
   void dispose() {
     _boardScroll.dispose();
@@ -58,9 +48,6 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
   }
 
   Future<void> _load() async {
-    // The two retry rows below stay enabled while a load runs; the gate
-    // here keeps a double-tap from racing two asks with no generation
-    // token to retire the loser (the songlists loader's same entry gate).
     if (_loading) return;
     setState(() {
       _loading = true;
@@ -73,9 +60,6 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
         _list = list.take(20).toList();
         _loading = false;
       });
-      // A refresh replaces the board under the viewer: the scroll goes
-      // with the new reading (the discover picks' landed gate; a refused
-      // ask keeps the old board and moves nothing).
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted || !_boardScroll.hasClients) return;
       _boardScroll.jumpTo(0);
@@ -91,60 +75,109 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
     final inset = PageLayoutScope.insetOf(context);
-    // The board reads one thing from the playback — the song on air's
-    // bvid: a transport tick rewrites nothing else this page needs, and a
-    // full watch would rebuild it per tick while a song plays (the
-    // playlist page's same select rule).
-    final playingBvid = ref.watch(biliMusicPlaybackProvider.select((state) => state.song?.bvid));
+    final playingBvid = ref.watch(biliMusicPlaybackProvider.select((s) => s.song?.bvid));
     final library = ref.watch(biliMusicLibraryProvider);
     final downloads = ref.watch(biliMusicDownloadsProvider);
-    final doneBvids = {
-      for (final task in downloads)
-        if (task.phase == BiliDownloadPhase.done) task.song.bvid,
-    };
 
-    return ListView(
-      // The page buckets per view already; the list body needs its own key
-      // to ride that bucket instead of resetting on every view swap.
+    return ListView.builder(
       key: const PageStorageKey('bili-charts'),
       controller: _boardScroll,
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-      children: [
-        MusicSectionHead(
-          title: t.bilimusic.chartsHeading,
-          hint: t.bilimusic.chartsHint,
-          trailing: [
-            if (_list.isNotEmpty)
-              DsButton(
-                variant: DsButtonVariant.primary,
-                size: DsSize.sm,
-                leading: const DsIcon(DsIcons.play, size: 14),
-                onPressed: () => unawaited(biliPlayAllVideos(context, ref, _list)),
-                child: Text(t.bilimusic.playAll),
-              ),
-            DsButton(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              // The skeleton only covers an empty wall; a refresh over the
-              // loaded one still has to say it is running (the discover
-              // view's same button).
-              leading: _loading
-                  ? const SizedBox(width: 14, height: 14, child: DsSpinner())
-                  : const DsIcon(DsIcons.refresh, size: 14),
-              onPressed: _loading ? null : () => unawaited(_load()),
-              child: Text(t.common.refresh),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+      itemCount: _list.isEmpty ? 2 : _list.length + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: DsSpace.s12),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final roomy = box.maxWidth >= 600;
+                return Container(
+                  padding: const EdgeInsets.all(DsSpace.s12),
+                  decoration: DsBoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(theme.radii.card),
+                    shadows: [DsShadow.innerRing(colors.border)],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: colors.accentTint,
+                          borderRadius: BorderRadius.circular(theme.radii.control(12)),
+                        ),
+                        child: Center(child: DsIcon(DsIcons.trophy, size: 20, color: colors.accentText)),
+                      ),
+                      const SizedBox(width: DsSpace.s12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 2,
+                          children: [
+                            Text(t.bilimusic.chartsHeading, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.typography.title.copyWith(fontSize: 16)),
+                            Text(t.bilimusic.chartsHint, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+                          ],
+                        ),
+                      ),
+                      if (_list.isNotEmpty) ...[
+                        const SizedBox(width: DsSpace.s8),
+                        if (roomy)
+                          DsButton(
+                            variant: DsButtonVariant.primary,
+                            size: DsSize.sm,
+                            leading: const DsIcon(DsIcons.play, size: 14),
+                            onPressed: () => unawaited(biliPlayAllVideos(context, ref, _list)),
+                            child: Text(t.bilimusic.playAll, maxLines: 1),
+                          )
+                        else
+                          SizedBox(
+                            width: 40,
+                            child: Center(
+                              child: DsButton.icon(
+                                variant: DsButtonVariant.primary,
+                                size: DsSize.sm,
+                                semanticLabel: t.bilimusic.playAll,
+                                icon: const DsIcon(DsIcons.play, size: 14),
+                                onPressed: () => unawaited(biliPlayAllVideos(context, ref, _list)),
+                              ),
+                            ),
+                          ),
+                      ],
+                      SizedBox(
+                        width: 40,
+                        child: Center(
+                          child: DsButton.icon(
+                            variant: DsButtonVariant.ghost,
+                            size: DsSize.sm,
+                            semanticLabel: t.common.refresh,
+                            onPressed: _loading ? null : () => unawaited(_load()),
+                            icon: _loading
+                                ? const SizedBox(width: 14, height: 14, child: DsSpinner())
+                                : const DsIcon(DsIcons.refresh, size: 15),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
-          ],
-        ),
-        const SizedBox(height: DsSpace.s12),
-        if (_loading && _list.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: DsSpace.s32, horizontal: DsSpace.s12),
+          );
+        }
+
+        if (_loading && _list.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: DsSpace.s24, horizontal: DsSpace.s12),
             child: SkeletonRows(rows: 6),
-          )
-        else if (_error != null && _list.isEmpty)
-          DsEmptyState(
+          );
+        }
+        if (_error != null && _list.isEmpty) {
+          return DsEmptyState(
             icon: const DsIcon(DsIcons.trophy),
             title: Text(t.bilimusic.loadFailed),
             description: Text(_error!),
@@ -156,12 +189,10 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
                 child: Text(t.common.retry),
               ),
             ],
-          )
-        else if (_list.isEmpty)
-          // The ranking answered with nothing on it: an empty page with only
-          // the heading reads as a broken page, so it says so and offers the
-          // way back the refresh button already carries.
-          DsEmptyState(
+          );
+        }
+        if (_list.isEmpty) {
+          return DsEmptyState(
             icon: const DsIcon(DsIcons.trophy),
             title: Text(t.bilimusic.chartsEmpty),
             actions: [
@@ -172,140 +203,34 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
                 child: Text(t.common.retry),
               ),
             ],
-          )
-        else ...[
-          _podium(context, t, playingBvid, downloads),
-          const SizedBox(height: DsSpace.s16),
-          _boardBody(context, t, playingBvid, library, doneBvids),
-        ],
-      ],
-    );
-  }
-
-  /// The top three on their podium: three 16:9 cover cards, the medal
-  /// number standing on the cover's corner. Wide windows lay them side by
-  /// side; a narrow one stacks them full width.
-  Widget _podium(BuildContext context, Translations t, String? playingBvid, Iterable<BiliDownloadTask> downloads) {
-    final podium = _list.take(3).toList();
-    if (podium.isEmpty) return const SizedBox.shrink();
-    final colors = DsTheme.colorsOf(context);
-    Widget card(int place) {
-      final video = podium[place - 1];
-      return biliVideoCard(
-        context,
-        ref,
-        t,
-        video,
-        playing: playingBvid == (video.bvid ?? video.id),
-        offline: biliVideoOffline(downloads, video),
-        // The whole board rides along: playing the 1st place with only the
-        // podium behind it while the 4th plays with twenty would make one
-        // list answer two depths.
-        contextList: _list,
-        badge: _medalDisc(context, colors, place),
-      );
-    }
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // A degraded board can carry fewer than three entries; the podium
-        // holds only the places the list answers for.
-        final places = [for (var i = 0; i < podium.length; i++) i + 1];
-        if (constraints.maxWidth < 700) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DsSpace.s12,
-            children: [for (final place in places) card(place)],
           );
         }
-        const spacing = DsSpace.s12;
-        final width = (constraints.maxWidth - spacing * 2) / 3;
-        return Row(
-          spacing: spacing,
-          children: [for (final place in places) SizedBox(width: width, child: card(place))],
-        );
-      },
-    );
-  }
 
-  /// The board's own body: places four and on as the one table.
-  Widget _boardBody(
-    BuildContext context,
-    Translations t,
-    String? playingBvid,
-    BiliMusicLibrary library,
-    Set<String> doneBvids,
-  ) {
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    final rest = _list.length > 3 ? _list.sublist(3) : const <VodVideo>[];
-    if (rest.isEmpty) return const SizedBox.shrink();
-    // Below the shared 560 mark the four verbs fold behind one overflow
-    // button, the recent page's and the playlist page's grammar.
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final compact = constraints.maxWidth < 560;
-        return Container(
-          padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
-          decoration: DsBoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(theme.radii.card),
-            shadows: [DsShadow.innerRing(colors.border)],
-          ),
-          child: Column(
-            children: [
-              BiliSongTableHeader(trailingWidth: compact ? 36 : 140),
-              for (var i = 0; i < rest.length; i++)
-                biliVideoRow(
-                  context,
-                  ref,
-                  t,
-                  rest[i],
-                  index: i + 4,
-                  playingBvid: playingBvid,
-                  library: library,
-                  doneBvids: doneBvids,
-                  contextList: _list,
-                  rankAccent: true,
-                  compact: compact,
-                ),
-            ],
+        final video = _list[index - 1];
+        final rank = index;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: DsSpace.s6),
+          child: Container(
+            decoration: DsBoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(theme.radii.control(12)),
+              shadows: [DsShadow.innerRing(rank <= 3 ? colors.accent.withValues(alpha: 0.25) : colors.border)],
+            ),
+            child: biliVideoRow(
+              context,
+              ref,
+              t,
+              video,
+              index: rank,
+              playingBvid: playingBvid,
+              library: library,
+              offline: biliVideoOffline(downloads, video),
+              contextList: _list,
+              rankAccent: true,
+            ),
           ),
         );
       },
     );
   }
-}
-
-/// The medal a podium place wears: a filled disc in the place's own color
-/// — red, orange, accent — with the rank in the fill's own ink over the
-/// cover, ringed by a bright rim that lifts it off any picture.
-Widget _medalDisc(BuildContext context, DsColors colors, int place) {
-  final (discColor, onDisc) = switch (place) {
-    1 => (colors.danger.fill, colors.danger.onFill),
-    2 => (colors.warning.fill, colors.warning.onFill),
-    _ => (colors.accent, colors.onAccent),
-  };
-  return Container(
-    width: 28,
-    height: 28,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: discColor,
-      border: Border.all(color: OnVideoColors.foreground.withValues(alpha: 0.85), width: 1.5),
-    ),
-    child: Center(
-      child: Text(
-        '$place',
-        // The disc's scale stays; the ink's size only follows the viewer's
-        // own text scale, so a scaled-up reader still reads the rank.
-        style: TextStyle(
-          color: onDisc,
-          fontSize: MediaQuery.textScalerOf(context).scale(13),
-          fontWeight: FontWeight.w800,
-          height: 1,
-        ),
-      ),
-    ),
-  );
 }

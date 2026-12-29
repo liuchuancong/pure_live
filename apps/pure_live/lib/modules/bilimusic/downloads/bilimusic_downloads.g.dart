@@ -67,7 +67,7 @@ final class BiliMusicDownloadsControllerProvider
 }
 
 String _$biliMusicDownloadsControllerHash() =>
-    r'889f038358673655579f87dbc8faeff2a3021efe';
+    r'620b4ce14f1adf5b43b759c48cd425c447fdd337';
 
 /// The module's download queue: the transfers, their folder and their
 /// persistence, modelled on the vod module's proven streamer — a fresh

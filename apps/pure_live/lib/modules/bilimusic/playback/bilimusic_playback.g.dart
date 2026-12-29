@@ -69,6 +69,99 @@ abstract class _$BiliMusicSearchHandoffController extends $Notifier<String?> {
   }
 }
 
+/// Per-window backend arbiter. Both engines use `AudioOwnerKind.music` on the
+/// global `audioArbiterProvider`, which therefore never pauses one for the
+/// other — this controller explicitly pauses whichever engine did NOT start
+/// last and keeps `BiliMusicNowPlayingBar` bound to the live one.
+
+@ProviderFor(BiliMusicActiveBackendController)
+final biliMusicActiveBackendProvider =
+    BiliMusicActiveBackendControllerProvider._();
+
+/// Per-window backend arbiter. Both engines use `AudioOwnerKind.music` on the
+/// global `audioArbiterProvider`, which therefore never pauses one for the
+/// other — this controller explicitly pauses whichever engine did NOT start
+/// last and keeps `BiliMusicNowPlayingBar` bound to the live one.
+final class BiliMusicActiveBackendControllerProvider
+    extends
+        $NotifierProvider<BiliMusicActiveBackendController, BiliMusicBackend> {
+  /// Per-window backend arbiter. Both engines use `AudioOwnerKind.music` on the
+  /// global `audioArbiterProvider`, which therefore never pauses one for the
+  /// other — this controller explicitly pauses whichever engine did NOT start
+  /// last and keeps `BiliMusicNowPlayingBar` bound to the live one.
+  BiliMusicActiveBackendControllerProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'biliMusicActiveBackendProvider',
+        isAutoDispose: false,
+        dependencies: <ProviderOrFamily>[
+          musicPlayerProvider,
+          biliMusicPlaybackProvider,
+        ],
+        $allTransitiveDependencies: <ProviderOrFamily>{
+          BiliMusicActiveBackendControllerProvider.$allTransitiveDependencies0,
+          BiliMusicActiveBackendControllerProvider.$allTransitiveDependencies1,
+          BiliMusicActiveBackendControllerProvider.$allTransitiveDependencies2,
+          BiliMusicActiveBackendControllerProvider.$allTransitiveDependencies3,
+          BiliMusicActiveBackendControllerProvider.$allTransitiveDependencies4,
+        },
+      );
+
+  static final $allTransitiveDependencies0 = musicPlayerProvider;
+  static final $allTransitiveDependencies1 =
+      MusicPlayerControllerProvider.$allTransitiveDependencies0;
+  static final $allTransitiveDependencies2 =
+      MusicPlayerControllerProvider.$allTransitiveDependencies1;
+  static final $allTransitiveDependencies3 =
+      MusicPlayerControllerProvider.$allTransitiveDependencies2;
+  static final $allTransitiveDependencies4 = biliMusicPlaybackProvider;
+
+  @override
+  String debugGetCreateSourceHash() => _$biliMusicActiveBackendControllerHash();
+
+  @$internal
+  @override
+  BiliMusicActiveBackendController create() =>
+      BiliMusicActiveBackendController();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(BiliMusicBackend value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<BiliMusicBackend>(value),
+    );
+  }
+}
+
+String _$biliMusicActiveBackendControllerHash() =>
+    r'e40aedc4ecc7bd70607814d55565cb5ec9ddf871';
+
+/// Per-window backend arbiter. Both engines use `AudioOwnerKind.music` on the
+/// global `audioArbiterProvider`, which therefore never pauses one for the
+/// other — this controller explicitly pauses whichever engine did NOT start
+/// last and keeps `BiliMusicNowPlayingBar` bound to the live one.
+
+abstract class _$BiliMusicActiveBackendController
+    extends $Notifier<BiliMusicBackend> {
+  BiliMusicBackend build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<BiliMusicBackend, BiliMusicBackend>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<BiliMusicBackend, BiliMusicBackend>,
+              BiliMusicBackend,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// Drives the BiliMusic engine: one kernel handle over an audio stream, a
 /// queue that walks itself without repeating in shuffle, the sound-effect
 /// chain (this module's own, or the Music module's when 跟随 is on), the
@@ -134,7 +227,7 @@ final class BiliMusicPlaybackControllerProvider
 }
 
 String _$biliMusicPlaybackControllerHash() =>
-    r'eb3f2c07b68052dec64ef66ec334249af6af0acb';
+    r'877f1134aff3c421d7f78df8b2dd5ed954a8d61f';
 
 /// Drives the BiliMusic engine: one kernel handle over an audio stream, a
 /// queue that walks itself without repeating in shuffle, the sound-effect

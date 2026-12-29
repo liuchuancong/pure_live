@@ -4,24 +4,21 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_vod/live_vod.dart' show BilibiliVodClient, VodVideo;
-
+import 'package:pure_live/app/app.dart' show browseSettingsProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/bilimusic/downloads/bilimusic_downloads.dart';
 import 'package:pure_live/modules/bilimusic/library/bilimusic_library.dart';
 import 'package:pure_live/modules/bilimusic/playback/bilimusic_playback.dart';
+import 'package:pure_live/modules/bilimusic/search/bilimusic_search.dart' show kBiliMusicRegionTid;
 import 'package:pure_live/modules/bilimusic/views/bilimusic_video_actions.dart';
 import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
 import 'package:pure_live/shared/network/failure_text.dart' show vodFailureText;
-import 'package:pure_live/shared/shared.dart' show MusicSectionHead;
-import 'package:pure_live/shared/widgets/skeletons.dart' show SkeletonRows;
+import 'package:pure_live/shared/shared.dart' show CardLayout, browseSettingsExtentForWidth;
+import 'package:pure_live/shared/widgets/feed_wall.dart' show FeedWallSkeleton;
 
-const int _kBiliMusicRegionTid = 1003;
-
-/// The BiliMusic radio page: the related-radio rail, a page of its own. The
-/// station grows from a seed — the song on air, or the region feed's head
-/// when nothing is playing — and the page keeps its own seed, refreshing it
-/// from the playing song as the listener moves.
+/// B站音乐相关电台：以当前播放曲 / 最近一首 / 音乐区种子延伸相关作品卡墙，
+/// 播放下一条即自然换种子；网格列宽统一走 `browseSettingsExtentForWidth`。
 final class BiliMusicRadioView extends ConsumerStatefulWidget {
   const BiliMusicRadioView({super.key});
 
@@ -38,11 +35,8 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
   bool _loading = false;
   bool _loaded = false;
   String? _error;
-
-  /// Monotonic token for the seed ask in flight: a song change while the
-  /// feed ask runs owns the radio, and the stale answer must not re-seed
-  /// over it (`_load`'s own `_seedBvid` gate only judges from its call on).
   int _requestGen = 0;
+  final ScrollController _boardScroll = ScrollController();
 
   @override
   void initState() {
@@ -54,48 +48,31 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
 
   BilibiliVodClient get _client => ref.read(vodClientProvider);
 
-  /// The board's own scroll: a 换一批 replaces it under the viewer, and the
-  /// jump after it needs a handle (the charts board's same handle).
-  final ScrollController _boardScroll = ScrollController();
-
   @override
   void dispose() {
     _boardScroll.dispose();
     super.dispose();
   }
 
-  /// Picks the radio's seed: the song on air, else the last played one,
-  /// else the region feed's head (advancing a page each 换一批). Then loads
-  /// the seed's related videos.
   Future<void> _syncSeed({required bool reshuffle}) async {
-    // The seed read is network work too: without the flag the first entry
-    // (no playback, no recent song) spends the fetch showing the empty
-    // state with its refresh/retry buttons live — and without the gate a
-    // tap in that window advances the seed cursor or the feed page twice
-    // (the charts loader's same entry rule).
     if (_loading) return;
-    if (mounted) {
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
-    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     var seedBvid = '';
     var seedTitle = '';
     if (!reshuffle) {
       final current = ref.read(biliMusicPlaybackProvider).song;
-      final recent = ref.read(biliMusicLibraryProvider).records.firstOrNull?.song;
+      final recent = ref.read(biliMusicLibraryProvider).records.isEmpty
+          ? null
+          : ref.read(biliMusicLibraryProvider).records.first.song;
       final seed = current ?? recent;
       if (seed != null && seed.bvid.isNotEmpty) {
         seedBvid = seed.bvid;
         seedTitle = seed.displayTitle;
       }
     } else {
-      // 换一批 over a played/recent seed: the related answer for one bvid is
-      // the same every time, so re-asking the seed returns the identical
-      // board. The next video already on the board steps up as the seed
-      // instead — a walk through the radio, not a re-read — and the feed
-      // branch below (page advancing) takes over once the board is used up.
       final candidates = [
         for (final v in _list)
           if ((v.bvid ?? v.id) != _seedBvid) v,
@@ -108,22 +85,16 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
       }
     }
     if (seedBvid.isEmpty) {
-      // The ask is async: a song the listener starts while it runs calls
-      // `_load` and steps the generation — this answer then belongs to a
-      // seed nobody asked for, and continuing would re-seed over the song
-      // and drop the song's own board when it lands.
       final gen = ++_requestGen;
       try {
-        final feed = await _client.regionFeed(tid: _kBiliMusicRegionTid, page: _seedPage, requestCount: 12);
-        if (gen != _requestGen) return;
-        final head = feed.videos.firstOrNull;
+        final feed = await _client.regionFeed(tid: kBiliMusicRegionTid, page: _seedPage, requestCount: 12);
+        if (!mounted || gen != _requestGen) return;
+        final head = feed.videos.isEmpty ? null : feed.videos.first;
         if (head != null) {
           seedBvid = head.bvid ?? head.id;
           seedTitle = head.title;
         }
-        if (reshuffle) {
-          _seedPage = _seedPage >= 10 ? 1 : _seedPage + 1;
-        }
+        if (reshuffle) _seedPage = _seedPage >= 10 ? 1 : _seedPage + 1;
       } on Object catch (error) {
         if (!mounted || gen != _requestGen) return;
         setState(() {
@@ -138,11 +109,6 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
       return;
     }
     final landed = await _load(seedBvid, seedTitle);
-    // 换一批 replaces the whole board with a different seed: the scroll
-    // goes with the new board, or the offset parked in the old one lands
-    // inside rows it never chose (the songlists index's landed gate). A
-    // song-change re-seed keeps the viewer's place — the board re-grows
-    // around their listening, not at their request.
     if (reshuffle && landed) {
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted || !_boardScroll.hasClients) return;
@@ -150,13 +116,7 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
     }
   }
 
-  /// Answers whether the board actually landed: the reshuffle caller jumps
-  /// only on a landed board — a refused ask keeps the old one and moves
-  /// nothing (the songlists rule).
   Future<bool> _load(String bvid, String title) async {
-    // The newest ask owns the board: stepping here retires a feed answer
-    // still in flight (its continuation re-checks below) and any older
-    // load's landing.
     final gen = ++_requestGen;
     setState(() {
       _seedBvid = bvid;
@@ -186,16 +146,12 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
     final inset = PageLayoutScope.insetOf(context);
-    // The board reads one thing from the playback — the song on air's
-    // bvid (the live listen below carries the song changes): a transport
-    // tick rewrites nothing this page needs, and a full watch would
-    // rebuild it per tick while a song plays (the playlist page's same
-    // select rule).
-    final playingBvid = ref.watch(biliMusicPlaybackProvider.select((state) => state.song?.bvid));
+    final playingBvid = ref.watch(biliMusicPlaybackProvider.select((s) => s.song?.bvid));
     final downloads = ref.watch(biliMusicDownloadsProvider);
 
-    // Follow the song the listener moves to: the radio re-grows from it.
     ref.listen<String?>(biliMusicPlaybackProvider.select((s) => s.song?.bvid), (_, bvid) {
       if (bvid != null && bvid.isNotEmpty && bvid != _seedBvid) {
         final title = ref.read(biliMusicPlaybackProvider).song?.displayTitle ?? '';
@@ -204,43 +160,73 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
     });
 
     return ListView(
-      // The switcher unmounts the tab's State, so the scroll offset lives
-      // here — the sibling views' own keys keep the same rule.
       key: const PageStorageKey('bili-radio'),
       controller: _boardScroll,
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
-        MusicSectionHead(
-          title: t.bilimusic.discoverRadio,
-          hint: _seedTitle.isEmpty ? null : t.bilimusic.discoverRadioFrom(title: _seedTitle),
-          trailing: [
-            if (_list.isNotEmpty)
-              DsButton(
-                variant: DsButtonVariant.primary,
-                size: DsSize.sm,
-                leading: const DsIcon(DsIcons.play, size: 14),
-                onPressed: () => unawaited(biliPlayAllVideos(context, ref, _list)),
-                child: Text(t.bilimusic.playAll),
+        Container(
+          padding: const EdgeInsets.all(DsSpace.s12),
+          decoration: DsBoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(theme.radii.card),
+            shadows: [DsShadow.innerRing(colors.border)],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s8,
+            children: [
+              Row(
+                children: [
+                  DsIcon(DsIcons.radio, size: 20, color: colors.accent),
+                  const SizedBox(width: DsSpace.s8),
+                  Expanded(
+                    child: Text(
+                      t.bilimusic.discoverRadio,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.title.copyWith(fontSize: 16),
+                    ),
+                  ),
+                ],
               ),
-            DsButton(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              // The skeleton only covers an empty wall; a reshuffle over the
-              // loaded one still has to say it is running (the discover
-              // view's same button).
-              leading: _loading
-                  ? const SizedBox(width: 14, height: 14, child: DsSpinner())
-                  : const DsIcon(DsIcons.refresh, size: 14),
-              onPressed: _loading ? null : () => unawaited(_syncSeed(reshuffle: true)),
-              child: Text(t.bilimusic.discoverRefresh),
-            ),
-          ],
+              if (_seedTitle.isNotEmpty)
+                Text(
+                  t.bilimusic.discoverRadioFrom(title: _seedTitle),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+                ),
+              Wrap(
+                spacing: DsSpace.s8,
+                runSpacing: DsSpace.s8,
+                children: [
+                  if (_list.isNotEmpty)
+                    DsButton(
+                      variant: DsButtonVariant.primary,
+                      size: DsSize.sm,
+                      leading: const DsIcon(DsIcons.play, size: 14),
+                      onPressed: () => unawaited(biliPlayAllVideos(context, ref, _list)),
+                      child: Text(t.bilimusic.playAll, maxLines: 1),
+                    ),
+                  DsButton(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    leading: _loading
+                        ? const SizedBox(width: 14, height: 14, child: DsSpinner())
+                        : const DsIcon(DsIcons.shuffle, size: 14),
+                    onPressed: _loading ? null : () => unawaited(_syncSeed(reshuffle: true)),
+                    child: Text(t.bilimusic.discoverRefresh, maxLines: 1),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: DsSpace.s12),
         if (_loading && _list.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: DsSpace.s32, horizontal: DsSpace.s12),
-            child: SkeletonRows(rows: 6),
+            child: FeedWallSkeleton(layout: CardLayout.grid),
           )
         else if (_error != null && _list.isEmpty)
           DsEmptyState(
@@ -261,16 +247,14 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
         else
           LayoutBuilder(
             builder: (context, constraints) {
-              final cols = constraints.maxWidth >= 1080
-                  ? 4
-                  : constraints.maxWidth >= 740
-                  ? 3
-                  : 2;
-              const spacing = DsSpace.s12;
-              final tileWidth = (constraints.maxWidth - spacing * (cols - 1)) / cols;
+              final browse = ref.watch(browseSettingsProvider);
+              final content = constraints.maxWidth.isFinite ? constraints.maxWidth : 360.0;
+              final extent = browseSettingsExtentForWidth(content, browse, crossSpacing: browse.crossSpacing);
+              final columns = (content / (extent + browse.crossSpacing)).ceil().clamp(1, 8);
+              final tileWidth = (content - browse.crossSpacing * (columns - 1)) / columns;
               return Wrap(
-                spacing: spacing,
-                runSpacing: spacing,
+                spacing: browse.crossSpacing,
+                runSpacing: browse.mainSpacing,
                 children: [
                   for (final video in _list)
                     SizedBox(

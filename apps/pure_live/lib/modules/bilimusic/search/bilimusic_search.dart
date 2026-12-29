@@ -2,20 +2,30 @@ import 'dart:async' show unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
-import 'package:live_vod/live_vod.dart' show VodVideo;
-import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
+import 'package:live_vod/live_vod.dart' show BilibiliVodInteractions, VodHotWord, VodVideo;
+import 'package:pure_live/modules/bilimusic/library/bilimusic_detail_cache.dart';
+import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClient, vodClientProvider;
 import 'package:pure_live/shared/network/failure_text.dart' show vodFailureText;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'bilimusic_search.g.dart';
 
+/// Bilibili's signed search channel serves exactly twenty hits per source
+/// page. Display slicing and total pages must use this same page size.
+const int kBiliSearchSourcePageSize = 20;
+
+/// Bilibili music zone tid used by the region feed and the optional music-only
+/// search filter.
+const int kBiliMusicRegionTid = 1003;
+
 /// One search ask's answer: the word it ran under, the hits it holds (pages
-/// appended in order), the source page last answered, whether the source
-/// offers more, and the ask's state.
+/// appended in order), the source page last answered, the server's real total
+/// hit count, whether the source offers more, and the ask's state.
 typedef BiliMusicSearchState = ({
   String query,
   List<VodVideo> hits,
   int page,
+  int total,
   bool hasMore,
   bool loading,
 
@@ -28,17 +38,22 @@ typedef BiliMusicSearchState = ({
 
   /// The length band the source filters by (0 = all).
   int duration,
+
+  /// Zone filter (`0` = all zones, `1003` = music zone).
+  int partition,
 });
 
 const BiliMusicSearchState _idleSearch = (
   query: '',
   hits: [],
   page: 1,
+  total: 0,
   hasMore: false,
   loading: false,
   error: null,
   order: 'totalrank',
   duration: 0,
+  partition: 0,
 );
 
 /// One record's read of itself with fields carried over — records do not
@@ -49,20 +64,24 @@ BiliMusicSearchState _copyOf(
   String? query,
   List<VodVideo>? hits,
   int? page,
+  int? total,
   bool? hasMore,
   bool? loading,
   Object? error = _unchanged,
   String? order,
   int? duration,
+  int? partition,
 }) => (
   query: query ?? state.query,
   hits: hits ?? state.hits,
   page: page ?? state.page,
+  total: total ?? state.total,
   hasMore: hasMore ?? state.hasMore,
   loading: loading ?? state.loading,
   error: identical(error, _unchanged) ? state.error : error as String?,
   order: order ?? state.order,
   duration: duration ?? state.duration,
+  partition: partition ?? state.partition,
 );
 
 /// The carries marker: an error write of `null` must be distinguishable
@@ -123,6 +142,13 @@ final class BiliMusicSearchController extends _$BiliMusicSearchController {
     await search(state.query);
   }
 
+  /// The zone filter (`0` = all, `1003` = music zone), re-asking in force.
+  Future<void> setPartition(int partition) async {
+    if (partition == state.partition || state.query.isEmpty) return;
+    state = _copyOf(state, partition: partition);
+    await search(state.query);
+  }
+
   /// The next source page appended to the held rows: the narrow table's
   /// tail ask and the wide pager's walk both land here, and a failed
   /// append keeps its door open for the footer's retry.
@@ -155,15 +181,23 @@ final class BiliMusicSearchController extends _$BiliMusicSearchController {
     try {
       final answer = await ref
           .read(vodClientProvider)
-          .search(asked.query, page: page, order: asked.order, duration: asked.duration);
+          .search(asked.query, page: page, order: asked.order, duration: asked.duration, partition: asked.partition);
       // A newer ask took over while this one ran: its answer is not this
       // list's anymore.
       if (generation != _generation) return;
+      final merged = fresh ? [...answer.videos] : [...state.hits];
+      if (!fresh) {
+        final seen = {for (final hit in merged) hit.bvid ?? hit.id};
+        for (final hit in answer.videos) {
+          if (seen.add(hit.bvid ?? hit.id)) merged.add(hit);
+        }
+      }
       state = _copyOf(
         state,
         page: page,
-        hits: fresh ? answer.videos : [...state.hits, ...answer.videos],
-        hasMore: answer.hasMore,
+        hits: merged,
+        total: answer.total ?? merged.length,
+        hasMore: answer.hasMore && answer.videos.isNotEmpty,
         loading: false,
         error: null,
       );
@@ -187,7 +221,7 @@ final class BiliMusicSearchController extends _$BiliMusicSearchController {
     state = _copyOf(state, query: raw, hits: const [], page: 1, hasMore: false, loading: true, error: null);
     unawaited(ref.read(biliMusicSearchHistoryProvider.notifier).record(raw));
     try {
-      final detail = await ref.read(vodClientProvider).detail(bvid);
+      final detail = await biliLoadDetailCached(ref.read(vodClientProvider), bvid);
       if (generation != _generation) return;
       state = _copyOf(
         state,
@@ -195,12 +229,14 @@ final class BiliMusicSearchController extends _$BiliMusicSearchController {
           VodVideo(
             id: detail.bvid.isNotEmpty ? detail.bvid : bvid,
             bvid: detail.bvid.isNotEmpty ? detail.bvid : bvid,
+            aid: detail.aid,
             title: detail.title,
             uploader: detail.uploader,
             coverUrl: detail.coverUrl,
             duration: detail.duration,
           ),
         ],
+        total: 1,
         loading: false,
       );
     } on Object catch (failure) {
@@ -271,5 +307,17 @@ final class BiliMusicSearchHistoryController extends _$BiliMusicSearchHistoryCon
     } on Object {
       // A closed store loses the wall; the session's words stay.
     }
+  }
+}
+
+/// Trending search words from Bilibili's hot search endpoint; a refused
+/// optional chip row reads as empty rather than an error banner on the
+/// discover landing.
+@Riverpod(dependencies: [vodClient])
+Future<List<VodHotWord>> biliMusicHotWords(Ref ref) async {
+  try {
+    return await ref.watch(vodClientProvider).hotWords();
+  } on Object {
+    return const [];
   }
 }

@@ -1,39 +1,61 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Future, unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
-
-import 'package:pure_live/app/app.dart' show RouteNames;
+import 'package:pure_live/app/navigation/shell_navigation.dart' show pushFromOverlay;
 import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show adaptiveDeviceProvider;
+import 'package:pure_live/app/routing/navigation/route_names.dart' show RouteNames;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/bilimusic/downloads/bilimusic_downloads.dart';
 import 'package:pure_live/modules/bilimusic/library/bilimusic_library.dart';
 import 'package:pure_live/modules/bilimusic/library/bilimusic_models.dart';
 import 'package:pure_live/modules/bilimusic/playback/bilimusic_playback.dart';
+import 'package:pure_live/modules/bilimusic/views/bili_row_menu.dart';
+import 'package:pure_live/modules/bilimusic/views/bili_song_menu_actions.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
-import 'package:pure_live/shared/shared.dart' show MusicNowCard, PlMotion, cachedImage;
-import 'package:pure_live/shared/widgets/app_dialog.dart';
-import 'package:pure_live/shared/widgets/app_panel.dart';
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/widgets/music_stage_panels.dart' show MusicQueuePanelBody;
+import 'package:pure_live/shared/shared.dart' show cachedImage;
+import 'package:pure_live/shared/widgets/app_dialog.dart' show showAppConfirm;
+import 'package:pure_live/shared/widgets/app_panel.dart' show AppPanel, showAppPanel;
 
-/// Opens the upgraded BiliMusic play queue panel.
-Future<void> biliOpenQueuePanel(BuildContext context) {
+/// Opens B站音乐的播放队列面板（按当前活跃引擎绑定 B站队列或本地音乐队列）。
+///
+/// - `DsScrim.clear` 轻遮罩：页面保持原对比度，点面板外即关闭，不压暗死页面；
+/// - `bottomClearance` 把面板底边停在迷你播放条 / 播放页 Dock 上方；
+/// - 列表区用 `Expanded` 弹性占满可用高度，不写死 `320..560` 高度。
+Future<void> biliOpenQueuePanel(BuildContext context, {double bottomClearance = 0}) {
   final t = context.t;
+  final backend = ProviderScope.containerOf(context, listen: false).read(biliMusicActiveBackendProvider);
+  final lxTrack = ProviderScope.containerOf(context, listen: false).read(musicPlayerProvider.select((s) => s.track));
+  final localMode = backend == BiliMusicBackend.lxLocal && lxTrack != null;
+
   return showAppPanel<void>(
     context: context,
-    builder: (context) =>
-        AppPanel(title: Text(t.bilimusic.queue), scrollable: false, child: const BiliMusicQueuePanel(inSheet: true)),
+    scrim: DsScrim.clear,
+    builder: (panelContext) => AppPanel(
+      title: Text(localMode ? t.music.queueTitle : t.bilimusic.queue),
+      scrollable: false,
+      style: const DsPanelStyle(width: 380),
+      minChildHeight: 0,
+      bottomClearance: bottomClearance,
+      child: localMode
+          ? const MusicQueuePanelBody()
+          : const BiliMusicQueuePanel(inSheet: true),
+    ),
   );
 }
 
-/// Upgraded BiliMusic play queue panel: live search filter, locate playing
-/// track, save queue as local playlist, batch clear played / clear all,
-/// drag-to-reorder in linear unfiltered view, and per-row play-next,
-/// download, favorite and remove verbs.
+/// B站播放队列面板内容：
+/// - 只订阅队列结构字段（queue/index/mode），播放进度 tick 不重建整列；
+/// - 可拖拽模式直接用受高度约束的 `DsReorderableList`（`defaultHandles: false`），
+///   拖拽把手放进行内尾槽并计入行宽预算，行构建为懒构建；
+/// - 点当前播放行不动作（`inSheet` 时只关面板），点「当前播放头」先关弹层再经
+///   `pushFromOverlay` 打开播放器，绝不压在 modal 下面。
 final class BiliMusicQueuePanel extends ConsumerStatefulWidget {
   const BiliMusicQueuePanel({this.inSheet = false, super.key});
 
@@ -47,13 +69,6 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
   final TextEditingController _filter = TextEditingController();
   final ScrollController _scroll = ScrollController();
   String _query = '';
-
-  /// The song the auto-reveal last answered for: the panel scrolls to the
-  /// track on air when it opens and when the air changes — once per song,
-  /// so a viewer browsing the queue is never yanked back. A filter pauses
-  /// it: the jump measures by the full order's row place, which no longer
-  /// matches the filtered list's rendering — the locate press says so
-  /// instead (the music queue panel's own rule).
   String _locatedFor = '';
 
   @override
@@ -65,21 +80,17 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
 
   void _revealPlaying(int positionInList) {
     if (!_scroll.hasClients || positionInList < 0) return;
-    // A filter hides the on-air row from the rendered list: the jump would
-    // measure a place the viewer cannot see, so the press says so instead
-    // of doing nothing (the music queue's locate keeps the same word).
+    final t = context.t;
     if (_query.trim().isNotEmpty) {
-      showDsToast(context: context, title: context.t.bilimusic.queueLocateHidden, status: DsStatus.warning);
+      showDsToast(context: context, title: t.bilimusic.queueLocateHidden, status: DsStatus.warning);
       return;
     }
-    // The rows are the song row's own height; measuring by the row's
-    // constant keeps the landing row on the air one as rows are tuned.
-    final target = (positionInList * kBiliSongRowHeight - 90.0).clamp(0.0, _scroll.position.maxScrollExtent);
-    final motion = PlMotion.of(context);
-    _scroll.animateTo(target, duration: motion.move, curve: motion.moveCurve);
+    final target = (positionInList * (kBiliSongRowHeight + 8) - 64.0).clamp(0.0, _scroll.position.maxScrollExtent);
+    final motion = DsTheme.motionOf(context);
+    _scroll.animateTo(target, duration: motion.moveDuration, curve: motion.moveCurve);
   }
 
-  Future<void> _confirmClearAll(BuildContext context, BiliMusicPlaybackController controller) async {
+  Future<void> _confirmClearAll(BiliMusicPlaybackController controller) async {
     final t = context.t;
     final confirmed = await showAppConfirm(
       context: context,
@@ -89,7 +100,7 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
       cancelLabel: t.common.cancel,
       destructive: true,
     );
-    if (!confirmed || !context.mounted) return;
+    if (!confirmed || !mounted) return;
     await controller.clearQueue();
   }
 
@@ -98,39 +109,31 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    final playback = ref.watch(biliMusicPlaybackProvider);
+    final structure = ref.watch(
+      biliMusicPlaybackProvider.select((s) => (queue: s.queue, index: s.index, mode: s.mode, hasSong: s.song != null)),
+    );
     final controller = ref.read(biliMusicPlaybackProvider.notifier);
     final library = ref.watch(biliMusicLibraryProvider);
     final downloads = ref.watch(biliMusicDownloadsProvider);
-    // A TV build reads the filter as text until OK: a live field would eat
-    // the remote's arrows for caret moves (the huya search's rule).
-    final tv = ref.watch(adaptiveDeviceProvider).isTv;
-    final doneKeys = {
-      for (final task in downloads)
-        if (task.phase == BiliDownloadPhase.done) task.song.key,
-    };
+    final tv = ref.watch(adaptiveDeviceProvider.select((d) => d.isTv));
 
-    final queue = playback.queue;
+    final queue = structure.queue;
     if (queue.isEmpty) {
-      return SizedBox(
-        height: widget.inSheet ? 280 : null,
-        child: Center(
-          child: DsEmptyState(icon: const DsIcon(DsIcons.listMusic), title: Text(t.bilimusic.queueEmpty)),
-        ),
+      return Center(
+        child: DsEmptyState(icon: const DsIcon(DsIcons.listMusic), title: Text(t.bilimusic.queueEmpty)),
       );
     }
 
     final order = controller.playOrder();
-    final currentOrderPos = order.indexOf(playback.index);
+    final currentOrderPos = order.indexOf(structure.index);
     final needle = _query.trim().toLowerCase();
     final filtering = needle.isNotEmpty;
 
-    bool matches(BiliSong song) {
-      if (!filtering) return true;
-      return song.displayTitle.toLowerCase().contains(needle) ||
-          song.up.toLowerCase().contains(needle) ||
-          song.bvid.toLowerCase().contains(needle);
-    }
+    bool matches(BiliSong song) =>
+        !filtering ||
+        song.displayTitle.toLowerCase().contains(needle) ||
+        song.up.toLowerCase().contains(needle) ||
+        song.bvid.toLowerCase().contains(needle);
 
     final visibleOrder = [
       for (final queueIndex in order)
@@ -138,291 +141,166 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
     ];
     final playedIndices = currentOrderPos > 0 ? order.sublist(0, currentOrderPos) : const <int>[];
 
-    Widget rowFor(int queueIndex, {required int displayNumber, required bool showPlayNext, required bool compact}) {
-      final song = queue[queueIndex];
-      final isCurrent = queueIndex == playback.index;
-      final isFav = library.isFavorite(song);
-      final isOffline = doneKeys.contains(song.key);
-      // Below the 340 mark the four verbs fold behind one overflow button:
-      // the title's Expanded has nothing left to give and the row spills
-      // (~20px of clipped glyphs on a split-view phone) — every other list
-      // surface folds at its own narrow mark, and the compact menu keeps the
-      // row's whole grammar (the video rows' overflow menu).
-      final trailing = compact
-          ? [
-              DsMenuAnchor(
-                semanticLabel: t.common.more,
-                align: DsAlign.end,
-                items: [
-                  if (showPlayNext && !isCurrent)
-                    DsMenuItem(
-                      leading: const DsIcon(DsIcons.listStart),
-                      label: Text(t.bilimusic.playNext),
-                      onPressed: () async {
-                        // Only claim success when the queue actually moved: a
-                        // row already sitting next (or an index that went
-                        // stale) moves nothing, and the toast must not say it
-                        // did.
-                        final moved = await controller.playNextFromQueue(queueIndex);
-                        if (!moved || !context.mounted) return;
-                        showDsToast(context: context, title: t.bilimusic.queuedNext);
-                      },
-                    ),
-                  DsMenuItem(
-                    leading: DsIcon(DsIcons.heart, color: isFav ? colors.danger.fill : null),
-                    label: Text(t.bilimusic.collect),
-                    onPressed: () {
-                      final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
-                      showDsToast(context: context, title: added ? t.bilimusic.collected : t.bilimusic.favorited);
-                    },
-                  ),
-                  DsMenuItem(
-                    leading: DsIcon(DsIcons.download, color: isOffline ? colors.success.fill : null),
-                    label: Text(t.bilimusic.download),
-                    onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
-                  ),
-                  DsMenuItem(
-                    leading: const DsIcon(DsIcons.x),
-                    label: Text(t.common.delete),
-                    onPressed: () => unawaited(controller.removeAt(queueIndex)),
-                  ),
-                ],
-                builder: (context, menu, _) => DsButton.icon(
-                  variant: DsButtonVariant.ghost,
-                  size: DsSize.sm,
-                  semanticLabel: t.common.more,
-                  onPressed: menu.toggle,
-                  icon: const DsIcon(DsIcons.ellipsisVertical, size: 15),
-                ),
-              ),
-            ]
-          : [
-              if (showPlayNext && !isCurrent)
-                DsTooltip(
-                  message: t.bilimusic.playNext,
-                  excludeFromSemantics: true,
-                  child: DsButton.icon(
-                    variant: DsButtonVariant.ghost,
-                    size: DsSize.sm,
-                    semanticLabel: t.bilimusic.playNext,
-                    icon: const DsIcon(DsIcons.listStart, size: 15),
-                    onPressed: () async {
-                      // Only claim success when the queue actually moved: a row
-                      // already sitting next (or an index that went stale) moves
-                      // nothing, and the toast must not say it did.
-                      final moved = await controller.playNextFromQueue(queueIndex);
-                      if (!moved || !context.mounted) return;
-                      showDsToast(context: context, title: t.bilimusic.queuedNext);
-                    },
-                  ),
-                ),
-              DsTooltip(
-                message: t.bilimusic.collect,
-                excludeFromSemantics: true,
-                child: DsButton.icon(
-                  variant: DsButtonVariant.ghost,
-                  size: DsSize.sm,
-                  semanticLabel: t.bilimusic.collect,
-                  icon: DsIcon(DsIcons.heart, size: 15, color: isFav ? colors.danger.fill : null),
-                  onPressed: () {
-                    final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
-                    showDsToast(context: context, title: added ? t.bilimusic.collected : t.bilimusic.favorited);
-                  },
-                ),
-              ),
-              DsTooltip(
-                message: t.bilimusic.download,
-                excludeFromSemantics: true,
-                child: DsButton.icon(
-                  variant: DsButtonVariant.ghost,
-                  size: DsSize.sm,
-                  semanticLabel: t.bilimusic.download,
-                  icon: DsIcon(DsIcons.download, size: 15, color: isOffline ? colors.success.fill : null),
-                  onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
-                ),
-              ),
-              DsTooltip(
-                message: t.common.delete,
-                excludeFromSemantics: true,
-                child: DsButton.icon(
-                  variant: DsButtonVariant.ghost,
-                  size: DsSize.sm,
-                  semanticLabel: t.common.delete,
-                  icon: const DsIcon(DsIcons.x, size: 15),
-                  onPressed: () => unawaited(controller.removeAt(queueIndex)),
-                ),
-              ),
-            ];
-      return BiliSongRow(
-        key: ValueKey('bili-queue-${song.key}-$queueIndex'),
-        song: song,
-        playing: isCurrent,
-        offline: isOffline,
-        leadingIndex: displayNumber,
-        onPlay: () => unawaited(controller.playAt(queueIndex)),
-        trailing: trailing,
-      );
-    }
-
     final toolbar = Row(
-      spacing: DsSpace.s6,
       children: [
-        // The mode's own word can outgrow a narrow sheet at scaled text;
-        // the button bends and ellipsizes instead of pushing the bar out.
-        Flexible(
-          child: DsButton(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            onPressed: controller.cycleMode,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: DsSpace.s6,
-              children: [
-                DsIcon(biliPlayModeIcon(playback.mode), size: 15),
-                Flexible(
-                  child: Text(biliPlayModeLabel(t, playback.mode), maxLines: 1, overflow: TextOverflow.ellipsis),
+        Expanded(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: DsSpace.s4,
+            children: [
+              DsButton(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: biliPlayModeLabel(t, structure.mode),
+                leading: DsIcon(biliPlayModeIcon(structure.mode), size: 15),
+                onPressed: controller.cycleMode,
+                child: Text(biliPlayModeLabel(t, structure.mode), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+              Flexible(
+                child: Text(
+                  filtering
+                      ? t.bilimusic.queueFilteredOf(shown: visibleOrder.length, total: queue.length)
+                      : t.bilimusic.songCount(count: queue.length),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.caption.copyWith(color: colors.textMuted),
                 ),
-              ],
-            ),
-          ),
-        ),
-        Flexible(
-          child: Text(
-            filtering
-                ? t.bilimusic.queueFilteredOf(shown: visibleOrder.length, total: queue.length)
-                : t.bilimusic.songCount(count: queue.length),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.typography.caption.copyWith(color: colors.textMuted),
-          ),
-        ),
-        const Spacer(),
-        // Hover names the glyphs the way the music queue's toolbar does; the
-        // words are the screen-reader labels'. The locate stays during a
-        // filter: its press answers where the on-air row went (the music
-        // queue's own rule) instead of vanishing mid-word.
-        if (currentOrderPos >= 0)
-          DsTooltip(
-            message: t.bilimusic.queueLocate,
-            excludeFromSemantics: true,
-            child: DsButton.icon(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              semanticLabel: t.bilimusic.queueLocate,
-              icon: const DsIcon(DsIcons.locateFixed, size: 16),
-              onPressed: () => _revealPlaying(currentOrderPos),
-            ),
-          ),
-        DsTooltip(
-          message: t.bilimusic.saveQueueAsPlaylist,
-          excludeFromSemantics: true,
-          child: DsButton.icon(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            semanticLabel: t.bilimusic.saveQueueAsPlaylist,
-            icon: const DsIcon(DsIcons.bookPlus, size: 16),
-            onPressed: () => unawaited(biliSaveQueueAsPlaylistDialog(context, ref)),
-          ),
-        ),
-        DsTooltip(
-          message: t.common.more,
-          excludeFromSemantics: true,
-          child: DsMenuAnchor(
-            semanticLabel: t.common.more,
-            align: DsAlign.end,
-            items: [
-              if (playedIndices.isNotEmpty)
-                DsMenuItem(
-                  leading: const DsIcon(DsIcons.broom),
-                  label: Text(t.bilimusic.queueClearPlayed),
-                  onPressed: () => unawaited(controller.removeIndices(playedIndices)),
-                ),
-              DsMenuItem(
-                leading: const DsIcon(DsIcons.trash2),
-                label: Text(t.bilimusic.queueClearAll),
-                destructive: true,
-                onPressed: () => unawaited(_confirmClearAll(context, controller)),
               ),
             ],
-            builder: (context, menu, _) => DsButton.icon(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              semanticLabel: t.common.more,
-              icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
-              onPressed: menu.toggle,
-            ),
           ),
+        ),
+        if (currentOrderPos >= 0)
+          _ToolIcon(
+            icon: DsIcons.locateFixed,
+            label: t.bilimusic.queueLocate,
+            onPressed: () => _revealPlaying(visibleOrder.indexOf(structure.index).clamp(0, visibleOrder.length)),
+          ),
+        _ToolIcon(
+          icon: DsIcons.bookPlus,
+          label: t.bilimusic.saveQueueAsPlaylist,
+          onPressed: () => unawaited(biliSaveQueueAsPlaylistDialog(context, ref)),
+        ),
+        biliOverflowButton(
+          context,
+          actions: [
+            if (playedIndices.isNotEmpty)
+              BiliRowMenuAction(
+                id: 'clearPlayed',
+                icon: DsIcons.broom,
+                label: t.bilimusic.queueClearPlayed,
+                onPressed: () => unawaited(controller.removeIndices(playedIndices)),
+              ),
+            BiliRowMenuAction(
+              id: 'clearAll',
+              icon: DsIcons.trash2,
+              label: t.bilimusic.queueClearAll,
+              destructive: true,
+              onPressed: () => unawaited(_confirmClearAll(controller)),
+            ),
+          ],
+          semanticLabel: t.common.more,
         ),
       ],
     );
 
-    final canReorder = !filtering && playback.mode != BiliPlayMode.shuffle && queue.length <= 120;
+    Widget rowFor(int displayPos) {
+      final queueIndex = visibleOrder[displayPos];
+      final song = queue[queueIndex];
+      final isCurrent = queueIndex == structure.index;
+      final isFav = library.isFavorite(song);
+      final isOffline = biliSongOfflineFromTasks(downloads, song);
 
-    Widget listBody;
-    if (visibleOrder.isEmpty) {
-      listBody = Center(
-        child: DsEmptyState(
-          icon: const DsIcon(DsIcons.search),
-          title: Text(t.bilimusic.queueFilteredEmpty),
-          description: Text(t.bilimusic.queueFilteredEmptyDesc),
+      final extra = <BiliRowMenuAction>[
+        if (!isCurrent)
+          BiliRowMenuAction(
+            id: 'queueNext',
+            icon: DsIcons.listStart,
+            label: t.bilimusic.playNext,
+            onPressed: () => unawaited(() async {
+              final moved = await controller.playNextFromQueue(queueIndex);
+              if (!moved || !context.mounted) return;
+              showDsToast(context: context, title: t.bilimusic.queuedNext);
+            }()),
+          ),
+        BiliRowMenuAction(
+          id: 'queueRemove',
+          icon: DsIcons.x,
+          label: t.common.delete,
+          destructive: true,
+          onPressed: () => unawaited(controller.removeAt(queueIndex)),
         ),
+      ];
+      final menu = buildBiliSongMenuActions(
+        context,
+        ref,
+        song: song,
+        favorite: isFav,
+        offline: isOffline,
+        includePlayNext: false,
+        includeOpenStage: false,
+        fromOverlay: true,
+        extraActions: extra,
       );
-    } else {
-      // The list's own width says whether the rows fold their verbs: the
-      // panel rides sheets and split views, so the pane-level guess has no
-      // single answer (the discover and charts tables measure the same way).
-      listBody = LayoutBuilder(
-        builder: (context, list) {
-          final compact = list.maxWidth < 340;
-          if (canReorder) {
-            return SingleChildScrollView(
-              controller: _scroll,
-              // Inside a sheet the reorderable list scrolls nothing of its own:
-              // the wrap keeps it content-sized and the drag arena stays with the
-              // outer scroll (music queue panel, settings order list — every
-              // other DsReorderableList in the repo does this).
-              child: DsReorderableList(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: visibleOrder.length,
-                onReorder: (oldIndex, newIndex) {
-                  // The list hands the index the row ends up at, counted after the
-                  // move (every other DsReorderableList here passes it straight
-                  // through) — the Material-style `-1` would turn a one-step drag
-                  // down into a no-op and land longer drags one row short.
-                  unawaited(controller.move(visibleOrder[oldIndex], visibleOrder[newIndex]));
-                },
-                itemBuilder: (context, i) {
-                  final queueIndex = visibleOrder[i];
-                  return KeyedSubtree(
-                    key: ValueKey('bili-reorder-${queue[queueIndex].key}-$queueIndex'),
-                    // Same rule as the plain list below: any row but the one on
-                    // air (rowFor's own gate) may cut in next — a played row
-                    // queueing again is as valid an ask as an upcoming one.
-                    child: rowFor(queueIndex, displayNumber: i + 1, showPlayNext: true, compact: compact),
-                  );
-                },
-              ),
-            );
-          }
-          return ListView.builder(
-            controller: _scroll,
-            itemCount: visibleOrder.length,
-            itemBuilder: (context, i) {
-              final queueIndex = visibleOrder[i];
-              return rowFor(queueIndex, displayNumber: i + 1, showPlayNext: true, compact: compact);
-            },
+
+      return BiliSongRow(
+        key: ValueKey('bili-q-${song.bvid}-${song.key}-$queueIndex'),
+        song: song,
+        playing: isCurrent,
+        offline: isOffline,
+        favorite: isFav,
+        onToggleFavorite: () {
+          final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
+          showDsToast(
+            context: context,
+            title: added ? t.bilimusic.likeLocalAdded : t.bilimusic.likeLocalRemoved,
+            status: added ? DsStatus.success : DsStatus.neutral,
           );
+        },
+        leadingIndex: displayPos + 1,
+        reorderHandle: !filtering,
+        menuActions: menu,
+        onPlay: () {
+          if (isCurrent) {
+            // Tapping the row on air inside the sheet only folds the sheet.
+            if (widget.inSheet && context.mounted) Navigator.of(context).maybePop();
+            return;
+          }
+          unawaited(controller.playAt(queueIndex));
         },
       );
     }
 
-    // The panel opens onto the track on air, not the queue's head — a
-    // hundred-row queue lands the viewer at row zero otherwise (the music
-    // queue panel opens located the same way).
-    final visiblePos = visibleOrder.indexOf(playback.index);
+    final canReorder = !filtering && visibleOrder.length > 1;
+    final listBody = visibleOrder.isEmpty
+        ? Center(
+            child: DsEmptyState(
+              icon: const DsIcon(DsIcons.search),
+              title: Text(t.bilimusic.queueFilteredEmpty),
+              description: Text(t.bilimusic.queueFilteredEmptyDesc),
+            ),
+          )
+        : canReorder
+        ? DsReorderableList(
+            controller: _scroll,
+            defaultHandles: false,
+            itemCount: visibleOrder.length,
+            onReorder: (from, to) {
+              final fromQueue = visibleOrder[from];
+              final toQueue = visibleOrder[to];
+              unawaited(controller.move(fromQueue, toQueue));
+            },
+            itemBuilder: (context, i) => rowFor(i),
+          )
+        : ListView.builder(
+            controller: _scroll,
+            itemCount: visibleOrder.length,
+            itemBuilder: (context, i) => rowFor(i),
+          );
+
+    // Locate once per on-air song when the sheet opens.
+    final visiblePos = visibleOrder.indexOf(structure.index);
     if (!filtering && visiblePos >= 0) {
-      final songKey = playback.song?.key ?? '';
+      final songKey = queue[structure.index.clamp(0, queue.length - 1)].key;
       if (_locatedFor != songKey) {
         _locatedFor = songKey;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -431,62 +309,143 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
       }
     }
 
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DsSpace.s8,
-      children: [
-        toolbar,
-        // The playing head: what is on air right now, with its own progress
-        // line — the sheet's anchor above the search and the list.
-        if (playback.song case final nowPlaying?) _playingHead(t, colors, nowPlaying, playback),
-        if (tv)
-          TvInputField(
-            controller: _filter,
-            placeholder: t.bilimusic.queueSearchHint,
-            semanticLabel: t.bilimusic.queueSearchHint,
-            onChanged: (value) => setState(() => _query = value),
-          )
-        else
-          DsSearchField(
-            controller: _filter,
-            placeholder: t.bilimusic.queueSearchHint,
-            semanticLabel: t.bilimusic.queueSearchHint,
-            onChanged: (value) => setState(() => _query = value),
-          ),
-        Expanded(child: listBody),
-      ],
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Short landscape sheets drop the anchor card so the list keeps room.
+        final compactHeight = box.maxHeight < 310;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: DsSpace.s8,
+          children: [
+            toolbar,
+            if (!compactHeight && structure.hasSong)
+              _QueuePlayingHead(
+                onOpenStage: () => pushFromOverlay(context, RouteNames.biliMusicPlayer),
+              ),
+            if (tv)
+              TvInputField(
+                controller: _filter,
+                placeholder: t.bilimusic.queueSearchHint,
+                semanticLabel: t.bilimusic.queueSearchHint,
+                onChanged: (value) => setState(() => _query = value),
+              )
+            else
+              DsSearchField(
+                controller: _filter,
+                placeholder: t.bilimusic.queueSearchHint,
+                semanticLabel: t.bilimusic.queueSearchHint,
+                onChanged: (value) => setState(() => _query = value),
+              ),
+            Expanded(child: listBody),
+          ],
+        );
+      },
     );
-
-    if (widget.inSheet) {
-      // The sheet rides the window, the way the music stage's panels do: a
-      // fixed height runs past a short (phone landscape, split view) viewport.
-      return SizedBox(height: (MediaQuery.sizeOf(context).height * 0.6).clamp(320.0, 560.0), child: content);
-    }
-    return content;
   }
+}
 
-  /// The on-air card: the playing song's art, name and progress, in the
-  /// shared now-card voice the Recent page's resume strip wears.
-  Widget _playingHead(Translations t, DsColors colors, BiliSong song, BiliMusicPlayback playback) {
-    final cover = song.cover.trim().isEmpty
-        ? null
-        : DsImage(
-            image: cachedImage(song.cover, policy: ImageCachePolicies.videoCover),
-            width: 48,
-            height: 48,
-            semanticLabel: song.title,
-            fallback: ColoredBox(color: colors.control),
-          );
-    final totalMs = playback.duration.inMilliseconds;
-    final positionMs = playback.position.inMilliseconds;
-    return MusicNowCard(
-      title: song.displayTitle,
-      subtitle: song.up.isEmpty ? 'Bilibili' : song.up,
-      cover: cover,
-      progress: totalMs > 0 ? (positionMs / totalMs).clamp(0.0, 1.0) : null,
-      // The card is a door: tapping it opens the player the same way the
-      // music queue's own head does (the music queue panel's rule).
-      onTap: () => unawaited(context.push(RouteNames.biliMusicPlayer)),
+final class _ToolIcon extends StatelessWidget {
+  const _ToolIcon({required this.icon, required this.label, required this.onPressed});
+
+  final DsIconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 36,
+      child: Center(
+        child: DsButton.icon(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          semanticLabel: label,
+          onPressed: onPressed,
+          icon: DsIcon(icon, size: 16),
+        ),
+      ),
+    );
+  }
+}
+
+/// On-air anchor card in its own Consumer so position ticks never rebuild
+/// the queue rows below it.
+final class _QueuePlayingHead extends ConsumerWidget {
+  const _QueuePlayingHead({required this.onOpenStage});
+
+  final VoidCallback onOpenStage;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final playback = ref.watch(
+      biliMusicPlaybackProvider.select((s) => (song: s.song, pos: s.position, dur: s.duration)),
+    );
+    final song = playback.song;
+    if (song == null) return const SizedBox.shrink();
+    final progress = playback.dur > Duration.zero
+        ? (playback.pos.inMilliseconds / playback.dur.inMilliseconds).clamp(0.0, 1.0)
+        : null;
+    final coverUrl = song.cover.trim();
+
+    return DsPressable(
+      onPressed: onOpenStage,
+      semanticLabel: song.displayTitle,
+      builder: (context, states, _) => Container(
+        padding: const EdgeInsets.all(DsSpace.s8),
+        decoration: DsBoxDecoration(
+          color: states.contains(WidgetState.hovered) ? colors.hover : colors.surface,
+          borderRadius: BorderRadius.circular(theme.radii.control(12)),
+          shadows: [DsShadow.innerRing(colors.border)],
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox(
+                width: 64,
+                height: 36,
+                child: coverUrl.isEmpty
+                    ? ColoredBox(
+                        color: colors.control,
+                        child: Center(child: DsIcon(DsIcons.music, size: 16, color: colors.textMuted)),
+                      )
+                    : DsImage(
+                        image: cachedImage(coverUrl, policy: ImageCachePolicies.videoCover),
+                        width: 64,
+                        height: 36,
+                        semanticLabel: song.title,
+                        fallback: ColoredBox(color: colors.control),
+                      ),
+              ),
+            ),
+            const SizedBox(width: DsSpace.s8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                spacing: DsSpace.s4,
+                children: [
+                  Text(
+                    song.displayTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.labelStrong.copyWith(color: colors.text),
+                  ),
+                  Text(
+                    song.up.isEmpty ? 'Bilibili' : song.up,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(color: colors.textMuted),
+                  ),
+                  if (progress != null) DsProgressBar(value: progress, semanticLabel: context.t.player.progress),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

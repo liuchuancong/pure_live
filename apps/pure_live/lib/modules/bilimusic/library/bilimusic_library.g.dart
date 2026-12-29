@@ -51,7 +51,7 @@ final class BiliMusicLibraryControllerProvider
 }
 
 String _$biliMusicLibraryControllerHash() =>
-    r'9a61de6a67e5ee96cd4993812a3c608aae91c8ed';
+    r'0ac169d1c03c5fa033fa3fcf059e4d0c5cbbfb2d';
 
 /// Owns the BiliMusic library: 我喜欢的, the viewer's own playlists and the
 /// recent plays. Every mutation writes the whole document back under one

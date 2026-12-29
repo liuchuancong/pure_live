@@ -1,11 +1,10 @@
 import 'dart:async' show unawaited;
-import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_vod/live_vod.dart' show VodVideo;
-
 import 'package:pure_live/app/app.dart' show browseSettingsProvider;
 import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/l10n/translations.dart';
@@ -16,26 +15,25 @@ import 'package:pure_live/modules/bilimusic/library/bilimusic_library.dart';
 import 'package:pure_live/modules/bilimusic/library/bilimusic_models.dart';
 import 'package:pure_live/modules/bilimusic/playback/bilimusic_playback.dart';
 import 'package:pure_live/modules/bilimusic/search/bilimusic_search.dart';
+import 'package:pure_live/modules/bilimusic/views/bili_song_menu_actions.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_video_actions.dart';
 import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
-import 'package:pure_live/shared/layout/adaptive_layout_scope.dart' show AdaptiveLayoutScope;
 import 'package:pure_live/shared/network/failure_text.dart' show vodFailureText;
-import 'package:pure_live/shared/shared.dart' show MusicHeroBanner, MusicSectionHead, browseSettingsExtentForWidth;
+import 'package:pure_live/shared/shared.dart' show CardLayout, browseSettingsExtentForWidth, cachedImage;
+import 'package:pure_live/shared/widgets/app_dialog.dart' show showAppConfirm;
+import 'package:pure_live/shared/widgets/feed_wall.dart' show FeedWallSkeleton;
 import 'package:pure_live/shared/widgets/search_condition_menu.dart' show SearchConditionMenu;
 import 'package:pure_live/shared/widgets/search_history_wall.dart' show SearchHistoryWall;
 import 'package:pure_live/shared/widgets/skeletons.dart' show SkeletonRows;
 
-const int _kBiliMusicRegionTid = 1003;
-
-/// The wide pager's page size — the display page it slices the held rows
-/// into, the music library's own answer width.
-const int _kSearchPageSize = 30;
-
-/// BiliMusic discover: the module's front door — one hero banner carrying
-/// the search field and the genre tags, above the history wall and the
-/// music region's picks wall. Charts and radio live on their own pages;
-/// this one only browses.
+/// B站音乐发现 + 搜索合一视图：
+/// - 顶部恒只有 **一个** 搜索输入框（发现落地与搜索结果共用同一输入行，不叠框）；
+/// - `biliMusicSearchHandoffProvider` 由本视图一次性 `take()` 消费：`initState`
+///   postFrame 消费一次 + `listenManual` 监听后续 handoff，`dispose` 关闭订阅；
+/// - 分页严格对齐源接口固定 20 条/页与真实 `total`（`ceil(total / 20)` 页，
+///   文案「第 x/y 页 · 共 total 条」），不再按 30 切漏 20–29 条或画空页；
+/// - 落地页去掉通用宣传 banner，换成「继续聆听」实体卡 + 标签/热搜胶囊 + 音乐区推荐。
 final class BiliMusicDiscoverView extends ConsumerStatefulWidget {
   const BiliMusicDiscoverView({super.key});
 
@@ -45,42 +43,24 @@ final class BiliMusicDiscoverView extends ConsumerStatefulWidget {
 
 final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverView> {
   final TextEditingController _query = TextEditingController();
+  final ScrollController _landingScroll = ScrollController();
+  final ScrollController _resultsScroll = ScrollController();
+  ProviderSubscription<String?>? _handoffSub;
 
-  /// The wide pager's displayed page: pages in hand move without a request,
-  /// one past the hand asks the source and only moves when it arrived (the
-  /// music library's own pager).
   int _asked = 1;
 
-  // -- Picks state --
   int _feedPage = 1;
   List<VodVideo> _picks = const [];
   bool _picksLoading = false;
   String? _picksError;
-
-  /// The picks ask in charge: two page taps racing would let the older
-  /// answer land last and desync the page chip from the wall.
   int _picksGen = 0;
-
-  /// The landing's own scroll: a page load replaces the picks wall under
-  /// the viewer, and the jump after it needs a handle (the songlists
-  /// index's forced refresh runs the same landed gate).
-  final ScrollController _landingScroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    // The shell's inline search hands its word here: the manual listener
-    // catches a word handed while this view is showing, and the post-frame
-    // take catches one handed before this view mounted — the page switches
-    // to search first, and a listener that registers after the change never
-    // sees it.
-    ref.listenManual<String?>(biliMusicSearchHandoffProvider, (_, _) => _takeHandoff());
+    _handoffSub = ref.listenManual<String?>(biliMusicSearchHandoffProvider, (_, _) => _takeHandoff());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      // Every word into this view — the toolbar's and the page's launch deep
-      // link alike — now rides the same one-shot handoff, so a hand that
-      // lands while this state is alive can no longer be clobbered by a
-      // replayed launch word.
       _takeHandoff();
       if (_picks.isEmpty && ref.read(biliMusicSearchProvider).query.isEmpty) {
         unawaited(_loadPicks(page: _feedPage));
@@ -88,19 +68,36 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     });
   }
 
-  /// Consumes the toolbar's handoff, if one is waiting, and runs it.
-  void _takeHandoff() {
-    final word = ref.read(biliMusicSearchHandoffProvider.notifier).take();
-    if (word == null || word.isEmpty) return;
-    _query.text = word;
-    unawaited(ref.read(biliMusicSearchProvider.notifier).search(word));
-  }
-
   @override
   void dispose() {
+    _handoffSub?.close();
     _query.dispose();
     _landingScroll.dispose();
+    _resultsScroll.dispose();
     super.dispose();
+  }
+
+  void _takeHandoff() {
+    final word = ref.read(biliMusicSearchHandoffProvider.notifier).take();
+    if (word == null || word.trim().isEmpty) return;
+    _runSearch(word);
+  }
+
+  void _runSearch(String word) {
+    final clean = word.trim();
+    if (clean.isEmpty) return;
+    setState(() {
+      _query.text = clean;
+      _asked = 1;
+    });
+    unawaited(ref.read(biliMusicSearchProvider.notifier).search(clean));
+  }
+
+  void _resetSearch() {
+    ref.read(biliMusicSearchProvider.notifier).reset();
+    _query.clear();
+    setState(() => _asked = 1);
+    if (_picks.isEmpty) unawaited(_loadPicks(page: _feedPage));
   }
 
   Future<void> _loadPicks({required int page}) async {
@@ -112,21 +109,13 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     try {
       final result = await ref
           .read(vodClientProvider)
-          .regionFeed(tid: _kBiliMusicRegionTid, page: page, requestCount: 12);
+          .regionFeed(tid: kBiliMusicRegionTid, page: page, requestCount: 12);
       if (!mounted || gen != _picksGen) return;
       setState(() {
         _feedPage = page;
         _picks = result.videos;
         _picksLoading = false;
       });
-      // A page load replaces the wall under the viewer: the scroll goes
-      // with the new reading, or the offset parked deep in the old page
-      // lands inside rows it never chose (the songlists index's forced
-      // refresh runs the same wait-and-jump; a refused ask keeps the old
-      // wall and moves nothing).
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted || !_landingScroll.hasClients) return;
-      _landingScroll.jumpTo(0);
     } on Object catch (error) {
       if (!mounted || gen != _picksGen) return;
       setState(() {
@@ -136,23 +125,20 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     }
   }
 
-  /// Back to the landing: the search controller drops its ask (an answer in
-  /// the air retires with it), the field clears, and an unloaded landing
-  /// asks its picks.
-  void _resetSearch() {
-    ref.read(biliMusicSearchProvider.notifier).reset();
-    _query.clear();
-    setState(() => _asked = 1);
-    if (_picks.isEmpty) unawaited(_loadPicks(page: _feedPage));
+  Future<void> _clearHistory() async {
+    final t = context.t;
+    final ok = await showAppConfirm(
+      context: context,
+      title: t.common.clearSearchHistoryTitle,
+      description: t.common.clearSearchHistoryBody,
+      confirmLabel: t.common.delete,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    await ref.read(biliMusicSearchHistoryProvider.notifier).clear();
   }
 
-  /// A row built near the list's tail is the ask for the next page: it
-  /// loads under the thumb, and the footer button keeps only the wait.
-  /// A failed append keeps its door open for the footer's manual retry,
-  /// but must not re-arm this ask — the tail rows rebuild right after the
-  /// failure lands, and an ungated ask would turn one bad page into an
-  /// unattended retry loop. The ask defers past the frame — a build may
-  /// not mark itself dirty.
   void _askForNextSearchPage(BiliMusicSearchState state, int hitIndex) {
     if (!state.hasMore || state.loading || state.error != null || hitIndex < state.hits.length - 4) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -163,109 +149,111 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     });
   }
 
-  /// The wide pager's move: pages in hand are free, one past the hand asks
-  /// the source and only moves when the page arrived (the music library's
-  /// own walk).
+  /// Moves to display page [next] of size 20. Because display pages equal
+  /// source pages, each step only fetches source page [next] once — indices
+  /// 0..19 are page 1, 20..39 page 2 and so on, with zero skipped rows.
   Future<void> _goToPage(BiliMusicSearchState state, int next) async {
-    final hits = state.hits;
-    final inHand = (hits.length / _kSearchPageSize).ceil();
-    if (next > inHand + 1) return;
-    if (next > inHand) {
-      final before = hits.length;
-      await ref.read(biliMusicSearchProvider.notifier).loadMore();
+    if (next < 1 || next == _asked) return;
+    final totalPages = _pageCountOf(state);
+    if (next > totalPages) return;
+    final controller = ref.read(biliMusicSearchProvider.notifier);
+    var guard = 0;
+    while (mounted && ref.read(biliMusicSearchProvider).page < next && guard < 50) {
+      final before = ref.read(biliMusicSearchProvider);
+      if (!before.hasMore) break;
+      await controller.loadMore();
       if (!mounted) return;
-      if (ref.read(biliMusicSearchProvider).hits.length <= before) return;
+      final after = ref.read(biliMusicSearchProvider);
+      if (after.hits.length <= before.hits.length) break;
+      guard++;
     }
     if (!mounted) return;
-    setState(() => _asked = next);
+    final now = ref.read(biliMusicSearchProvider);
+    final maxLoadedPage = now.hits.isEmpty ? 1 : (now.hits.length / kBiliSearchSourcePageSize).ceil();
+    final target = next > maxLoadedPage ? maxLoadedPage : next;
+    setState(() => _asked = target);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _resultsScroll.hasClients) _resultsScroll.jumpTo(0);
+    });
+  }
+
+  int _pageCountOf(BiliMusicSearchState state) {
+    if (state.total > 0) return (state.total / kBiliSearchSourcePageSize).ceil();
+    final loaded = (state.hits.length / kBiliSearchSourcePageSize).ceil();
+    return loaded + (state.hasMore ? 1 : 0);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final inset = PageLayoutScope.insetOf(context);
-    // The landing reads one thing from the playback — the song on air's
-    // bvid: a transport tick rewrites nothing this page needs, and a full
-    // watch would rebuild the whole view per tick while a song plays (the
-    // playlist page's same select rule).
-    final playingBvid = ref.watch(biliMusicPlaybackProvider.select((state) => state.song?.bvid));
-    final library = ref.watch(biliMusicLibraryProvider);
-    final downloads = ref.watch(biliMusicDownloadsProvider);
-    // A TV build reads the fields as text until OK: a live search field
-    // would eat the remote's arrows for caret moves (the huya search's
-    // rule); the other form factors keep the field's own shape.
-    final tv = ref.watch(adaptiveDeviceProvider).isTv;
+    final tv = ref.watch(adaptiveDeviceProvider.select((d) => d.isTv));
     final search = ref.watch(biliMusicSearchProvider);
     final searching = search.query.isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The toolbar only exists in search mode: on the landing the banner
-        // below carries the search field itself, so the page opens with one
-        // front door instead of two.
-        if (searching)
-          Padding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
-            child: Row(
-              spacing: DsSpace.s8,
-              children: [
-                // The back word can outgrow a narrow pane at scaled text;
-                // the button bends and ellipsizes instead of pushing the
-                // field out (the queue toolbar's same bend).
-                Flexible(
-                  child: DsButton(
-                    variant: DsButtonVariant.secondary,
-                    size: DsSize.sm,
-                    leading: const DsIcon(DsIcons.arrowLeft, size: 15),
-                    onPressed: _resetSearch,
-                    child: Text(t.bilimusic.backToDiscover, maxLines: 1, overflow: TextOverflow.ellipsis),
+        Padding(
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
+          child: Row(
+            children: [
+              if (searching) ...[
+                SizedBox(
+                  width: 40,
+                  child: Center(
+                    child: DsButton.icon(
+                      variant: DsButtonVariant.ghost,
+                      size: DsSize.sm,
+                      semanticLabel: t.bilimusic.backToDiscover,
+                      icon: const DsIcon(DsIcons.arrowLeft, size: 16),
+                      onPressed: _resetSearch,
+                    ),
                   ),
                 ),
-                Expanded(
-                  child: tv
-                      ? TvInputField(
-                          controller: _query,
-                          placeholder: t.bilimusic.searchHint,
-                          semanticLabel: t.bilimusic.searchHint,
-                          onSubmitted: (value) => unawaited(ref.read(biliMusicSearchProvider.notifier).search(value)),
-                        )
-                      : DsSearchField(
-                          controller: _query,
-                          placeholder: t.bilimusic.searchHint,
-                          semanticLabel: t.bilimusic.searchHint,
-                          // The clear button empties the field through this
-                          // callback, not through submit: the landing's own
-                          // field walks back to the banner when the word
-                          // empties, and this one went mute instead.
-                          onChanged: (value) {
-                            if (value.isEmpty) _resetSearch();
-                          },
-                          onSubmitted: (value) => unawaited(ref.read(biliMusicSearchProvider.notifier).search(value)),
-                        ),
-                ),
-                DsButton(
-                  size: DsSize.sm,
-                  onPressed: search.loading
-                      ? null
-                      : () => unawaited(ref.read(biliMusicSearchProvider.notifier).search(_query.text)),
-                  child: Text(t.navigation.search),
-                ),
+                const SizedBox(width: DsSpace.s4),
               ],
-            ),
+              Expanded(
+                child: tv
+                    ? TvInputField(
+                        controller: _query,
+                        placeholder: t.bilimusic.searchVideoHint,
+                        semanticLabel: t.bilimusic.searchVideoHint,
+                        onSubmitted: _runSearch,
+                      )
+                    : DsSearchField(
+                        controller: _query,
+                        placeholder: t.bilimusic.searchVideoHint,
+                        semanticLabel: t.bilimusic.searchVideoHint,
+                        onChanged: (value) {
+                          if (value.isEmpty && searching) _resetSearch();
+                        },
+                        onSubmitted: _runSearch,
+                      ),
+              ),
+              const SizedBox(width: DsSpace.s8),
+              DsButton(
+                variant: DsButtonVariant.primary,
+                size: DsSize.sm,
+                semanticLabel: t.navigation.search,
+                leading: const DsIcon(DsIcons.search, size: 14),
+                onPressed: search.loading ? null : () => _runSearch(_query.text),
+                child: Text(t.navigation.search, maxLines: 1),
+              ),
+            ],
           ),
-        Expanded(
-          child: searching
-              ? _buildSearchBody(context, t, inset, search, playingBvid, library, downloads)
-              : _buildDiscoverBody(context, t, inset),
         ),
+        Expanded(child: searching ? _buildSearchBody(t, inset, search) : _buildDiscoverBody(t, inset)),
       ],
     );
   }
 
-  Widget _buildDiscoverBody(BuildContext context, Translations t, double inset) {
-    final tv = ref.watch(adaptiveDeviceProvider).isTv;
+  Widget _buildDiscoverBody(Translations t, double inset) {
     final history = ref.watch(biliMusicSearchHistoryProvider);
+    final hotWords = ref.watch(biliMusicHotWordsProvider).value ?? const [];
+    final recent = ref.watch(biliMusicLibraryProvider.select((l) => l.records.isEmpty ? null : l.records.first));
+    final playingBvid = ref.watch(biliMusicPlaybackProvider.select((s) => s.song?.bvid));
+    final downloads = ref.watch(biliMusicDownloadsProvider);
     final tags = [
       t.bilimusic.tagPop,
       t.bilimusic.tagAcg,
@@ -276,64 +264,43 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     ];
 
     return ListView(
-      // The landing and the search body below are two scrollables under the
-      // page switcher's one bucket key; without their own keys each would
-      // read the other's saved offset across a search step (music_discover
-      // view's 'music-discovery' stands for the same reason).
       key: const PageStorageKey('bili-discover'),
       controller: _landingScroll,
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
-        // The front door: the accent wash, the page's name, and the search
-        // field with the genre tags as the opening move.
-        MusicHeroBanner(
-          title: t.bilimusic.discoverHeading,
-          description: t.bilimusic.description,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DsSpace.s12,
+        if (recent != null) ...[_ContinueListeningCard(record: recent), const SizedBox(height: DsSpace.s16)],
+        Wrap(
+          spacing: DsSpace.s6,
+          runSpacing: DsSpace.s6,
+          children: [
+            for (final tag in tags)
+              DsChip(label: Text(tag, maxLines: 1), selected: false, onChanged: (_) => _runSearch(tag)),
+          ],
+        ),
+        if (hotWords.isNotEmpty) ...[
+          const SizedBox(height: DsSpace.s12),
+          Text(
+            t.music.searchHot,
+            style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
+          ),
+          const SizedBox(height: DsSpace.s6),
+          Wrap(
+            spacing: DsSpace.s6,
+            runSpacing: DsSpace.s6,
             children: [
-              if (tv)
-                TvInputField(
-                  controller: _query,
-                  placeholder: t.bilimusic.searchHint,
-                  semanticLabel: t.bilimusic.searchHint,
-                  onSubmitted: (value) => unawaited(ref.read(biliMusicSearchProvider.notifier).search(value)),
-                  onChanged: (value) {
-                    if (value.isEmpty) _resetSearch();
-                  },
-                )
-              else
-                DsSearchField(
-                  controller: _query,
-                  placeholder: t.bilimusic.searchHint,
-                  semanticLabel: t.bilimusic.searchHint,
-                  onSubmitted: (value) => unawaited(ref.read(biliMusicSearchProvider.notifier).search(value)),
-                  onChanged: (value) {
-                    if (value.isEmpty) _resetSearch();
-                  },
+              for (final word in hotWords.take(8))
+                DsChip(
+                  label: Text(
+                    word.showName.trim().isEmpty ? word.keyword : word.showName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  selected: false,
+                  onChanged: (_) => _runSearch(word.keyword),
                 ),
-              Wrap(
-                spacing: DsSpace.s6,
-                runSpacing: DsSpace.s6,
-                children: [
-                  for (final tag in tags)
-                    DsChip(
-                      label: Text(tag),
-                      selected: false,
-                      onChanged: (_) {
-                        _query.text = tag;
-                        unawaited(ref.read(biliMusicSearchProvider.notifier).search(tag));
-                      },
-                    ),
-                ],
-              ),
             ],
           ),
-        ),
-        // The words this device searched before: a chip wall the viewer can
-        // leave or clear whole — one pattern per app. A word lands here the
-        // moment its ask went out.
+        ],
         if (history.isNotEmpty) ...[
           const SizedBox(height: DsSpace.s16),
           SearchHistoryWall(
@@ -341,46 +308,67 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
             clearLabel: t.bilimusic.searchHistoryClear,
             removeLabel: (word) => t.bilimusic.searchHistoryRemove(word: word),
             words: history,
-            onPick: (word) {
-              _query.text = word;
-              unawaited(ref.read(biliMusicSearchProvider.notifier).search(word));
-            },
+            onPick: _runSearch,
             onRemove: (word) => unawaited(ref.read(biliMusicSearchHistoryProvider.notifier).remove(word)),
-            onClear: () => unawaited(ref.read(biliMusicSearchHistoryProvider.notifier).clear()),
+            onClear: () => unawaited(_clearHistory()),
           ),
         ],
-        const SizedBox(height: DsSpace.s20),
-
-        MusicSectionHead(
-          title: t.bilimusic.discoverRecommended,
-          trailing: [
-            if (_picks.isNotEmpty)
-              DsButton(
-                variant: DsButtonVariant.primary,
-                size: DsSize.sm,
-                leading: const DsIcon(DsIcons.play, size: 14),
-                onPressed: () => unawaited(biliPlayAllVideos(context, ref, _picks)),
-                child: Text(t.bilimusic.playAll),
-              ),
-            DsButton(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              // The skeleton only covers an empty wall; a refresh over the
-              // loaded one still has to say it is running.
-              leading: _picksLoading
-                  ? const SizedBox(width: 14, height: 14, child: DsSpinner())
-                  : const DsIcon(DsIcons.refresh, size: 14),
-              onPressed: _picksLoading ? null : () => unawaited(_loadPicks(page: _feedPage >= 10 ? 1 : _feedPage + 1)),
-              child: Text(t.bilimusic.discoverRefresh),
-            ),
-          ],
+        const SizedBox(height: DsSpace.s40),
+        LayoutBuilder(
+          builder: (context, box) {
+            final roomy = box.maxWidth >= 640;
+            return Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    t.bilimusic.discoverRecommended,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: DsTheme.of(context).typography.title.copyWith(fontSize: 16),
+                  ),
+                ),
+                if (_picks.isNotEmpty) ...[
+                  if (roomy)
+                    DsButton(
+                      variant: DsButtonVariant.primary,
+                      size: DsSize.sm,
+                      leading: const DsIcon(DsIcons.play, size: 14),
+                      onPressed: () => unawaited(biliPlayAllVideos(context, ref, _picks)),
+                      child: Text(t.bilimusic.playAll, maxLines: 1),
+                    )
+                  else
+                    _iconOnly(
+                      DsIcons.play,
+                      t.bilimusic.playAll,
+                      () => unawaited(biliPlayAllVideos(context, ref, _picks)),
+                    ),
+                ],
+                const SizedBox(width: DsSpace.s4),
+                if (roomy)
+                  DsButton(
+                    variant: DsButtonVariant.ghost,
+                    size: DsSize.sm,
+                    leading: _picksLoading
+                        ? const SizedBox(width: 14, height: 14, child: DsSpinner())
+                        : const DsIcon(DsIcons.refresh, size: 14),
+                    onPressed: _picksLoading
+                        ? null
+                        : () => unawaited(_loadPicks(page: _feedPage >= 10 ? 1 : _feedPage + 1)),
+                    child: Text(t.bilimusic.discoverRefresh, maxLines: 1),
+                  )
+                else
+                  _iconOnly(
+                    DsIcons.refresh,
+                    t.bilimusic.discoverRefresh,
+                    _picksLoading ? null : () => unawaited(_loadPicks(page: _feedPage >= 10 ? 1 : _feedPage + 1)),
+                  ),
+              ],
+            );
+          },
         ),
-        // A refresh that failed over a loaded wall must not pass for a dead
-        // tap: the caption names the failure and the refresh button above
-        // doubles as the retry (it re-asks the page that failed).
         if (_picksError != null && _picks.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(bottom: DsSpace.s8),
+            padding: const EdgeInsets.only(top: DsSpace.s4),
             child: Text(
               _picksError!,
               maxLines: 2,
@@ -392,7 +380,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
         if (_picksLoading && _picks.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: DsSpace.s32, horizontal: DsSpace.s12),
-            child: SkeletonRows(rows: 6),
+            child: FeedWallSkeleton(layout: CardLayout.grid),
           )
         else if (_picksError != null && _picks.isEmpty)
           DsEmptyState(
@@ -409,9 +397,6 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
             ],
           )
         else if (_picks.isEmpty)
-          // A settled ask that answered with nothing: the wall otherwise
-          // reads as a blank gap under its own heading (the charts and
-          // radio empties stand for the same reason).
           DsEmptyState(
             icon: const DsIcon(DsIcons.music),
             title: Text(t.bilimusic.biliRemoteEmpty),
@@ -425,52 +410,56 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
             ],
           )
         else
-          // The wall is the app's own card measure, not a local guess: the
-          // columns follow the browse settings' card width and pinned
-          // count, and the gaps are the walls' gaps — the playlist walls'
-          // wiring, pointed at videos.
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final browse = ref.watch(browseSettingsProvider);
-              final content = math.max(0, constraints.maxWidth).toDouble();
-              final extent = browseSettingsExtentForWidth(content, browse, crossSpacing: browse.crossSpacing);
-              final columns = math.max(1, (content / (extent + browse.crossSpacing)).ceil());
-              final tileWidth = (content - browse.crossSpacing * (columns - 1)) / columns;
-              // The picks wall reads one thing from the playback — the
-              // song on air's bvid: a select keeps a transport tick from
-              // rebuilding the wall (the playlist page's same rule).
-              final playingBvid = ref.watch(biliMusicPlaybackProvider.select((state) => state.song?.bvid));
-              final downloads = ref.watch(biliMusicDownloadsProvider);
-              return Wrap(
-                spacing: browse.crossSpacing,
-                runSpacing: browse.mainSpacing,
-                children: [
-                  for (final video in _picks)
-                    SizedBox(
-                      width: tileWidth,
-                      child: biliVideoCard(
-                        context,
-                        ref,
-                        t,
-                        video,
-                        playing: playingBvid == (video.bvid ?? video.id),
-                        offline: biliVideoOffline(downloads, video),
-                        contextList: _picks,
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
+          _buildPicksWall(t, _picks, playingBvid, downloads),
       ],
     );
   }
 
-  // -- The search body --
+  Widget _iconOnly(DsIconData icon, String label, VoidCallback? onPressed) => SizedBox(
+    width: 40,
+    height: 40,
+    child: Center(
+      child: DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: label,
+        onPressed: onPressed,
+        icon: DsIcon(icon, size: 16),
+      ),
+    ),
+  );
 
-  /// The ranking as its own dropdown: the station's four orders inside, a
-  /// pick asking the station again at once (the vod search page's same
-  /// menus, one widget for both).
+  Widget _buildPicksWall(Translations t, List<VodVideo> videos, String? playingBvid, List<BiliDownloadTask> downloads) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final browse = ref.watch(browseSettingsProvider);
+        final content = constraints.maxWidth.isFinite ? constraints.maxWidth : 360.0;
+        final extent = browseSettingsExtentForWidth(content, browse, crossSpacing: browse.crossSpacing);
+        final columns = (content / (extent + browse.crossSpacing)).ceil().clamp(1, 8);
+        final tileWidth = (content - browse.crossSpacing * (columns - 1)) / columns;
+        return Wrap(
+          spacing: browse.crossSpacing,
+          runSpacing: browse.mainSpacing,
+          children: [
+            for (final video in videos)
+              SizedBox(
+                width: tileWidth,
+                child: biliVideoCard(
+                  context,
+                  ref,
+                  t,
+                  video,
+                  playing: playingBvid == (video.bvid ?? video.id),
+                  offline: biliVideoOffline(downloads, video),
+                  contextList: videos,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _orderMenu(BiliMusicSearchState search) {
     final t = context.t;
     return SearchConditionMenu<String>(
@@ -479,6 +468,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
         ('totalrank', t.bilimusic.orderDefault),
         ('click', t.bilimusic.orderHot),
         ('pubdate', t.bilimusic.orderNew),
+        ('dm', t.bilimusic.orderDm),
         ('stow', t.bilimusic.orderFav),
       ],
       value: search.order,
@@ -487,7 +477,6 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     );
   }
 
-  /// The length band's own dropdown, the sort's same shape.
   Widget _durationMenu(BiliMusicSearchState search) {
     final t = context.t;
     return SearchConditionMenu<int>(
@@ -505,208 +494,204 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     );
   }
 
-  Widget _buildSearchBody(
-    BuildContext context,
-    Translations t,
-    double inset,
-    BiliMusicSearchState search,
-    String? playingBvid,
-    BiliMusicLibrary library,
-    Iterable<BiliDownloadTask> downloads,
-  ) {
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    final doneBvids = {
-      for (final task in downloads)
-        if (task.phase == BiliDownloadPhase.done) task.song.bvid,
-    };
-    // The wide pane pages; the narrow one appends under the thumb — the
-    // split every results table in the app keeps.
-    final paging = PageLayoutScope.isPaging(context);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-          child: Wrap(
-            spacing: DsSpace.s6,
-            runSpacing: DsSpace.s6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _orderMenu(search),
-              _durationMenu(search),
-              if (search.hits.isNotEmpty) ...[
-                Text(
-                  t.bilimusic.searchResultCount(keyword: search.query, count: search.hits.length),
-                  style: theme.typography.caption.copyWith(color: colors.danger.text),
-                ),
-                DsButton(
-                  variant: DsButtonVariant.primary,
-                  size: DsSize.sm,
-                  leading: const DsIcon(DsIcons.play, size: 14),
-                  onPressed: () => unawaited(biliPlayAllVideos(context, ref, search.hits)),
-                  child: Text(t.bilimusic.playAll),
-                ),
-              ],
-            ],
-          ),
-        ),
-        Expanded(
-          child: search.loading && search.hits.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: DsSpace.s32, horizontal: DsSpace.s12),
-                  child: SkeletonRows(rows: 6),
-                )
-              : search.error != null && search.hits.isEmpty
-              ? Center(
-                  child: DsEmptyState(
-                    icon: const DsIcon(DsIcons.search),
-                    title: Text(t.bilimusic.searchFailed),
-                    description: Text(search.error!),
-                    actions: [
-                      DsButton(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        onPressed: () => unawaited(ref.read(biliMusicSearchProvider.notifier).search(search.query)),
-                        child: Text(t.common.retry),
-                      ),
-                    ],
-                  ),
-                )
-              : search.hits.isEmpty
-              ? Center(
-                  child: DsEmptyState(
-                    icon: const DsIcon(DsIcons.music),
-                    title: Text(t.bilimusic.searchEmpty),
-                    description: Text(t.bilimusic.searchEmptyDescription),
-                  ),
-                )
-              : paging
-              ? _pagedResults(context, t, inset, search, playingBvid, library, doneBvids)
-              : _appendedResults(context, t, inset, search, playingBvid, library, doneBvids),
-        ),
-      ],
+  Widget _partitionMenu(BiliMusicSearchState search) {
+    final t = context.t;
+    return SearchConditionMenu<int>(
+      semanticLabel: t.bilimusic.searchFilterTitle,
+      options: [(0, t.bilimusic.searchPartitionAll), (kBiliMusicRegionTid, t.bilimusic.searchPartitionMusic)],
+      value: search.partition,
+      filtered: search.partition != 0,
+      onSelected: (partition) => unawaited(ref.read(biliMusicSearchProvider.notifier).setPartition(partition)),
     );
   }
 
-  /// The wide pager: the held rows read thirty to a display page — pages in
-  /// hand move free, one past the hand asks the source — with the pager at
-  /// the pane's foot (the music library's own wide table).
-  Widget _pagedResults(
-    BuildContext context,
-    Translations t,
-    double inset,
-    BiliMusicSearchState search,
-    String? playingBvid,
-    BiliMusicLibrary library,
-    Set<String> doneBvids,
-  ) {
-    final theme = DsTheme.of(context);
+  Widget _buildSearchBody(Translations t, double inset, BiliMusicSearchState search) {
     final colors = DsTheme.colorsOf(context);
-    // Below the shared 560 mark the four verbs fold behind one overflow
-    // button, the recent page's grammar. The pane's own width decides it,
-    // not the window's: beside an open sidebar the two disagree, and the
-    // rows would keep four verbs in a pane with no room for them.
-    final compact = AdaptiveLayoutScope.of(context).area.size.width < 560;
-    // The clamp keeps a page whose ask failed from showing an empty pane:
-    // the pager sits at the last whole page the hand holds.
-    final shownPage = search.hits.length <= (_asked - 1) * _kSearchPageSize
-        ? math.max(1, (search.hits.length / _kSearchPageSize).ceil())
-        : _asked;
-    final start = (shownPage - 1) * _kSearchPageSize;
-    final pageCount = (search.hits.length / _kSearchPageSize).ceil() + (search.hasMore ? 1 : 0);
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final pageW = box.maxWidth;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: DsSpace.s8,
+                children: [
+                  if (search.hits.isNotEmpty || search.total > 0)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            t.bilimusic.searchResultCount(keyword: search.query, count: search.total),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: DsTheme.of(context).typography.caption.copyWith(color: colors.textMuted),
+                          ),
+                        ),
+                        if (search.hits.isNotEmpty)
+                          DsButton(
+                            variant: DsButtonVariant.primary,
+                            size: DsSize.sm,
+                            leading: const DsIcon(DsIcons.play, size: 14),
+                            onPressed: () => unawaited(biliPlayAllVideos(context, ref, search.hits)),
+                            child: Text(t.bilimusic.playAll, maxLines: 1),
+                          ),
+                      ],
+                    ),
+                  Wrap(
+                    spacing: DsSpace.s6,
+                    runSpacing: DsSpace.s6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [_orderMenu(search), _durationMenu(search), _partitionMenu(search)],
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: search.loading && search.hits.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: DsSpace.s32, horizontal: DsSpace.s12),
+                      child: SkeletonRows(rows: 6),
+                    )
+                  : search.error != null && search.hits.isEmpty
+                  ? Center(
+                      child: DsEmptyState(
+                        icon: const DsIcon(DsIcons.search),
+                        title: Text(t.bilimusic.searchFailed),
+                        description: Text(search.error!),
+                        actions: [
+                          DsButton(
+                            variant: DsButtonVariant.secondary,
+                            size: DsSize.sm,
+                            onPressed: () => unawaited(ref.read(biliMusicSearchProvider.notifier).search(search.query)),
+                            child: Text(t.common.retry),
+                          ),
+                        ],
+                      ),
+                    )
+                  : search.hits.isEmpty
+                  ? Center(
+                      child: DsEmptyState(
+                        icon: const DsIcon(DsIcons.music),
+                        title: Text(t.bilimusic.searchEmpty),
+                        description: Text(t.bilimusic.searchEmptyDescription),
+                      ),
+                    )
+                  : pageW >= 768
+                  ? _pagedResults(t, inset, search)
+                  : _appendedResults(t, inset, search),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _pagedResults(Translations t, double inset, BiliMusicSearchState search) {
+    final library = ref.watch(biliMusicLibraryProvider);
+    final downloads = ref.watch(biliMusicDownloadsProvider);
+    final playingBvid = ref.watch(biliMusicPlaybackProvider.select((s) => s.song?.bvid));
+    final pageCount = _pageCountOf(search);
+    final maxLoadedPage = search.hits.isEmpty ? 1 : (search.hits.length / kBiliSearchSourcePageSize).ceil();
+    final effectiveMax = pageCount < maxLoadedPage ? pageCount : maxLoadedPage;
+    final shownPage = _asked.clamp(1, effectiveMax < 1 ? 1 : effectiveMax);
+    final start = (shownPage - 1) * kBiliSearchSourcePageSize;
+    final end = (start + kBiliSearchSourcePageSize) < search.hits.length
+        ? start + kBiliSearchSourcePageSize
+        : search.hits.length;
+    final slice = start < end ? search.hits.sublist(start, end) : const <VodVideo>[];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
           child: ListView.builder(
-            key: PageStorageKey('bili-search-${search.query}-${search.order}-${search.duration}'),
-            padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-            itemCount: math.min(_kSearchPageSize, search.hits.length - start) + 1,
+            controller: _resultsScroll,
+            key: PageStorageKey('bili-search-${search.query}-${search.order}-${search.duration}-${search.partition}'),
+            padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s16),
+            itemCount: slice.length + 1,
             itemBuilder: (context, i) {
-              if (i == 0) return BiliSongTableHeader(trailingWidth: compact ? 36 : 140);
+              if (i == 0) return const BiliSongTableHeader();
               return biliVideoRow(
                 context,
                 ref,
                 t,
-                search.hits[start + i - 1],
+                slice[i - 1],
                 index: start + i,
                 playingBvid: playingBvid,
                 library: library,
-                doneBvids: doneBvids,
-                contextList: search.hits,
-                compact: compact,
+                offline: biliVideoOffline(downloads, slice[i - 1]),
+                contextList: slice,
               );
             },
           ),
         ),
-        if (pageCount > 1)
-          Padding(
-            // The phone's glass bar floats over the list's tail: the pager
-            // keeps the same safe inset the lists above it do.
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12 + MediaQuery.paddingOf(context).bottom),
-            child: Center(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: DsSpace.s8,
-                children: [
-                  if (search.loading) const SizedBox(width: 16, height: 16, child: DsSpinner()),
-                  DsPagination(
-                    page: shownPage,
-                    pageCount: pageCount,
-                    onChanged: (next) => unawaited(_goToPage(search, next)),
-                  ),
-                ],
+        Padding(
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s6, inset, DsSpace.s12 + MediaQuery.paddingOf(context).bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: DsSpace.s4,
+            children: [
+              if (pageCount > 1)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (search.loading) ...[
+                      const SizedBox(width: 14, height: 14, child: DsSpinner()),
+                      const SizedBox(width: DsSpace.s8),
+                    ],
+                    Flexible(
+                      child: DsPagination(
+                        page: shownPage,
+                        pageCount: pageCount < 1 ? 1 : pageCount,
+                        onChanged: (next) => unawaited(_goToPage(search, next)),
+                      ),
+                    ),
+                  ],
+                ),
+              Text(
+                t.bilimusic.searchPageSummary(
+                  page: shownPage,
+                  pages: pageCount < 1 ? 1 : pageCount,
+                  total: search.total > 0 ? search.total : search.hits.length,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
               ),
-            ),
+              if (!search.loading && search.error != null)
+                Text(
+                  search.error!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).danger.text),
+                ),
+            ],
           ),
-        if (!search.loading && search.error != null)
-          Padding(
-            padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s12),
-            child: Text(
-              search.error!,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.typography.caption.copyWith(color: colors.danger.text),
-            ),
-          ),
+        ),
       ],
     );
   }
 
-  /// The narrow table: the tail row near the pane's end is the ask for the
-  /// next page, and a refused append keeps its rows with the retry where
-  /// the next page would have appeared.
-  Widget _appendedResults(
-    BuildContext context,
-    Translations t,
-    double inset,
-    BiliMusicSearchState search,
-    String? playingBvid,
-    BiliMusicLibrary library,
-    Set<String> doneBvids,
-  ) {
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    // The pane's own width folds the rows, the paged table's own rule.
-    final compact = AdaptiveLayoutScope.of(context).area.size.width < 560;
+  Widget _appendedResults(Translations t, double inset, BiliMusicSearchState search) {
+    final library = ref.watch(biliMusicLibraryProvider);
+    final downloads = ref.watch(biliMusicDownloadsProvider);
+    final playingBvid = ref.watch(biliMusicPlaybackProvider.select((s) => s.song?.bvid));
+    final hasTail = search.hasMore || search.error != null;
     return ListView.builder(
-      // The search results' own slot, keyed by the ask: a re-ask under a new
-      // word, order or duration clears the list and lands on a fresh slot
-      // instead of inheriting the old answer's depth (the vod search page's
-      // per-ask slot rule).
-      key: PageStorageKey('bili-search-${search.query}-${search.order}-${search.duration}'),
+      controller: _resultsScroll,
+      key: PageStorageKey('bili-search-${search.query}-${search.order}-${search.duration}-${search.partition}'),
       padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-      itemCount: search.hits.length + 1 + (search.hasMore ? 1 : 0),
+      itemCount: search.hits.length + 1 + (hasTail ? 1 : 0),
       itemBuilder: (context, i) {
-        if (i == 0) return BiliSongTableHeader(trailingWidth: compact ? 36 : 140);
+        if (i == 0) return const BiliSongTableHeader();
         final hitIndex = i - 1;
         _askForNextSearchPage(search, hitIndex);
         if (hitIndex >= search.hits.length) {
-          // A mid-scroll page that failed says so where the next page would
-          // have appeared, with the retry in the same button — the append's
-          // door stayed open for it.
           final failed = !search.loading && search.error != null;
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: DsSpace.s16),
@@ -721,7 +706,8 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: theme.typography.caption.copyWith(color: colors.danger.text),
+                      style: DsTheme.of(context).typography.caption
+                          .copyWith(color: DsTheme.colorsOf(context).danger.text),
                     ),
                   DsButton(
                     variant: DsButtonVariant.secondary,
@@ -744,11 +730,125 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
           index: hitIndex + 1,
           playingBvid: playingBvid,
           library: library,
-          doneBvids: doneBvids,
+          offline: biliVideoOffline(downloads, search.hits[hitIndex]),
           contextList: search.hits,
-          compact: compact,
         );
       },
+    );
+  }
+}
+
+/// The landing's 「继续聆听」 entity card — real last-played song with its
+/// 16:9 cover, UP name, resume position and in-place resume button.
+final class _ContinueListeningCard extends ConsumerWidget {
+  const _ContinueListeningCard({required this.record});
+
+  final BiliRecord record;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final song = record.song;
+    final hasResume = record.positionMs > 3000;
+    final progress = hasResume && song.durationMs > 0 ? (record.positionMs / song.durationMs).clamp(0.0, 1.0) : null;
+
+    void resume() {
+      unawaited(
+        ref
+            .read(biliMusicPlaybackProvider.notifier)
+            .playResumed(song, positionMs: record.positionMs, queue: [song], index: 0),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(DsSpace.s12),
+      decoration: DsBoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(theme.radii.card),
+        shadows: [DsShadow.innerRing(colors.border)],
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final wide = box.maxWidth >= 480;
+          final cover = SizedBox(
+            width: wide ? 152 : 112,
+            height: wide ? 85.5 : 63,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: song.cover.trim().isEmpty
+                  ? ColoredBox(
+                      color: colors.control,
+                      child: Center(child: DsIcon(DsIcons.music, size: 20, color: colors.textMuted)),
+                    )
+                  : DsImage(
+                      image: cachedImage(song.cover, policy: ImageCachePolicies.videoCover),
+                      width: wide ? 152 : 112,
+                      height: wide ? 85.5 : 63,
+                      semanticLabel: song.title,
+                      fallback: ColoredBox(color: colors.control),
+                    ),
+            ),
+          );
+
+          return Row(
+            children: [
+              cover,
+              const SizedBox(width: DsSpace.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: DsSpace.s4,
+                  children: [
+                    Text(
+                      t.bilimusic.continueListening,
+                      maxLines: 1,
+                      style: theme.typography.caption.copyWith(color: colors.accentText, fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      song.displayTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.bodyStrong.copyWith(color: colors.text),
+                    ),
+                    Text(
+                      hasResume
+                          ? t.bilimusic.resumeFrom(time: biliFormatClock(record.positionMs))
+                          : (song.up.isEmpty ? 'Bilibili' : song.up),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.caption.copyWith(color: colors.textMuted),
+                    ),
+                    if (progress != null) DsProgressBar(value: progress, semanticLabel: t.player.progress),
+                    const SizedBox(height: DsSpace.s4),
+                    Wrap(
+                      spacing: DsSpace.s6,
+                      runSpacing: DsSpace.s4,
+                      children: [
+                        DsButton(
+                          variant: DsButtonVariant.primary,
+                          size: DsSize.sm,
+                          leading: const DsIcon(DsIcons.play, size: 13),
+                          onPressed: resume,
+                          child: Text(hasResume ? t.bilimusic.playThisPart : t.player.play, maxLines: 1),
+                        ),
+                        DsButton(
+                          variant: DsButtonVariant.ghost,
+                          size: DsSize.sm,
+                          onPressed: () => biliOpenWorkDetail(context, song.bvid, part: song.partIndex),
+                          child: Text(t.bilimusic.workDetail, maxLines: 1),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
