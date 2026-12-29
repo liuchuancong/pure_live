@@ -15,7 +15,6 @@ export 'danmaku/gifts/danmaku_show_gifts_provider.dart';
 export 'danmaku/hold/danmaku_hold_provider.dart';
 export 'danmaku/repeat/danmaku_repeat_provider.dart';
 export 'danmaku/style/danmaku_style_providers.dart';
-export 'danmaku/super_chat/super_chat_settings.dart';
 export 'dialogs/asmr_sleep_dialog.dart';
 export 'dialogs/color_picker.dart';
 export 'dialogs/config_preview_dialog.dart';

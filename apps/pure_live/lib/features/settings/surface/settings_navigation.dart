@@ -8,6 +8,9 @@ import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/surface/settings_sections.dart';
 import 'package:pure_live/shared/shared.dart' show NavigationItem, isTabletSized, kBottomBarBreakpoint;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+part 'settings_navigation.g.dart';
 
 /// Whether settings navigate as a stack of their own — the categories page,
 /// then the category's sections, then a section — rather than swapping the
@@ -26,10 +29,24 @@ bool settingsStacksRoutes(BuildContext context, {required FormFactor formFactor,
   return size.width < kBottomBarBreakpoint.breakpoint;
 }
 
+/// The pane a `SettingsChildEntry` came from when it opens a shared section
+/// that has no declared `parentSection` (e.g. hongguo's `picture`/`quality`
+/// rows); per container/window.
+@Riverpod(keepAlive: true, name: 'settingsChildOriginProvider')
+final class SettingsChildOriginNotifier extends _$SettingsChildOriginNotifier {
+  @override
+  SettingsSection? build() => null;
+
+  void set(SettingsSection? value) {
+    if (state != value) state = value;
+  }
+}
+
 /// Opens [section] as the surface's page. Its category comes from the
 /// registry, so the sidebar, the category page and the breadcrumb agree on
 /// where the page sits.
 void openSettingsSection(WidgetRef ref, SettingsSection section) {
+  ref.read(settingsChildOriginProvider.notifier).set(null);
   final groups = navigationOf(ref.read(selectedModuleProvider)).settingsGroups;
   final group = settingsGroupOf(groups, section);
   if (group != null) ref.read(settingsCategoryProvider.notifier).setCategoryKey(group.labelKey);
@@ -43,8 +60,16 @@ void openSettingsCategory(WidgetRef ref, String categoryKey) {
   ref.read(settingsSectionOpenProvider.notifier).setOpen(false);
 }
 
-/// Leaves a section page for its category page.
+/// Leaves a section page upward: back to its parent section, or back to the
+/// pane that opened it via `SettingsChildEntry` when that page is a shared
+/// section without a fixed `parentSection`. Only when neither applies does it
+/// close the section to the category level.
 void closeSettingsSection(WidgetRef ref) {
+  final origin = ref.read(settingsChildOriginProvider);
+  if (origin != null && ref.read(settingsSectionOpenProvider)) {
+    openSettingsSection(ref, origin);
+    return;
+  }
   ref.read(settingsSectionOpenProvider.notifier).setOpen(false);
 }
 
@@ -52,7 +77,12 @@ void closeSettingsSection(WidgetRef ref) {
 /// settings sidebar shows it as a pushed page, the desktop pane switches in
 /// place.
 void openSettingsChild(BuildContext context, WidgetRef ref, SettingsSection section) {
+  final fromOpen = ref.read(settingsSectionOpenProvider);
+  final fromSection = fromOpen ? ref.read(settingsSectionProvider).canonical : null;
   openSettingsSection(ref, section);
+  if (section.canonical.parentSection == null && fromSection != null && fromSection != section.canonical) {
+    ref.read(settingsChildOriginProvider.notifier).set(fromSection);
+  }
   final runtime = ref.read(platformRuntimeProvider).environment.runtime;
   final stacked = settingsStacksRoutes(
     context,

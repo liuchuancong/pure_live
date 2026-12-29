@@ -1549,6 +1549,9 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
           visible: _chromeVisible,
           width: constraints.maxWidth,
           control: control,
+          // The preview's compact window wears the room's solid chrome like
+          // every other small window: flat bars, the way back an arrow.
+          solid: true,
           onRestore: () {
             final handle = _handle;
             if (handle != null) unawaited(_presentation.exit(handle.id));
@@ -1996,6 +1999,9 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
         disableSubtitles: true,
         tapTogglesBar: true,
         locked: _locked,
+        // The stations' face: the solid dock under its hairline, never the
+        // shade, so a preview reads as the app's players do.
+        solidChrome: true,
         barKey: _barKey,
         onDoubleTap: () => unawaited(_toggleFullscreen()),
         onSecondaryTap: _desktop ? () => unawaited(_toggleWindowFullscreen()) : null,
@@ -2028,15 +2034,6 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
         // drag scrubs the same moments, so the compact bar keeps the
         // transport, the sound and its own verbs.
         showSkip10: !compact,
-        barLeading: immersive && !pipOwned && !ownsWindow
-            ? PlayerGlassPill(
-                child: PlayerBarButton(
-                  icon: DsIcons.arrowLeft,
-                  label: t.common.back,
-                  onPressed: () => _leave(context, immersive: false, narrow: false),
-                ),
-              )
-            : null,
       ),
     );
     final player = _handle;
@@ -2070,20 +2067,40 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
           bottom: 0,
           child: PlayerVolumeHud(value: value),
         ),
-      if (chrome && !_locked && !pipOwned)
+      // A mode that owns the window wears the stations' band — the solid
+      // strip with the name, the way back and the page's verbs in one row,
+      // settling away with the chrome; the windowed page, whose header
+      // stands above the picture, keeps the corner pill.
+      if (immersive && !pipOwned)
         PositionedDirectional(
-          top: DsSpace.s12,
-          end: DsSpace.s12,
-          child: _topActions(t, immersive: immersive),
-        ),
-      // Right-middle floating cluster: screenshot stacked directly above lock,
-      // matching the live room's exact side-edge placement.
-      if (chrome && !pipOwned)
-        PositionedDirectional(
-          end: DsSpace.s12,
           top: 0,
-          bottom: 0,
-          child: Center(child: _captureLockCluster(t)),
+          start: 0,
+          end: 0,
+          child: PlayerOverlayVisibility(
+            visible: chrome && !_locked,
+            slideFrom: const Offset(0, -0.08),
+            child: _stageTopBar(t, ownsWindow: ownsWindow),
+          ),
+        )
+      else if (chrome && !_locked)
+        PositionedDirectional(top: DsSpace.s12, end: DsSpace.s12, child: _topActions(t)),
+      // The picture's right edge, the room column's shape: the copy over
+      // the lock, each an overlay square — the shared cluster every video
+      // page mounts, standing down under the lock but for the unlock.
+      if ((chrome || _locked) && !pipOwned)
+        PlayerEdgeActions(
+          locked: _locked,
+          endInset: DsSpace.s12,
+          onToggleLock: () => setState(() {
+            _locked = !_locked;
+            if (_locked) {
+              _ratePanelOpen = false;
+              _danmakuPanelOpen = false;
+            }
+          }),
+          onScreenshot: player != null && player.canCaptureScreenshot && _current?.exists == true
+              ? () => unawaited(_screenshot())
+              : null,
         ),
       // In-video speed picker popover anchored above the bottom bar button
       // (identical to the live room's quality picker — never pops the page).
@@ -2100,14 +2117,14 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
               PlayerPanelHost(
                 anchorKey: _rateAnchor,
                 barKey: _barKey,
-                width: 148,
+                width: kPlayerPanelSpeedWidth,
                 // The bar draws the seek row above the transport row: hung on
                 // the bar's top the card floats a whole row above its own
                 // button; on the button it reads as the button's own menu.
                 hugTrigger: true,
                 child: PlayerOverlayPanel(
                   title: t.player.speed,
-                  width: 148,
+                  width: kPlayerPanelSpeedWidth,
                   children: [
                     for (final value in kPreviewRates)
                       PlayerPanelOption(
@@ -2177,79 +2194,89 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     return stack;
   }
 
-  /// Right-middle floating cluster matching the live room's `_captureLockCluster`:
-  /// screenshot button stacked directly over the controls lock toggle.
-  Widget _captureLockCluster(Translations t) {
+  /// The stage's band on a mode that owns the window — the video pages'
+  /// own strip: the solid bar with the file's name, the way back (where no
+  /// caption band above owns it), the list's door and the where-to verbs in
+  /// one row, so a preview taken to the whole window reads as the station's
+  /// players do instead of chips floating over the picture.
+  Widget _stageTopBar(Translations t, {required bool ownsWindow}) {
     final handle = _handle;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: DsSpace.s4,
-      children: [
-        if (!_locked && (handle?.canCaptureScreenshot ?? false) && _current?.exists == true)
-          PlayerGlassPill(
-            child: PlayerBarButton(
-              icon: DsIcons.camera,
-              label: t.player.screenshot,
-              onPressed: () => unawaited(_screenshot()),
-            ),
+    final pip = ref.watch(roomPresentationProvider) == PresentationMode.pip;
+    return PlayerStageTopBar(
+      title: _current?.title ?? '',
+      onBack: () => _leave(context, immersive: false, narrow: false),
+      // The window fullscreen's caption band above owns the way back there.
+      showBack: !ownsWindow,
+      actions: [
+        // The file list's door — the phone's and fullscreen's way in, the
+        // live room's chat door's seat: it opens the end-edge drawer, never
+        // a full-body swap, and answers "what else is there" before "where
+        // does the picture go".
+        PlayerStageTopBarAction(
+          icon: DsIcons.listVideo,
+          label: t.common.previewDrawerLabel,
+          selected: _drawerOpen,
+          onPressed: () => _setDrawerOpen(!_drawerOpen),
+        ),
+        // Where the picture goes comes before what is done to it — the
+        // room's own order.
+        if (handle != null && _presentation.pipAvailable())
+          PlayerStageTopBarAction(
+            icon: pip ? DsIcons.pictureInPicture2 : DsIcons.pictureInPicture,
+            label: pip ? t.player.pipOff : t.player.pipOn,
+            onPressed: () => unawaited(_togglePip()),
           ),
-        PlayerGlassPill(
-          child: PlayerBarButton(
-            icon: _locked ? DsIcons.unlock : DsIcons.lock,
-            label: _locked ? t.room.unlockControls : t.room.lockControls,
-            selected: _locked,
-            onPressed: () => setState(() {
-              _locked = !_locked;
-              if (_locked) {
-                _ratePanelOpen = false;
-                _danmakuPanelOpen = false;
-              }
-            }),
+        // 投屏 of the file itself. A renderer cannot read this disk, but
+        // the DLNA backend serves the path over the LAN through its own
+        // media server, so a finished take casts the way a stream does.
+        if (_current case final entry? when entry.exists)
+          PlayerStageTopBarAction(
+            icon: DsIcons.cast,
+            label: t.player.cast,
+            onPressed: () =>
+                unawaited(showCastUriDialog(context, url: File(entry.path).uri.toString(), title: entry.title)),
           ),
+        // The mini window is the destinations' last stop: keep the frame,
+        // send it to a TV, shrink it to a corner of the app.
+        if (_miniWindowReady && ref.watch(playbackSettingsProvider.select((settings) => settings.floatWindow)))
+          PlayerStageTopBarAction(
+            icon: DsIcons.appWindow,
+            label: t.common.miniWindow,
+            onPressed: () => unawaited(_enterMiniWindow()),
+          ),
+        PlayerStageTopBarAction(
+          icon: DsIcons.ellipsis,
+          label: t.common.more,
+          onPressed: () => _openMore(t, immersive: true),
         ),
       ],
     );
   }
 
-  /// The verbs that act on the picture itself, parked at its top-right corner
-  /// in one glass pill — the room cluster's single form: where the picture
+  /// The verbs that act on the picture itself while the windowed page's
+  /// own header stands above it: parked at the picture's top-right corner
+  /// in one glass pill — the room cluster's single form — where the picture
   /// goes (投屏, the small window) and the ⋮ that holds the quieter ones,
   /// never separate pills drifting apart. The page header keeps only the
-  /// file's own errands, so a verb never moves between two bars depending on
-  /// how the window is dressed.
-  Widget _topActions(Translations t, {required bool immersive}) {
+  /// file's own errands, so a verb never moves between two bars depending
+  /// on how the window is dressed; the band above carries the same verbs
+  /// on a mode that owns the window. The frame's copy lives on the picture's
+  /// right edge — the picture's own action column — so the pill keeps the
+  /// where-to verbs only.
+  Widget _topActions(Translations t) {
     final handle = _handle;
     final pip = ref.watch(roomPresentationProvider) == PresentationMode.pip;
-    // The frame's copy lives on the picture's right edge now — the
-    // picture's own action column — so the cluster keeps the where-to verbs
-    // only.
     return PlayerGlassPill(
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: DsSpace.s4,
         children: [
-          // The file list leads on a stage that has no page header to carry
-          // it — the phone's and fullscreen's way in, and the verb that
-          // answers "what else is there" before "where does the picture go".
-          // It opens the end-edge drawer, never a full-body swap.
-          if (immersive)
-            PlayerBarButton(
-              icon: DsIcons.listVideo,
-              label: t.common.previewDrawerLabel,
-              selected: _drawerOpen,
-              onPressed: () => _setDrawerOpen(!_drawerOpen),
-            ),
-          // The small window leads the cluster, the room's own order: where
-          // the picture goes comes before what is done to it.
           if (handle != null && _presentation.pipAvailable())
             PlayerBarButton(
               icon: pip ? DsIcons.pictureInPicture2 : DsIcons.pictureInPicture,
               label: pip ? t.player.pipOff : t.player.pipOn,
               onPressed: () => unawaited(_togglePip()),
             ),
-          // 投屏 of the file itself. A renderer cannot read this disk, but the
-          // DLNA backend serves the path over the LAN through its own media
-          // server, so a finished take casts the way a stream does.
           if (_current case final entry? when entry.exists)
             PlayerBarButton(
               icon: DsIcons.cast,
@@ -2257,8 +2284,6 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
               onPressed: () =>
                   unawaited(showCastUriDialog(context, url: File(entry.path).uri.toString(), title: entry.title)),
             ),
-          // The mini window is the destinations' last stop: keep the frame,
-          // send it to a TV, shrink it to a corner of the app.
           if (_miniWindowReady && ref.watch(playbackSettingsProvider.select((settings) => settings.floatWindow)))
             PlayerBarButton(
               icon: DsIcons.appWindow,
@@ -2266,191 +2291,195 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
               onPressed: () => unawaited(_enterMiniWindow()),
             ),
           PlayerBarButton(
-            icon: DsIcons.ellipsisVertical,
+            icon: DsIcons.ellipsis,
             label: t.common.more,
-            onPressed: () => unawaited(
-              // The room's container: a side panel on a wide window, a bottom
-              // sheet on a narrow one. The StatefulBuilder is the panel's own
-              // redraw — the page's fields and the providers flip synchronously
-              // under a pick, and the panel reads them again, so a switch never
-              // waits for the page's rebuild to look flipped.
-              showPlayerMoreContainer(
-                context,
-                content: (context, {required labeled}) => StatefulBuilder(
-                  builder: (context, setPanel) {
-                    final settings = ref.read(playbackSettingsProvider);
-                    final visible = settings.danmakuVisible;
-                    final stats = ref.read(playerStatsVisibleProvider);
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: DsSpace.s12,
-                      children: [
-                        // What the panel does, over what it sets: the sound without
-                        // the picture, the take from the top again, and — in the
-                        // page's own layout — the list column floating over the
-                        // picture, which a narrow window has no room for and a
-                        // mode that owns the window does not need. The cast, the
-                        // small window and the mini window ride the corner cluster.
-                        PlayerMoreTiles(
-                          tiles: [
-                            PlayerMoreTile(
-                              color: PlayerMoreHues.audio,
-                              icon: DsIcons.headphones,
-                              label: _audioOnly ? t.player.restoreVideo : t.player.audioOnlyMode,
-                              lit: _audioOnly,
-                              onTap: handle == null
-                                  ? null
-                                  : () {
-                                      unawaited(_setAudioOnly(!_audioOnly));
-                                      setPanel(() {});
-                                    },
-                            ),
-                            PlayerMoreTile(
-                              color: PlayerMoreHues.loop,
-                              icon: DsIcons.repeat,
-                              label: t.common.previewLoop,
-                              lit: _loop,
-                              onTap: handle == null
-                                  ? null
-                                  : () {
-                                      unawaited(_setLoop(!_loop));
-                                      setPanel(() {});
-                                    },
-                            ),
-                            if (!immersive)
-                              PlayerMoreTile(
-                                color: PlayerMoreHues.switchOver,
-                                icon: DsIcons.layoutHeaderSidebarRight,
-                                label: _theater ? t.room.theaterOff : t.room.theaterOn,
-                                lit: _theater,
-                                onTap: () {
-                                  setState(() => _theater = !_theater);
-                                  setPanel(() {});
-                                },
-                              ),
-                          ],
-                        ),
-                        DsListSection(
-                          children: [
-                            // The pace and the picture's shape: a choice each, the
-                            // current word on the row and the pick on a panel of its
-                            // own — where six shapes never have to share this one.
-                            PlayerMoreRow(
-                              label: t.player.speed,
-                              leading: DsIcons.timer,
-                              value: playerRateLabel(_rate),
-                              onTap: () => unawaited(
-                                showPlayerChoicePanel(
-                                  context,
-                                  title: t.player.speed,
-                                  options: [
-                                    for (final value in kPreviewRates)
-                                      PlayerChoiceOption(
-                                        label: playerRateLabel(value),
-                                        selected: value == _rate,
-                                        onPick: () => unawaited(_setRate(value)),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            PlayerMoreRow(
-                              label: t.settings.fit,
-                              leading: DsIcons.scaling,
-                              value: fitLabels(t)[settings.fit.index],
-                              onTap: () => unawaited(
-                                showPlayerChoicePanel(
-                                  context,
-                                  title: t.settings.fit,
-                                  options: [
-                                    for (final option in PlaybackFit.values)
-                                      PlayerChoiceOption(
-                                        label: fitLabels(t)[option.index],
-                                        selected: option == settings.fit,
-                                        // The pick holds the notifier: it runs once the
-                                        // choice panel is gone.
-                                        onPick: () =>
-                                            unawaited(ref.read(playbackSettingsProvider.notifier).setFit(option)),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            // A take with a sidecar keeps the pair, a take without one
-                            // says why the switch stands down.
-                            PlayerMoreRow(
-                              label: _danmakuLoading
-                                  ? t.common.previewDanmakuLoading
-                                  : _hasDanmaku
-                                  ? (visible ? t.common.danmakuOff : t.common.danmakuOn)
-                                  : t.common.previewDanmakuOff,
-                              leading: DsIcons.captions,
-                              value: null,
-                              onTap: _hasDanmaku
-                                  ? () {
-                                      unawaited(
-                                        ref.read(playbackSettingsProvider.notifier).setDanmakuVisible(value: !visible),
-                                      );
-                                      setPanel(() {});
-                                    }
-                                  : null,
-                              trailing: DsSwitch(
-                                value: _hasDanmaku && visible,
-                                onChanged: _hasDanmaku
-                                    ? (_) {
-                                        unawaited(
-                                          ref
-                                              .read(playbackSettingsProvider.notifier)
-                                              .setDanmakuVisible(value: !visible),
-                                        );
-                                        setPanel(() {});
-                                      }
-                                    : null,
-                              ),
-                            ),
-                            // The settings door: the container gives way, the page
-                            // takes the walk to the danmaku section itself.
-                            PlayerMoreRow(
-                              label: t.common.previewDanmakuSettings,
-                              leading: DsIcons.slidersHorizontal,
-                              value: null,
-                              onTap: () {
-                                Navigator.of(context).pop();
-                                _openDanmakuSettings();
-                              },
-                            ),
-                            // Read fresh on the panel's own redraw: the pick flips the
-                            // provider under the row, and this switch is the first
-                            // thing the redraw reads.
-                            PlayerMoreRow(
-                              label: t.player.statsToggle,
-                              leading: DsIcons.activity,
-                              value: null,
-                              onTap: handle == null
-                                  ? null
-                                  : () {
-                                      ref.read(playerStatsVisibleProvider.notifier).toggle();
-                                      setPanel(() {});
-                                    },
-                              trailing: DsSwitch(
-                                value: stats,
-                                onChanged: (_) {
-                                  ref.read(playerStatsVisibleProvider.notifier).toggle();
-                                  setPanel(() {});
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: DsSpace.s12),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
+            onPressed: () => _openMore(t, immersive: false),
           ),
         ],
+      ),
+    );
+  }
+
+  /// The more door's container — the room's shape, from whichever button
+  /// opens it: the band's ⋮ on an immersive stage, the corner pill's on a
+  /// windowed page's picture. [immersive] says which — the list column's
+  /// tile is the windowed layout's own verb.
+  void _openMore(Translations t, {required bool immersive}) {
+    final handle = _handle;
+    unawaited(
+      // The room's container: a side panel on a wide window, a bottom
+      // sheet on a narrow one. The StatefulBuilder is the panel's own
+      // redraw — the page's fields and the providers flip synchronously
+      // under a pick, and the panel reads them again, so a switch never
+      // waits for the page's rebuild to look flipped.
+      showPlayerMoreContainer(
+        context,
+        content: (context, {required labeled}) => StatefulBuilder(
+          builder: (context, setPanel) {
+            final settings = ref.read(playbackSettingsProvider);
+            final visible = settings.danmakuVisible;
+            final stats = ref.read(playerStatsVisibleProvider);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s12,
+              children: [
+                // What the panel does, over what it sets: the sound without
+                // the picture, the take from the top again, and — in the
+                // page's own layout — the list column floating over the
+                // picture, which a narrow window has no room for and a
+                // mode that owns the window does not need. The cast, the
+                // small window and the mini window ride the corner cluster.
+                PlayerMoreTiles(
+                  tiles: [
+                    PlayerMoreTile(
+                      color: PlayerMoreHues.audio,
+                      icon: DsIcons.headphones,
+                      label: _audioOnly ? t.player.restoreVideo : t.player.audioOnlyMode,
+                      lit: _audioOnly,
+                      onTap: handle == null
+                          ? null
+                          : () {
+                              unawaited(_setAudioOnly(!_audioOnly));
+                              setPanel(() {});
+                            },
+                    ),
+                    PlayerMoreTile(
+                      color: PlayerMoreHues.loop,
+                      icon: DsIcons.repeat,
+                      label: t.common.previewLoop,
+                      lit: _loop,
+                      onTap: handle == null
+                          ? null
+                          : () {
+                              unawaited(_setLoop(!_loop));
+                              setPanel(() {});
+                            },
+                    ),
+                    if (!immersive)
+                      PlayerMoreTile(
+                        color: PlayerMoreHues.switchOver,
+                        icon: DsIcons.layoutHeaderSidebarRight,
+                        label: _theater ? t.room.theaterOff : t.room.theaterOn,
+                        lit: _theater,
+                        onTap: () {
+                          setState(() => _theater = !_theater);
+                          setPanel(() {});
+                        },
+                      ),
+                  ],
+                ),
+                DsListSection(
+                  children: [
+                    // The pace and the picture's shape: a choice each, the
+                    // current word on the row and the pick on a panel of its
+                    // own — where six shapes never have to share this one.
+                    PlayerMoreRow(
+                      label: t.player.speed,
+                      leading: DsIcons.timer,
+                      value: playerRateLabel(_rate),
+                      onTap: () => unawaited(
+                        showPlayerChoicePanel(
+                          context,
+                          title: t.player.speed,
+                          options: [
+                            for (final value in kPreviewRates)
+                              PlayerChoiceOption(
+                                label: playerRateLabel(value),
+                                selected: value == _rate,
+                                onPick: () => unawaited(_setRate(value)),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    PlayerMoreRow(
+                      label: t.settings.fit,
+                      leading: DsIcons.scaling,
+                      value: fitLabels(t)[settings.fit.index],
+                      onTap: () => unawaited(
+                        showPlayerChoicePanel(
+                          context,
+                          title: t.settings.fit,
+                          options: [
+                            for (final option in PlaybackFit.values)
+                              PlayerChoiceOption(
+                                label: fitLabels(t)[option.index],
+                                selected: option == settings.fit,
+                                // The pick holds the notifier: it runs once the
+                                // choice panel is gone.
+                                onPick: () => unawaited(ref.read(playbackSettingsProvider.notifier).setFit(option)),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    // A take with a sidecar keeps the pair, a take without one
+                    // says why the switch stands down.
+                    PlayerMoreRow(
+                      label: _danmakuLoading
+                          ? t.common.previewDanmakuLoading
+                          : _hasDanmaku
+                          ? (visible ? t.common.danmakuOff : t.common.danmakuOn)
+                          : t.common.previewDanmakuOff,
+                      leading: DsIcons.captions,
+                      value: null,
+                      onTap: _hasDanmaku
+                          ? () {
+                              unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuVisible(value: !visible));
+                              setPanel(() {});
+                            }
+                          : null,
+                      trailing: DsSwitch(
+                        value: _hasDanmaku && visible,
+                        onChanged: _hasDanmaku
+                            ? (_) {
+                                unawaited(
+                                  ref.read(playbackSettingsProvider.notifier).setDanmakuVisible(value: !visible),
+                                );
+                                setPanel(() {});
+                              }
+                            : null,
+                      ),
+                    ),
+                    // The settings door: the container gives way, the page
+                    // takes the walk to the danmaku section itself.
+                    PlayerMoreRow(
+                      label: t.common.previewDanmakuSettings,
+                      leading: DsIcons.slidersHorizontal,
+                      value: null,
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        _openDanmakuSettings();
+                      },
+                    ),
+                    // Read fresh on the panel's own redraw: the pick flips the
+                    // provider under the row, and this switch is the first
+                    // thing the redraw reads.
+                    PlayerMoreRow(
+                      label: t.player.statsToggle,
+                      leading: DsIcons.activity,
+                      value: null,
+                      onTap: handle == null
+                          ? null
+                          : () {
+                              ref.read(playerStatsVisibleProvider.notifier).toggle();
+                              setPanel(() {});
+                            },
+                      trailing: DsSwitch(
+                        value: stats,
+                        onChanged: (_) {
+                          ref.read(playerStatsVisibleProvider.notifier).toggle();
+                          setPanel(() {});
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: DsSpace.s12),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

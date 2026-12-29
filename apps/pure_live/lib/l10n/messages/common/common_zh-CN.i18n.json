@@ -1,5 +1,6 @@
 {
   "appTitle": "Pure Live",
+  "windowCaption": "{name} — {app}",
   "audienceWan": "万",
   "audienceYi": "亿",
   "empty": "这里还没有内容",
@@ -30,6 +31,7 @@
   "layout": "切换排版",
   "layoutName": "排版",
   "filter": "筛选",
+  "filterCurrentList": "筛选当前列表",
   "platformName": "平台",
   "stageStyleToggle": "切换封面样式",
   "layoutGrid": "卡片排版",

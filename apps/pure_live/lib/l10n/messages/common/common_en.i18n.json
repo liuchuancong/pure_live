@@ -1,5 +1,6 @@
 {
   "appTitle": "Pure Live",
+  "windowCaption": "{name} — {app}",
   "audienceWan": "K",
   "audienceYi": "M",
   "empty": "Nothing here yet",
@@ -30,6 +31,7 @@
   "layout": "Switch layout",
   "layoutName": "Layout",
   "filter": "Filter",
+  "filterCurrentList": "Filter current list",
   "platformName": "Platform",
   "stageStyleToggle": "Switch cover style",
   "layoutGrid": "Card layout",

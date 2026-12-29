@@ -39,6 +39,7 @@ final class WallpaperVideoPlayer extends ConsumerStatefulWidget {
     this.barSound,
     this.showSkip10 = true,
     this.barHideAfter,
+    this.solidChrome = false,
     super.key,
   });
 
@@ -145,6 +146,14 @@ final class WallpaperVideoPlayer extends ConsumerStatefulWidget {
   /// delay: a bar that never leaves covers the picture the viewer came to look
   /// at, and every other surface in the app already hides on this clock.
   final Duration? barHideAfter;
+
+  /// Whether the chrome wears the docks' solid slab — the face every
+  /// station's bar and top strip wear, a hairline against the picture —
+  /// instead of the shade melting out of it. A preview that plays as a
+  /// page's picture (the media preview) stands with the stations; a
+  /// wallpaper's preview keeps the shade, which must not read as chrome
+  /// over the wallpaper it previews.
+  final bool solidChrome;
 
   @override
   ConsumerState<WallpaperVideoPlayer> createState() => _WallpaperVideoPlayerState();
@@ -589,7 +598,12 @@ final class _WallpaperVideoPlayerState extends ConsumerState<WallpaperVideoPlaye
                 onEnter: (_) => _autoHide.cancel(),
                 onExit: (_) => _autoHide.schedule(),
                 child: DecoratedBox(
-                  decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
+                  decoration: widget.solidChrome
+                      ? const BoxDecoration(
+                          color: OnVideoColors.solidBar,
+                          border: Border(bottom: BorderSide(color: OnVideoColors.edge)),
+                        )
+                      : BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s20),
                     child: Row(
@@ -609,9 +623,14 @@ final class _WallpaperVideoPlayerState extends ConsumerState<WallpaperVideoPlaye
               onExit: (_) => _autoHide.schedule(),
               child: DecoratedBox(
                 key: widget.barKey,
-                decoration: BoxDecoration(
-                  gradient: OnVideoColors.shade(edge: VerticalDirection.down, strong: OnVideoColors.scrimDeep),
-                ),
+                decoration: widget.solidChrome
+                    ? const BoxDecoration(
+                        color: OnVideoColors.solidBar,
+                        border: Border(top: BorderSide(color: OnVideoColors.edge)),
+                      )
+                    : BoxDecoration(
+                        gradient: OnVideoColors.shade(edge: VerticalDirection.down, strong: OnVideoColors.scrimDeep),
+                      ),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s12, DsSpace.s12, DsSpace.s8),
                   child: Column(
@@ -634,7 +653,9 @@ final class _WallpaperVideoPlayerState extends ConsumerState<WallpaperVideoPlaye
                         children: [
                           ?widget.barStepBack,
                           PlayerBarButton(
-                            icon: _playing ? DsIcons.pause : DsIcons.play,
+                            // The station's own play and pause drawings — the one
+                            // face every player's biggest button wears.
+                            iconAsset: _playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
                             label: _playing ? t.player.pause : t.player.play,
                             onPressed: () => unawaited(_toggle()),
                           ),

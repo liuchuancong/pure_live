@@ -111,12 +111,16 @@ int preferredQualityIndex(Iterable<String> labels, String? preferred) {
   return (ratio * (list.length - 1)).round().clamp(0, list.length - 1);
 }
 
+/// The danmaku's seat on the picture. The bottom strip belongs to the live
+/// room alone — a recording's words always fly — so the dial only shows
+/// there, and the default everywhere is the flying layer.
 enum DanmakuDisplayMode {
   overlay,
   bottom;
 
   static DanmakuDisplayMode parse(String? value) => switch (value) {
-    null => bottom,
+    // No stored value reads the default: the flying layer.
+    null => overlay,
     'bottom' => bottom,
     // An unknown stored value keeps the overlay fallback: the pinned
     // contract of the settings quality test.
@@ -177,7 +181,7 @@ const PlaybackSettings _defaults = (
   danmakuVisible: true,
   danmakuListVisible: true,
   miniDanmakuVisible: true,
-  danmakuDisplayMode: DanmakuDisplayMode.bottom,
+  danmakuDisplayMode: DanmakuDisplayMode.overlay,
   hardwareDecoding: true,
   autoPipOnLeave: false,
   floatPlay: false,

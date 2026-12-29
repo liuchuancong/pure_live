@@ -30,7 +30,7 @@ import 'package:pure_live/features/settings/playback/playback/playback_settings_
     show DanmakuDisplayMode, playbackSettingsProvider;
 import 'package:pure_live/features/settings/surface/settings_preview.dart';
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection, settingsChildrenOf;
-import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
+import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/shield/shield.dart' show ShieldPane;
 import 'package:pure_live/shared/danmaku/danmaku.dart' show DanmakuSaveFormatsSection;
@@ -397,7 +397,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
         unawaited(ref.read(danmakuHoldProvider.notifier).reset());
         unawaited(ref.read(pipDanmakuScaleProvider.notifier).reset());
         unawaited(ref.read(playbackSettingsProvider.notifier).setMiniDanmakuVisible(value: true));
-        unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuDisplayMode(DanmakuDisplayMode.bottom));
+        unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuDisplayMode(DanmakuDisplayMode.overlay));
       }).onError((_, _) {
         // A closed store loses the batch; the knobs already show the defaults
         // they were reset to, and a lost commit must not surface as an
@@ -969,17 +969,10 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
                 unawaited(ref.read(playbackSettingsProvider.notifier).setMiniDanmakuVisible(value: value)),
           ),
         ),
-        SettingsChoiceRow<DanmakuDisplayMode>(
-          leading: const DsIcon(DsIcons.captions),
-          title: t.settings.danmakuDisplayMode,
-          value: playback.danmakuDisplayMode,
-          options: [
-            DsSelectOption(value: DanmakuDisplayMode.overlay, label: t.settings.danmakuDisplayModeOverlay),
-            DsSelectOption(value: DanmakuDisplayMode.bottom, label: t.settings.danmakuDisplayModeBottom),
-          ],
-          onChanged: (value) => unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuDisplayMode(value)),
-        ),
-        if (playback.danmakuDisplayMode == DanmakuDisplayMode.overlay) ...[
+        // The flying-vs-bottom dial lives in the live room alone now; the
+        // small window's flying knobs stand on their own, whatever a legacy
+        // stored mode says.
+        ...[
           SettingsConfigRow(
             leading: const DsIcon(DsIcons.appWindow),
             title: t.settings.pipDanmakuScaleAuto,
