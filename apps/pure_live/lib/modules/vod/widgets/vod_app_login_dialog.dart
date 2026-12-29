@@ -4,9 +4,14 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
-import 'package:live_vod/live_vod.dart' show BilibiliTvLogin, VodTvLoginFailure;
+import 'package:live_sites/live_sites.dart' show SiteIds;
+import 'package:live_vod/live_vod.dart' show BilibiliTvLogin, TvLoginResult, VodTvLoginFailure;
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:pure_live/app/app.dart' show networkFactoryProvider;
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
+import 'package:pure_live/features/account/account.dart' show showBilibiliWebLoginPage;
+import 'package:pure_live/features/account/bilibili/bilibili_web_cookies.dart' show bilibiliWebLoginAvailable;
+import 'package:pure_live/features/account/core/account_providers.dart' show accountsProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/vod/login/vod_app_login.dart';
 import 'package:pure_live/shared/network/failure_text.dart';
@@ -16,6 +21,46 @@ import 'package:pure_live/shared/shared.dart';
 /// phone confirms the scan.
 Future<void> showVodAppLogin(BuildContext context) =>
     showAppDialog<void>(context: context, builder: (context) => const _VodAppLoginDialog());
+
+/// Offers every sign-in door this platform can actually open — web cookie
+/// sign-in where a WebView exists and the Bilibili App QR scan everywhere —
+/// so a guest asked for a write (like, coin, favourite, danmaku, subtitles or
+/// B站 collection) is never stranded with a toast-only dead end.
+Future<void> showVodSignInPrompt(BuildContext context) async {
+  final choice = await showAppDialog<String>(
+    context: context,
+    builder: (dialogContext) => AppDialog(
+      title: Text(dialogContext.t.vod.signInToActTitle),
+      description: Text(dialogContext.t.vod.signInChooseHint),
+      actions: [
+        DsButton(
+          variant: DsButtonVariant.secondary,
+          leading: const DsIcon(DsIcons.qrCode, size: 16),
+          onPressed: () => Navigator.of(dialogContext).pop('app'),
+          child: Text(dialogContext.t.vod.signInAppQr),
+        ),
+        if (bilibiliWebLoginAvailable)
+          DsButton(
+            variant: DsButtonVariant.primary,
+            leading: const DsIcon(DsIcons.globe, size: 16),
+            onPressed: () => Navigator.of(dialogContext).pop('web'),
+            child: Text(dialogContext.t.vod.signInWeb),
+          ),
+        DsButton(
+          variant: DsButtonVariant.secondary,
+          onPressed: () => Navigator.of(dialogContext).pop('cancel'),
+          child: Text(dialogContext.t.common.cancel),
+        ),
+      ],
+    ),
+  );
+  if (!context.mounted) return;
+  if (choice == 'web' && bilibiliWebLoginAvailable) {
+    await showBilibiliWebLoginPage(context);
+  } else if (choice == 'app') {
+    await showVodAppLogin(context);
+  }
+}
 
 /// The Bilibili app's own scan-to-sign-in: a QR from the TV login endpoint,
 /// polled until the phone confirms.
@@ -82,6 +127,28 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
   /// `failureText`'s raw fallback is for logs).
   String _failureLine(Object error) => error is VodTvLoginFailure ? error.message : networkFailureText(error);
 
+  /// Signs the web account in with the cookies the TV login answered.
+  ///
+  /// The scan is the same account the app interface's token belongs to, and
+  /// the answer carries the web cookies the site granted it; storing them
+  /// signs the web interface in too. A login without those cookies, or one
+  /// the verifier refuses, leaves the app session standing.
+  Future<void> _signWebAccountIn(TvLoginResult result) async {
+    if ((result.cookies['SESSDATA'] ?? '').isEmpty) return;
+    try {
+      final failure = await ref.read(accountsProvider.notifier).signInWithCookie(SiteIds.bilibili, result.cookieLine);
+      if (failure != null) {
+        appLog
+            .forCategory('vod.login')
+            .warning('the app login did not sign the web account in', fields: {'error': '$failure'});
+      }
+    } on Object catch (error) {
+      appLog
+          .forCategory('vod.login')
+          .warning('the app login did not sign the web account in', fields: {'error': '$error'});
+    }
+  }
+
   Future<void> _issue(int attempt) async {
     try {
       final qr = await _login.requestQr(deviceId: _deviceId);
@@ -129,6 +196,13 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
           });
           return;
         }
+        if (!mounted) return;
+        // One scan signs both interfaces in, the way the reference client
+        // stores them: the TV login's answer carries the site's web cookies
+        // beside the app token, and the web interface's play ladder and
+        // account endpoints read that cookie. Best effort — a web sign-in
+        // the account verifier refuses leaves the app session standing.
+        await _signWebAccountIn(poll.result!);
         if (!mounted) return;
         showDsToast(context: context, title: context.t.vod.appLoginDone, status: DsStatus.success);
         Navigator.of(context).pop();

@@ -10,13 +10,13 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_vod/live_vod.dart';
-
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/vod/browse/vod_controller.dart' show kVodFetchTimeout, vodClientProvider;
-import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show VodVideoRow;
+import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show VodVideoRow, vodDateText;
 import 'package:pure_live/shared/network/failure_text.dart';
-import 'package:pure_live/shared/shared.dart' show AppPanel, SkeletonRows, showAppPanel;
+import 'package:pure_live/shared/shared.dart' show AppPanel, SkeletonRows, cachedImage, showAppPanel;
 
 /// Opens one collection's archives panel.
 Future<void> showVodCollectionPanel(BuildContext context, {required int mid, required ReplayCollection collection}) {
@@ -168,9 +168,11 @@ final class _VodCollectionArchivesState extends ConsumerState<VodCollectionArchi
     return ListView.builder(
       controller: _scroll,
       padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s16, DsSpace.s4, DsSpace.s16, DsSpace.s12),
-      itemCount: _videos.length + (_hasMore || _headError != null ? 1 : 0),
+      itemCount: 1 + _videos.length + (_hasMore || _headError != null ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index >= _videos.length) {
+        if (index == 0) return _collectionHead(context);
+        final videoIndex = index - 1;
+        if (videoIndex >= _videos.length) {
           // The tail's one slot: the next page's spinner, or the failed
           // page's retry — a refusal never eats the rows above it.
           if (_headError != null) {
@@ -202,9 +204,67 @@ final class _VodCollectionArchivesState extends ConsumerState<VodCollectionArchi
             child: Center(child: DsSpinner()),
           );
         }
-        final video = _videos[index];
+        final video = _videos[videoIndex];
         return VodVideoRow(video: video, onOpen: () => _openVideo(video), flat: true);
       },
+    );
+  }
+
+  /// The season page's own face above the recordings: the collection's
+  /// cover beside its name and its last update — the space list's card,
+  /// stood at the head of what it opens.
+  Widget _collectionHead(BuildContext context) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final cover = widget.collection.cover.trim();
+    final updated = widget.collection.updated > 0
+        ? t.vod.collectionUpdated(
+            date: vodDateText(DateTime.fromMillisecondsSinceEpoch(widget.collection.updated * 1000)),
+          )
+        : null;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s16, DsSpace.s8, DsSpace.s16, DsSpace.s12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: DsSpace.s12,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(theme.radii.nested(theme.radii.card, DsSpace.s8)),
+            child: SizedBox(
+              width: 128,
+              height: 72,
+              child: cover.isEmpty
+                  ? ColoredBox(
+                      color: colors.field,
+                      child: Center(
+                        child: DsIcon(DsIcons.listMusic, size: theme.sizes.iconLg, color: colors.textSubtle),
+                      ),
+                    )
+                  : DsImage(
+                      image: cachedImage(cover, policy: ImageCachePolicies.topicCover),
+                      aspectRatio: 16 / 9,
+                      semanticLabel: widget.collection.name,
+                    ),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: DsSpace.s4,
+              children: [
+                Text(
+                  widget.collection.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.title.copyWith(color: colors.text),
+                ),
+                if (updated != null) Text(updated, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

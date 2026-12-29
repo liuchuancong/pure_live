@@ -16,6 +16,12 @@ part 'vod_settings.g.dart';
 /// never appears in the player's menu, and asking for it costs nothing, since
 /// the request names the whole ladder and this number picks from it.
 enum VodQualityChoice {
+  /// `qn=0`: the session's own best — the official player's 自动. The ask
+  /// still names the whole ladder, and an auto open picks the top rendition
+  /// the answer carries, so a paid account lands on its paid tier and a
+  /// guest on theirs without a tier pinned below either.
+  auto(0),
+
   /// `qn=64`: 720P, the ceiling of an anonymous session.
   p720(64),
 
@@ -47,6 +53,7 @@ enum VodQualityChoice {
 
   /// The choice's short name.
   String label(Translations t) => switch (this) {
+    VodQualityChoice.auto => t.settings.vodQualityAuto,
     VodQualityChoice.p720 => t.settings.vodQuality720,
     VodQualityChoice.p1080 => t.settings.vodQuality1080,
     VodQualityChoice.p1080Plus => t.settings.vodQuality1080Plus,
@@ -101,9 +108,10 @@ final class VodQualityController extends _$VodQualityController {
     } on Object {
       // A closed store falls back to the designed default.
     }
-    // 1080P rather than 720P: a signed-in viewer's own player opens there, and
-    // an account that cannot reach it is answered with its ceiling anyway.
-    return VodQualityChoice.p1080;
+    // 自动 rather than a tier: the official player's own default — the
+    // ladder ask still names every rung, and the open picks the top one the
+    // session's answer carries, whatever that ceiling is.
+    return VodQualityChoice.auto;
   }
 
   /// Chooses [choice] and stores it for the next video.

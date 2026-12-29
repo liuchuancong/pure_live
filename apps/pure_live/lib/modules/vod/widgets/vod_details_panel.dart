@@ -10,65 +10,65 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
-import 'package:live_vod/live_vod.dart' show VodDetail;
+import 'package:live_vod/live_vod.dart' show BilibiliVodInteractions, VodDetail;
 
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodUploaderCardProvider;
-import 'package:pure_live/modules/vod/social/vod_social.dart' show vodFollowUpProvider, vodWriteReadyProvider;
-import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show vodDateText;
+import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider, vodUploaderCardProvider;
+import 'package:pure_live/modules/vod/social/vod_social.dart' show vodWriteReadyProvider;
+import 'package:pure_live/modules/vod/social/vod_view_extras.dart' show vodOnlineCountProvider;
+import 'package:pure_live/modules/vod/widgets/vod_action_row.dart' show vodArchiveLink;
+import 'package:pure_live/modules/vod/widgets/vod_follow_button.dart' show VodFollowButton;
+import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show vodDateText, vodDurationText;
 import 'package:pure_live/shared/images/app_image_cache.dart' show cachedImage;
 import 'package:pure_live/shared/share/app_share.dart' show copyText, shareVideoLink;
 import 'package:pure_live/shared/utils/audience_format.dart' show AudienceFormat;
 import 'package:pure_live/shared/utils/avatar_initials.dart' show avatarInitials;
-import 'package:pure_live/shared/widgets/app_dialog.dart' show showAppConfirm;
 import 'package:pure_live/shared/widgets/app_panel.dart' show AppPanel, showAppPanel;
 
+// The follow verbs live with the button that wears them; the panel keeps
+// handing them out to the pages that already import them from here.
+export 'package:pure_live/modules/vod/widgets/vod_follow_button.dart' show toggleUploaderFollow, toggleUploaderFollowOf;
+
 /// Opens the archive's details panel.
-Future<void> showVodDetails(BuildContext context, VodDetail detail) {
+Future<void> showVodDetails(BuildContext context, VodDetail detail, {int? cid, int? part}) {
   return showAppPanel<void>(
     context: context,
     routeSettings: const RouteSettings(name: '/vod/details'),
     builder: (sheetContext) => AppPanel(
       title: Text(sheetContext.t.vod.detailsTitle),
-      child: VodDetailsPanel(detail: detail),
+      child: VodDetailsPanel(detail: detail, cid: cid, part: part),
     ),
   );
 }
 
-/// Flips the viewer's follow of an archive's uploader — the one verb every
-/// follow control on the page and its panel answers, the live room's own
-/// guard carried over: un-following asks first, and a refusal says so.
-Future<void> toggleUploaderFollow(BuildContext context, WidgetRef ref, {required VodDetail detail}) async {
-  final mid = detail.uploaderMid ?? 0;
-  if (mid <= 0) return;
-  if (ref.read(vodFollowUpProvider(mid)).followed == true) {
-    final t = context.t;
-    final name = (detail.uploader ?? '').trim();
-    final confirmed = await showAppConfirm(
-      context: context,
-      title: t.vod.followUpConfirmTitle,
-      description: t.vod.followUpConfirmDesc(name: name.isEmpty ? detail.title : name),
-      confirmLabel: t.vod.followUpConfirmTitle,
-      destructive: true,
-    );
-    if (!confirmed || !context.mounted) return;
-  }
-  try {
-    await ref.read(vodFollowUpProvider(mid).notifier).toggle();
-  } on Object {
-    if (context.mounted) showDsToast(context: context, title: context.t.vod.followFailed, status: DsStatus.danger);
-  }
-}
-
 /// The archive's details sheet.
 final class VodDetailsPanel extends ConsumerWidget {
-  /// Draws the panel for [detail].
-  const VodDetailsPanel({required this.detail, super.key});
+  /// Draws the panel for [detail], optionally scoped to the playing [cid] and
+  /// 1-based [part] for online count and share link.
+  const VodDetailsPanel({required this.detail, this.cid, this.part, super.key});
 
   final VodDetail detail;
+
+  /// The currently playing part's cid, when known.
+  final int? cid;
+
+  /// The currently playing 1-based part number, carried on the share link.
+  final int? part;
+
+  Future<void> _share(BuildContext context, WidgetRef ref) async {
+    final link = vodArchiveLink(detail.bvid, part: part);
+    if (ref.read(vodWriteReadyProvider)) {
+      try {
+        await ref.read(vodClientProvider).reportShare(aid: detail.aid);
+      } on Object {
+        // A station refusal never blocks the viewer's own share.
+      }
+    }
+    if (!context.mounted) return;
+    await shareVideoLink(context, detail.title, link);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -78,9 +78,6 @@ final class VodDetailsPanel extends ConsumerWidget {
     final detail = this.detail;
     final mid = detail.uploaderMid ?? 0;
     final uploader = (detail.uploader ?? '').trim();
-    final writable = ref.watch(vodWriteReadyProvider);
-    final followState = writable && mid > 0 ? ref.watch(vodFollowUpProvider(mid)) : null;
-    final followed = followState?.followed;
     // The maker's figures — the followers and the archive count — the same
     // reading the rail's card carries; the identity line stands in until
     // the card answers.
@@ -89,7 +86,7 @@ final class VodDetailsPanel extends ConsumerWidget {
       if (card?.fans case final fans?) '${AudienceFormat.format(fans)} ${t.vod.fans}',
       if (card?.videoCount case final count?) t.vod.uploaderVideos(count: count),
     ].join(' · ');
-    final link = detail.bvid.isEmpty ? '' : 'https://www.bilibili.com/video/${detail.bvid}';
+    final link = vodArchiveLink(detail.bvid, part: part);
     // The quiet glyph that says "this row copies" before the press does —
     // the room facts list's own hint.
     final copyHint = DsIcon(DsIcons.copy, size: 14, color: colors.textSubtle);
@@ -103,64 +100,69 @@ final class VodDetailsPanel extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // The maker as the hero, the room sheet's own band: their avatar
-          // in the ring, their name, and the follow verb trailing.
-          Container(
-            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s16, DsSpace.s8, DsSpace.s16, DsSpace.s8),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: AlignmentDirectional.topStart,
-                end: AlignmentDirectional.bottomEnd,
-                colors: [colors.accent.withValues(alpha: 0.14), colors.accent.withValues(alpha: 0.02)],
+          // The maker as the hero: avatar, name and figures open the UP page;
+          // the follow verb keeps its own hit target beside them.
+          Row(
+            children: [
+              Expanded(
+                child: DsPressable(
+                  semanticLabel: uploader.isEmpty ? t.vod.up : uploader,
+                  onPressed: mid > 0 ? () => pushFromOverlay(context, '/vod/u/$mid') : null,
+                  builder: (context, _, _) => Container(
+                    padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s16, DsSpace.s8, DsSpace.s8, DsSpace.s8),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: AlignmentDirectional.topStart,
+                        end: AlignmentDirectional.bottomEnd,
+                        colors: [colors.accent.withValues(alpha: 0.14), colors.accent.withValues(alpha: 0.02)],
+                      ),
+                    ),
+                    child: Row(
+                      spacing: DsSpace.s12,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: colors.border),
+                          child: DsAvatar(
+                            initials: avatarInitials(uploader.isEmpty ? detail.title : uploader),
+                            image: detail.uploaderAvatar == null || detail.uploaderAvatar!.isEmpty
+                                ? null
+                                : cachedImage(detail.uploaderAvatar!, policy: ImageCachePolicies.avatar),
+                            size: DsSize.lg,
+                            semanticLabel: uploader,
+                          ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: DsSpace.s3,
+                            children: [
+                              Text(
+                                uploader.isEmpty ? t.vod.up : uploader,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.typography.bodyStrong.copyWith(color: colors.text),
+                              ),
+                              Text(
+                                figures.isEmpty ? t.vod.up : figures,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.typography.caption.copyWith(color: colors.textMuted),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-            ),
-            child: Row(
-              spacing: DsSpace.s12,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: colors.border),
-                  child: DsAvatar(
-                    initials: avatarInitials(uploader.isEmpty ? detail.title : uploader),
-                    image: detail.uploaderAvatar == null || detail.uploaderAvatar!.isEmpty
-                        ? null
-                        : cachedImage(detail.uploaderAvatar!, policy: ImageCachePolicies.avatar),
-                    size: DsSize.lg,
-                    semanticLabel: uploader,
-                  ),
+              if (mid > 0)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: DsSpace.s16),
+                  child: VodFollowButton(mid: mid, name: uploader),
                 ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: DsSpace.s3,
-                    children: [
-                      Text(
-                        uploader.isEmpty ? t.vod.up : uploader,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.bodyStrong.copyWith(color: colors.text),
-                      ),
-                      Text(
-                        figures.isEmpty ? t.vod.up : figures,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(color: colors.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                if (writable && mid > 0)
-                  DsButton(
-                    variant: followed == true ? DsButtonVariant.secondary : DsButtonVariant.primary,
-                    size: DsSize.sm,
-                    leading: DsIcon(followed == true ? DsIcons.heart : DsIcons.heartPlus, size: theme.sizes.iconSm),
-                    onPressed: followState?.loading ?? false
-                        ? null
-                        : () => unawaited(toggleUploaderFollow(context, ref, detail: detail)),
-                    child: Text(followed == true ? t.vod.followedUp : t.vod.followUp),
-                  ),
-              ],
-            ),
+            ],
           ),
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s16, DsSpace.s8, DsSpace.s16, DsSpace.s12),
@@ -181,22 +183,101 @@ final class VodDetailsPanel extends ConsumerWidget {
                       _Figure(icon: DsIcons.eye, value: AudienceFormat.format(plays), label: t.vod.views),
                     if (detail.danmakuCount case final count?)
                       _Figure(icon: DsIcons.messageSquare, value: AudienceFormat.format(count), label: t.vod.danmaku),
+                    if (detail.duration case final length? when length > Duration.zero)
+                      _Figure(
+                        icon: DsIcons.clock3,
+                        value: vodDurationText(length),
+                        label: t.vod.duration,
+                      ),
+                    // How many the station says are watching right now, in
+                    // its own words (`10万+`); a station that would not say
+                    // costs the figure alone.
+                    if (ref
+                            .watch(
+                              vodOnlineCountProvider(
+                                detail.aid,
+                                cid ?? detail.parts.firstOrNull?.cid ?? 0,
+                                detail.bvid,
+                              ),
+                            )
+                            .value
+                        case final watching?)
+                      _Figure(
+                        icon: DsIcons.users,
+                        value: t.vod.watchingNow(count: watching),
+                      ),
+                    if (detail.likeCount case final likes?)
+                      _Figure(icon: DsIcons.thumbsUp, value: AudienceFormat.format(likes), label: t.vod.likes),
+                    if (detail.coinCount case final coins?)
+                      _Figure(icon: DsIcons.coins, value: AudienceFormat.format(coins), label: t.vod.coins),
+                    if (detail.favoriteCount case final saved?)
+                      _Figure(icon: DsIcons.star, value: AudienceFormat.format(saved), label: t.vod.favorites),
+                    if (detail.shareCount case final shares?)
+                      _Figure(icon: DsIcons.share2, value: AudienceFormat.format(shares), label: t.vod.share),
+                    if (detail.replyCount case final replies?)
+                      _Figure(
+                        icon: DsIcons.messageCircle,
+                        value: AudienceFormat.format(replies),
+                        label: t.vod.comments,
+                      ),
+                    // The joint upload's credited members and the honours the
+                    // station pins on the archive — the facts the hero line
+                    // has no room for.
+                    for (final honour in detail.honors) _Figure(icon: DsIcons.award, value: honour),
                     if (detail.publishedAt case final uploaded?)
                       Text(vodDateText(uploaded), style: theme.typography.caption.copyWith(color: colors.textMuted)),
                   ],
                 ),
-                if (mid > 0 || link.isNotEmpty)
+                if (mid > 0 ||
+                    link.isNotEmpty ||
+                    detail.category.trim().isNotEmpty ||
+                    detail.collection != null ||
+                    detail.staff.isNotEmpty)
                   DsListRowTheme(
                     data: DsListRowThemeData(style: DsListRow.defaultStyle(theme)),
                     child: DsListSectionTheme(
                       data: DsListSectionThemeData(style: DsListSection.defaultStyle(theme)),
                       child: DsListSection(
                         children: [
+                          if (detail.category.trim().isNotEmpty)
+                            DsListRow(
+                              title: Text(t.vod.regions),
+                              description: Text(detail.category.trim(), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              leading: const DsIcon(DsIcons.film),
+                              trailing: DsIcon(DsIcons.chevronRight, size: 16, color: colors.textSubtle),
+                              onPressed: () => pushFromOverlay(
+                                context,
+                                '${RouteNames.vodSearch}?q=${Uri.encodeComponent(detail.category.trim())}',
+                              ),
+                            ),
+                          if (detail.collection case final collection?)
+                            DsListRow(
+                              title: Text(collection.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              description: Text(t.vod.collections),
+                              leading: const DsIcon(DsIcons.star),
+                              trailing: DsIcon(DsIcons.chevronRight, size: 16, color: colors.textSubtle),
+                              onPressed: () => pushFromOverlay(
+                                context,
+                                '/vod/u/${collection.mid > 0 ? collection.mid : mid}',
+                              ),
+                            ),
+                          if (detail.staff.isNotEmpty)
+                            DsListRow(
+                              title: Text(
+                                detail.staff
+                                    .map((s) => s.role.isEmpty ? s.name : '${s.role} ${s.name}')
+                                    .join(' · '),
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              description: Text(t.vod.seasonStaff),
+                              leading: const DsIcon(DsIcons.users),
+                            ),
                           if (mid > 0)
                             DsListRow(
                               title: Text(t.vod.anchorVideosRow),
                               leading: const DsIcon(DsIcons.film),
-                              onPressed: () => unawaited(context.push('/vod/u/$mid')),
+                              onPressed: () => pushFromOverlay(context, '/vod/u/$mid'),
                             ),
                           if (link.isNotEmpty)
                             DsListRow(
@@ -221,7 +302,7 @@ final class VodDetailsPanel extends ConsumerWidget {
                         variant: DsButtonVariant.secondary,
                         size: DsSize.sm,
                         leading: const DsIcon(DsIcons.share2, size: 16),
-                        onPressed: link.isEmpty ? null : () => unawaited(shareVideoLink(context, detail.title, link)),
+                        onPressed: link.isEmpty ? null : () => unawaited(_share(context, ref)),
                         child: Text(t.vod.share),
                       ),
                     ),
@@ -237,13 +318,14 @@ final class VodDetailsPanel extends ConsumerWidget {
 }
 
 /// One figure of the band: its glyph, its count in the numeric voice and
-/// the word that names it.
+/// the word that names it — or the word alone, for an honour the station
+/// pins on the archive.
 final class _Figure extends StatelessWidget {
-  const _Figure({required this.icon, required this.value, required this.label});
+  const _Figure({required this.icon, required this.value, this.label});
 
   final DsIconData icon;
   final String value;
-  final String label;
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -255,7 +337,7 @@ final class _Figure extends StatelessWidget {
       children: [
         DsIcon(icon, size: 14, color: colors.textMuted),
         Text(value, style: theme.typography.numeric(theme.typography.labelStrong).copyWith(color: colors.text)),
-        Text(label, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+        if (label case final label?) Text(label, style: theme.typography.caption.copyWith(color: colors.textMuted)),
       ],
     );
   }
@@ -329,7 +411,7 @@ final class _TagsCard extends StatelessWidget {
               for (final tag in tags)
                 DsPressable(
                   semanticLabel: tag,
-                  onPressed: () => unawaited(context.push('${RouteNames.vodSearch}?q=${Uri.encodeComponent(tag)}')),
+                  onPressed: () => pushFromOverlay(context, '${RouteNames.vodSearch}?q=${Uri.encodeComponent(tag)}'),
                   builder: (context, states, _) {
                     final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
                     return Container(

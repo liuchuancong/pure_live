@@ -55,6 +55,30 @@ typedef _VideoRow = ({
 /// One audio essence as either service reports it.
 typedef _AudioRow = ({int id, String url, int bandwidth, List<String> backup});
 
+/// The app interface's ladder for a part, kept unless it stops at or under
+/// [BilibiliVodClient.guestLadderTop] — where the app answers a viewer
+/// without the membership, 720P on archives the web page serves at 1080P.
+/// There [web] has the next word, and the wider ladder of the two is the
+/// part's; a web door that refuses leaves the app's ladder standing. A
+/// member's ladder rises past that ceiling and never asks.
+Future<VodPlayInfo> widenAppLadder(
+  Future<VodPlayInfo> Function() app, {
+  required Future<VodPlayInfo?> Function() web,
+}) async {
+  final answered = await app();
+  final top = _streamTop(answered);
+  if (top > BilibiliVodClient.guestLadderTop) return answered;
+  try {
+    final wider = await web();
+    return wider != null && _streamTop(wider) > top ? wider : answered;
+  } on Object {
+    return answered;
+  }
+}
+
+/// The highest definition a play answer hands a stream for.
+int _streamTop(VodPlayInfo info) => info.videos.fold(0, (top, video) => video.quality > top ? video.quality : top);
+
 /// The Bilibili app playback interface.
 ///
 /// [accessKey] is the app login's token; an empty one still reaches the free
@@ -193,6 +217,8 @@ final class BilibiliAppClient {
           fnver: 0,
           fnval: 4048,
           fourk: true,
+          forceHost: 0,
+          download: 0,
           preferCodecType: codec,
         ),
       );
@@ -214,9 +240,12 @@ final class BilibiliAppClient {
     shared.CodeType.CODEAV1,
   ];
 
-  /// The codecs the cinema service will take: its own model names AVC and
-  /// HEVC, and no AV1 slot exists to ask for.
-  static const List<pgc.CodeType> _pgcCodecs = [pgc.CodeType.CODE264, pgc.CodeType.CODE265];
+  /// The codecs the cinema service will take, as the reference client asks
+  /// it: AVC, HEVC, and a third ask that names no codec — the reference's
+  /// AV1 ask maps to that value, the cinema service having no AV1 slot of
+  /// its own, and the answer carries whatever default ladder that ask
+  /// reaches.
+  static const List<pgc.CodeType> _pgcCodecs = [pgc.CodeType.CODE264, pgc.CodeType.CODE265, pgc.CodeType.NOCODE];
 
   /// The three ladders as one, without a second copy of a definition that
   /// arrived in more than one answer: one row per codec and quality, the first

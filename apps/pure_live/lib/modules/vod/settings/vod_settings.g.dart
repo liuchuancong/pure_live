@@ -48,7 +48,7 @@ final class VodQualityControllerProvider
 }
 
 String _$vodQualityControllerHash() =>
-    r'07e222aa93bed0340c7c9848f64a8e1296c954b4';
+    r'78f602f965b1ba6151228d63b9f8da326374b9e5';
 
 /// The station's starting-quality preference, read at boot and written on
 /// every change; the video page asks the source for it when it opens a part.

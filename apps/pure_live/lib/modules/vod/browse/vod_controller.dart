@@ -80,11 +80,33 @@ final class VodController extends _$VodController {
   String _order = 'totalrank';
   int _duration = 0;
 
+  /// The video tab's partition (a 分区 id; 0 = any) — the station's `tids`.
+  int _partition = 0;
+
+  /// The user tab's filters: who counts (0 all, 1 uploaders, 2 plain
+  /// members, 3 verified), the order (`0` default, `fans`, `level`) and its
+  /// direction.
+  int _userType = 0;
+  String _userOrder = '0';
+  bool _userAscending = false;
+
   /// The video tab's sort key (`totalrank`, `click`, `pubdate`, `dm`, `stow`).
   String order() => _order;
 
   /// The video tab's length tier (0 = any).
   int duration() => _duration;
+
+  /// The video tab's partition id (0 = any).
+  int partition() => _partition;
+
+  /// The user tab's who-counts filter (0 all, 1 uploaders, 2 plain, 3 verified).
+  int userType() => _userType;
+
+  /// The user tab's order key (`0` default, `fans`, `level`).
+  String userOrder() => _userOrder;
+
+  /// Whether the user tab's order runs ascending.
+  bool userAscending() => _userAscending;
 
   @override
   VodState build() {
@@ -97,15 +119,29 @@ final class VodController extends _$VodController {
 
   /// Searches [query] from its first page; a blank query clears the results.
   ///
-  /// [kind] switches the result tab (which re-asks the same query); [order]
-  /// and [duration] are the video tab's filters. All three stay for
+  /// [kind] switches the result tab (which re-asks the same query); [order],
+  /// [duration] and [partition] are the video tab's filters, [userType],
+  /// [userOrder] and [userAscending] the user tab's. All of them stay for
   /// [loadMore] and [retry] until the viewer changes them. Answers whether
   /// the ask's own first page landed: a blank word, a superseded walk and
   /// a failure all answer false, so the page's reload-to-top only moves on
   /// a replaced reading (the areas reload's own contract).
-  Future<bool> search(String query, {VodSearchKind? kind, String? order, int? duration}) async {
+  Future<bool> search(
+    String query, {
+    VodSearchKind? kind,
+    String? order,
+    int? duration,
+    int? partition,
+    int? userType,
+    String? userOrder,
+    bool? userAscending,
+  }) async {
     if (order != null) _order = order;
     if (duration != null) _duration = duration;
+    if (partition != null) _partition = partition;
+    if (userType != null) _userType = userType;
+    if (userOrder != null) _userOrder = userOrder;
+    if (userAscending != null) _userAscending = userAscending;
     final next = kind ?? state.kind;
     final word = query.trim();
     if (word.isEmpty) {
@@ -148,7 +184,7 @@ final class VodController extends _$VodController {
       switch (kind) {
         case VodSearchKind.video:
           final answer = await client
-              .search(query, page: page, order: _order, duration: _duration)
+              .search(query, page: page, order: _order, duration: _duration, partition: _partition)
               .timeout(kVodFetchTimeout);
           hasMore = answer.hasMore;
           if (!ref.mounted || generation != _generation) return;
@@ -184,7 +220,9 @@ final class VodController extends _$VodController {
             error: null,
           );
         case VodSearchKind.user:
-          final answer = await client.searchUsers(query, page: page).timeout(kVodFetchTimeout);
+          final answer = await client
+              .searchUsers(query, page: page, userType: _userType, order: _userOrder, ascending: _userAscending)
+              .timeout(kVodFetchTimeout);
           hasMore = answer.hasMore;
           if (!ref.mounted || generation != _generation) return;
           final users = _merged(state.users, answer.users, page == 1, (user) => '${user.mid}');
@@ -283,9 +321,10 @@ Future<VodUser?> vodUploaderCard(Ref ref, int mid) async {
 }
 
 /// The browse feeds the video station opens: the home recommendation feed,
-/// the site-wide popular list, a region's recommendation feed (paged), and
-/// a board's fixed ranking list.
-enum VodFeedKind { recommend, popular, region, ranking }
+/// the site-wide popular list, a region's recommendation feed (paged), a
+/// sub-zone's newest archives (paged), a board's fixed ranking list, and
+/// the station's own 入站必刷 list.
+enum VodFeedKind { recommend, popular, region, sub, ranking, precious }
 
 /// One feed's videos, the next page it asks, and its load state.
 typedef VodFeedState = ({List<VodVideo> videos, int nextPage, bool hasMore, bool loading, Object? error});
@@ -298,13 +337,15 @@ typedef VodFeedState = ({List<VodVideo> videos, int nextPage, bool hasMore, bool
 VodFeedState vodFeedInitial({bool loading = false}) =>
     (videos: const [], nextPage: 1, hasMore: true, loading: loading, error: null);
 
-/// A feed's cache key: `recommend`, `popular`, `region:<tid>` or
-/// `ranking:<rid>`.
+/// A feed's cache key: `recommend`, `popular`, `region:<tid>`,
+/// `sub:<tid>`, `ranking:<rid>` or `precious`.
 String vodFeedKey(VodFeedKind kind, {int id = 0}) => switch (kind) {
   VodFeedKind.recommend => 'recommend',
   VodFeedKind.popular => 'popular',
   VodFeedKind.region => 'region:$id',
+  VodFeedKind.sub => 'sub:$id',
   VodFeedKind.ranking => 'ranking:$id',
+  VodFeedKind.precious => 'precious',
 };
 
 /// The station's browse feeds, cached per key (switching tabs keeps what
@@ -396,6 +437,10 @@ final class VodFeedController extends _$VodFeedController {
           answer = await client
               .regionFeed(tid: int.tryParse(parts.length > 1 ? parts[1] : '') ?? 0, page: page)
               .timeout(kVodFetchTimeout);
+        case 'sub':
+          answer = await client
+              .regionLatest(tid: int.tryParse(parts.length > 1 ? parts[1] : '') ?? 0, page: page)
+              .timeout(kVodFetchTimeout);
         case 'ranking':
           // A board is one fixed reading — the station answers the whole
           // list in a single call, so there is no next page to walk into.
@@ -405,6 +450,9 @@ final class VodFeedController extends _$VodFeedController {
           // A board is one fixed reading, so the page carries no next one
           // (the model's own default).
           answer = VodVideoPage(videos: list);
+        case 'precious':
+          // 入站必刷 is the station's own fixed list too.
+          answer = VodVideoPage(videos: await client.precious().timeout(kVodFetchTimeout));
         default:
           // Again the client's own window for the popular list.
           answer = await client.popular(page: page).timeout(kVodFetchTimeout);
@@ -479,6 +527,8 @@ final class VodUploaderState {
     this.loading = false,
     this.error,
     this.total,
+    this.order = 'pubdate',
+    this.keyword = '',
   });
 
   /// The uploader's mid, as the route carried it.
@@ -501,6 +551,13 @@ final class VodUploaderState {
 
   /// The space's whole size, said by the source's first page.
   final int? total;
+
+  /// The order the uploads are read in — the station's `pubdate` (newest
+  /// first), `click` (most played) or `stow` (most saved).
+  final String order;
+
+  /// The word the uploads are searched for; '' reads the whole space.
+  final String keyword;
 }
 
 /// One UP主's space videos, paged.
@@ -530,6 +587,57 @@ final class VodUploaderController extends _$VodUploaderController {
     _failedPage = null;
     state = VodUploaderState(mid: mid);
     await _load(1);
+  }
+
+  /// Reads the space in another [order], from its first page; the word the
+  /// space is searched for stays.
+  Future<void> setOrder(String order) async {
+    if (state.order == order) return;
+    await _retire();
+    if (!ref.mounted) return;
+    state = VodUploaderState(
+      mid: state.mid,
+      // The wall keeps the old reading on screen while the new order's
+      // first page is in flight — only the list area moves, the head and
+      // the tab row never flash (the space page's own keep-previous rule).
+      videos: state.videos,
+      total: state.total,
+      order: order,
+      keyword: state.keyword,
+    );
+    await _load(1);
+  }
+
+  /// Searches the space for [keyword] from its first page — the station's
+  /// own in-space search; an empty word reads the whole space again.
+  Future<void> search(String keyword) async {
+    final word = keyword.trim();
+    if (state.keyword == word) return;
+    await _retire();
+    if (!ref.mounted) return;
+    state = VodUploaderState(
+      mid: state.mid,
+      videos: state.videos,
+      total: state.total,
+      order: state.order,
+      keyword: word,
+    );
+    await _load(1);
+  }
+
+  /// Stands an in-flight page down, its answer retired by the generation,
+  /// so the reload that follows takes the gate.
+  Future<void> _retire() async {
+    _generation++;
+    await _flight;
+    if (!ref.mounted) return;
+    state = VodUploaderState(
+      mid: state.mid,
+      videos: state.videos,
+      total: state.total,
+      order: state.order,
+      keyword: state.keyword,
+    );
   }
 
   /// Loads the next page.
@@ -569,12 +677,19 @@ final class VodUploaderController extends _$VodUploaderController {
       nextPage: state.nextPage,
       hasMore: state.hasMore,
       loading: true,
+      total: state.total,
+      order: state.order,
+      keyword: state.keyword,
     );
     try {
       final number = int.tryParse(mid) ?? 0;
+      final word = state.keyword;
       final answer = number <= 0
           ? const VodSearchPage(videos: [])
-          : await ref.read(vodClientProvider).spaceVideos(number, page: page).timeout(kVodFetchTimeout);
+          : await ref
+                .read(vodClientProvider)
+                .spaceVideos(number, page: page, order: state.order, keyword: word.isEmpty ? null : word)
+                .timeout(kVodFetchTimeout);
       if (!ref.mounted || generation != _generation || state.mid != mid) return;
       _failedPage = null;
       final merged = page == 1 ? [...answer.videos] : [...state.videos];
@@ -589,6 +704,8 @@ final class VodUploaderController extends _$VodUploaderController {
         nextPage: page + 1,
         hasMore: answer.hasMore && added > 0,
         total: page == 1 ? answer.total : state.total,
+        order: state.order,
+        keyword: state.keyword,
       );
     } on Object catch (failure) {
       if (!ref.mounted || generation != _generation || state.mid != mid) return;
@@ -599,6 +716,9 @@ final class VodUploaderController extends _$VodUploaderController {
         nextPage: state.nextPage,
         hasMore: (page != 1 || state.videos.isNotEmpty) && state.hasMore,
         error: failure,
+        total: state.total,
+        order: state.order,
+        keyword: state.keyword,
       );
     }
   }
@@ -614,10 +734,7 @@ Future<List<String>> vodSearchSuggest(Ref ref, String word) async {
   final trimmed = word.trim();
   if (trimmed.isEmpty) return const [];
   try {
-    return await ref
-        .read(vodClientProvider)
-        .searchSuggestions(trimmed)
-        .timeout(kVodFetchTimeout);
+    return await ref.read(vodClientProvider).searchSuggestions(trimmed).timeout(kVodFetchTimeout);
   } on Object {
     return const [];
   }

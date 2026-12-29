@@ -4,6 +4,7 @@ library;
 
 export 'src/archive.dart';
 export 'src/bilibili_app_client.dart';
+export 'src/bilibili_partitions.dart';
 export 'src/bilibili_tv_login.dart';
 export 'src/bilibili_vod_client.dart';
 export 'src/bilibili_wbi.dart';

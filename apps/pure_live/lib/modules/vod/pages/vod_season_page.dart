@@ -18,8 +18,8 @@ import 'package:pure_live/app/app.dart';
 import 'package:pure_live/app/windows/tray/tray_playback_binding.dart' show TrayPlaybackBinding;
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/module_route_chrome.dart' show StageTopBar;
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/live/room/page/layout/chat_splitter.dart' show ChatSplitter;
 import 'package:pure_live/modules/live/room/page/shortcuts/room_shortcuts.dart' show NotWhileEditingActivator;
 import 'package:pure_live/modules/live/room/player/sleep_timer/sleep_timer.dart'
     show SleepTimerController, sleepTimerProvider;
@@ -31,10 +31,12 @@ import 'package:pure_live/modules/vod/login/vod_app_login.dart' show vodAppClien
 import 'package:pure_live/modules/vod/pgc/vod_pgc.dart';
 import 'package:pure_live/modules/vod/playback/vod_playback_settings.dart'
     show VodApiType, VodFinishAction, VodSpeedChoice, vodPlaybackSettingsProvider;
-import 'package:pure_live/modules/vod/playback/vod_shortcuts.dart'
-    show showVodShortcuts, vodShortcutsHelpActivators;
+import 'package:pure_live/modules/vod/playback/vod_season_watch_tab.dart';
+import 'package:pure_live/modules/vod/playback/vod_shortcuts.dart' show showVodShortcuts, vodShortcutsHelpActivators;
 import 'package:pure_live/modules/vod/settings/vod_settings.dart' show vodQualityProvider;
 import 'package:pure_live/modules/vod/social/vod_social.dart' show vodWriteReadyProvider;
+import 'package:pure_live/modules/vod/social/vod_view_extras.dart' show vodSeasonCommentOidProvider;
+import 'package:pure_live/modules/vod/widgets/vod_comment_widgets.dart' show VodCommentsFloor;
 import 'package:pure_live/modules/vod/widgets/vod_jump_dialog.dart' show showVodJumpDialog;
 import 'package:pure_live/modules/vod/widgets/vod_media_source.dart'
     show
@@ -70,13 +72,11 @@ import 'package:pure_live/shared/shared.dart'
         AudienceFormat,
         BackgroundPlaybackGate,
         CoverFallback,
-        DetailHeroBackdrop,
         FloatingVideoHandoff,
         FloatingVideoWindow,
-        HeroPlayDisc,
         LiveWindow,
         PlaybackLayout,
-        PlaybackWindowClass,
+        PlayerAmbientPicture,
         PlayerChoiceOption,
         PlayerChromeReveal,
         PlayerEdgeActions,
@@ -85,6 +85,7 @@ import 'package:pure_live/shared/shared.dart'
         PlayerMoreRow,
         PlayerMoreTile,
         PlayerMoreTiles,
+        PlayerOverlaySquareButton,
         PlayerSmallWindowSurface,
         PlayerStageAction,
         PlayerStageDim,
@@ -115,6 +116,12 @@ final LiveLog vodSeasonLog = appLog.forCategory('vod.season');
 /// same bound).
 const Duration _kFetchTimeout = Duration(seconds: 20);
 
+/// The comments floor under the ladder on a column: two thirds of the
+/// window, between a floor that can show three rows and one that leaves the
+/// ladder's own room above it.
+const double kVodSeasonCommentFloorMin = 320;
+const double kVodSeasonCommentFloorMax = 560;
+
 /// The jump dialog's parse, shared by the page's strip verb and the shelf
 /// section's own: a typed number is an episode's index field first, a ladder
 /// position second — one body, so the next refinement changes both verbs.
@@ -140,11 +147,15 @@ typedef _SeasonMediaIdentity = ({int seasonId, int episodeId, int? cid, int? aid
 typedef _SeasonOpenIntent = ({VodEpisode episode, int? qn, Duration? resumeFrom});
 
 final class VodSeasonPage extends ConsumerStatefulWidget {
-  /// The season behind [seasonId].
-  const VodSeasonPage({required this.seasonId, super.key});
+  /// The season behind [seasonId], optionally opening [initialEpisodeId]
+  /// (`?ep=`) instead of the saved checkpoint or first episode.
+  const VodSeasonPage({required this.seasonId, this.initialEpisodeId, super.key});
 
   /// The season's id (`ss` number).
   final int seasonId;
+
+  /// The episode (`ep_id`) a deep link asked to play first.
+  final int? initialEpisodeId;
 
   @override
   ConsumerState<VodSeasonPage> createState() => _VodSeasonPageState();
@@ -299,6 +310,16 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
 
   /// Whether the end of the episode has already been acted on.
   bool _finished = false;
+
+  /// The ending the station marks for the episode on the picture, where the
+  /// skip switch ends it for the viewer (a posted archive has only the
+  /// viewer's own marks).
+  Duration? _officialEndingStart;
+
+  /// Whether that ending has already run the finish action: the ticks
+  /// between the trigger and the engine landing on its last frame must not
+  /// read as a rewatch.
+  bool _officialEndingParked = false;
   bool _seasonCompleted = false;
   PlayerHandle? _handle;
   StreamSubscription<PlayerTransportState>? _transportSub;
@@ -314,6 +335,14 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   /// letterboxes a vertical episode wrong on a portrait phone.
   double _aspectRatio = 16 / 9;
   PlayerTransportState? _transport;
+
+  /// The wall clock the last engine state landed at: the bar walks the
+  /// position forward from here between reports, so a report that lands
+  /// late never parks the thumb while the picture runs on.
+  DateTime _transportAt = DateTime.now();
+
+  /// The bar's quarter-second walking beat (see [_onBarTick]).
+  Timer? _barTicker;
   String? _error;
   bool _opening = false;
   bool _dashAudioFallbackTried = false;
@@ -353,10 +382,15 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
 
   /// The window's observer, kept for `dispose` where the provider scope may
   /// already be gone.
-  RouteObserver<ModalRoute<void>>? _routeObserver;
+  AppRouteObserver? _routeObserver;
   ModalRoute<void>? _route;
   bool _routeCovered = false;
   int _routeCoverDepth = 0;
+
+  /// The covers still standing over this page, innermost first: whether each
+  /// one was counted — an opaque route, another page — or left alone, a panel
+  /// or a dialog laid over the picture (the video page's own ledger).
+  final List<bool> _routeCoverCounted = [];
   bool _routeResumeWhenReady = false;
   bool _routeAutoplayRequested = false;
   PlayerId? _routePausedHandleId;
@@ -436,6 +470,74 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     return '$season · $episodeTitle';
   }
 
+  /// The shell's own title bar, the video page's arrangement: the way back
+  /// and the episode's line above the stage, the picture keeping its surface
+  /// clean. The verbs' window seat rides the row's end — the small picture,
+  /// the rail's fold where the rail stands, and the more container carrying
+  /// the picture verbs the row has no room for.
+  Widget _seasonAppBar(BuildContext context, VodSeasonDetail detail, Translations t) {
+    final tv = ref.watch(adaptiveDeviceProvider).isTv;
+    final barHeight = tv ? 56.0 : kWatchTopBarHeight;
+    // The shell's own verdict on the shape: the switch stands where the rail
+    // it folds does.
+    final wideShape = WatchShape.of(context).wide;
+    final pipReady = _playableHandle != null && ref.read(roomPresentationProvider.notifier).pipAvailable();
+    final buttonSize = tv ? 48.0 : 34.0;
+    const ink = OnVideoColors.foreground;
+    final episode = _episodeOf(_openedIdentity) ?? _episode;
+    final title = (episode?.title ?? detail.title).trim();
+    return StageTopBar(
+      height: barHeight,
+      title: Text(title.isEmpty ? t.common.moduleVod : title),
+      // The window's keys live in the app's own strip above the page, the
+      // room's arrangement; the bar carries the page's verbs alone.
+      showCaptionControls: false,
+      onBack: () {
+        _wake();
+        _leave();
+      },
+      actions: [
+        if (pipReady)
+          WindowCaptionButton(
+            semanticLabel: t.player.pipOn,
+            icon: DsIcons.pictureInPicture,
+            size: buttonSize,
+            ink: ink,
+            onPressed: () {
+              _wake();
+              unawaited(_togglePip());
+            },
+          ),
+        if (wideShape)
+          WindowCaptionButton(
+            semanticLabel: _railOpen ? t.common.previewCollapseList : t.common.previewExpandList,
+            icon: _railOpen ? DsIcons.panelRightClose : DsIcons.panelRightOpen,
+            size: buttonSize,
+            ink: ink,
+            onPressed: () {
+              _wake();
+              _setRailOpen(!_railOpen);
+            },
+          ),
+        WindowCaptionButton(
+          semanticLabel: t.common.more,
+          icon: DsIcons.ellipsis,
+          size: buttonSize,
+          ink: ink,
+          onPressed: () {
+            _wake();
+            unawaited(
+              showPlayerMoreContainer(
+                context,
+                content: (context, {required labeled}) => _seasonMoreContent(context.t, includePictureActions: true),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
   /// Only a successfully opened source may answer transport controls. The
   /// handle being switched is deliberately absent from this path.
   PlayerHandle? get _playableHandle {
@@ -465,6 +567,11 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   @override
   void initState() {
     super.initState();
+    // The bar's walking clock: a quarter-second beat that keeps the thumb
+    // and the clock reading while the episode plays, even where the
+    // engine's reports arrive late (see [_episodePosition]). The beat
+    // stands down everywhere the report-fed rebuilds already run.
+    _barTicker = Timer.periodic(const Duration(milliseconds: 250), _onBarTick);
     HardwareKeyboard.instance.addHandler(_keyTap);
     _presentationNotifier = ref.read(roomPresentationProvider.notifier);
     _audioArbiter = ref.read(audioArbiterProvider.notifier);
@@ -484,9 +591,16 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       fireImmediately: true,
     );
     // The station's opening quality, with the cinema's own floor: 720P is the
-    // progressive endpoint's ceiling, not a PGC rendition's.
+    // progressive endpoint's ceiling, not a PGC rendition's. An automatic
+    // ask (qn=0, the default) has no tier of its own — it reads the ladder
+    // ask itself, so the top rendition the answer carries is the one that
+    // plays, whatever the session reaches.
     final setting = ref.read(vodQualityProvider).qn;
-    _qn = setting < _defaultQn ? _defaultQn : setting;
+    _qn = setting <= 0
+        ? BilibiliVodClient.ladderQuality
+        : setting < _defaultQn
+        ? _defaultQn
+        : setting;
     // The sound and rate the picture starts with, and whether this display
     // will take a brightness write at all.
     _moduleSettings = ref.read(modulePlaybackSettingsProvider(PlayerModule.vod).notifier);
@@ -543,10 +657,19 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     observer.subscribe(this, route);
   }
 
-  /// Another page covers this one (a related title, a menu route): the picture
+  /// Another page covers this one (a related title, a menu page): the picture
   /// pauses rather than playing under it — the archive page's own rule.
+  ///
+  /// A panel or a dialog laid over the page is not another page — the jump
+  /// box, the share panel, every confirm — and the picture plays on under
+  /// them, as it does on the archive page.
   @override
   void didPushNext() {
+    final route = _route;
+    final covering = route == null ? null : _routeObserver?.coveringOf(route);
+    final overlay = covering != null && !covering.opaque;
+    _routeCoverCounted.add(!overlay);
+    if (overlay) return;
     _routeCoverDepth++;
     _routeCovered = true;
     if (_routeCoverDepth != 1) return;
@@ -561,6 +684,10 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
 
   @override
   void didPopNext() {
+    // The cover that just left: an overlay's departure leaves the page as it
+    // was.
+    final counted = _routeCoverCounted.isEmpty || _routeCoverCounted.removeLast();
+    if (!counted) return;
     if (_routeCoverDepth > 0) _routeCoverDepth--;
     if (_routeCoverDepth > 0) return;
     // Fully uncovered again: the player page that covered this one took the
@@ -662,6 +789,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   @override
   void dispose() {
     _disposed = true;
+    _barTicker?.cancel();
     // The timer's fire belongs to the page that armed it: detach the
     // callback and stand the countdown down before the release sequence.
     // The slot is one callback on the app-scope timer, and a page this one
@@ -716,6 +844,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     _routePauseGeneration++;
     _routeCovered = false;
     _routeCoverDepth = 0;
+    _routeCoverCounted.clear();
     _routeResumeWhenReady = false;
     _routeAutoplayRequested = false;
     if (_route != null) _routeObserver?.unsubscribe(this);
@@ -739,7 +868,6 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       _clearTransportSubscriptions();
       _railDoorFocus.dispose();
       _railCloseFocus.dispose();
-      _railScroll.dispose();
     } finally {
       super.dispose();
     }
@@ -797,6 +925,16 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       }
       final want = intent.qn ?? _qn;
       _qn = want;
+      // The opening the station marks, stepped over only where the viewer
+      // asked for openings to be skipped and no saved position stands.
+      final openingEnd = episode.openingEnd;
+      final skipOpening =
+          openingEnd != null &&
+              openingEnd > const Duration(seconds: 5) &&
+              from == null &&
+              ref.read(vodPlaybackSettingsProvider).skipHeadTail
+          ? openingEnd
+          : null;
       final previous = _handle;
       _handle = null;
       _attemptHandle = null;
@@ -815,6 +953,8 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       _routePausedHandleId = null;
       _routePause = null;
       _routeResumeWhenReady = false;
+      _officialEndingStart = episode.endingStart;
+      _officialEndingParked = false;
       _clearTransportSubscriptions();
       // Retire the old source before any network wait. Reusing it here leaves
       // the previous episode audible when the next source fails to open.
@@ -831,6 +971,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         _dragSeconds = null;
         _error = null;
         _finished = false;
+        _officialEndingParked = false;
         _openedQn = want;
         _openedLabel = null;
         _aspectRatio = 16 / 9;
@@ -847,7 +988,14 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         VodPlayInfo info;
         if (ref.read(vodPlaybackSettingsProvider).apiType == VodApiType.app && appClient != null) {
           try {
-            info = await appClient.playPgc(epid: episode.id, cid: episode.cid);
+            // The app interface answers a viewer without the membership at
+            // 720P where the web player serves 1080P: where its ladder stops
+            // there, the web door has the next word and the wider ladder plays.
+            final web = ref.read(vodClientProvider);
+            info = await widenAppLadder(
+              () => appClient.playPgc(epid: episode.id, cid: episode.cid),
+              web: () => web.pgcPlay(episodeId: episode.id, cid: episode.cid, aid: episode.aid).timeout(_kFetchTimeout),
+            );
           } on Object {
             info = await ref
                 .read(vodClientProvider)
@@ -864,8 +1012,15 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         final handle = await _kernel.create(
           // The page's own volume and mute ride the opening config: a short
           // blip at the engine's default can escape before the post-open set
-          // lands (the video page's own opening config).
-          config: PlayerConfig(name: 'vod-pgc', volume: _volume, muted: _effectivelyMuted),
+          // lands (the video page's own opening config). The kernel's
+          // recovery ladder stands down on this handle for the same reason
+          // it does there: an adapter error would otherwise have two
+          // healers racing — the kernel's same-URL reopen and this page's
+          // DASH ladder — and the kernel's captured position reads as zero
+          // once the stream has already stopped, so a winning reopen would
+          // restart the episode from the head. This page holds the last
+          // good position itself and heals end to end.
+          config: PlayerConfig(name: 'vod-pgc', volume: _volume, muted: _effectivelyMuted, enableRecovery: false),
           preferredBackend: ref.read(playerKernelBackendProvider).id,
         );
         if (!_isCurrentGeneration(generation)) {
@@ -949,6 +1104,8 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         // episode at 0:00 under the viewer's finger.
         if (from != null && from > Duration.zero) {
           await handle.seek(from);
+        } else if (skipOpening case final end?) {
+          await handle.seek(end);
         }
         if (!_isCurrentGeneration(generation)) return;
         await _settleRouteAutoplay(handle);
@@ -1000,7 +1157,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
           _transport = null;
           _dragSeconds = null;
           _openedLabel = null;
-          _error = vodFailureText(failure);
+          _error = _episodeFailureWord(failure);
         });
       }
     }
@@ -1511,6 +1668,23 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     unawaited(_openEpisode(target));
   }
 
+  /// The episode's own ending, where the station marks one: when the
+  /// picture reaches it with the skip switch on, the episode is over for the
+  /// viewer — the picture parks on its last frame and the finish action
+  /// answers there (the video page's rule for the viewer's marks, read here
+  /// for the station's).
+  void _watchOfficialEnding(PlayerTransportState state) {
+    final ending = _officialEndingStart;
+    if (ending == null || _finished || _opening || _officialEndingParked) return;
+    if (!ref.read(vodPlaybackSettingsProvider).skipHeadTail) return;
+    final handle = _playableHandle;
+    if (handle == null || !state.isPlaying || state.position < ending) return;
+    _officialEndingParked = true;
+    final duration = _durationOf(state);
+    if (duration > Duration.zero) unawaited(handle.seek(duration));
+    unawaited(_handleFinished());
+  }
+
   /// What the end of an episode leads to: the station's own finish action,
   /// counted down first when it names the next one rather than a stop.
   Future<void> _handleFinished() async {
@@ -1717,10 +1891,23 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       vodSeasonLog.warning('episode open failed', fields: {'error': '$error'});
       setState(() {
         _opening = false;
-        _error = vodFailureText(error);
+        _error = _episodeFailureWord(error);
       });
       if (_pendingEpisode != null) unawaited(_drainEpisodeOpens());
     }
+  }
+
+  /// The word a failed episode open shows: where the season is walled off
+  /// this region and the station refused the play door with its own
+  /// "nothing there" (code -404), the area wall's own sentence — the raw
+  /// refusal reads like the app broke, and this one says why. A viewer the
+  /// wall allows never sees it; their door simply opens.
+  String _episodeFailureWord(Object error) {
+    final failure = error is VodFailure ? error : null;
+    if (failure != null && failure.code == -404 && (_seasonDetail?.areaLimited ?? false)) {
+      return context.t.vod.areaLimited;
+    }
+    return vodFailureText(error);
   }
 
   /// The flat source of a muxed answer: the shape a single-URL engine opens,
@@ -1767,8 +1954,21 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         // end again. The metadata length stands in for a swallowed mirror
         // duration, so a DASH episode can still unlock.
         final duration = _durationOf(state);
+        // The station's ending has parked the picture on its last frame: a
+        // tick before the landing is not a rewatch. A rewind to well before
+        // that ending is, and hands the episode back.
+        final ending = _officialEndingStart;
+        if (_officialEndingParked &&
+            state.isPlaying &&
+            ending != null &&
+            state.position + const Duration(seconds: 15) < ending) {
+          _officialEndingParked = false;
+        }
         final reengaged =
-            state.isPlaying && duration > Duration.zero && state.position + const Duration(seconds: 15) < duration;
+            !_officialEndingParked &&
+            state.isPlaying &&
+            duration > Duration.zero &&
+            state.position + const Duration(seconds: 15) < duration;
         var unlocked = false;
         if (reengaged && (_countdown > 0 || _finished)) {
           _cancelCountdown();
@@ -1791,7 +1991,9 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         final wasPlaying = _transport?.isPlaying ?? false;
         final healed = state.isPlaying && _error != null;
         _transport = state;
+        _transportAt = DateTime.now();
         if (state.isPlaying) _error = null;
+        _watchOfficialEnding(state);
         final chromeUp =
             (!_locked && (_controlsVisible || !state.isPlaying)) ||
             (_presentationMode == PresentationMode.pip && _presentationNotifier.pipOwnsWindow());
@@ -2529,7 +2731,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                 ),
               ),
             )
-          : _SeasonSkeleton(posterWidth: playbackLayout.windowClass == PlaybackWindowClass.compact ? 110 : 216);
+          : const _SeasonSkeleton();
     } else if (season.episodes.isEmpty) {
       body = _page(season);
     } else if (immersive) {
@@ -2624,79 +2826,32 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
 
   Widget _page(VodSeasonDetail detail) {
     final t = context.t;
+    final barHeight = ref.watch(adaptiveDeviceProvider).isTv ? 56.0 : kWatchTopBarHeight;
     final inset = PageLayoutScope.insetOf(context);
-    final device = ref.watch(adaptiveDeviceProvider);
-    final playbackLayout = PlaybackLayout.fromFacts(
-      facts: AdaptiveLayoutScope.of(context),
-      device: device,
-      mediaAspectRatio: _aspectRatio,
-    );
-    // The head's poster keeps the mockup's two sizes: the wall card's
-    // measure beside the words on a desk, a phone's narrower tile where
-    // the column cannot spare the room.
-    final compact = playbackLayout.windowClass == PlaybackWindowClass.compact;
     final showDetails = ref.watch(vodPlaybackSettingsProvider).showDetails;
     final episode = _episode;
     final episodes = detail.episodes;
-    final openFailure = _handle == null ? _error : null;
-    // The stage: the picture and the season's head. The ladder's shelf
-    // travels beside it on a wide window and under it otherwise.
-    Widget stage() {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: DsSpace.s20,
-        children: [
-          if (episodes.isNotEmpty) _player(immersive: false),
-          if (openFailure case final error?) VodRetryAlert(title: context.t.vod.openFailed, description: error, onRetry: _playNow),
-          // The members-only cut says its own name where the answer landed:
-          // the picture will stop at the preview's end, and the page says
-          // why before it does.
-          if (_inPreview) VodPreviewAlert(length: _previewLength),
-          _SeasonHead(
-            season: detail,
-            episode: episode,
-            showDetails: showDetails,
-            // The head's poster keeps the mockup's two sizes: the wall
-            // card's measure beside the words on a desk, a phone's
-            // narrower tile where the column cannot spare the room.
-            posterWidth: compact ? 110 : 216,
-            canPlay: episodes.isNotEmpty,
-            onPlay: _playNow,
-            canDownload: (episode?.cid ?? 0) > 0,
-            onDownload: () => unawaited(_startDownload()),
-            onShare: () => unawaited(_share()),
-            canWrite: ref.watch(vodWriteReadyProvider),
-            writingFollow: _writingSeasonFollow,
-            onSetFollow: (follow) => unawaited(_setSeasonFollow(follow)),
-          ),
-          const DsDivider(),
-          if (episodes.isEmpty)
-            DsEmptyState(
-              icon: const DsIcon(DsIcons.listVideo),
-              title: Text(t.vod.episodesEmptyTitle),
-              description: Text(t.vod.episodesEmptyDesc),
-            ),
-        ],
-      );
-    }
+    // The comments door the station opens for the episode on the picture:
+    // its own id where the station files them there, the archive's where
+    // not, none where both are refused.
+    final commentOid = episode == null
+        ? null
+        : ref.watch(vodSeasonCommentOidProvider(episode.id, episode.aid ?? 0)).value;
+    // What the page says before its block or the rail's floors: a failed
+    // switch with its way back — the failed open itself speaks on the
+    // picture — then the members-only cut's notice (the video page's split).
+    final alerts = [
+      if (_error != null && _handle != null)
+        VodRetryAlert(title: t.vod.openFailed, description: _error!, onRetry: _playNow),
+      if (_inPreview) VodPreviewAlert(length: _previewLength),
+    ];
+    final onDownload = (episode?.cid ?? 0) > 0 ? () => unawaited(_startDownload()) : null;
+    final onSetFollow = ref.watch(vodWriteReadyProvider) ? _setSeasonFollow : null;
 
-    Widget shelf() => _EpisodesSection(
-      episodes: episodes,
-      current: episode,
-      onOpen: (candidate) => unawaited(_openEpisode(candidate)),
-    );
-    final pageSize = MediaQuery.sizeOf(context);
-    final localLayout = PlaybackLayout.fromFacts(
-      facts: AdaptiveLayoutScope.of(context),
-      device: device,
-      containerSize: pageSize,
-      mediaAspectRatio: _aspectRatio,
-    );
-    if (episodes.isEmpty || localLayout.containerClass != PlaybackWindowClass.wide) {
-      // The body files its scroll under a key: the fullscreen swap tears
-      // the whole tree down and the breakpoint branches swap it too, and
-      // both walks should land the viewer where they left them (the video
-      // page's 'vod-video-body' rule).
+    // A season with no episodes: the picture has nothing to open, and the
+    // shell's tabbed rail has no floor to stand. The words stay where the
+    // head was, on the page's own ground.
+    if (episodes.isEmpty) {
       return KeyedSubtree(
         key: const PageStorageKey('vod-season-body'),
         child: SingleChildScrollView(
@@ -2707,118 +2862,232 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: DsSpace.s20,
-                children: [stage(), if (episodes.isNotEmpty) shelf()],
+                children: [
+                  _SeasonInfoBlock(
+                    season: detail,
+                    episode: episode,
+                    showDetails: showDetails,
+                    onPlay: null,
+                    onDownload: null,
+                    onShare: () => unawaited(_share()),
+                    writingFollow: _writingSeasonFollow,
+                    onSetFollow: onSetFollow,
+                    alerts: alerts,
+                  ),
+                  DsEmptyState(
+                    icon: const DsIcon(DsIcons.listVideo),
+                    title: Text(t.vod.episodesEmptyTitle),
+                    description: Text(t.vod.episodesEmptyDesc),
+                  ),
+                ],
               ),
             ),
           ),
         ),
       );
     }
-    final railMax = (pageSize.width - kVodRailStageFloor).clamp(kVodRailMin, kVodRailMax);
-    final railWidth = _railWidth.clamp(kVodRailMin, railMax);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: Stack(
-            children: [
-              KeyedSubtree(
-                key: const PageStorageKey('vod-season-body'),
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(
-                    DsSpace.s24,
-                    DsSpace.s12,
-                    DsSpace.s24,
-                    DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: kPlaybackColumnMaxWidth),
-                      child: stage(),
-                    ),
-                  ),
-                ),
-              ),
-              if (!_railOpen)
-                VodRailDoor(label: t.vod.episodes, focusNode: _railDoorFocus, onOpen: () => _setRailOpen(true)),
-            ],
+
+    // The doors: the picture's edge squares' floors — the season's block,
+    // the ladder, the episode's comments — the room chat door's own seat at
+    // the edge cluster's top. They stand ahead of the stage, whose player
+    // reads them; the shell never draws them itself again — the wide
+    // theatre's rail carries these floors.
+    final doors = <WatchDetailDoor>[
+      WatchDetailDoor(
+        label: t.vod.detailsTitle,
+        icon: DsIcons.info,
+        title: t.vod.detailsTitle,
+        builder: (context) => SingleChildScrollView(
+          padding: const EdgeInsetsDirectional.all(DsSpace.s12),
+          child: _SeasonInfoBlock(
+            season: detail,
+            episode: episode,
+            showDetails: showDetails,
+            onPlay: _playNow,
+            onDownload: onDownload,
+            onShare: () => unawaited(_share()),
+            writingFollow: _writingSeasonFollow,
+            onSetFollow: onSetFollow,
+            alerts: alerts,
+            padding: const EdgeInsetsDirectional.only(top: DsSpace.s4),
           ),
         ),
-        if (_railOpen) ...[
-          ChatSplitter(
-            width: railWidth,
-            minWidth: kVodRailMin,
-            maxWidth: railMax,
-            onResize: (value) => setState(() => _railWidth = value),
-            onResizeEnd: (value) => setState(() => _railWidth = value),
-            onReset: () => setState(() => _railWidth = kVodRailDefault),
-            label: t.vod.episodes,
+      ),
+      WatchDetailDoor(
+        label: t.vod.episodes,
+        icon: DsIcons.listVideo,
+        title: t.vod.episodes,
+        builder: (context) => SizedBox(
+          height: 420,
+          child: _SeasonEpisodeList(
+            episodes: episodes,
+            current: episode,
+            onOpen: (candidate) => unawaited(_openEpisode(candidate)),
           ),
-          SizedBox(
-            width: railWidth,
+        ),
+      ),
+      if (commentOid != null)
+        WatchDetailDoor(
+          label: t.vod.comments,
+          icon: DsIcons.messageSquare,
+          title: t.vod.comments,
+          builder: (context) => SizedBox(
+            height: 420,
+            child: VodCommentsFloor(
+              key: ValueKey('vod-season-door-comments-$commentOid'),
+              aid: commentOid,
+              bvid: '',
+              cid: episode?.cid ?? 0,
+              showSummary: true,
+              onSeek: (at) => unawaited(_seekTo(at.inMilliseconds / 1000)),
+            ),
+          ),
+        ),
+    ];
+    // The stage, handed to the shell as one widget: the picture in its
+    // black room, flush-edged, the way back riding its own strip, the
+    // room the aspect leaves the stage's own — the one place the theme
+    // never reaches (the video page's stage rule).
+    final stage = ColoredBox(
+      color: OnVideoColors.ground,
+      child: Align(
+        alignment: AlignmentDirectional.topCenter,
+        child: _player(immersive: false, stageOnly: true, doors: doors),
+      ),
+    );
+
+    // The rail's floors and the tab row's own rule: a floor stands where
+    // its shelf answered with something — the ladder always, the comments
+    // where the station opens a door for the episode, the extras where a
+    // group carries episodes, the credits where the details are shown and
+    // the season says who made it.
+    final tabs = <WatchShellTab<SeasonWatchTab>>[
+      WatchShellTab(
+        value: SeasonWatchTab.episodes,
+        label: t.vod.episodes,
+        count: episodes.length,
+        builder: (context, {required narrow}) => _SeasonEpisodeList(
+          episodes: episodes,
+          current: episode,
+          onOpen: (candidate) => unawaited(_openEpisode(candidate)),
+        ),
+      ),
+      if (commentOid != null)
+        WatchShellTab(
+          value: SeasonWatchTab.comments,
+          label: t.vod.comments,
+          builder: (context, {required narrow}) {
+            final oid = commentOid;
+            // The video floor's own answer: the summary card over the
+            // comments, its points seeking the picture.
+            return VodCommentsFloor(
+              key: ValueKey('vod-season-comments-$oid'),
+              aid: oid,
+              bvid: '',
+              cid: episode?.cid ?? 0,
+              showSummary: true,
+              onSeek: (at) => unawaited(_seekTo(at.inMilliseconds / 1000)),
+            );
+          },
+        ),
+      if (detail.extras.any((section) => section.episodes.isNotEmpty))
+        WatchShellTab(
+          value: SeasonWatchTab.extras,
+          label: t.vod.seasonExtras,
+          count: [for (final section in detail.extras) ...section.episodes].length,
+          builder: (context, {required narrow}) => SingleChildScrollView(
+            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s12, DsSpace.s12, DsSpace.s24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s16,
               children: [
-                Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s8, 0),
-                  child: Row(
-                    children: [
-                      const Spacer(),
-                      DsTooltip(
-                        message: t.common.previewCollapseList,
-                        excludeFromSemantics: true,
-                        child: DsButton.icon(
-                          variant: DsButtonVariant.ghost,
-                          size: DsSize.sm,
-                          focusNode: _railCloseFocus,
-                          semanticExpanded: true,
-                          onPressed: () => _setRailOpen(false),
-                          icon: const DsIcon(DsIcons.panelRightClose),
-                          semanticLabel: t.common.previewCollapseList,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: KeyedSubtree(
-                    // The storage key is the channel the offset rides across
-                    // the rail's unmount: a bare controller starts back at
-                    // zero on re-attach.
-                    key: const PageStorageKey('vod-season-rail'),
-                    child: SingleChildScrollView(
-                      controller: _railScroll,
-                      padding: EdgeInsets.fromLTRB(
-                        DsSpace.s12,
-                        0,
-                        DsSpace.s12,
-                        DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
-                      ),
-                      child: shelf(),
+                for (final (index, section) in detail.extras.indexed)
+                  if (section.episodes.isNotEmpty)
+                    _SeasonExtrasGroup(
+                      key: ValueKey('vod-season-extra-$index'),
+                      title: section.title.trim().isEmpty ? t.vod.seasonExtras : section.title.trim(),
+                      episodes: section.episodes,
+                      current: episode,
+                      onOpen: (candidate) => unawaited(_openEpisode(candidate)),
                     ),
-                  ),
-                ),
               ],
             ),
           ),
-        ],
+        ),
+      if (showDetails && (detail.actors.isNotEmpty || detail.staff.trim().isNotEmpty))
+        WatchShellTab(
+          value: SeasonWatchTab.credits,
+          label: t.vod.seasonCast,
+          builder: (context, {required narrow}) => SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s16, DsSpace.s12, DsSpace.s16, DsSpace.s16),
+              child: _SeasonCredits(actors: detail.actors, staff: detail.staff.trim()),
+            ),
+          ),
+        ),
+    ];
+    // The floor the viewer last stood on in this season, kept for the
+    // session: an episode switch rebuilds the page, and a rail that was on
+    // the comments should not jump back to the ladder for it. Another
+    // season opens on the ladder (the video page's own memory).
+    final tab = switch (ref.watch(seasonWatchTabMemoryProvider)) {
+      (:var seasonId, :var tab) when seasonId == widget.seasonId && tabs.any((candidate) => candidate.value == tab) =>
+        tab,
+      _ => SeasonWatchTab.episodes,
+    };
+    return Stack(
+      children: [
+        WatchShell<SeasonWatchTab>(
+          // The way back rides the shell's own bar above the stage — the
+          // video page's arrangement: the picture keeps its surface clean,
+          // the season's line standing in the window's own strip.
+          topBar: Builder(builder: (context) => _seasonAppBar(context, detail, t)),
+          topBarHeight: barHeight,
+          hideTopBar: _locked,
+          stage: stage,
+          // The wide rail's head: the poster the grid card flew here as,
+          // the name and the episode on the picture beside it, the fold at
+          // the row's end; a press on the words opens the details door.
+          railHead: _SeasonRailHead(
+            season: detail,
+            episode: episode,
+            showDetails: showDetails,
+            open: _railOpen,
+            onToggleOpen: () => _setRailOpen(!_railOpen),
+            focusNode: _railCloseFocus,
+            onOpenDetails: () => unawaited(openWatchDetailDoor(context, door: doors.first)),
+          ),
+          // The season's verbs between the head and the tabs, the room
+          // drawer's own seat.
+          railActions: _SeasonActionsRow(
+            onPlay: _playNow,
+            followed: detail.followed,
+            writingFollow: _writingSeasonFollow,
+            onSetFollow: onSetFollow,
+            onDownload: onDownload,
+            onShare: () => unawaited(_share()),
+          ),
+          notices: alerts,
+          railVisible: _railOpen,
+          tabs: tabs,
+          tab: tab,
+          onTabChanged: (picked) => ref.read(seasonWatchTabMemoryProvider.notifier).remember(widget.seasonId, picked),
+        ),
+        // The folded rail's door over the stage's end edge: the stage takes
+        // the rail's width back, and the pill sits over the picture's edge
+        // until asked (the page's own fold).
+        if (!_railOpen) VodRailDoor(label: t.vod.episodes, focusNode: _railDoorFocus, onOpen: () => _setRailOpen(true)),
       ],
     );
   }
 
-  // The wide window's episodes rail: open or folded to its door, and the
-  // width the seam's drag left it at — the video page's rail, pointed at
-  // the ladder.
+  // The wide window's episodes rail: open or folded to its door — the
+  // video page's rail pointed at the ladder, its width the shell's own
+  // fixed measure, and the floor the viewer stands on kept in the
+  // session's memory rather than a field here.
   bool _railOpen = true;
-  double _railWidth = kVodRailDefault;
   final FocusNode _railDoorFocus = FocusNode(debugLabel: 'vod-season-rail-door');
   final FocusNode _railCloseFocus = FocusNode(debugLabel: 'vod-season-rail-close');
-
-  /// The shelf's own scroll: closing the rail unmounts it, and the rail
-  /// subtree's storage key keeps the offset across that — reopening puts
-  /// the viewer back where the list was, not at its top.
-  final ScrollController _railScroll = ScrollController();
-
   void _setRailOpen(bool open) {
     if (_railOpen == open) return;
     setState(() => _railOpen = open);
@@ -2905,7 +3174,11 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
 
   /// The picture and its controls; [immersive] drops the page's chrome and
   /// puts the way out over the picture, since the app bar is gone there.
-  Widget _player({required bool immersive, bool stageOnly = false}) {
+  Widget _player({
+    required bool immersive,
+    bool stageOnly = false,
+    List<WatchDetailDoor> doors = const <WatchDetailDoor>[],
+  }) {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
@@ -2920,6 +3193,11 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     // else to read. Locked, nothing rides the picture: the unlock pill on the
     // right edge is the whole chrome, the room's own rule.
     final showBar = !_locked && (_controlsVisible || !playing);
+    // A panel standing over the page — the doors' block, the ladder, the
+    // episode's comments — is a modal route: while it stands the page cannot
+    // take the pointer, and the floating dock would sit dimmed under it. The
+    // dock steps down for the panel and returns when the panel closes.
+    final covered = ModalRoute.of(context)?.isCurrent == false;
     final qualities = _play?.qualities ?? const <VodQuality>[];
     // The desktop's small window wears the shared chrome alone: no strip, no
     // corner pills and no bar of catalogues — the way back and the season's
@@ -2931,634 +3209,650 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       borderRadius: BorderRadius.circular(immersive || stageOnly ? 0 : theme.radii.overlay),
       child: ColoredBox(
         color: colors.overlay,
-        child: AspectRatio(
-          aspectRatio: _aspectRatio,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (handle != null)
-                MediaPlayerView(key: _playerKey, handle: handle, backgroundColor: colors.overlay)
-              else
-                const ColoredBox(color: OnVideoColors.ground),
-              // The pointer's vocabulary over the picture: a tap raises or puts
-              // away the bar, a drag along it scrubs, a drag down it takes the
-              // sound or the screen's brightness, a double tap on either side steps
-              // ten seconds and on the middle plays or pauses, and a hold runs the
-              // episode faster until the finger lifts. The same shapes the archive
-              // page answers with, from the same widget.
-              VodPictureGestures(
-                enabled: _playableHandle != null && !_locked,
-                onTap: _toggleControls,
-                onDoubleTap: _doubleTapAt,
-                onScrub: _scrubBy,
-                onScrubEnd: _endScrub,
-                onAdjustStart: _beginPictureDrag,
-                onAdjust: _dragPictureBy,
-                onHold: _speedHold,
-                onWheel: _wheelVolume,
-                // A pointer over the picture keeps the bar; leaving it lets
-                // the episode settle it away, the archive page's rule.
-                child: MouseRegion(
-                  onHover: (_) => _wake(),
-                  onExit: (_) => _autoHide.schedule(),
+        // No fixed ratio under the stack: the view rides the frame's own
+        // shape over the room's ambient stage — the season's own art
+        // carrying the room the window leaves — and the chrome fills the
+        // stage, the tiny-picture shrink the old AspectRatio dealt gone.
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (handle != null)
+              PlayerAmbientPicture(
+                player: handle,
+                art: _seasonDetail?.coverUrl ?? '',
+                child: MediaPlayerView(key: _playerKey, handle: handle, backgroundColor: colors.overlay),
+              )
+            else
+              const ColoredBox(color: OnVideoColors.ground),
+            // The pointer's vocabulary over the picture: a tap raises or puts
+            // away the bar, a drag along it scrubs, a drag down it takes the
+            // sound or the screen's brightness, a double tap on either side steps
+            // ten seconds and on the middle plays or pauses, and a hold runs the
+            // episode faster until the finger lifts. The same shapes the archive
+            // page answers with, from the same widget.
+            VodPictureGestures(
+              enabled: _playableHandle != null && !_locked,
+              onTap: _toggleControls,
+              onDoubleTap: _doubleTapAt,
+              onScrub: _scrubBy,
+              onScrubEnd: _endScrub,
+              onAdjustStart: _beginPictureDrag,
+              onAdjust: _dragPictureBy,
+              onHold: _speedHold,
+              onWheel: _wheelVolume,
+              // A pointer over the picture keeps the bar; leaving it lets
+              // the episode settle it away, the archive page's rule.
+              child: MouseRegion(
+                onHover: (_) => _wake(),
+                onExit: (_) => _autoHide.schedule(),
+                child: const SizedBox.expand(),
+              ),
+            ),
+            // The figure rides the picture's middle, the room's own
+            // place for it: the side edges belong to the bars' buttons.
+            if (_volumeHud case final value?)
+              Positioned.fill(
+                child: Center(child: PlayerVolumeHud(value: value)),
+              ),
+            if (_gestureKind case final kind?)
+              Positioned.fill(
+                child: VodGestureTip(kind: kind, value: _gestureValue ?? '', note: _gestureNote),
+              ),
+            if (_opening)
+              Positioned.fill(
+                child: PlayerStageScene(
+                  title: t.vod.opening,
+                  busy: true,
+                  dim: PlayerStageDim.cover,
+                  coverArt: _episode?.coverUrl?.toString() ?? _seasonDetail?.coverUrl?.toString() ?? '',
+                ),
+              )
+            else if (transport?.isBuffering ?? false)
+              Positioned.fill(child: PlayerStageScene(title: t.room.buffering, busy: true)),
+            if (openFailure case final error? when (immersive || stageOnly) && !smallWindow)
+              Positioned.fill(
+                child: PlayerStageScene(
+                  title: t.vod.openFailed,
+                  reason: error,
+                  dim: PlayerStageDim.heavy,
+                  autofocusFirstAction: true,
+                  actions: [PlayerStageAction(label: t.common.retry, onPressed: _playNow)],
+                ),
+              ),
+            // The strip over the picture, the shared one every replay page
+            // draws. Immersive, its leading pill is the way out of the two
+            // fullscreens — it names the shape it sits in and leaves that
+            // one, never falling into the other on the way, the way the
+            // bar's pair never does — and the season's own line rides
+            // beside it. The sideways stage-only body wears the inline
+            // shape: its leading pill is the way back instead. The small
+            // window draws no strip at all: its top-left is the shared
+            // chrome's way back to the page.
+            if (immersive && showBar && !smallWindow)
+              PositionedDirectional(
+                top: 0,
+                start: 0,
+                end: 0,
+                child: PlayerChromeReveal(
+                  shift: -12,
+                  child: PlayerTitleStrip(
+                    title: _capsuleTitle,
+                    immersive: true,
+                    presentation: _presentationMode,
+                    onExit: () {
+                      _wake();
+                      _leave();
+                    },
+                    verbs: (context, {required compact}) => _pictureVerbs(t, compact: compact),
+                  ),
+                ),
+              ),
+            // The bare sideways body, with no shell above it, keeps its way
+            // back on the picture — the video page's fills shape. The
+            // shell's own stage draws none: its way back stands in the
+            // window's title bar above the stage.
+            if (stageOnly && showBar && doors.isEmpty)
+              PositionedDirectional(
+                top: 0,
+                start: 0,
+                end: 0,
+                child: PlayerChromeReveal(
+                  shift: -12,
+                  child: PlayerTitleStrip(
+                    title: _capsuleTitle,
+                    onBack: () {
+                      _wake();
+                      // A cold deep link leaves nothing to pop; the
+                      // feed is the way out (the video page's own
+                      // back pill).
+                      if (Navigator.of(context).canPop()) {
+                        Navigator.of(context).pop();
+                      } else {
+                        context.go(RouteNames.popular);
+                      }
+                    },
+                    verbs: (context, {required compact}) => _pictureVerbs(t, compact: compact),
+                  ),
+                ),
+              ),
+            // The picture's right edge, the room column's shape: the
+            // frame's copy above the lock — take the shot, then hand the
+            // picture over to the lock. Locked, the unlock pill is the
+            // only thing drawn, whatever the page does next; the download
+            // lives in the more container now. The small window's corners
+            // belong to the shared chrome, so the column stands down there
+            // — save as that unlock pill: a locked picture with no unlock
+            // on it is a door bricked from inside.
+            if (handle != null && (_locked || (!smallWindow && showBar)))
+              Builder(
+                builder: (edgeContext) {
+                  // The doors ride the picture's edge only where no rail
+                  // column stands beside it — the short landscape and the
+                  // narrow document; the wide theatre's floors live on the
+                  // rail, the fullscreen's in the dock (the video page's
+                  // own rule). No shell above reads as the wide shape.
+                  final edgeDoors = WatchShape.of(edgeContext).short ? doors : const <WatchDetailDoor>[];
+                  return PlayerEdgeActions(
+                    locked: _locked,
+                    onToggleLock: _toggleLock,
+                    // The floors' way in — the room's chat door's own seat
+                    // at the top of the cluster, one square per floor.
+                    door: edgeDoors.isEmpty
+                        ? null
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: DsSpace.s8,
+                            children: [
+                              for (final door in edgeDoors)
+                                PlayerOverlaySquareButton(
+                                  icon: door.icon,
+                                  label: door.label,
+                                  onPressed: () => unawaited(openWatchDetailDoor(context, door: door)),
+                                ),
+                            ],
+                          ),
+                    onScreenshot: handle.canCaptureScreenshot
+                        ? () {
+                            _wake();
+                            unawaited(_screenshot());
+                          }
+                        : null,
+                  );
+                },
+              ),
+            // Keep the source notice clear of the top bar's picture verbs.
+            if (_silent && !smallWindow)
+              PositionedDirectional(
+                top: DsSpace.s8,
+                end: DsSpace.s8,
+                child: DsBadge(label: Text(t.vod.pictureOnly), icon: const DsIcon(DsIcons.volumeOff)),
+              ),
+            // The bar away, the picture keeps one line at its foot: how far
+            // the episode ran, and the strip that brings the bar back.
+            // Locked, the line stands down too — nothing reads as chrome
+            // but the unlock pill. The small window's chrome draws its own.
+            if (!smallWindow && !showBar && playing && handle != null && !_locked)
+              PositionedDirectional(
+                bottom: 0,
+                start: 0,
+                end: 0,
+                child: PlayerIdleProgress(
+                  position: transport?.position,
+                  duration: _durationOf(transport),
+                  onWake: _wake,
+                ),
+              ),
+            if (!smallWindow && showBar && !covered)
+              PositionedDirectional(
+                bottom: 0,
+                start: 0,
+                end: 0,
+                // The archive bar's own chrome, not this page's: one
+                // face, one inset, and the archive's own buttons inside
+                // it, so the two detail pages answer alike.
+                child: PlayerChromeReveal(
+                  shift: 12,
+                  child: PlayerControlBar(
+                    key: _barAnchor,
+                    // The dock's solid slab under its hairline — the video
+                    // page's and the small window's own face — so the
+                    // season's bar reads as the stage's foot, the way the
+                    // station's every player does.
+                    solid: true,
+                    padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
+                    onFocusChange: _onControlsFocus,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: DsSpace.s4,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // The step to the next episode is announced and counted,
+                        // so a viewer who is not done with this one can stop it.
+                        if (_countdown > 0)
+                          Align(alignment: AlignmentDirectional.centerEnd, child: _countdownNotice(t)),
+                        // The preview's own last word: the stop is the
+                        // members' wall, not the episode's end.
+                        if (_previewEnded)
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: VodPictureNotice(
+                              icon: DsIcons.crown,
+                              text: t.vod.previewEnded,
+                              actionLabel: t.vod.previewOpenMember,
+                              onAction: _openMembership,
+                            ),
+                          ),
+                        // The episode's download under way, then the line the
+                        // episode is read by: the rows the page's bar and the
+                        // small window's shade both carry, so neither goes
+                        // unsaid because the window got small.
+                        ?_downloadRow(t, theme, episode),
+                        _seekLine(t),
+                        // The bar's spacing and its buttons are the shared
+                        // player's, so the season answers like the archive: one
+                        // control line under the seek line — the transport
+                        // leading it, the catalogues beside it and the way out
+                        // at the line's end — and a line that cannot carry the
+                        // catalogues gives them the one above, so play stays
+                        // the first control of the bottom line whatever the
+                        // width. The session verbs (the download, the frame
+                        // copy) live in the picture's top pill and the rows
+                        // over this one, not on it.
+                        LayoutBuilder(
+                          builder: (context, barConstraints) {
+                            final barWidth = barConstraints.maxWidth;
+                            final tv = PlayerBarTier.tvOf(context);
+                            final gap = tv ? DsSpace.s8 : DsSpace.s4;
+                            final control = PlayerBarTier.controlFootprint(context);
+                            final pip = _presentationMode == PresentationMode.pip;
+                            final previous = _hasPreviousEpisode;
+                            final next = _hasNextEpisode;
+                            // The bar's own width is the shared volume ladder's
+                            // ruler.
+                            final volumeWidth = playerBarVolumeWidth(barWidth);
+                            // The catalogues' three answers, as their chips
+                            // draw them.
+                            final qualityLabel = _qualityMenuLabel(t);
+                            final speedLabel = VodSpeedChoice.nearest(_speed).label;
+                            final episodeLabel = episode == null
+                                ? t.vod.episodes
+                                : t.vod.episodeNo(index: episode.index);
+                            final hasEpisodes = _seasonDetail != null && _seasonDetail!.episodes.length > 1;
+                            // The line is read before it is laid out, by the
+                            // shared rule and off the bar's own width: the
+                            // words go first, then the line gives way to the
+                            // one above.
+                            final line = playerBarLine(
+                              barWidth: barWidth,
+                              gap: gap,
+                              fixed: [
+                                if (previous) control,
+                                control,
+                                if (next) control,
+                                control,
+                                ?volumeWidth,
+                                if (_desktop && !pip) control,
+                                if (!pip) control,
+                              ],
+                              worded: [
+                                if (qualities.isNotEmpty)
+                                  PlayerBarChoice.extentOf(context, qualityLabel, compact: false),
+                                PlayerBarChoice.extentOf(context, speedLabel, compact: false),
+                                if (hasEpisodes) PlayerBarChoice.extentOf(context, episodeLabel, compact: false),
+                              ],
+                              glyphs: [
+                                if (qualities.isNotEmpty)
+                                  PlayerBarChoice.extentOf(context, qualityLabel, compact: true),
+                                PlayerBarChoice.extentOf(context, speedLabel, compact: true),
+                                if (hasEpisodes) PlayerBarChoice.extentOf(context, episodeLabel, compact: true),
+                              ],
+                            );
+                            final compact = !line.words;
+                            return PlayerBarRows(
+                              // The shared reading decides: one line while the
+                              // width carries all three groups, the catalogues
+                              // on the line above when it does not — never a
+                              // threshold of this page's own.
+                              foldWidth: line.inline ? 0 : double.infinity,
+                              foldAbove: true,
+                              gap: gap,
+                              start: Row(
+                                spacing: gap,
+                                children: [
+                                  // The steps between episodes lead, the way
+                                  // every serial's bar carries them: the
+                                  // episode before, play, the episode after —
+                                  // where the thumb starts, at every width. A
+                                  // season is watched in both directions, and
+                                  // the catalogue keeps the jump to any one.
+                                  if (previous)
+                                    PlayerBarButton(
+                                      icon: DsIcons.skipBack,
+                                      label: t.vod.previousPart,
+                                      onPressed: () {
+                                        _wake();
+                                        _openSteppedEpisode(-1);
+                                      },
+                                    ),
+                                  PlayerBarButton(
+                                    // The station's own play and pause drawings —
+                                    // the one face every player's biggest button
+                                    // wears.
+                                    iconAsset: playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
+                                    label: playing ? t.player.pause : t.player.play,
+                                    onPressed: playable == null
+                                        ? null
+                                        : () {
+                                            _wake();
+                                            unawaited(_togglePlay());
+                                          },
+                                  ),
+                                  if (next)
+                                    PlayerBarButton(
+                                      icon: DsIcons.skipForward,
+                                      label: t.vod.nextPart,
+                                      onPressed: () {
+                                        _wake();
+                                        _openSteppedEpisode(1);
+                                      },
+                                    ),
+                                  // The volume the archive bar carries: the
+                                  // pair, then the slider, exactly where the
+                                  // archive keeps them.
+                                  PlayerBarButton(
+                                    // The glyph answers the sound actually
+                                    // heard: a global mute silences this
+                                    // handle without flipping its own flag
+                                    // (the video page's bar reads the same
+                                    // effective state).
+                                    icon: _effectivelyMuted ? DsIcons.volumeX : DsIcons.volume2,
+                                    label: _effectivelyMuted ? t.player.unmute : t.player.mute,
+                                    onPressed: playable == null
+                                        ? null
+                                        : () {
+                                            _wake();
+                                            unawaited(_toggleMute());
+                                          },
+                                  ),
+                                  if (volumeWidth case final width?) _volumeSlider(t, width),
+                                ],
+                              ),
+                              // The net under the reading: a catalogue the
+                              // measure said fits and the type draws a hair
+                              // wider scrolls here rather than painting past
+                              // the bar.
+                              middle: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  spacing: gap,
+                                  children: [
+                                    if (qualities.isNotEmpty)
+                                      PlayerBarChoice(
+                                        anchorKey: _qualityAnchor,
+                                        label: t.player.quality,
+                                        value: qualityLabel,
+                                        icon: DsIcons.gauge,
+                                        selected: _openPanel == 'quality',
+                                        compact: compact,
+                                        onPressed: () => _togglePanel('quality'),
+                                      ),
+                                    // The pace, the button the keyboard's comma
+                                    // and period have always walked: the same
+                                    // ladder the vod page lists, now with a
+                                    // door of its own.
+                                    PlayerBarChoice(
+                                      anchorKey: _speedAnchor,
+                                      label: t.player.speed,
+                                      value: speedLabel,
+                                      icon: DsIcons.timer,
+                                      selected: _openPanel == 'speed',
+                                      compact: compact,
+                                      onPressed: playable == null ? null : () => _togglePanel('speed'),
+                                    ),
+                                    // The episodes catalogue, where the archive
+                                    // keeps its parts. It rides the bar, so it
+                                    // shows and hides with it.
+                                    if (hasEpisodes)
+                                      PlayerBarChoice(
+                                        anchorKey: _episodesAnchor,
+                                        label: t.vod.episodes,
+                                        value: episodeLabel,
+                                        icon: DsIcons.listVideo,
+                                        selected: _openPanel == 'episodes',
+                                        compact: compact,
+                                        onPressed: () => _togglePanel('episodes'),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              end: Row(
+                                spacing: gap,
+                                children: [
+                                  // The window's own shape with the arrows that say
+                                  // which way it goes — the desktop verb, present in
+                                  // the immersive shell too, its pair beside it.
+                                  if (_desktop && !pip)
+                                    PlayerBarButton(
+                                      icon: _presentationMode == PresentationMode.windowFullscreen
+                                          ? DsIcons.squareShrinkUpLeftDownRight
+                                          : DsIcons.squareExpandUpRightDownLeft,
+                                      label: _presentationMode == PresentationMode.windowFullscreen
+                                          ? t.player.windowFullscreenOff
+                                          : t.player.windowFullscreenOn,
+                                      selected: _presentationMode == PresentationMode.windowFullscreen,
+                                      onPressed: playable == null
+                                          ? null
+                                          : () {
+                                              _wake();
+                                              unawaited(_presentationNotifier.toggleWindowFullscreen(playable.id));
+                                            },
+                                    ),
+                                  // The system fullscreen, the phone's way
+                                  // and the F key's. It reads as the way in
+                                  // from the window's own fullscreen too: the
+                                  // two variants answer to their own buttons,
+                                  // and neither is the other's exit.
+                                  if (!pip)
+                                    PlayerBarButton(
+                                      icon: _presentationMode == PresentationMode.fullscreen
+                                          ? DsIcons.minimize
+                                          : DsIcons.maximize,
+                                      label: _presentationMode == PresentationMode.fullscreen
+                                          ? t.player.fullscreenOff
+                                          : t.player.fullscreen,
+                                      selected: _presentationMode == PresentationMode.fullscreen,
+                                      onPressed: playable == null
+                                          ? null
+                                          : () {
+                                              _wake();
+                                              _toggleFullscreen();
+                                            },
+                                    ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                        // An open failure belongs to the alert alone — the
+                        // stage is covered by it and the same sentence in
+                        // the bar would read twice. The bar's line carries
+                        // the post-open failures only (a seek the engine
+                        // refused); the small window's chrome, which has
+                        // no alert, keeps its own ungated line.
+                        if (handle != null && _error != null) _barError(theme, _error!),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            // The bar's pickers hang their cards over the picture: a tap
+            // anywhere else closes whichever one stands. The small window
+            // has no bar to hang a card from and no room for one — its
+            // chrome is the shared one's — so a catalogue left open before
+            // the window shrank waits there for the page to come back.
+            if (!smallWindow && _openPanel != null)
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _closePanel,
                   child: const SizedBox.expand(),
                 ),
               ),
-              // The figure rides the picture's middle, the room's own
-              // place for it: the side edges belong to the bars' buttons.
-              if (_volumeHud case final value?)
-                Positioned.fill(
-                  child: Center(child: PlayerVolumeHud(value: value)),
-                ),
-              if (_gestureKind case final kind?)
-                Positioned.fill(
-                  child: VodGestureTip(kind: kind, value: _gestureValue ?? '', note: _gestureNote),
-                ),
-              if (_opening)
-                Positioned.fill(
-                  child: PlayerStageScene(
-                    title: t.vod.opening,
-                    busy: true,
-                    dim: PlayerStageDim.cover,
-                    coverArt: _episode?.coverUrl?.toString() ?? _seasonDetail?.coverUrl?.toString() ?? '',
-                  ),
-                )
-              else if (transport?.isBuffering ?? false)
-                Positioned.fill(child: PlayerStageScene(title: t.room.buffering, busy: true)),
-              if (openFailure case final error? when (immersive || stageOnly) && !smallWindow)
-                Positioned.fill(
-                  child: PlayerStageScene(
-                    title: t.vod.openFailed,
-                    reason: error,
-                    dim: PlayerStageDim.heavy,
-                    autofocusFirstAction: true,
-                    actions: [PlayerStageAction(label: t.common.retry, onPressed: _playNow)],
-                  ),
-                ),
-              // The strip over the picture, the shared one every replay page
-              // draws. Immersive, its leading pill is the way out of the two
-              // fullscreens — it names the shape it sits in and leaves that
-              // one, never falling into the other on the way, the way the
-              // bar's pair never does — and the season's own line rides
-              // beside it. The sideways stage-only body wears the inline
-              // shape: its leading pill is the way back instead. The small
-              // window draws no strip at all: its top-left is the shared
-              // chrome's way back to the page.
-              if (immersive && showBar && !smallWindow)
-                PositionedDirectional(
-                  top: 0,
-                  start: 0,
-                  end: 0,
-                  child: PlayerChromeReveal(
-                    shift: -12,
-                    child: PlayerTitleStrip(
-                      title: _capsuleTitle,
-                      immersive: true,
-                      presentation: _presentationMode,
-                      onExit: () {
-                        _wake();
-                        _leave();
-                      },
-                      verbs: (context, {required compact}) => _pictureVerbs(t, compact: compact),
-                    ),
-                  ),
-                ),
-              if (stageOnly && showBar)
-                PositionedDirectional(
-                  top: 0,
-                  start: 0,
-                  end: 0,
-                  child: PlayerChromeReveal(
-                    shift: -12,
-                    child: PlayerTitleStrip(
-                      title: _capsuleTitle,
-                      onBack: () {
-                        _wake();
-                        // A cold deep link leaves nothing to pop; the
-                        // feed is the way out (the video page's own
-                        // back pill).
-                        if (Navigator.of(context).canPop()) {
-                          Navigator.of(context).pop();
-                        } else {
-                          context.go(RouteNames.popular);
-                        }
-                      },
-                      verbs: (context, {required compact}) => _pictureVerbs(t, compact: compact),
-                    ),
-                  ),
-                ),
-              // The picture's right edge, the room column's shape: the
-              // frame's copy above the lock — take the shot, then hand the
-              // picture over to the lock. Locked, the unlock pill is the
-              // only thing drawn, whatever the page does next; the download
-              // lives in the more container now. The small window's corners
-              // belong to the shared chrome, so the column stands down there
-              // — save as that unlock pill: a locked picture with no unlock
-              // on it is a door bricked from inside.
-              if (handle != null && (_locked || (!smallWindow && showBar)))
-                PlayerEdgeActions(
-                  locked: _locked,
-                  onToggleLock: _toggleLock,
-                  onScreenshot: handle.canCaptureScreenshot
-                      ? () {
-                          _wake();
-                          unawaited(_screenshot());
-                        }
-                      : null,
-                ),
-              // The page's head, over the picture: the way back and the
-              // season's own line — the season's name and the episode
-              // playing — riding the same strip every replay page draws, the
-              // picture verbs at the far end.
-              if (showBar && !immersive && !stageOnly)
-                PositionedDirectional(
-                  top: 0,
-                  start: 0,
-                  end: 0,
-                  child: PlayerChromeReveal(
-                    shift: -12,
-                    child: PlayerTitleStrip(
-                      title: _capsuleTitle,
-                      onBack: () {
-                        _wake();
-                        // A cold deep link leaves nothing to pop; the feed is
-                        // the way out (the video page's own capsule head).
-                        if (Navigator.of(context).canPop()) {
-                          Navigator.of(context).pop();
-                        } else {
-                          context.go(RouteNames.popular);
-                        }
-                      },
-                      verbs: (context, {required compact}) => _pictureVerbs(t, compact: compact),
-                    ),
-                  ),
-                ),
-              // Keep the source notice clear of the top bar's picture verbs.
-              if (_silent && !smallWindow)
-                PositionedDirectional(
-                  top: showBar && !immersive && !stageOnly ? DsSpace.s48 + DsSpace.s8 : DsSpace.s8,
-                  end: DsSpace.s8,
-                  child: DsBadge(label: Text(t.vod.pictureOnly), icon: const DsIcon(DsIcons.volumeOff)),
-                ),
-              // The bar away, the picture keeps one line at its foot: how far
-              // the episode ran, and the strip that brings the bar back.
-              // Locked, the line stands down too — nothing reads as chrome
-              // but the unlock pill. The small window's chrome draws its own.
-              if (!smallWindow && !showBar && playing && handle != null && !_locked)
-                PositionedDirectional(
-                  bottom: 0,
-                  start: 0,
-                  end: 0,
-                  child: PlayerIdleProgress(
-                    position: transport?.position,
-                    duration: _durationOf(transport),
-                    onWake: _wake,
-                  ),
-                ),
-              if (!smallWindow && showBar)
-                PositionedDirectional(
-                  bottom: 0,
-                  start: 0,
-                  end: 0,
-                  // The archive bar's own chrome, not this page's: one
-                  // shade, one inset, and the archive's own buttons inside
-                  // it, so the two detail pages answer alike.
-                  child: PlayerChromeReveal(
-                    shift: 12,
-                    child: PlayerControlBar(
-                      key: _barAnchor,
-                      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
-                      onFocusChange: _onControlsFocus,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: DsSpace.s4,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // The step to the next episode is announced and counted,
-                          // so a viewer who is not done with this one can stop it.
-                          if (_countdown > 0)
-                            Align(alignment: AlignmentDirectional.centerEnd, child: _countdownNotice(t)),
-                          // The preview's own last word: the stop is the
-                          // members' wall, not the episode's end.
-                          if (_previewEnded)
-                            Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: VodPictureNotice(
-                                icon: DsIcons.crown,
-                                text: t.vod.previewEnded,
-                                actionLabel: t.vod.previewOpenMember,
-                                onAction: _openMembership,
-                              ),
-                            ),
-                          // The episode's download under way, then the line the
-                          // episode is read by: the rows the page's bar and the
-                          // small window's shade both carry, so neither goes
-                          // unsaid because the window got small.
-                          ?_downloadRow(t, theme, episode),
-                          _seekLine(t),
-                          // The bar's spacing and its buttons are the shared
-                          // player's, so the season answers like the archive: one
-                          // control line under the seek line — the transport
-                          // leading it, the catalogues beside it and the way out
-                          // at the line's end — and a line that cannot carry the
-                          // catalogues gives them the one above, so play stays
-                          // the first control of the bottom line whatever the
-                          // width. The session verbs (the download, the frame
-                          // copy) live in the picture's top pill and the rows
-                          // over this one, not on it.
-                          LayoutBuilder(
-                            builder: (context, barConstraints) {
-                              final barWidth = barConstraints.maxWidth;
-                              final tv = PlayerBarTier.tvOf(context);
-                              final gap = tv ? DsSpace.s8 : DsSpace.s4;
-                              final control = PlayerBarTier.controlFootprint(context);
-                              final pip = _presentationMode == PresentationMode.pip;
-                              final previous = _hasPreviousEpisode;
-                              final next = _hasNextEpisode;
-                              // The bar's own width is the shared volume ladder's
-                              // ruler.
-                              final volumeWidth = playerBarVolumeWidth(barWidth);
-                              // The catalogues' three answers, as their chips
-                              // draw them.
-                              final qualityLabel = _qualityMenuLabel(t);
-                              final speedLabel = VodSpeedChoice.nearest(_speed).label;
-                              final episodeLabel = episode == null
-                                  ? t.vod.episodes
-                                  : t.vod.episodeNo(index: episode.index);
-                              final hasEpisodes = _seasonDetail != null && _seasonDetail!.episodes.length > 1;
-                              // The line is read before it is laid out, by the
-                              // shared rule and off the bar's own width: the
-                              // words go first, then the line gives way to the
-                              // one above.
-                              final line = playerBarLine(
-                                barWidth: barWidth,
-                                gap: gap,
-                                fixed: [
-                                  if (previous) control,
-                                  control,
-                                  if (next) control,
-                                  control,
-                                  ?volumeWidth,
-                                  if (_desktop && !pip) control,
-                                  if (!pip) control,
-                                ],
-                                worded: [
-                                  if (qualities.isNotEmpty)
-                                    PlayerBarChoice.extentOf(context, qualityLabel, compact: false),
-                                  PlayerBarChoice.extentOf(context, speedLabel, compact: false),
-                                  if (hasEpisodes) PlayerBarChoice.extentOf(context, episodeLabel, compact: false),
-                                ],
-                                glyphs: [
-                                  if (qualities.isNotEmpty)
-                                    PlayerBarChoice.extentOf(context, qualityLabel, compact: true),
-                                  PlayerBarChoice.extentOf(context, speedLabel, compact: true),
-                                  if (hasEpisodes) PlayerBarChoice.extentOf(context, episodeLabel, compact: true),
-                                ],
-                              );
-                              final compact = !line.words;
-                              return PlayerBarRows(
-                                // The shared reading decides: one line while the
-                                // width carries all three groups, the catalogues
-                                // on the line above when it does not — never a
-                                // threshold of this page's own.
-                                foldWidth: line.inline ? 0 : double.infinity,
-                                foldAbove: true,
-                                gap: gap,
-                                start: Row(
-                                  spacing: gap,
-                                  children: [
-                                    // The steps between episodes lead, the way
-                                    // every serial's bar carries them: the
-                                    // episode before, play, the episode after —
-                                    // where the thumb starts, at every width. A
-                                    // season is watched in both directions, and
-                                    // the catalogue keeps the jump to any one.
-                                    if (previous)
-                                      PlayerBarButton(
-                                        icon: DsIcons.skipBack,
-                                        label: t.vod.previousPart,
-                                        onPressed: () {
-                                          _wake();
-                                          _openSteppedEpisode(-1);
-                                        },
-                                      ),
-                                    PlayerBarButton(
-                                      icon: playing ? DsIcons.pause : DsIcons.play,
-                                      label: playing ? t.player.pause : t.player.play,
-                                      onPressed: playable == null
-                                          ? null
-                                          : () {
-                                              _wake();
-                                              unawaited(_togglePlay());
-                                            },
-                                    ),
-                                    if (next)
-                                      PlayerBarButton(
-                                        icon: DsIcons.skipForward,
-                                        label: t.vod.nextPart,
-                                        onPressed: () {
-                                          _wake();
-                                          _openSteppedEpisode(1);
-                                        },
-                                      ),
-                                    // The volume the archive bar carries: the
-                                    // pair, then the slider, exactly where the
-                                    // archive keeps them.
-                                    PlayerBarButton(
-                                      // The glyph answers the sound actually
-                                      // heard: a global mute silences this
-                                      // handle without flipping its own flag
-                                      // (the video page's bar reads the same
-                                      // effective state).
-                                      icon: _effectivelyMuted ? DsIcons.volumeX : DsIcons.volume2,
-                                      label: _effectivelyMuted ? t.player.unmute : t.player.mute,
-                                      onPressed: playable == null
-                                          ? null
-                                          : () {
-                                              _wake();
-                                              unawaited(_toggleMute());
-                                            },
-                                    ),
-                                    if (volumeWidth case final width?) _volumeSlider(t, width),
-                                  ],
-                                ),
-                                // The net under the reading: a catalogue the
-                                // measure said fits and the type draws a hair
-                                // wider scrolls here rather than painting past
-                                // the bar.
-                                middle: SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  child: Row(
-                                    spacing: gap,
-                                    children: [
-                                      if (qualities.isNotEmpty)
-                                        PlayerBarChoice(
-                                          anchorKey: _qualityAnchor,
-                                          label: t.player.quality,
-                                          value: qualityLabel,
-                                          icon: DsIcons.gauge,
-                                          selected: _openPanel == 'quality',
-                                          compact: compact,
-                                          onPressed: () => _togglePanel('quality'),
-                                        ),
-                                      // The pace, the button the keyboard's comma
-                                      // and period have always walked: the same
-                                      // ladder the vod page lists, now with a
-                                      // door of its own.
-                                      PlayerBarChoice(
-                                        anchorKey: _speedAnchor,
-                                        label: t.player.speed,
-                                        value: speedLabel,
-                                        icon: DsIcons.timer,
-                                        selected: _openPanel == 'speed',
-                                        compact: compact,
-                                        onPressed: playable == null ? null : () => _togglePanel('speed'),
-                                      ),
-                                      // The episodes catalogue, where the archive
-                                      // keeps its parts. It rides the bar, so it
-                                      // shows and hides with it.
-                                      if (hasEpisodes)
-                                        PlayerBarChoice(
-                                          anchorKey: _episodesAnchor,
-                                          label: t.vod.episodes,
-                                          value: episodeLabel,
-                                          icon: DsIcons.listVideo,
-                                          selected: _openPanel == 'episodes',
-                                          compact: compact,
-                                          onPressed: () => _togglePanel('episodes'),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                                end: Row(
-                                  spacing: gap,
-                                  children: [
-                                    // The window's own shape with the arrows that say
-                                    // which way it goes — the desktop verb, present in
-                                    // the immersive shell too, its pair beside it.
-                                    if (_desktop && !pip)
-                                      PlayerBarButton(
-                                        icon: _presentationMode == PresentationMode.windowFullscreen
-                                            ? DsIcons.squareShrinkUpLeftDownRight
-                                            : DsIcons.squareExpandUpRightDownLeft,
-                                        label: _presentationMode == PresentationMode.windowFullscreen
-                                            ? t.player.windowFullscreenOff
-                                            : t.player.windowFullscreenOn,
-                                        selected: _presentationMode == PresentationMode.windowFullscreen,
-                                        onPressed: playable == null
-                                            ? null
-                                            : () {
-                                                _wake();
-                                                unawaited(_presentationNotifier.toggleWindowFullscreen(playable.id));
-                                              },
-                                      ),
-                                    // The system fullscreen, the phone's way
-                                    // and the F key's. It reads as the way in
-                                    // from the window's own fullscreen too: the
-                                    // two variants answer to their own buttons,
-                                    // and neither is the other's exit.
-                                    if (!pip)
-                                      PlayerBarButton(
-                                        icon: _presentationMode == PresentationMode.fullscreen
-                                            ? DsIcons.minimize
-                                            : DsIcons.maximize,
-                                        label: _presentationMode == PresentationMode.fullscreen
-                                            ? t.player.fullscreenOff
-                                            : t.player.fullscreen,
-                                        selected: _presentationMode == PresentationMode.fullscreen,
-                                        onPressed: playable == null
-                                            ? null
-                                            : () {
-                                                _wake();
-                                                _toggleFullscreen();
-                                              },
-                                      ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                          // An open failure belongs to the alert alone — the
-                          // stage is covered by it and the same sentence in
-                          // the bar would read twice. The bar's line carries
-                          // the post-open failures only (a seek the engine
-                          // refused); the small window's chrome, which has
-                          // no alert, keeps its own ungated line.
-                          if (handle != null && _error != null) _barError(theme, _error!),
-                        ],
+            if (!smallWindow && showBar && _openPanel == 'quality' && qualities.isNotEmpty)
+              PlayerPanelHost(
+                anchorKey: _qualityAnchor,
+                barKey: _barAnchor,
+                width: kPlayerPanelChoiceWidth,
+                child: PlayerOverlayPanel(
+                  title: t.player.quality,
+                  children: [
+                    // The ladder as the station's own menu lists it: a rung
+                    // this session cannot open — the members', above what it
+                    // reaches — stays in sight, muted with the reason, and
+                    // not to be picked.
+                    for (final quality in qualities)
+                      PlayerPanelOption(
+                        label: quality.label,
+                        detail: quality.locked ? t.vod.qualityMembersOnly : null,
+                        selected: !quality.locked && quality.qn == _openedQn,
+                        onPressed: quality.locked
+                            ? null
+                            : () {
+                                _closePanel();
+                                final current = _episodeOf(_openedIdentity);
+                                if (current != null) {
+                                  unawaited(_openEpisode(current, qn: quality.qn, resumeFrom: _transport?.position));
+                                }
+                              },
                       ),
-                    ),
-                  ),
+                  ],
                 ),
-              // The bar's pickers hang their cards over the picture: a tap
-              // anywhere else closes whichever one stands. The small window
-              // has no bar to hang a card from and no room for one — its
-              // chrome is the shared one's — so a catalogue left open before
-              // the window shrank waits there for the page to come back.
-              if (!smallWindow && _openPanel != null)
-                Positioned.fill(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _closePanel,
-                    child: const SizedBox.expand(),
-                  ),
+              ),
+            if (!smallWindow && showBar && _openPanel == 'speed')
+              PlayerPanelHost(
+                anchorKey: _speedAnchor,
+                barKey: _barAnchor,
+                width: kPlayerPanelSpeedWidth,
+                // Hung on the button rather than the bar's top: the seek
+                // row sits above the transport row, and the card reads as
+                // the speed button's own menu.
+                hugTrigger: true,
+                child: PlayerOverlayPanel(
+                  title: t.player.speed,
+                  children: [
+                    for (final choice in VodSpeedChoice.values)
+                      PlayerPanelOption(
+                        label: choice.label,
+                        selected: choice.value == _speed,
+                        onPressed: playable == null
+                            ? null
+                            : () {
+                                _closePanel();
+                                unawaited(_setSpeed(choice.value));
+                              },
+                      ),
+                  ],
                 ),
-              if (!smallWindow && showBar && _openPanel == 'quality' && qualities.isNotEmpty)
-                PlayerPanelHost(
-                  anchorKey: _qualityAnchor,
-                  barKey: _barAnchor,
-                  width: kPlayerPanelChoiceWidth,
-                  child: PlayerOverlayPanel(
-                    title: t.player.quality,
-                    children: [
-                      for (final quality in qualities)
-                        PlayerPanelOption(
-                          label: quality.label,
-                          selected: quality.qn == _openedQn,
-                          onPressed: () {
-                            _closePanel();
-                            final current = _episodeOf(_openedIdentity);
-                            if (current != null) {
-                              unawaited(_openEpisode(current, qn: quality.qn, resumeFrom: _transport?.position));
-                            }
-                          },
-                        ),
-                    ],
-                  ),
+              ),
+            // The episodes catalogue: the bar's list chip hangs it over
+            // the picture — one row per episode, the one playing lit, the
+            // number jump kept as the catalogue's own first row.
+            if (!smallWindow && showBar && _openPanel == 'episodes')
+              PlayerPanelHost(anchorKey: _episodesAnchor, barKey: _barAnchor, width: 280, child: _episodesCatalogue()),
+            // The desktop's small window: the shared surface — the drag
+            // band along its top edge and the chrome over the whole
+            // picture, assembled by the shared kit — and the countdown to
+            // the next episode as its pill over the two. The bar carries
+            // that offer above its seek line; stacked into a shade this
+            // short it would push the bar up over the corners, and over
+            // the close with them. A failure that outlives recovery keeps
+            // the chrome up, the error riding its own progress line.
+            if (smallWindow)
+              PlayerSmallWindowSurface(
+                visible: showBar || _error != null,
+                playing: playing,
+                title: _capsuleTitle,
+                onRestore: () {
+                  _wake();
+                  unawaited(_togglePip());
+                },
+                onClose: () {
+                  _wake();
+                  // A refused pause is the engine's event to report, not
+                  // the close's (the sleep timer's fire is the same
+                  // shape); the window closes either way.
+                  unawaited(_playableHandle?.pause().catchError((Object _) {}));
+                  final close = ref.read(roomLeaveProvider);
+                  if (close != null) {
+                    unawaited(close());
+                    return;
+                  }
+                  // The page's own window cannot close itself: the
+                  // episode stops and the small window hands the page
+                  // back.
+                  _leave();
+                },
+                onWake: _wake,
+                // The top bar is opaque: hand its drags to the window move
+                // the picture already starts, so grabbing the title moves
+                // the window too.
+                onDragStart: () {
+                  final window = ref.read(windowsPipWindowProvider);
+                  if (window != null) unawaited(window.startDragging());
+                },
+                onTogglePlay: _playableHandle == null
+                    ? null
+                    : () {
+                        _wake();
+                        unawaited(_togglePlay());
+                      },
+                muted: _effectivelyMuted,
+                onToggleMute: _playableHandle == null
+                    ? null
+                    : () {
+                        _wake();
+                        unawaited(_toggleMute());
+                      },
+                volume: _playableHandle?.volume ?? _volume,
+                onVolume: _playableHandle == null
+                    ? null
+                    : (value) {
+                        _wake();
+                        unawaited(_setVolume(value));
+                      },
+                onUnmute: () {
+                  _wake();
+                  unawaited(_setMuted(muted: false));
+                },
+                progress: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: DsSpace.s4,
+                  children: [
+                    ?_downloadRow(t, theme, _episode),
+                    _seekLine(t),
+                    if (_error case final error?) _barError(theme, error),
+                  ],
                 ),
-              if (!smallWindow && showBar && _openPanel == 'speed')
-                PlayerPanelHost(
-                  anchorKey: _speedAnchor,
-                  barKey: _barAnchor,
-                  width: kPlayerPanelSpeedWidth,
-                  // Hung on the button rather than the bar's top: the seek
-                  // row sits above the transport row, and the card reads as
-                  // the speed button's own menu.
-                  hugTrigger: true,
-                  child: PlayerOverlayPanel(
-                    title: t.player.speed,
-                    children: [
-                      for (final choice in VodSpeedChoice.values)
-                        PlayerPanelOption(
-                          label: choice.label,
-                          selected: choice.value == _speed,
-                          onPressed: playable == null
-                              ? null
-                              : () {
-                                  _closePanel();
-                                  unawaited(_setSpeed(choice.value));
-                                },
-                        ),
-                    ],
-                  ),
-                ),
-              // The episodes catalogue: the bar's list chip hangs it over
-              // the picture — one row per episode, the one playing lit, the
-              // number jump kept as the catalogue's own first row.
-              if (!smallWindow && showBar && _openPanel == 'episodes')
-                PlayerPanelHost(
-                  anchorKey: _episodesAnchor,
-                  barKey: _barAnchor,
-                  width: 280,
-                  child: _episodesCatalogue(),
-                ),
-              // The desktop's small window: the shared surface — the drag
-              // band along its top edge and the chrome over the whole
-              // picture, assembled by the shared kit — and the countdown to
-              // the next episode as its pill over the two. The bar carries
-              // that offer above its seek line; stacked into a shade this
-              // short it would push the bar up over the corners, and over
-              // the close with them. A failure that outlives recovery keeps
-              // the chrome up, the error riding its own progress line.
-              if (smallWindow)
-                PlayerSmallWindowSurface(
-                  visible: showBar || _error != null,
-                  playing: playing,
-                  title: _capsuleTitle,
-                  onRestore: () {
-                    _wake();
-                    unawaited(_togglePip());
-                  },
-                  onClose: () {
-                    _wake();
-                    // A refused pause is the engine's event to report, not
-                    // the close's (the sleep timer's fire is the same
-                    // shape); the window closes either way.
-                    unawaited(_playableHandle?.pause().catchError((Object _) {}));
-                    final close = ref.read(roomLeaveProvider);
-                    if (close != null) {
-                      unawaited(close());
-                      return;
-                    }
-                    // The page's own window cannot close itself: the
-                    // episode stops and the small window hands the page
-                    // back.
-                    _leave();
-                  },
-                  onWake: _wake,
-                  // The top bar is opaque: hand its drags to the window move
-                  // the picture already starts, so grabbing the title moves
-                  // the window too.
-                  onDragStart: () {
-                    final window = ref.read(windowsPipWindowProvider);
-                    if (window != null) unawaited(window.startDragging());
-                  },
-                  onTogglePlay: _playableHandle == null
-                      ? null
-                      : () {
-                          _wake();
-                          unawaited(_togglePlay());
-                        },
-                  muted: _effectivelyMuted,
-                  onToggleMute: _playableHandle == null
-                      ? null
-                      : () {
-                          _wake();
-                          unawaited(_toggleMute());
-                        },
-                  volume: _playableHandle?.volume ?? _volume,
-                  onVolume: _playableHandle == null
-                      ? null
-                      : (value) {
-                          _wake();
-                          unawaited(_setVolume(value));
-                        },
-                  onUnmute: () {
-                    _wake();
-                    unawaited(_setMuted(muted: false));
-                  },
-                  progress: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: DsSpace.s4,
-                    children: [
-                      ?_downloadRow(t, theme, _episode),
-                      _seekLine(t),
-                      if (_error case final error?) _barError(theme, error),
-                    ],
-                  ),
-                  pinned: ref.watch(playbackSettingsProvider.select((settings) => settings.windowsPipAlwaysOnTop)),
-                  onTogglePin: () {
-                    final next = !ref.read(playbackSettingsProvider).windowsPipAlwaysOnTop;
-                    unawaited(ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: next));
-                    // The window may be on its way down when the toggle
-                    // lands: a rejected platform verb must not fall into the
-                    // zone unheard (the huya player's own net).
-                    unawaited(
-                      ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next).catchError((Object _) {}),
-                    );
-                  },
-                ),
-              // The offer rides out the lock, the main stage's reading: the
-              // step to the next episode is announced wherever it is made —
-              // the bar stands down when locked, and an auto-advance with no
-              // offer to cancel reads as the picture changing its own mind.
-              // The cancel is a one-time offer, not a watching verb, the
-              // unlock pill's own reading. One notice, whatever gates are
-              // open: a second copy of it painted the pill twice over.
-              if ((showBar || _locked) && _countdown > 0) Positioned.fill(child: Center(child: _countdownNotice(t))),
-            ],
-          ),
+                pinned: ref.watch(playbackSettingsProvider.select((settings) => settings.windowsPipAlwaysOnTop)),
+                onTogglePin: () {
+                  final next = !ref.read(playbackSettingsProvider).windowsPipAlwaysOnTop;
+                  unawaited(ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: next));
+                  // The window may be on its way down when the toggle
+                  // lands: a rejected platform verb must not fall into the
+                  // zone unheard (the huya player's own net).
+                  unawaited(ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next).catchError((Object _) {}));
+                },
+              ),
+            // The offer rides out the lock, the main stage's reading: the
+            // step to the next episode is announced wherever it is made —
+            // the bar stands down when locked, and an auto-advance with no
+            // offer to cancel reads as the picture changing its own mind.
+            // The cancel is a one-time offer, not a watching verb, the
+            // unlock pill's own reading. One notice, whatever gates are
+            // open: a second copy of it painted the pill twice over.
+            if ((showBar || _locked) && _countdown > 0) Positioned.fill(child: Center(child: _countdownNotice(t))),
+          ],
         ),
       ),
     );
@@ -3615,11 +3909,34 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     return position >= length - const Duration(seconds: 12);
   }
 
+  /// The bar's quarter-second beat: builds only where the walking clock can
+  /// be seen — the chrome up, the picture unlocked, the episode playing —
+  /// and only where a report has not just landed (the report's own rebuild
+  /// carries the fresher word; the beat must not double it).
+  void _onBarTick(Timer _) {
+    if (!mounted || _disposed) return;
+    if (!(_transport?.isPlaying ?? false)) return;
+    if (_locked || !_controlsVisible) return;
+    if (DateTime.now().difference(_transportAt) < const Duration(milliseconds: 150)) return;
+    setState(() {});
+  }
+
   /// Where the episode stands: the second a drag is holding the line on,
-  /// else the engine's.
-  Duration get _episodePosition => _dragSeconds != null
-      ? Duration(milliseconds: (_dragSeconds! * 1000).round())
-      : _transport?.position ?? Duration.zero;
+  /// else the clock the bar reads — the engine's last word, walked forward
+  /// by the page's own clock while the episode plays, so a report that
+  /// lands late (an engine whose event pump paused while the picture ran
+  /// on) never parks the thumb. The next report lands the reading back on
+  /// the engine's own truth; the walk never reads past the episode's end.
+  Duration get _episodePosition {
+    if (_dragSeconds case final drag?) return Duration(milliseconds: (drag * 1000).round());
+    final transport = _transport;
+    final position = transport?.position ?? Duration.zero;
+    if (!(transport?.isPlaying ?? false)) return position;
+    final walked = position + DateTime.now().difference(_transportAt);
+    final total = _episodeDuration;
+    if (total > Duration.zero && walked > total) return total;
+    return walked;
+  }
 
   /// The season's own seek line: the clocks come from the shared layer, and
   /// the line — the preview, the cover thumb — rides the slot the layer
@@ -3734,7 +4051,6 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   );
 }
 
-
 /// Whether this host offers the desktop-only window-fullscreen button — the
 /// room bar's own rule: the picture filling the app window while the window
 /// stays a window is a desktop shell's verb.
@@ -3748,87 +4064,226 @@ bool get _desktop =>
 /// the front at its own 3:4 with the score on its corner, and beside it the
 /// name, the tags, the figures, the episode on the picture, the actions row
 /// (立即播放, download, share) and the blurb folded to two lines.
-final class _SeasonHead extends StatelessWidget {
-  const _SeasonHead({
+/// The wide rail's head, the live room's chat header carried over: the
+/// season's poster at its start — the shared element the grid card flew
+/// here as, with the score on its corner — the name and the episode on the
+/// picture beside it, and the fold at the row's end. A press on the words
+/// opens the details door, the room identity's own verb.
+final class _SeasonRailHead extends StatelessWidget {
+  const _SeasonRailHead({
     required this.season,
     required this.episode,
     required this.showDetails,
-    required this.posterWidth,
-    required this.canPlay,
-    required this.onPlay,
-    required this.canDownload,
-    required this.onDownload,
-    required this.onShare,
-    required this.canWrite,
-    required this.writingFollow,
-    required this.onSetFollow,
+    required this.open,
+    required this.onToggleOpen,
+    required this.focusNode,
+    required this.onOpenDetails,
   });
 
-  /// The season shown.
   final VodSeasonDetail season;
-
-  /// The episode the page is playing, when one is.
   final VodEpisode? episode;
 
-  /// Whether the score, the counts and the blurb appear — the station's own
-  /// switch, the same one the video page's details answer to.
+  /// Whether the score appears — the station's own details switch.
   final bool showDetails;
 
-  /// The poster's width: the wide head's 216, the phone's 110.
-  final double posterWidth;
-
-  /// Whether 立即播放 has an episode to open.
-  final bool canPlay;
-
-  /// Puts a picture on.
-  final VoidCallback onPlay;
-
-  /// Whether the episode on the picture can enter the download queue.
-  final bool canDownload;
-
-  /// Hands the episode to the queue.
-  final VoidCallback onDownload;
-
-  /// Shares the season's web address.
-  final VoidCallback onShare;
-
-  /// Whether the cookie can speak the follow write; a guest keeps the
-  /// badge instead of the button.
-  final bool canWrite;
-
-  /// Whether a follow write is already in flight.
-  final bool writingFollow;
-
-  /// Flips the season's follow; null leaves the button inert.
-  final ValueChanged<bool>? onSetFollow;
+  /// Whether the rail this head leads currently stands.
+  final bool open;
+  final VoidCallback onToggleOpen;
+  final FocusNode focusNode;
+  final VoidCallback onOpenDetails;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
     final rating = showDetails ? season.rating : '';
-    // A film's state line is its release day (`2023年03月31日上映`), which
-    // already says the year; only a series' line (`更新至第1278话`) leaves
-    // the year for the tags to say.
+    final cover = season.coverUrl;
+    final current = episode;
+    final fallback = CoverFallback(title: season.title, padding: const EdgeInsets.all(DsSpace.s8));
+    return DecoratedBox(
+      // The head carries its own bottom hairline, the room chat header's
+      // own edge.
+      decoration: BoxDecoration(
+        border: BorderDirectional(bottom: BorderSide(color: colors.border)),
+      ),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s12, DsSpace.s8, DsSpace.s12),
+        child: Row(
+          spacing: DsSpace.s8,
+          children: [
+            PlSharedElementTarget(
+              // The flight's landing: the rail head's poster, the same
+              // picture the grid card showed. The slot hides while the ghost
+              // is in the air and tone-fades in as it hands over.
+              tag: 'vod-season:${season.seasonId}',
+              reveal: true,
+              radius: BorderRadius.circular(theme.radii.control(8)),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(theme.radii.control(8)),
+                child: SizedBox(
+                  width: 64,
+                  height: 85,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (cover == null || cover.isEmpty)
+                        fallback
+                      else
+                        DsImage(
+                          image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
+                          width: 64,
+                          height: 85,
+                          semanticLabel: season.title,
+                          fallback: fallback,
+                        ),
+                      // The score on the poster's corner, the mockup's accent
+                      // stamp: the one figure worth reading before the words.
+                      if (rating.isNotEmpty)
+                        PositionedDirectional(
+                          top: DsSpace.s4,
+                          end: DsSpace.s4,
+                          child: _seasonScoreBadge(context, rating),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              // The words open the details door — a press anywhere on them,
+              // the room identity's own verb.
+              child: DsPressable(
+                semanticLabel: t.vod.detailsTitle,
+                onPressed: onOpenDetails,
+                builder: (context, states, _) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: DsSpace.s4,
+                  children: [
+                    Text(
+                      season.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.bodyStrong.copyWith(color: colors.text),
+                    ),
+                    if (current != null)
+                      Text(
+                        _vodEpisodeTitle(current, t),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.caption.copyWith(color: colors.textMuted),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            DsTooltip(
+              message: t.common.previewCollapseList,
+              excludeFromSemantics: true,
+              child: DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                focusNode: focusNode,
+                semanticExpanded: open,
+                onPressed: onToggleOpen,
+                icon: const DsIcon(DsIcons.panelRightClose),
+                semanticLabel: t.common.previewCollapseList,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The score in the mockup's accent stamp: white digits on the accent fill,
+/// the poster corner saying the one figure worth reading before the words.
+Widget _seasonScoreBadge(BuildContext context, String text) {
+  final theme = DsTheme.of(context);
+  final colors = DsTheme.colorsOf(context);
+  return DsBadge(
+    label: Text(text),
+    dot: false,
+    style: DsBadgeStyle(
+      background: colors.accent,
+      foreground: colors.onAccent,
+      borderRadius: BorderRadius.circular(theme.radii.control(18)),
+      textStyle: theme.typography.numeric(
+        theme.typography.caption.copyWith(color: colors.onAccent, fontWeight: FontWeight.w700),
+      ),
+    ),
+  );
+}
+
+/// The season's information block, the video watch page's own shape: the
+/// name and where it stands, the tags, the figures, the episode on the
+/// picture, the season's verbs and the folded blurb — no card, no backdrop,
+/// the words on the page's ground. The narrow document carries it under its
+/// picture, and the details door opens it again.
+final class _SeasonInfoBlock extends StatelessWidget {
+  const _SeasonInfoBlock({
+    required this.season,
+    required this.episode,
+    required this.showDetails,
+    required this.onPlay,
+    required this.onDownload,
+    required this.onShare,
+    required this.writingFollow,
+    required this.onSetFollow,
+    required this.alerts,
+    this.padding = const EdgeInsetsDirectional.fromSTEB(DsSpace.s16, DsSpace.s4, DsSpace.s16, DsSpace.s8),
+  });
+
+  final VodSeasonDetail season;
+  final VodEpisode? episode;
+
+  /// Whether the figures, the blurb, the cast and the makers appear — the
+  /// station's own switch, the same one the video page's details answer to.
+  final bool showDetails;
+
+  /// Puts a picture on; null keeps the verb inert (no episode to open).
+  final VoidCallback? onPlay;
+
+  /// Hands the episode to the queue; null keeps it inert.
+  final VoidCallback? onDownload;
+
+  /// Shares the season's web address.
+  final VoidCallback onShare;
+
+  /// Whether a follow write is already in flight.
+  final bool writingFollow;
+
+  /// Flips the season's follow; null keeps the button away — a guest who
+  /// already keeps the season reads the badge instead.
+  final ValueChanged<bool>? onSetFollow;
+
+  /// What the page says before the block: a failure and its way back, the
+  /// members-only cut's notice.
+  final List<Widget> alerts;
+  final EdgeInsetsDirectional padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final rating = showDetails ? season.rating : '';
+    // A film's state line is its release day, which already says the year;
+    // only a series' line leaves the year for the tags to say.
     final stateNamesYear = season.subtitle.contains(RegExp(r'\d{4}'));
     final published = season.publishedAt;
     final area = season.area;
     // The tags row leads with where and when — the mockup's `2026 · 日本` —
-    // then the source's own subject tags, then the score in its accent
-    // stamp. A film whose state line already says the year does not say it
-    // twice.
+    // then the source's own subject tags. The score stays on the poster's
+    // corner; where the block stands without one, the name row says it.
     final String? lead;
     if (area.isNotEmpty) {
       lead = published != null && !stateNamesYear ? '${published.year} · $area' : area;
     } else {
       lead = published != null && !stateNamesYear ? '${published.year}' : null;
     }
-    final chips = <({String text, bool score})>[
-      if (lead != null) (text: lead, score: false),
-      for (final style in season.styles) (text: style, score: false),
-      if (rating.isNotEmpty) (text: rating, score: true),
-    ];
     final plays = season.viewCount;
     final danmaku = season.danmakuCount;
     final facts = [
@@ -3837,258 +4292,708 @@ final class _SeasonHead extends StatelessWidget {
       if (season.subtitle.isNotEmpty) season.subtitle,
     ];
     final current = episode;
-    final fallback = CoverFallback(title: season.title, padding: const EdgeInsets.all(DsSpace.s8));
-    final cover = season.coverUrl;
-    // The cover leads the head the way the music module's record does:
-    // frosted behind the block, the poster carrying its shadow in front.
-    return DetailHeroBackdrop(
-      coverImage: cover == null || cover.isEmpty ? null : cachedImage(cover, policy: ImageCachePolicies.videoCover),
-      child: Padding(
-        padding: const EdgeInsets.all(DsSpace.s20),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: DsSpace.s16,
-          children: [
-            PlSharedElementTarget(
-              // The flight's landing: the head's own poster, the same picture
-              // the grid card showed. The slot hides while the ghost is in the
-              // air and tone-fades in as it hands over, so the crisp ghost and
-              // the poster never draw twice.
-              tag: 'vod-season:${season.seasonId}',
-              reveal: true,
-              radius: BorderRadius.circular(theme.radii.card),
-              child: SizedBox(
-                width: posterWidth,
-                child: DecoratedBox(
-                  decoration: DsBoxDecoration(
-                    borderRadius: BorderRadius.circular(theme.radii.card),
-                    shadows: [DsShadow(color: colors.overlay, blur: DsSpace.s24, offset: const Offset(0, DsSpace.s8))],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(theme.radii.card),
-                    child: AspectRatio(
-                      aspectRatio: 3 / 4,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (cover == null || cover.isEmpty)
-                            fallback
-                          else
-                            DsImage(
-                              image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
-                              aspectRatio: 3 / 4,
-                              semanticLabel: season.title,
-                              fallback: fallback,
-                            ),
-                          // The poster is 3:4, not the covers' 16:9: a fade that
-                          // rises from the foot by its own height, not a cover scrim
-                          // stretched over a taller shape.
-                          PositionedDirectional(
-                            bottom: 0,
-                            start: 0,
-                            end: 0,
-                            height: 96,
-                            child: IgnorePointer(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: OnVideoColors.shade(
-                                    edge: VerticalDirection.down,
-                                    strong: OnVideoColors.coverMark,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          // The score on the poster's corner, the mockup's accent
-                          // stamp: the one figure worth reading before the words.
-                          if (rating.isNotEmpty)
-                            PositionedDirectional(
-                              top: DsSpace.s6,
-                              end: DsSpace.s6,
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(maxWidth: posterWidth - DsSpace.s12),
-                                child: _scoreBadge(context, rating),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final score = rating.isEmpty ? null : _seasonScoreBadge(context, rating);
+    final kept = onSetFollow == null && season.followed;
+    return Padding(
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: DsSpace.s8,
+        children: [
+          for (final alert in alerts) alert,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final title = Text(
+                season.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typography.title.copyWith(fontWeight: FontWeight.w600, color: colors.text),
+              );
+              final badge = DsBadge(
+                label: Text(t.vod.following, maxLines: 1, overflow: TextOverflow.ellipsis),
+                dot: false,
+              );
+              final roomy =
+                  constraints.maxWidth >= LiveWindow.pair && AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
+              if (!roomy) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: DsSpace.s4,
+                  children: [title, ?score, if (kept) badge],
+                );
+              }
+              return Row(
                 spacing: DsSpace.s8,
                 children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final title = Text(
-                        season.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.title.copyWith(fontWeight: FontWeight.w600, color: colors.text),
-                      );
-                      if (canWrite || !season.followed) return title;
-                      final badge = DsBadge(
-                        label: Text(t.vod.following, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        dot: false,
-                      );
-                      final roomy =
-                          constraints.maxWidth >= LiveWindow.pair &&
-                          AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
-                      if (!roomy) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: DsSpace.s4,
-                          children: [title, badge],
-                        );
-                      }
-                      return Row(
-                        spacing: DsSpace.s8,
-                        children: [
-                          Expanded(child: title),
-                          Flexible(child: badge),
-                        ],
-                      );
-                    },
-                  ),
-                  if (chips.isNotEmpty)
-                    Wrap(
-                      spacing: DsSpace.s6,
-                      runSpacing: DsSpace.s6,
-                      children: [
-                        // The score stays on the poster's corner — the accent
-                        // stamp says it once, not twice on one screen. A
-                        // source style longer than the run stays one line:
-                        // an unbounded badge child cannot wrap wider than
-                        // the head column without an overflow stripe.
-                        for (final chip in chips)
-                          if (!chip.score)
-                            DsBadge(label: Text(chip.text, maxLines: 1, overflow: TextOverflow.ellipsis), dot: false),
-                      ],
-                    ),
-                  if (facts.isNotEmpty)
-                    Text(
-                      facts.join(' · '),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typography.caption.copyWith(color: colors.textMuted),
-                    ),
-                  if (current != null)
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final badge = DsBadge(
-                          label: Text(
-                            t.vod.episodeNo(index: current.index),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          dot: false,
-                        );
-                        if (current.title.trim().isEmpty) return badge;
-                        final title = Text(
-                          current.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.typography.body.copyWith(color: colors.text),
-                        );
-                        final roomy =
-                            constraints.maxWidth >= LiveWindow.pair &&
-                            AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
-                        if (!roomy) {
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: DsSpace.s4,
-                            children: [badge, title],
-                          );
-                        }
-                        return Row(
-                          spacing: DsSpace.s6,
-                          children: [
-                            Flexible(child: badge),
-                            Expanded(child: title),
-                          ],
-                        );
-                      },
-                    ),
-                  Wrap(
-                    spacing: DsSpace.s8,
-                    runSpacing: DsSpace.s8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      // The head's anchor: the play disc carries the verb's
-                      // weight the music module's records do.
-                      HeroPlayDisc(onPressed: canPlay ? onPlay : null, semanticLabel: t.vod.playNow),
-                      // The follow verb, where the head's keep-verbs stand:
-                      // 追番 asks, 已追 answers — the badge's word, now the
-                      // button's own state.
-                      if (canWrite)
-                        DsButton(
-                          variant: season.followed ? DsButtonVariant.secondary : DsButtonVariant.primary,
-                          size: DsSize.sm,
-                          onPressed: onSetFollow == null || writingFollow ? null : () => onSetFollow!(!season.followed),
-                          child: Text(season.followed ? t.vod.following : t.vod.seasonFollow),
-                        ),
-                      DsButton(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        leading: const DsIcon(DsIcons.download, size: 14),
-                        onPressed: canDownload ? onDownload : null,
-                        child: Text(t.player.download),
-                      ),
-                      DsTooltip(
-                        message: t.vod.share,
-                        excludeFromSemantics: true,
-                        child: DsButton.icon(
-                          variant: DsButtonVariant.ghost,
-                          size: DsSize.sm,
-                          semanticLabel: t.vod.share,
-                          onPressed: onShare,
-                          icon: const DsIcon(DsIcons.share),
-                        ),
-                      ),
-                    ],
-                  ),
-                  // The 简介 in the video detail's own quiet block: one
-                  // bordered panel the words sit in, not a paragraph
-                  // floating under the verbs (the watch page's about panel).
-                  if (showDetails && season.evaluate.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(DsSpace.s12),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(theme.radii.card),
-                        border: Border.all(color: colors.borderControl),
-                      ),
-                      child: VodFoldedText(text: season.evaluate, maxLines: 3),
-                    ),
+                  Expanded(child: title),
+                  ?score,
+                  if (kept) Flexible(child: badge),
                 ],
-              ),
+              );
+            },
+          ),
+          if (lead != null || season.styles.isNotEmpty)
+            Wrap(
+              spacing: DsSpace.s6,
+              runSpacing: DsSpace.s6,
+              children: [
+                // A source style longer than the run stays one line: an
+                // unbounded badge child cannot wrap wider than the column
+                // without an overflow stripe.
+                if (lead != null) DsBadge(label: Text(lead, maxLines: 1, overflow: TextOverflow.ellipsis), dot: false),
+                for (final style in season.styles)
+                  DsBadge(label: Text(style, maxLines: 1, overflow: TextOverflow.ellipsis), dot: false),
+              ],
             ),
-          ],
-        ),
+          if (facts.isNotEmpty)
+            Text(
+              facts.join(' · '),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.typography.caption.copyWith(color: colors.textMuted),
+            ),
+          if (current != null)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final line = Text(
+                  _vodEpisodeTitle(current, t),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.body.copyWith(color: colors.text),
+                );
+                final badge = DsBadge(
+                  label: Text(t.vod.episodeNo(index: current.index), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  dot: false,
+                );
+                final roomy =
+                    constraints.maxWidth >= LiveWindow.pair &&
+                    AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
+                if (!roomy) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: DsSpace.s4,
+                    children: [badge, line],
+                  );
+                }
+                return Row(
+                  spacing: DsSpace.s6,
+                  children: [
+                    Flexible(child: badge),
+                    Expanded(child: line),
+                  ],
+                );
+              },
+            ),
+          // The season's verbs, the block's own row: the ask first, the
+          // keep-verbs and the session verbs after.
+          Wrap(
+            spacing: DsSpace.s8,
+            runSpacing: DsSpace.s8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              DsButton(
+                variant: DsButtonVariant.primary,
+                size: DsSize.sm,
+                leading: const DsIcon(DsIcons.play, size: 14),
+                onPressed: onPlay,
+                child: Text(t.vod.playNow),
+              ),
+              if (onSetFollow != null)
+                DsButton(
+                  variant: season.followed ? DsButtonVariant.secondary : DsButtonVariant.primary,
+                  size: DsSize.sm,
+                  onPressed: writingFollow ? null : () => onSetFollow!(!season.followed),
+                  child: Text(season.followed ? t.vod.following : t.vod.seasonFollow),
+                ),
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                leading: const DsIcon(DsIcons.download, size: 14),
+                onPressed: onDownload,
+                child: Text(t.player.download),
+              ),
+              DsTooltip(
+                message: t.vod.share,
+                excludeFromSemantics: true,
+                child: DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  semanticLabel: t.vod.share,
+                  onPressed: onShare,
+                  icon: const DsIcon(DsIcons.share),
+                ),
+              ),
+            ],
+          ),
+          if (showDetails && season.evaluate.isNotEmpty) VodFoldedText(text: season.evaluate, maxLines: 3),
+          if (showDetails && (season.actors.isNotEmpty || season.staff.trim().isNotEmpty))
+            _SeasonCredits(actors: season.actors, staff: season.staff.trim()),
+        ],
       ),
     );
   }
+}
 
-  /// The score in the mockup's accent stamp: white digits on the accent
-  /// fill, the poster corner and the tags row saying the same figure once
-  /// each in their own place.
-  Widget _scoreBadge(BuildContext context, String text) {
+/// The season's verbs between the rail head and the tabs — the play, the
+/// follow, the download and the share — the room drawer's own seat.
+final class _SeasonActionsRow extends StatelessWidget {
+  const _SeasonActionsRow({
+    required this.onPlay,
+    required this.followed,
+    required this.writingFollow,
+    required this.onSetFollow,
+    required this.onDownload,
+    required this.onShare,
+  });
+
+  final VoidCallback onPlay;
+  final bool followed;
+  final bool writingFollow;
+  final ValueChanged<bool>? onSetFollow;
+  final VoidCallback? onDownload;
+  final VoidCallback onShare;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s4, DsSpace.s12, DsSpace.s8),
+      child: Wrap(
+        spacing: DsSpace.s8,
+        runSpacing: DsSpace.s8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          DsButton(
+            variant: DsButtonVariant.primary,
+            size: DsSize.sm,
+            leading: const DsIcon(DsIcons.play, size: 14),
+            onPressed: onPlay,
+            child: Text(t.vod.playNow),
+          ),
+          if (onSetFollow != null)
+            DsButton(
+              variant: followed ? DsButtonVariant.secondary : DsButtonVariant.primary,
+              size: DsSize.sm,
+              onPressed: writingFollow ? null : () => onSetFollow!(!followed),
+              child: Text(followed ? t.vod.following : t.vod.seasonFollow),
+            ),
+          DsButton(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            leading: const DsIcon(DsIcons.download, size: 14),
+            onPressed: onDownload,
+            child: Text(t.player.download),
+          ),
+          DsTooltip(
+            message: t.vod.share,
+            excludeFromSemantics: true,
+            child: DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.vod.share,
+              onPressed: onShare,
+              icon: const DsIcon(DsIcons.share),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The ladder as the rail's floor: the season's episodes as compact tiles —
+/// a long season wears the batch chips first (1-10, 11-20 …), and the grid
+/// under them shows the picked batch only. One tile is two lines at most:
+/// the number and the length, then the name folding into an ellipsis — the
+/// full words stay with the page's own title. The playing tile wears the
+/// selected state, the grid opens on its batch and is brought to its row,
+/// and the jump verb still asks for a number whatever batch it lives in.
+final class _SeasonEpisodeList extends StatefulWidget {
+  const _SeasonEpisodeList({required this.episodes, required this.current, required this.onOpen});
+
+  final List<VodEpisode> episodes;
+
+  /// The episode the page is playing, when one is.
+  final VodEpisode? current;
+
+  /// Runs when the viewer picks another episode.
+  final void Function(VodEpisode episode) onOpen;
+
+  @override
+  State<_SeasonEpisodeList> createState() => _SeasonEpisodeListState();
+}
+
+final class _SeasonEpisodeListState extends State<_SeasonEpisodeList> {
+  final ScrollController _scroll = ScrollController();
+
+  /// One batch's size: the chips read 1-10, 11-20, and a season past this
+  /// many episodes wears the batch row at all — the shelf's own page size,
+  /// halved for the door's narrower floor.
+  static const int _batchSize = 10;
+
+  /// A tile's own measure: the grid keeps every tile at it, so the playing
+  /// episode's row is one multiplication away. [_tileMaxExtent] is the width
+  /// a tile grows to before this grid lays another column.
+  static const double _tileExtent = 56;
+  static const double _tileMaxExtent = 168;
+
+  /// The batch the grid shows, and the columns the last build laid it out
+  /// with — the scroll-to-playing reads both.
+  int _batch = 0;
+  int _columns = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _adoptBatch();
+    _scheduleScroll();
+  }
+
+  @override
+  void didUpdateWidget(_SeasonEpisodeList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.current?.id != widget.current?.id || !identical(oldWidget.episodes, widget.episodes)) {
+      _adoptBatch();
+      _scheduleScroll();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// The batch the playing episode lives in; nothing playing keeps the
+  /// first, so a cold open reads the season from its head.
+  void _adoptBatch() {
+    final current = widget.current;
+    if (current == null || widget.episodes.isEmpty) {
+      _batch = 0;
+      return;
+    }
+    final index = widget.episodes.indexWhere((candidate) => candidate.id == current.id);
+    _batch = index < 0 ? 0 : index ~/ _batchSize;
+  }
+
+  /// Brings the episode on the picture into the window: a beat late, so the
+  /// grid's own extent exists to measure against. The target rides the top
+  /// of the window and never past the grid's end; an episode outside the
+  /// batch in view leaves the grid at its head.
+  void _scheduleScroll() {
+    final current = widget.current;
+    if (current == null) return;
+    final index = widget.episodes.indexWhere((candidate) => candidate.id == current.id);
+    if (index < 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scroll.hasClients) return;
+      final local = index - _batch * _batchSize;
+      if (local < 0) {
+        _scroll.jumpTo(0);
+        return;
+      }
+      final row = local ~/ math.max(1, _columns);
+      final target = row * (_tileExtent + DsSpace.s6);
+      final top = _scroll.position.maxScrollExtent;
+      _scroll.jumpTo(target <= 0 ? 0.0 : (target < top ? target : top));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final episodes = widget.episodes;
+    final batches = (episodes.length + _batchSize - 1) ~/ _batchSize;
+    final batch = batches == 0 ? 0 : _batch.clamp(0, batches - 1);
+    final startNo = batch * _batchSize;
+    final shown = episodes.sublist(startNo, math.min(startNo + _batchSize, episodes.length));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s4),
+          child: Row(
+            spacing: DsSpace.s8,
+            children: [
+              if (batches > 1)
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    clipBehavior: Clip.none,
+                    child: Row(
+                      spacing: DsSpace.s6,
+                      children: [
+                        for (var i = 0; i < batches; i++)
+                          DsChip(
+                            label: Text('${i * _batchSize + 1}-${math.min((i + 1) * _batchSize, episodes.length)}'),
+                            selected: i == batch,
+                            semanticLabel:
+                                '${t.vod.episodes} ${i * _batchSize + 1}-${math.min((i + 1) * _batchSize, episodes.length)}',
+                            onChanged: (_) {
+                              setState(() => _batch = i);
+                              _scheduleScroll();
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                const Spacer(),
+              DsButton.icon(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                icon: const DsIcon(DsIcons.listOrdered, size: 16),
+                semanticLabel: t.vod.episodesJump,
+                onPressed: () => unawaited(_jump(context, t)),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // The grid's own geometry, remembered for the scroll: the
+              // playing tile's row is its place in the batch over the
+              // columns this width laid out.
+              final columns = math.max(1, (constraints.maxWidth / (_tileMaxExtent + DsSpace.s6)).ceil());
+              _columns = columns;
+              return GridView.builder(
+                controller: _scroll,
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  DsSpace.s12,
+                  DsSpace.s4,
+                  DsSpace.s12,
+                  DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+                ),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  mainAxisSpacing: DsSpace.s6,
+                  crossAxisSpacing: DsSpace.s6,
+                  mainAxisExtent: _tileExtent,
+                ),
+                itemCount: shown.length,
+                itemBuilder: (context, index) {
+                  final candidate = shown[index];
+                  final title = candidate.title.trim();
+                  return _EpisodeTile(
+                    episode: candidate,
+                    number: int.tryParse(candidate.index.trim())?.toString().padLeft(2, '0') ?? candidate.index.trim(),
+                    title: title.isEmpty ? null : title,
+                    semanticLabel: _vodEpisodeTitle(candidate, t),
+                    selected: candidate.id == widget.current?.id,
+                    duration: candidate.duration == null ? null : vodDurationText(candidate.duration!),
+                    onPressed: () => widget.onOpen(candidate),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Asks for an episode number and opens it; an empty or unknown answer
+  /// leaves the ladder where it was (the shelf's own jump).
+  Future<void> _jump(BuildContext context, Translations t) async {
+    final episodes = widget.episodes;
+    if (episodes.isEmpty) return;
+    final position = await showVodJumpDialog(
+      context,
+      title: t.vod.episodesJump,
+      count: episodes.length,
+      parse: (typed) => _parseEpisodeJump(episodes, typed),
+    );
+    if (position == null || !mounted) return;
+    // Bound the pick against the ladder as it stands now: a rebuild while
+    // the dialog stood open may have replaced [episodes] wholesale.
+    final fresh = widget.episodes;
+    if (position < 0 || position >= fresh.length) return;
+    widget.onOpen(fresh[position]);
+  }
+}
+
+/// One episode tile of the ladder's grid: the number and the length on the
+/// first line, the name on the second — anything past it an ellipsis, the
+/// full words staying with the page's own title. The playing tile wears the
+/// accent the selected row does, and a named episode without a name folds
+/// to the number alone.
+final class _EpisodeTile extends StatelessWidget {
+  const _EpisodeTile({
+    required this.episode,
+    required this.number,
+    required this.title,
+    required this.semanticLabel,
+    required this.selected,
+    required this.duration,
+    required this.onPressed,
+  });
+
+  final VodEpisode episode;
+
+  /// The tile's own number, as the ladder writes it (`01`).
+  final String number;
+
+  /// The episode's name; null leaves the tile the number's line alone.
+  final String? title;
+  final String semanticLabel;
+  final bool selected;
+  final String? duration;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    return DsBadge(
-      label: Text(text),
-      dot: false,
-      style: DsBadgeStyle(
-        background: colors.accent,
-        foreground: colors.onAccent,
-        borderRadius: BorderRadius.circular(theme.radii.control(18)),
-        textStyle: theme.typography.numeric(
-          theme.typography.caption.copyWith(color: colors.onAccent, fontWeight: FontWeight.w700),
-        ),
+    final title = this.title;
+    final duration = this.duration;
+    return DsPressable(
+      onPressed: onPressed,
+      semanticLabel: semanticLabel,
+      builder: (context, states, child) {
+        final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed);
+        return DsFocusRing(
+          focused: states.contains(WidgetState.focused),
+          borderRadius: BorderRadius.circular(theme.radii.control(8)),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s4, DsSpace.s8, DsSpace.s4),
+            decoration: BoxDecoration(
+              color: selected
+                  ? colors.accent.withValues(alpha: 0.16)
+                  : lit
+                  ? colors.hover
+                  : colors.surface,
+              borderRadius: BorderRadius.circular(theme.radii.control(8)),
+              border: Border.all(color: selected ? colors.accent.withValues(alpha: 0.4) : colors.border),
+            ),
+            alignment: AlignmentDirectional.center,
+            child: child,
+          ),
+        );
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: DsSpace.s3,
+        children: [
+          Row(
+            spacing: DsSpace.s6,
+            children: [
+              Text(
+                number,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typography.numeric(
+                  theme.typography.caption.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: selected ? colors.accentText : colors.textMuted,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              if (duration != null)
+                Text(
+                  duration,
+                  maxLines: 1,
+                  style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
+                ),
+            ],
+          ),
+          if (title != null)
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.typography.caption.copyWith(
+                color: selected ? colors.accentText : colors.text,
+                fontWeight: selected ? FontWeight.w600 : null,
+              ),
+            ),
+        ],
       ),
+    );
+  }
+}
+
+/// A season's credits: the cast as name badges, and the makers' line —
+/// the station writes it as `导演: … / 编剧: …` — folded behind its own
+/// heading until asked for.
+final class _SeasonCredits extends StatefulWidget {
+  const _SeasonCredits({required this.actors, required this.staff});
+
+  final List<String> actors;
+  final String staff;
+
+  @override
+  State<_SeasonCredits> createState() => _SeasonCreditsState();
+}
+
+final class _SeasonCreditsState extends State<_SeasonCredits> {
+  bool _staffOpen = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final staff = widget.staff;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: DsSpace.s6,
+      children: [
+        Text(
+          t.vod.seasonCast,
+          style: theme.typography.caption.copyWith(color: colors.textMuted, fontWeight: FontWeight.w600),
+        ),
+        if (widget.actors.isNotEmpty)
+          Wrap(
+            spacing: DsSpace.s6,
+            runSpacing: DsSpace.s6,
+            children: [
+              for (final actor in widget.actors)
+                if (actor.trim().isNotEmpty)
+                  DsBadge(label: Text(actor.trim(), maxLines: 1, overflow: TextOverflow.ellipsis), dot: false),
+            ],
+          ),
+        if (staff.isNotEmpty) ...[
+          DsPressable(
+            semanticLabel: t.vod.seasonStaff,
+            selected: _staffOpen,
+            onPressed: () => setState(() => _staffOpen = !_staffOpen),
+            builder: (context, states, _) {
+              final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+              return DsFocusRing(
+                focused: states.contains(WidgetState.focused),
+                borderRadius: BorderRadius.circular(theme.radii.control(8)),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.symmetric(vertical: DsSpace.s4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: DsSpace.s4,
+                    children: [
+                      Text(
+                        t.vod.seasonStaff,
+                        style: theme.typography.caption.copyWith(
+                          color: lit || _staffOpen ? colors.accentText : colors.textMuted,
+                        ),
+                      ),
+                      DsIcon(
+                        _staffOpen ? DsIcons.chevronUp : DsIcons.chevronDown,
+                        size: theme.sizes.iconXs,
+                        color: lit || _staffOpen ? colors.accentText : colors.textMuted,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            alignment: AlignmentDirectional.topStart,
+            child: _staffOpen
+                ? Padding(
+                    padding: const EdgeInsetsDirectional.only(top: DsSpace.s4),
+                    child: Text(staff, style: theme.typography.caption.copyWith(color: colors.textMuted, height: 1.6)),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One group of a season's non-feature episodes — the trailers, the
+/// behind-the-scenes — folded behind its own name under the main ladder;
+/// opening it shows the same shelf the episodes read.
+final class _SeasonExtrasGroup extends StatefulWidget {
+  const _SeasonExtrasGroup({
+    required this.title,
+    required this.episodes,
+    required this.current,
+    required this.onOpen,
+    super.key,
+  });
+
+  final String title;
+  final List<VodEpisode> episodes;
+  final VodEpisode? current;
+  final ValueChanged<VodEpisode> onOpen;
+
+  @override
+  State<_SeasonExtrasGroup> createState() => _SeasonExtrasGroupState();
+}
+
+final class _SeasonExtrasGroupState extends State<_SeasonExtrasGroup> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final playing = widget.current;
+    final playingHere = playing != null && widget.episodes.any((episode) => episode.id == playing.id);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s12,
+      children: [
+        DsPressable(
+          semanticLabel: widget.title,
+          selected: _open,
+          onPressed: () => setState(() => _open = !_open),
+          builder: (context, states, _) {
+            final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+            return DsFocusRing(
+              focused: states.contains(WidgetState.focused),
+              borderRadius: BorderRadius.circular(theme.radii.control(8)),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.symmetric(vertical: DsSpace.s4),
+                child: Row(
+                  spacing: DsSpace.s8,
+                  children: [
+                    DsIcon(DsIcons.film, size: theme.sizes.iconSm, color: colors.textMuted),
+                    Expanded(
+                      child: Text(
+                        widget.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.labelStrong.copyWith(
+                          color: lit || _open ? colors.accentText : colors.text,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${widget.episodes.length}',
+                      style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textSubtle)),
+                    ),
+                    DsIcon(
+                      _open ? DsIcons.chevronUp : DsIcons.chevronDown,
+                      size: theme.sizes.iconSm,
+                      color: colors.textMuted,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          alignment: AlignmentDirectional.topStart,
+          // A group holding the episode on the picture opens by itself: the
+          // playing row must not sit folded out of sight.
+          child: _open || playingHere
+              ? _EpisodesSection(
+                  episodes: widget.episodes,
+                  current: playingHere ? playing : null,
+                  onOpen: widget.onOpen,
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
     );
   }
 }
@@ -4422,85 +5327,172 @@ final class _EpisodesSectionState extends ConsumerState<_EpisodesSection> {
   }
 }
 
-/// The season's loading shape: the poster's own 3:4, the title and its
-/// chips as bars, the episode wall as a block — the page opens shaped like
-/// itself instead of a spinner on an empty canvas.
+/// The season's loading shape: on a wide window the picture's room and the
+/// rail's head, verbs and tab names; below the rail's width the picture over
+/// the poster's block — the page opens shaped like itself instead of a
+/// spinner on an empty canvas.
 final class _SeasonSkeleton extends StatelessWidget {
-  const _SeasonSkeleton({required this.posterWidth});
-
-  /// The poster's width, the same two measures the head itself draws at.
-  final double posterWidth;
+  const _SeasonSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    final inset = PageLayoutScope.insetOf(context);
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: kPlaybackColumnMaxWidth),
-          child: Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = WatchShell.isWideShape(
+          constraints.maxWidth.isFinite ? constraints.maxWidth : 1280,
+          constraints.maxHeight.isFinite ? constraints.maxHeight : 720,
+        );
+        if (wide) {
+          return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DsSpace.s20,
             children: [
-              const AspectRatio(
-                aspectRatio: 16 / 9,
-                child: ColoredBox(color: OnVideoColors.ground),
-              ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: DsSpace.s16,
-                children: [
-                  SizedBox(
-                    width: posterWidth,
-                    child: const AspectRatio(
-                      aspectRatio: 3 / 4,
-                      child: DsSkeleton.block(width: double.infinity),
+              const Expanded(
+                child: ColoredBox(
+                  color: OnVideoColors.ground,
+                  child: Align(
+                    alignment: AlignmentDirectional.topCenter,
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: ColoredBox(color: OnVideoColors.ground),
                     ),
                   ),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: DsSpace.s12,
-                      children: [
-                        DsSkeleton(width: double.infinity, height: 22, strong: true),
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: FractionallySizedBox(widthFactor: 0.68, child: DsSkeleton(height: 12)),
-                        ),
-                        Wrap(
-                          spacing: DsSpace.s6,
-                          runSpacing: DsSpace.s6,
-                          children: [
-                            DsSkeleton(width: 56, height: 22),
-                            DsSkeleton(width: 72, height: 22),
-                            DsSkeleton(width: 64, height: 22),
-                          ],
-                        ),
-                        Wrap(
-                          spacing: DsSpace.s8,
-                          runSpacing: DsSpace.s8,
-                          children: [
-                            DsSkeleton(width: 96, height: 30),
-                            DsSkeleton(width: 88, height: 30),
-                            DsSkeleton.circle(size: 30),
-                          ],
-                        ),
-                        DsSkeleton.block(width: double.infinity, height: 48),
-                      ],
+                ),
+              ),
+              SizedBox(
+                width: kWatchSideRailDefault,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // The head: the poster's 3:4, the words beside it, the
+                    // fold at the row's end.
+                    const Padding(
+                      padding: EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s12, DsSpace.s8, DsSpace.s12),
+                      child: Row(
+                        spacing: DsSpace.s8,
+                        children: [
+                          DsSkeleton(width: 64, height: 85),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: DsSpace.s8,
+                              children: [
+                                DsSkeleton(width: double.infinity, height: 14, strong: true),
+                                DsSkeleton(width: 88, height: 12),
+                              ],
+                            ),
+                          ),
+                          DsSkeleton.circle(size: 28),
+                        ],
+                      ),
                     ),
+                    const Padding(
+                      padding: EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s4, DsSpace.s12, DsSpace.s8),
+                      child: Wrap(
+                        spacing: DsSpace.s8,
+                        runSpacing: DsSpace.s8,
+                        children: [
+                          DsSkeleton(width: 84, height: 28),
+                          DsSkeleton(width: 72, height: 28),
+                          DsSkeleton(width: 72, height: 28),
+                        ],
+                      ),
+                    ),
+                    const Padding(
+                      padding: EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
+                      child: Wrap(
+                        spacing: DsSpace.s12,
+                        children: [DsSkeleton(width: 56, height: 22), DsSkeleton(width: 56, height: 22)],
+                      ),
+                    ),
+                    const DsDivider(),
+                    for (final _ in List<int>.generate(6, (i) => i))
+                      const Padding(
+                        padding: EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
+                        child: SizedBox(
+                          height: 40,
+                          child: Row(
+                            spacing: DsSpace.s8,
+                            children: [
+                              DsSkeleton(width: 120, height: 12),
+                              Expanded(child: DsSkeleton(height: 12)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    const Expanded(
+                      child: Center(child: DsSpinner(style: DsSpinnerStyle(size: 24))),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        }
+        // The narrow document: the picture, then the poster's block.
+        final inset = PageLayoutScope.insetOf(context);
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: kPlaybackColumnMaxWidth),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: DsSpace.s20,
+                children: [
+                  AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: ColoredBox(color: OnVideoColors.ground),
+                  ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: DsSpace.s12,
+                    children: [
+                      SizedBox(
+                        width: 110,
+                        child: AspectRatio(
+                          aspectRatio: 3 / 4,
+                          child: DsSkeleton.block(width: double.infinity),
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: DsSpace.s8,
+                          children: [
+                            DsSkeleton(width: double.infinity, height: 20, strong: true),
+                            Wrap(
+                              spacing: DsSpace.s6,
+                              runSpacing: DsSpace.s6,
+                              children: [
+                                DsSkeleton(width: 56, height: 20),
+                                DsSkeleton(width: 72, height: 20),
+                                DsSkeleton(width: 64, height: 20),
+                              ],
+                            ),
+                            Wrap(
+                              spacing: DsSpace.s8,
+                              runSpacing: DsSpace.s8,
+                              children: [
+                                DsSkeleton(width: 84, height: 28),
+                                DsSkeleton(width: 72, height: 28),
+                                DsSkeleton(width: 72, height: 28),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.center,
+                    child: DsSpinner(style: DsSpinnerStyle(size: 24)),
                   ),
                 ],
               ),
-              const DsSkeleton.block(width: double.infinity, height: 160),
-              const Align(
-                alignment: AlignmentDirectional.center,
-                child: DsSpinner(style: DsSpinnerStyle(size: 24)),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

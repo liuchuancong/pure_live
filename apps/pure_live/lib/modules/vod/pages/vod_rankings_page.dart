@@ -21,6 +21,7 @@ import 'package:pure_live/shared/shared.dart';
 /// language, not the platform's Chinese label pasted into a const table
 /// (the region channel's naming rule).
 enum VodRankingBoard {
+  precious(-1),
   all(0),
   animation(1),
   game(4),
@@ -39,11 +40,13 @@ enum VodRankingBoard {
   VodRankingBoard(this.id);
 
   /// The classic partition id the ranking endpoint takes; 0 is the
-  /// site-wide board.
+  /// site-wide board, -1 the 入站必刷 list (no board at all — the station's
+  /// own fixed list, read through its own feed).
   final int id;
 
   /// The board's name in the viewer's language.
   String label(Translations t) => switch (this) {
+    VodRankingBoard.precious => t.vod.preciousTitle,
     VodRankingBoard.all => t.vod.rankingAll,
     VodRankingBoard.animation => t.vod.rankingAnimation,
     VodRankingBoard.game => t.vod.rankingGame,
@@ -79,7 +82,9 @@ final class VodRankingsPage extends ConsumerStatefulWidget {
 final class _VodRankingsPageState extends ConsumerState<VodRankingsPage> with VodFeedPage {
   late VodRankingBoard _board = widget.board;
 
-  String get _key => vodFeedKey(VodFeedKind.ranking, id: _board.id);
+  String get _key => _board == VodRankingBoard.precious
+      ? vodFeedKey(VodFeedKind.precious)
+      : vodFeedKey(VodFeedKind.ranking, id: _board.id);
 
   @override
   void initState() {
@@ -136,9 +141,7 @@ final class _VodRankingsPageState extends ConsumerState<VodRankingsPage> with Vo
               value: _board,
               onChanged: _select,
               style: kVodFeedTabsStyle,
-              tabs: [
-                for (final board in VodRankingBoard.values) DsTab(value: board, label: Text(board.label(t))),
-              ],
+              tabs: [for (final board in VodRankingBoard.values) DsTab(value: board, label: Text(board.label(t)))],
             ),
             onRefresh: _refreshToTop,
           ),
@@ -181,10 +184,13 @@ final class _BoardView extends ConsumerWidget {
     final controller = ref.read(vodFeedProvider.notifier);
     // A board is one fixed list — every position on it is the station's own
     // ranking, so the badges need no kind gate (the home wall's `ranked`
-    // check collapses into always-true here).
+    // check collapses into always-true here). 入站必刷 is a fixed list too,
+    // but its order is the station's shelf, not a ranking: no numbers.
+    final ranked = feedKey != vodFeedKey(VodFeedKind.precious);
     final ranks = <String, int>{
-      for (var index = 0; index < state.videos.length; index++)
-        state.videos[index].bvid ?? state.videos[index].id: index + 1,
+      if (ranked)
+        for (var index = 0; index < state.videos.length; index++)
+          state.videos[index].bvid ?? state.videos[index].id: index + 1,
     };
     return VodFeedWall<VodVideo>(
       owner: NavigationItem.vodRankings,
@@ -200,19 +206,11 @@ final class _BoardView extends ConsumerWidget {
       filterFields: (video) => [video.title, ?video.uploader],
       infoExtent: kVodCardInfoExtent,
       listMainAxisExtent: kVodCardListDesignHeight,
-      itemBuilder: (context, video) => VodVideoCard(
-        video: video,
-        onOpen: () => onOpen(video),
-        preview: true,
-        rank: ranks[video.bvid ?? video.id],
-      ),
-      listItemBuilder: (context, video) => VodVideoCard(
-        video: video,
-        onOpen: () => onOpen(video),
-        listRow: true,
-        rank: ranks[video.bvid ?? video.id],
-      ),
-      emptyIcon: DsIcons.trophy,
+      itemBuilder: (context, video) =>
+          VodVideoCard(video: video, onOpen: () => onOpen(video), preview: true, rank: ranks[video.bvid ?? video.id]),
+      listItemBuilder: (context, video) =>
+          VodVideoCard(video: video, onOpen: () => onOpen(video), listRow: true, rank: ranks[video.bvid ?? video.id]),
+      emptyIcon: ranked ? DsIcons.trophy : DsIcons.sparkles,
       emptyHint: emptyHint,
     );
   }

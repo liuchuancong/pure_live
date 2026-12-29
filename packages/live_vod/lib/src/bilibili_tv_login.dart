@@ -77,12 +77,29 @@ final class BilibiliTvLogin {
     return List.generate(32, (_) => chars[random.nextInt(chars.length)]).join();
   }
 
+  /// The device fingerprint (`buvid`) the app interface speaks with.
+  ///
+  /// The reference client's app interface hands its gRPC channel a `buvid`
+  /// in the platform's own shape — `XY`, then the digest picked at three
+  /// spots, then the whole MD5 of a generated MAC — never the TV login's
+  /// `local_id`, which is only the QR flow's handle. A value outside that
+  /// shape is read as no device at all, and the play service then answers
+  /// only part of the ladder. A stored [deviceId] is folded into the shape
+  /// deterministically, so a session saved before it was known keeps the
+  /// same device across launches.
+  static String buvidOf(String deviceId) {
+    if (deviceId.startsWith('XY') && deviceId.length >= 35) return deviceId;
+    final digest = md5.convert(utf8.encode(deviceId)).toString();
+    return 'XY${digest[2]}${digest[12]}${digest[22]}$digest';
+  }
+
   /// Issues a QR for [deviceId].
   Future<TvLoginQr> requestQr({required String deviceId}) async {
-    final body = _signedFields(
-      {'local_id': deviceId, 'mobi_app': 'android_hd', 'platform': 'android'},
-      now: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-    );
+    final body = _signedFields({
+      'local_id': deviceId,
+      'mobi_app': 'android_hd',
+      'platform': 'android',
+    }, now: DateTime.now().millisecondsSinceEpoch ~/ 1000);
     final data = await _post('/x/passport-tv-login/qrcode/auth_code', body, what: 'qrcode/auth_code');
     final url = '${data['url'] ?? ''}'.trim();
     final authCode = '${data['auth_code'] ?? ''}'.trim();
@@ -94,10 +111,12 @@ final class BilibiliTvLogin {
 
   /// Polls [authCode] once.
   Future<TvLoginPoll> poll({required String authCode, required String deviceId}) async {
-    final body = _signedFields(
-      {'auth_code': authCode, 'local_id': deviceId, 'mobi_app': 'android_hd', 'platform': 'android'},
-      now: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-    );
+    final body = _signedFields({
+      'auth_code': authCode,
+      'local_id': deviceId,
+      'mobi_app': 'android_hd',
+      'platform': 'android',
+    }, now: DateTime.now().millisecondsSinceEpoch ~/ 1000);
     final data = await _post('/x/passport-tv-login/qrcode/poll', body, what: 'qrcode/poll', validateCode: false);
     final state = (data['code'] as num?)?.toInt() ?? -1;
     final message = '${data['message'] ?? ''}'.trim();
@@ -129,7 +148,12 @@ final class BilibiliTvLogin {
     );
   }
 
-  Future<Map<String, Object?>> _post(String path, Map<String, String> body, {required String what, bool validateCode = true}) async {
+  Future<Map<String, Object?>> _post(
+    String path,
+    Map<String, String> body, {
+    required String what,
+    bool validateCode = true,
+  }) async {
     final response = await _http.send(
       LiveRequest.custom(
         method: 'POST',

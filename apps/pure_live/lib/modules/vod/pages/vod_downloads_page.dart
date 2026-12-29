@@ -51,7 +51,6 @@ import 'package:pure_live/shared/shared.dart'
         inlineFilterProvider,
         showDownloadDetails;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
-import 'package:pure_live/shared/widgets/inline_filter_bar.dart' show InlineFilterBar;
 
 /// Whether a finished part's file is still on disk where its row says.
 ///
@@ -154,8 +153,8 @@ final class _VodTaskThumb extends StatelessWidget {
     // viewer's text, so a large-text row's facts beside it keep their air
     // instead of squeezing against a fixed figure.
     final scaler = AdaptiveLayoutScope.textScalerOf(context);
-    final double width = math.max(96, scaler.scale(96));
-    final double height = math.max(54, scaler.scale(54));
+    final double width = math.max(128, scaler.scale(128));
+    final double height = math.max(72, scaler.scale(72));
     return ClipRRect(
       borderRadius: BorderRadius.circular(theme.radii.control(8)),
       child: SizedBox(
@@ -204,6 +203,26 @@ Widget _vodTaskCard(
     retryPending: retryPending,
   ).status;
   final phase = _vodRowPhase(task.phase, missing: missing);
+  // The badge names the state, so the facts beside it drop the same word:
+  // 已完成 twice on one row reads as noise. A running row's facts begin at
+  // its percent — no word to drop — and the sheet's full line is untouched.
+  final statusWord = switch (phase) {
+    DownloadRowPhase.done => t.settings.downloadStatusDone,
+    DownloadRowPhase.paused => t.settings.downloadStatusPaused,
+    DownloadRowPhase.failed => t.settings.downloadStatusFailed,
+    DownloadRowPhase.queued => t.settings.downloadStatusQueued,
+    DownloadRowPhase.missing => t.common.previewFileMissing,
+    _ => '',
+  };
+  var facts = caption;
+  if (statusWord.isNotEmpty) {
+    final worded = '$statusWord · ';
+    facts = facts == statusWord
+        ? ''
+        : facts.startsWith(worded)
+        ? facts.substring(worded.length)
+        : facts;
+  }
   final moving = task.phase == VodDownloadPhase.running || task.phase == VodDownloadPhase.paused;
   // The row previews the title it downloaded: its own cover where the task
   // kept one, the part it is, and the rendition asked for. Inside a block the
@@ -213,7 +232,7 @@ Widget _vodTaskCard(
   final part = task.part.isEmpty ? 'P${task.index}' : 'P${task.index} ${task.part}';
   final quality = VodQualityChoice.values.where((choice) => choice.qn == task.qn).firstOrNull;
   final qualityLabel = quality?.label(t);
-  final captionText = qualityLabel == null ? caption : '$caption · $qualityLabel';
+  final captionText = [if (facts.isNotEmpty) facts, ?qualityLabel].join(' · ');
   Future<void> deleteFile() async {
     final confirmed = await showAppConfirm(
       context: context,
@@ -446,7 +465,11 @@ final class _VodDownloadsPaneState extends ConsumerState<VodDownloadsPane> {
               description: t.player.downloadQualityDesc,
               value: quality,
               options: [
-                for (final choice in VodQualityChoice.values) DsSelectOption(value: choice, label: choice.label(t)),
+                // A download wants a concrete file, not the session's best:
+                // the ladder's automatic rung is the playback menu's own and
+                // stays out of this row.
+                for (final choice in VodQualityChoice.values)
+                  if (choice.qn > 0) DsSelectOption(value: choice, label: choice.label(t)),
               ],
               onChanged: (value) => ref.read(vodDownloadQualityProvider.notifier).select(value),
             ),
@@ -529,7 +552,7 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
   /// What the search box holds, matched against the archive, its part and the
   /// file the queue wrote.
   String _query = '';
-  final TextEditingController _searchController = TextEditingController();
+  String? _lastInlineWord;
 
   /// The state tab the queue is cut to; all reads as every state.
   DownloadStatusGroup _statusGroup = DownloadStatusGroup.all;
@@ -545,15 +568,9 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
   Map<String, bool> _missingCache = const {};
   String _missingFingerprint = '';
 
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
   void _clearFilters() {
     ref.read(inlineFilterProvider(NavigationItem.vodDownloads).notifier).clear();
-    _searchController.clear();
+    _lastInlineWord = null;
     setState(() {
       _query = '';
       _statusGroup = DownloadStatusGroup.all;
@@ -561,16 +578,11 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
     });
   }
 
-  /// The rows on screen: searched, cut to the ticked phases, and to the files
-  /// still on disk when that is ticked — in the order the store keeps them, so
-  /// the table's own sort is the only thing that reorders a queue.
+  /// The rows on screen: searched by the single filter source, cut to the
+  /// ticked phases, and to the files still on disk when that is ticked.
   List<VodDownloadItem> _visible(List<VodDownloadItem> tasks, Map<String, bool> missing) {
     final query = _query.trim().toLowerCase();
     bool isMissing(VodDownloadItem task) => missing[task.id] ?? false;
-    // The toolbar's word narrows the queue in place, beside the page's own
-    // search box.
-    final inlineWord = ref.watch(inlineFilterProvider(NavigationItem.vodDownloads));
-    final inline = inlineWord?.trim().toLowerCase();
     return [
       for (final task in tasks)
         if ((_statusGroup == DownloadStatusGroup.all ||
@@ -579,12 +591,7 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
             (query.isEmpty ||
                 task.title.toLowerCase().contains(query) ||
                 task.part.toLowerCase().contains(query) ||
-                task.fileName.toLowerCase().contains(query)) &&
-            (inline == null ||
-                inline.isEmpty ||
-                task.title.toLowerCase().contains(inline) ||
-                task.part.toLowerCase().contains(inline) ||
-                task.fileName.toLowerCase().contains(inline)))
+                task.fileName.toLowerCase().contains(query)))
           task,
     ];
   }
@@ -596,6 +603,10 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
     final controller = ref.read(vodDownloadsProvider.notifier);
     final directory = ref.watch(appPathsProvider).videos.path;
     final inlineWord = ref.watch(inlineFilterProvider(NavigationItem.vodDownloads));
+    if (inlineWord != _lastInlineWord) {
+      _lastInlineWord = inlineWord;
+      _query = inlineWord ?? '';
+    }
     final fingerprint =
         '$directory|$_recheck|${[for (final task in tasks) '${task.id}:${task.phase.index}:${task.filePath}'].join(',')}';
     if (fingerprint != _missingFingerprint) {
@@ -616,11 +627,7 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
     // What it is pulling right now, its third half: the lanes' own total, so a
     // running row's speed is not asked of every row to be read once.
     final speed = tasks.fold<int>(0, (sum, task) => sum + task.speed);
-    final filterActive =
-        _query.trim().isNotEmpty ||
-        (inlineWord?.trim().isNotEmpty ?? false) ||
-        _statusGroup != DownloadStatusGroup.all ||
-        _playableOnly;
+    final filterActive = _query.trim().isNotEmpty || _statusGroup != DownloadStatusGroup.all || _playableOnly;
     final counts = <DownloadStatusGroup, int>{
       for (final group in DownloadStatusGroup.values)
         group: group == DownloadStatusGroup.all
@@ -654,115 +661,93 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
         // recording centre's task list does; a table of columns is the one
         // form this page never grew back.
         final queue = shown.isEmpty ? _empty(t, tasks, directory, filterActive) : _cards(shown, missing);
-        // The module's reading pages keep to the content width on a wide
-        // window — the queue is one of them, and the room it leaves splits
-        // to either side.
-        return Align(
-          alignment: AlignmentDirectional.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: LiveWindow.content + 2 * _inset),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (inlineWord != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: DsSpace.s12),
-                    child: InlineFilterBar(
-                      word: inlineWord,
-                      onClear: () => ref.read(inlineFilterProvider(NavigationItem.vodDownloads).notifier).clear(),
+        // The queue reads across the window's whole width: the task rows are
+        // wide records, and a reading page's centered column only strands
+        // room at their sides.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(_inset, DsSpace.s12, _inset, DsSpace.s8),
+              child: DownloadQueueHeader(
+                summary: [
+                  t.settings.downloadTaskCount(count: tasks.length, active: moving),
+                  if (finishedBytes > 0) formatDownloadBytes(finishedBytes),
+                  if (speed > 0) t.common.downloadSpeed(speed: '${formatDownloadBytes(speed)}/s'),
+                ].join(' · '),
+                actions: [
+                  DownloadQueueAction(
+                    label: t.settings.downloadManagerOpenFolder,
+                    icon: DsIcons.folderOpen,
+                    onPressed: () => unawaited(openDownloadedPath(context, directory)),
+                  ),
+                  if (moving > 0)
+                    DownloadQueueAction(
+                      label: t.settings.downloadPauseAll,
+                      icon: DsIcons.pause,
+                      onPressed: () => unawaited(controller.pauseAll()),
                     ),
-                  ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(_inset, DsSpace.s12, _inset, DsSpace.s8),
-                  child: DownloadQueueHeader(
-                    summary: [
-                      t.settings.downloadTaskCount(count: tasks.length, active: moving),
-                      if (finishedBytes > 0) formatDownloadBytes(finishedBytes),
-                      if (speed > 0) t.common.downloadSpeed(speed: '${formatDownloadBytes(speed)}/s'),
-                    ].join(' · '),
-                    searchHint: t.settings.downloadSearchPlaceholder,
-                    query: _query,
-                    searchController: _searchController,
-                    onQuery: (value) => setState(() => _query = value),
-                    actions: [
-                      DownloadQueueAction(
-                        label: t.settings.downloadManagerOpenFolder,
-                        icon: DsIcons.folderOpen,
-                        onPressed: () => unawaited(openDownloadedPath(context, directory)),
+                  if (stopped)
+                    DownloadQueueAction(
+                      label: t.settings.downloadResumeAll,
+                      icon: DsIcons.play,
+                      onPressed: () => unawaited(controller.resumeAll()),
+                    ),
+                  if (finished.isNotEmpty)
+                    DownloadQueueAction(
+                      label: t.settings.downloadClearFinished,
+                      icon: DsIcons.trash2,
+                      destructive: true,
+                      onPressed: () => unawaited(
+                        confirmClearFinished(
+                          context,
+                          title: t.settings.downloadClearFinished,
+                          clear: controller.clearFinished,
+                        ),
                       ),
-                      if (moving > 0)
-                        DownloadQueueAction(
-                          label: t.settings.downloadPauseAll,
-                          icon: DsIcons.pause,
-                          onPressed: () => unawaited(controller.pauseAll()),
-                        ),
-                      if (stopped)
-                        DownloadQueueAction(
-                          label: t.settings.downloadResumeAll,
-                          icon: DsIcons.play,
-                          onPressed: () => unawaited(controller.resumeAll()),
-                        ),
-                      if (finished.isNotEmpty)
-                        DownloadQueueAction(
-                          label: t.settings.downloadClearFinished,
-                          icon: DsIcons.trash2,
-                          destructive: true,
-                          onPressed: () => unawaited(
-                            confirmClearFinished(
-                              context,
-                              title: t.settings.downloadClearFinished,
-                              clear: controller.clearFinished,
-                            ),
-                          ),
-                        ),
-                      // The recheck re-stats the done rows' files: a queue with
-                      // none has nothing to answer for, and a verb the queue
-                      // cannot answer is left out rather than greyed.
-                      if (finished.isNotEmpty)
-                        DownloadQueueAction(
-                          label: t.settings.downloadRecheck,
-                          icon: DsIcons.refresh,
-                          // The recheck invalidates the cached file-presence answers;
-                          // progress ticks keep using the same queue shape. The word
-                          // after it says the run happened: a recheck that flips no
-                          // row must not read as a button that does nothing.
-                          onPressed: () {
-                            setState(() => _recheck++);
-                            showDsToast(
-                              context: context,
-                              title: t.settings.downloadRecheckDone,
-                              status: DsStatus.success,
-                            );
-                          },
-                        ),
-                    ],
-                    settingsLabel: t.settings.downloadSettings,
-                    onSettings: () => openSettingsSectionStandalone(context, ref, SettingsSection.vodDownload),
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(_inset, 0, _inset, DsSpace.s8),
-                  child: stackedFilters
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: DsSpace.s8,
-                          children: [
-                            statusTabs,
-                            Align(alignment: AlignmentDirectional.centerEnd, child: playable),
-                          ],
-                        )
-                      : Row(
-                          spacing: DsSpace.s8,
-                          children: [
-                            Expanded(child: statusTabs),
-                            playable,
-                          ],
-                        ),
-                ),
-                Expanded(child: queue),
-              ],
+                    ),
+                  // The recheck re-stats the done rows' files: a queue with
+                  // none has nothing to answer for, and a verb the queue
+                  // cannot answer is left out rather than greyed.
+                  if (finished.isNotEmpty)
+                    DownloadQueueAction(
+                      label: t.settings.downloadRecheck,
+                      icon: DsIcons.refresh,
+                      // The recheck invalidates the cached file-presence answers;
+                      // progress ticks keep using the same queue shape. The word
+                      // after it says the run happened: a recheck that flips no
+                      // row must not read as a button that does nothing.
+                      onPressed: () {
+                        setState(() => _recheck++);
+                        showDsToast(context: context, title: t.settings.downloadRecheckDone, status: DsStatus.success);
+                      },
+                    ),
+                ],
+                settingsLabel: t.settings.downloadSettings,
+                onSettings: () => openSettingsSectionStandalone(context, ref, SettingsSection.vodDownload),
+              ),
             ),
-          ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(_inset, 0, _inset, DsSpace.s8),
+              child: stackedFilters
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: DsSpace.s8,
+                      children: [
+                        statusTabs,
+                        Align(alignment: AlignmentDirectional.centerEnd, child: playable),
+                      ],
+                    )
+                  : Row(
+                      spacing: DsSpace.s8,
+                      children: [
+                        Expanded(child: statusTabs),
+                        playable,
+                      ],
+                    ),
+            ),
+            Expanded(child: queue),
+          ],
         );
       },
     );
@@ -778,10 +763,7 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
     // deep offset under one reading is not a position under the next (the
     // search results' slot rule; the recorder tasks' table carries its own
     // filter inputs for the same reason).
-    key: PageStorageKey(
-      'vod-downloads-$_statusGroup-$_playableOnly-${_query.trim().toLowerCase()}-'
-      '${(ref.watch(inlineFilterProvider(NavigationItem.vodDownloads)) ?? '').trim().toLowerCase()}',
-    ),
+    key: PageStorageKey('vod-downloads-$_statusGroup-$_playableOnly-${_query.trim().toLowerCase()}'),
     padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
     children: _vodQueueBlocks(
       shown,

@@ -38,7 +38,39 @@ final class VodWatchLaterController extends _$VodWatchLaterController {
     } on Object {
       return false;
     }
-    state = AsyncData([for (final row in state.value ?? const <VodVideo>[]) if (row.id != video.id) row]);
+    state = AsyncData([
+      for (final row in state.value ?? const <VodVideo>[])
+        if (row.id != video.id) row,
+    ]);
+    return true;
+  }
+
+  /// Puts [detail]'s archive on the list. The station's answer decides — a
+  /// refused ask (a full list, an archive it holds already, a guest) says so
+  /// through the false answer. A landed add stands the row on the list at
+  /// once, so every shelf watching it (the video page's own pair) keeps it
+  /// through the re-read that follows — the station's own answer is the
+  /// list, and the personal page re-reads it when it opens.
+  Future<bool> add(VodDetail detail) async {
+    try {
+      await ref.read(vodClientProvider).watchLaterAdd(aid: detail.aid).timeout(kVodFetchTimeout);
+    } on Object {
+      return false;
+    }
+    state = AsyncData([
+      VodVideo(
+        id: detail.bvid,
+        bvid: detail.bvid,
+        aid: detail.aid,
+        title: detail.title,
+        coverUrl: detail.coverUrl,
+        uploader: detail.uploader,
+        uploaderAvatar: detail.uploaderAvatar,
+        duration: detail.duration,
+      ),
+      ...(state.value ?? const <VodVideo>[]),
+    ]);
+    ref.invalidateSelf();
     return true;
   }
 }
@@ -440,6 +472,124 @@ final class VodFollowingController extends _$VodFollowingController {
   }
 }
 
+/// The uploaders the signed-in viewer follows, paged by the shelf's scroll.
+typedef VodFollowingUploadersState = ({
+  List<VodUser> users,
+  int nextPage,
+  bool hasMore,
+  bool loading,
+  bool loaded,
+
+  /// The failure as it was raised; the reader asks the failure text layer
+  /// for the viewer's line.
+  Object? error,
+});
+
+VodFollowingUploadersState _followingUploadersInitial() =>
+    (users: const [], nextPage: 1, hasMore: true, loading: false, loaded: false, error: null);
+
+/// The 关注的UP主 shelf — the viewer's own followings list, the 追番 shelf's
+/// shape entry for entry. The account change starts a new shelf, so a late
+/// page from the previous viewer never lands in the current one.
+@Riverpod(name: 'vodFollowingUploadersProvider')
+final class VodFollowingUploadersController extends _$VodFollowingUploadersController {
+  int _generation = 0;
+  int? _failedPage;
+  Future<void>? _flight;
+
+  @override
+  VodFollowingUploadersState build() {
+    ref.watch(accountsProvider.select((accounts) => accounts.credentials[SiteIds.bilibili]?.userId));
+    _generation++;
+    _failedPage = null;
+    return _followingUploadersInitial();
+  }
+
+  /// Loads the first page when the shelf has not been read.
+  Future<void> open() async {
+    if (state.loaded || state.loading) return;
+    await _load(1);
+  }
+
+  /// Loads the next page when the station says one follows.
+  Future<void> loadMore() async {
+    if (state.loading || !state.hasMore || !state.loaded) return;
+    await _load(state.nextPage);
+  }
+
+  /// Reads the shelf again from its first page (the 追番 shelf's contract).
+  Future<bool> refresh() async {
+    await _flight;
+    if (state.loading) return false;
+    await _load(1);
+    return !state.loading && state.error == null;
+  }
+
+  /// Retries the failed page without discarding uploaders already in hand.
+  Future<void> retry() => _load(_failedPage ?? state.nextPage);
+
+  Future<void> _load(int page) async {
+    final generation = ++_generation;
+    final flight = _runLoad(page, generation);
+    _flight = flight;
+    try {
+      await flight;
+    } finally {
+      if (identical(_flight, flight)) _flight = null;
+    }
+  }
+
+  Future<void> _runLoad(int page, int generation) async {
+    state = (
+      users: state.users,
+      nextPage: state.nextPage,
+      hasMore: state.hasMore,
+      loading: true,
+      loaded: state.loaded,
+      error: null,
+    );
+    try {
+      final account = await ref.read(vodAccountProvider.future);
+      final mid = account.mid;
+      if (!account.isLogin || mid == null) {
+        if (!ref.mounted || generation != _generation) return;
+        state = (users: const [], nextPage: 1, hasMore: false, loading: false, loaded: true, error: null);
+        return;
+      }
+      if (!ref.mounted || generation != _generation) return;
+      final answer = await ref.read(vodClientProvider).followings(mid, page: page);
+      if (!ref.mounted || generation != _generation) return;
+      _failedPage = null;
+      final users = page == 1 ? <VodUser>[] : [...state.users];
+      if (page > 1) {
+        final seen = {for (final user in users) user.mid};
+        users.addAll(answer.items.where((user) => seen.add(user.mid)));
+      } else {
+        users.addAll(answer.items);
+      }
+      state = (
+        users: users,
+        nextPage: page + 1,
+        hasMore: answer.hasMore && answer.items.isNotEmpty,
+        loading: false,
+        loaded: true,
+        error: null,
+      );
+    } on Object catch (failure) {
+      if (!ref.mounted || generation != _generation) return;
+      _failedPage = page;
+      state = (
+        users: state.users,
+        nextPage: state.nextPage,
+        hasMore: state.loaded && state.hasMore,
+        loading: false,
+        loaded: true,
+        error: failure,
+      );
+    }
+  }
+}
+
 /// The dynamic feed's state: the posts read so far, the cursor for the next
 /// page, and the in-flight flag.
 typedef VodDynamicsState = ({
@@ -586,10 +736,32 @@ typedef VodCommentsState = ({
   /// The failure as it was raised; the reader asks the failure text layer
   /// for the viewer's line.
   Object? error,
+
+  /// Whether the station takes no comment here (a closed floor); null until
+  /// the first page said.
+  bool? inputDisabled,
+
+  /// The station's own word for why it takes no comment (`需要LV2`),
+  /// when it gave one.
+  String? inputHint,
+
+  /// The uploader's mid as the comments endpoint names it — the mark the
+  /// rows read when the detail carries none.
+  int? uploaderMid,
 });
 
-VodCommentsState _commentsInitial() =>
-    (comments: const [], total: 0, nextPage: 1, hasMore: true, loading: false, sort: 1, error: null);
+VodCommentsState _commentsInitial() => (
+  comments: const [],
+  total: 0,
+  nextPage: 1,
+  hasMore: true,
+  loading: false,
+  sort: 1,
+  error: null,
+  inputDisabled: null,
+  inputHint: null,
+  uploaderMid: null,
+);
 
 /// The comments under an archive, cached per aid and paged by demand.
 @Riverpod(name: 'vodCommentsProvider')
@@ -692,6 +864,9 @@ final class VodCommentsController extends _$VodCommentsController {
           loading: false,
           sort: sort,
           error: null,
+          inputDisabled: answer.inputDisabled,
+          inputHint: answer.inputHint,
+          uploaderMid: answer.uploaderMid,
         ),
       };
     } on Object catch (failure) {
@@ -713,6 +888,9 @@ final class VodCommentsController extends _$VodCommentsController {
     int? sort,
     Object? error,
     bool clearError = false,
+    bool? inputDisabled,
+    String? inputHint,
+    int? uploaderMid,
   }) => (
     comments: comments ?? from.comments,
     total: total ?? from.total,
@@ -721,7 +899,159 @@ final class VodCommentsController extends _$VodCommentsController {
     loading: loading ?? from.loading,
     sort: sort ?? from.sort,
     error: clearError ? null : (error ?? from.error),
+    inputDisabled: inputDisabled ?? from.inputDisabled,
+    inputHint: inputHint ?? from.inputHint,
+    uploaderMid: uploaderMid ?? from.uploaderMid,
   );
+
+  /// The comment [id] among [aid]'s floors and their previewed replies.
+  VodComment? _find(int aid, int id) {
+    for (final row in of(aid).comments) {
+      if (row.id == id) return row;
+      for (final reply in row.previews) {
+        if (reply.id == id) return reply;
+      }
+    }
+    return null;
+  }
+
+  /// Replaces the comment [id] — a floor, or a reply previewed under one —
+  /// with what [change] makes of it.
+  void _patch(int aid, int id, VodComment Function(VodComment comment) change) {
+    final open = state[aid];
+    if (open == null) return;
+    state = {
+      ...state,
+      aid: _with(
+        open,
+        comments: [
+          for (final row in open.comments)
+            if (row.id == id)
+              change(row)
+            else if (row.previews.any((reply) => reply.id == id))
+              row.copyWith(
+                previews: [
+                  for (final reply in row.previews)
+                    if (reply.id == id) change(reply) else reply,
+                ],
+              )
+            else
+              row,
+        ],
+      ),
+    };
+  }
+
+  /// Takes the comment [id] off the wall — a floor with everything under
+  /// it, or one reply previewed under the floor [root].
+  void _take(int aid, int id, {int root = 0}) {
+    final open = state[aid];
+    if (open == null) return;
+    if (root > 0) {
+      _patch(
+        aid,
+        root,
+        (floor) => floor.copyWith(
+          replyCount: (floor.replyCount ?? 1) - 1,
+          previews: [
+            for (final reply in floor.previews)
+              if (reply.id != id) reply,
+          ],
+        ),
+      );
+      return;
+    }
+    state = {
+      ...state,
+      aid: _with(
+        open,
+        comments: [
+          for (final row in open.comments)
+            if (row.id != id) row,
+        ],
+        total: (open.total > 0 ? open.total - 1 : 0),
+      ),
+    };
+  }
+
+  /// Flips the viewer's like of the comment [id]: the flip lands on the row
+  /// at once, and the station's refusal puts it back and rethrows for the
+  /// floor's toast.
+  Future<void> toggleLike(int aid, int id) async {
+    final comment = _find(aid, id);
+    if (comment == null) return;
+    final was = comment.liked ?? false;
+    final count = comment.likeCount ?? 0;
+    void put({required bool liked, required int likeCount}) =>
+        _patch(aid, id, (row) => row.copyWith(liked: liked, likeCount: likeCount));
+    put(liked: !was, likeCount: count + (was ? -1 : 1));
+    try {
+      await ref.read(vodClientProvider).setCommentLike(oid: aid, rpid: id, like: !was).timeout(kVodFetchTimeout);
+    } on Object {
+      if (ref.mounted) put(liked: was, likeCount: count);
+      rethrow;
+    }
+  }
+
+  /// Posts [message] under [aid] — a reply to the floor [root] (and to
+  /// [parent], the comment it answers) when [root] is given, a floor of its
+  /// own otherwise. The station's answer is the comment's id; the wall
+  /// carries the words at once, in the viewer's own name, and a refused ask
+  /// rethrows for the composer's line.
+  Future<void> post(int aid, String message, {int root = 0, int parent = 0, String? bvid, String? replyTo}) async {
+    final answer = await ref
+        .read(vodClientProvider)
+        .addComment(
+          oid: aid,
+          message: message,
+          root: root > 0 ? root : null,
+          parent: parent > 0 ? parent : null,
+          bvid: bvid,
+        )
+        .timeout(kVodFetchTimeout);
+    if (!ref.mounted) return;
+    final VodComment posted;
+    if (answer.reply case final landed?) {
+      posted = landed;
+    } else {
+      final account = await ref.read(vodAccountProvider.future);
+      if (!ref.mounted) return;
+      posted = VodComment(
+        id: answer.rpid,
+        author: account.name ?? '',
+        avatar: account.avatar,
+        message: message,
+        likeCount: 0,
+        replyCount: 0,
+        createdAt: DateTime.now(),
+        mid: account.mid,
+        liked: false,
+        replyTo: replyTo,
+      );
+    }
+    final open = state[aid];
+    if (open == null) return;
+    if (root > 0) {
+      _patch(
+        aid,
+        root,
+        (floor) => floor.copyWith(replyCount: (floor.replyCount ?? 0) + 1, previews: [...floor.previews, posted]),
+      );
+      return;
+    }
+    state = {
+      ...state,
+      aid: _with(open, comments: [posted, ...open.comments], total: open.total + 1),
+    };
+  }
+
+  /// Deletes the viewer's own comment [id] — the floor itself, or a reply
+  /// under the floor [root]. The row leaves when the station took it.
+  Future<void> delete(int aid, int id, {int root = 0}) async {
+    await ref.read(vodClientProvider).deleteComment(oid: aid, rpid: id).timeout(kVodFetchTimeout);
+    if (!ref.mounted) return;
+    _take(aid, id, root: root);
+  }
 }
 
 // ---- The signed-in viewer's verdicts (the write surface) ----
@@ -733,79 +1063,13 @@ final class VodCommentsController extends _$VodCommentsController {
 @riverpod
 bool vodWriteReady(Ref ref) => ref.watch(vodClientProvider).canWrite;
 
-/// One archive's like verdict and whether its relation read is in flight.
-typedef VodLikeState = ({bool? liked, bool loading});
-
-/// One archive's like verdict: whether the signed-in viewer's like stands.
-/// A guest reads null — the action row keeps its read-only shape — and the
-/// verdict is read as one viewer, the credential changing starting it over.
-@Riverpod(name: 'vodLikeProvider')
-final class VodLikeController extends _$VodLikeController {
-  int _generation = 0;
-  bool _writing = false;
-
-  @override
-  VodLikeState build(int aid) {
-    ref.watch(accountsProvider.select((accounts) => accounts.credentials[SiteIds.bilibili]?.userId));
-    _generation++;
-    _writing = false;
-    final client = ref.read(vodClientProvider);
-    if (!client.canWrite) return (liked: null, loading: false);
-    unawaited(_read(client, ++_generation));
-    return (liked: null, loading: true);
-  }
-
-  Future<void> _read(BilibiliVodClient client, int generation) async {
-    try {
-      final liked = await client.hasLiked(aid: aid);
-      // A flip that landed while the read was under way owns the state.
-      if (!ref.mounted || state.liked != null || generation != _generation) return;
-      state = (liked: liked, loading: false);
-    } on Object {
-      if (!ref.mounted || generation != _generation) return;
-      state = (liked: null, loading: false);
-    }
-  }
-
-  /// Reads the verdict again when the first check did not answer.
-  Future<void> reload() {
-    state = (liked: null, loading: true);
-    return _read(ref.read(vodClientProvider), ++_generation);
-  }
-
-  /// Flips the viewer's like: the flip lands at once, and the endpoint's
-  /// refusal puts it back and rethrows for the page's toast.
-  Future<void> toggle() async {
-    if (_writing) return;
-    _writing = true;
-    final generation = ++_generation;
-    final previous = state.liked;
-    final next = !(previous ?? false);
-    // The write in flight is loading: the page's gate then stands the
-    // button down and a second click never arrives to be swallowed.
-    state = (liked: next, loading: true);
-    try {
-      await ref.read(vodClientProvider).setLike(aid: aid, like: next);
-      if (!ref.mounted || generation != _generation) return;
-      state = (liked: next, loading: false);
-    } on Object {
-      if (!ref.mounted || generation != _generation) return;
-      // The refusal puts back exactly what the flip replaced: a first read
-      // that had not answered yet goes back to unknown, not to a definite
-      // "not liked" nobody confirmed. That read's late answer cannot land —
-      // this flip stepped the generation it checks — so the verdict stays
-      // unknown until `reload` asks again.
-      state = (liked: previous, loading: false);
-      rethrow;
-    } finally {
-      // The flag serializes writes, it does not arbitrate verdicts: a flip
-      // a `reload` superseded is done writing all the same, and gating the
-      // release on the generation would strand the flag — every later
-      // toggle dies at the busy return for the provider's lifetime.
-      _writing = false;
-    }
-  }
-}
+/// Whether the sign-in door may stand. The verdict waits for the account
+/// store's own opening: `true` only where the store is ready and the
+/// viewer still cannot write, so a door is never raised on an unknown —
+/// the 登录 flash and the prompt its tap opens came from raising it then.
+@riverpod
+bool vodSignInDoor(Ref ref) =>
+    ref.watch(accountsProvider.select((accounts) => accounts.ready)) && !ref.watch(vodWriteReadyProvider);
 
 /// One uploader's follow verdict and whether its first relation read is in flight.
 typedef VodFollowUpState = ({bool? followed, bool loading});

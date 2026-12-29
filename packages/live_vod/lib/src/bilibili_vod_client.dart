@@ -3,10 +3,13 @@ import 'dart:convert' show jsonDecode;
 import 'package:live_log/live_log.dart' show LiveLog;
 
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest, LiveResponse;
+import 'package:live_vod/src/bilibili_partitions.dart';
 import 'package:live_vod/src/bilibili_wbi.dart';
 import 'package:live_vod/src/vod_models.dart';
 
 export 'package:live_vod/src/vod_models.dart';
+
+part 'bilibili_vod_interactions.dart';
 
 /// The Bilibili video source: search, the page list that names the first
 /// part's cid, the progressive play address, the signed-in viewer's feeds and
@@ -48,8 +51,13 @@ final class BilibiliVodClient {
   ({String imgKey, String subKey})? _wbiKeys;
   DateTime? _wbiFetchedAt;
 
+  // The string carries no comma on purpose: the player's Windows engine
+  // writes the request headers as one comma-joined line and its mpv splits
+  // list options on the bare comma, so the stock `(KHTML, like Gecko)`
+  // segment shredded the header into fragments and the CDN answered every
+  // play address with HTTP 400.
   static const String _defaultUserAgent =
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36';
 
   /// The headers every Bilibili web API endpoint wants.
   Map<String, String> get _headers => {
@@ -68,12 +76,11 @@ final class BilibiliVodClient {
 
   /// The headers a play request goes out with: the sign-in, and nothing else.
   ///
-  /// The device fingerprints the search asks for (`buvid3`, `b_nut`) are the
-  /// ones the play endpoint risk-controls hardest, and the reference client
-  /// that learned this the hard way sends only the credential to it. Without
-  /// `SESSDATA` there is nothing to send but the site's own headers, so a
-  /// guest is left with the anonymous ladder rather than a request the
-  /// endpoint answers short.
+  /// The device fingerprints (`buvid3`, `b_nut` …) are the ones the play
+  /// endpoint risk-controls hardest, and the reference client that learned
+  /// this the hard way sends only the sign-in to it. Without `SESSDATA` there
+  /// is nothing to send but the site's own headers, so a guest is left with
+  /// the anonymous ladder rather than a request the endpoint answers short.
   Map<String, String> get _playHeaders {
     final credential = _credentialCookie;
     return {
@@ -83,18 +90,17 @@ final class BilibiliVodClient {
     };
   }
 
-  /// The stored cookie with the device fingerprints taken out.
-  ///
-  /// A deny-list rather than an allow-list, because dropping a name the
-  /// sign-in happens to carry would quietly turn a viewer into a guest and
-  /// take their definitions away with it: only the fingerprints the endpoint
-  /// is known to risk-control against are left behind.
+  /// The stored cookie's sign-in pair, `SESSDATA` and `DedeUserID` — the two
+  /// cookies the reference client's web play request carries. Every other
+  /// cookie (device fingerprints, csrf token, session handles) stays behind:
+  /// the play endpoint read the wider line as a risk-control case and
+  /// answered it at the guest ceiling.
   String get _credentialCookie {
     if (cookie.isEmpty) return '';
-    const fingerprints = {'buvid3', 'buvid4', 'b_nut', '_uuid', 'sid', 'dt', 'fts', 'b_mc', 'current_generation'};
+    const credentials = {'sessdata', 'dedeuserid'};
     final kept = [
       for (final part in cookie.split(RegExp('[;&]')))
-        if (part.trim().isNotEmpty && !fingerprints.contains(part.split('=').first.trim().toLowerCase())) part.trim(),
+        if (part.trim().isNotEmpty && credentials.contains(part.split('=').first.trim().toLowerCase())) part.trim(),
     ];
     return kept.join('; ');
   }
@@ -174,15 +180,31 @@ final class BilibiliVodClient {
     );
   }
 
-  /// One space page: the videos a member has published, newest first —
-  /// the list a live room's anchor door opens onto.
+  /// One space page: the videos a member has published — newest first, most
+  /// played or most saved as [order] says (`pubdate` / `click` / `stow`) and
+  /// narrowed to [keyword] when one is given — the list a live room's anchor
+  /// door opens onto.
   ///
   /// The space listing is a WBI-signed endpoint; the request signs with the
   /// cached key pair and reads as the space page itself (`referer`), which
   /// is what the endpoint expects of a browser.
-  Future<VodSearchPage> spaceVideos(int mid, {int page = 1, int pageSize = 30}) async {
+  Future<VodSearchPage> spaceVideos(
+    int mid, {
+    int page = 1,
+    int pageSize = 30,
+    String order = 'pubdate',
+    String? keyword,
+  }) async {
     final window = pageSize.clamp(1, 50);
-    final signed = await _signed({'mid': '$mid', 'pn': '$page', 'ps': '$window', 'order': 'pubdate'});
+    final word = (keyword ?? '').trim();
+    final signed = await _signed({
+      'mid': '$mid',
+      'pn': '$page',
+      'ps': '$window',
+      'order': order,
+      // A search through the space's own uploads; empty asks for all of them.
+      if (word.isNotEmpty) 'keyword': word,
+    });
     final response = await http.send(
       LiveRequest.custom(
         method: 'GET',
@@ -373,6 +395,58 @@ final class BilibiliVodClient {
         final stamp? => DateTime.fromMillisecondsSinceEpoch(stamp * 1000),
         null => null,
       },
+      shareCount: stat is Map ? _intOf(stat['share']) : null,
+      replyCount: stat is Map ? _intOf(stat['reply']) : null,
+      category: '${data['tname_v2'] ?? data['tname'] ?? ''}'.trim(),
+      staff: [for (final member in (data['staff'] as List<Object?>?) ?? const <Object?>[]) ?_staffOf(member)],
+      collection: _collectionOf(data['ugc_season']),
+      honors: [
+        for (final honor
+            in ((data['honor_reply'] as Map<Object?, Object?>?)?['honor'] as List<Object?>?) ?? const <Object?>[])
+          if (honor is Map) '${honor['desc'] ?? ''}'.trim(),
+      ].where((desc) => desc.isNotEmpty).toList(growable: false),
+      chargingExclusive: _chargingWall(data['rights']),
+    );
+  }
+
+  /// Whether the view answer's `rights` names the charging-exclusive cut:
+  /// `pay` on the classic answer, `is_charging_arc` where the station names
+  /// it outright.
+  static bool _chargingWall(Object? rights) {
+    if (rights is! Map) return false;
+    return _intOf(rights['pay']) == 1 || _intOf(rights['is_charging_arc']) == 1;
+  }
+
+  /// Whether the season answer's `rights` walls the title off this region:
+  /// `ban_area_show` hides it from the listings here, a non-zero
+  /// `area_limit` marks the station's own area wall — the play door answers
+  /// both with its "nothing there" for a viewer outside.
+  static bool _areaWall(Object? rights) {
+    if (rights is! Map) return false;
+    return _intOf(rights['ban_area_show']) == 1 || ((_intOf(rights['area_limit']) ?? 0) != 0);
+  }
+
+  /// One credited member of a joint upload's `staff` list.
+  static VodStaff? _staffOf(Object? member) {
+    if (member is! Map) return null;
+    final mid = _intOf(member['mid']) ?? 0;
+    final name = _plain('${member['name'] ?? ''}');
+    if (mid <= 0 || name.isEmpty) return null;
+    return VodStaff(mid: mid, name: name, role: '${member['title'] ?? ''}'.trim(), avatar: _coverOf(member['face']));
+  }
+
+  /// The collection (合集) summary the view answer attaches to an archive
+  /// that belongs to one.
+  static VodCollection? _collectionOf(Object? value) {
+    if (value is! Map<Object?, Object?>) return null;
+    final id = _intOf(value['id']) ?? 0;
+    if (id <= 0) return null;
+    return VodCollection(
+      id: id,
+      title: _plain('${value['title'] ?? ''}'),
+      coverUrl: _coverOf(value['cover']),
+      count: _intOf(value['ep_count']) ?? 0,
+      mid: _intOf(value['mid']) ?? 0,
     );
   }
 
@@ -401,42 +475,29 @@ final class BilibiliVodClient {
   ///
   /// [order] is the web's sort key (`totalrank`, `click`, `pubdate`, `dm`,
   /// `stow`); [duration] is the length tier (0 = any, 1 = under 10 min,
-  /// 2 = 10–30, 3 = 30–60, 4 = over 60). The endpoint refuses a window
-  /// above 50, so a larger display page is clamped.
+  /// 2 = 10–30, 3 = 30–60, 4 = over 60); [partition] narrows the hits to
+  /// one zone's tid (0 = every zone). The fallback table takes a window up
+  /// to 50; the signed one the search rides first fixes its own at twenty.
   Future<VodSearchPage> search(
     String keyword, {
     int page = 1,
     int pageSize = 20,
     String order = 'totalrank',
     int duration = 0,
+    int partition = 0,
   }) async {
-    final window = pageSize.clamp(1, 50);
-    final response = await http.send(
-      LiveRequest.custom(
-        method: 'GET',
-        url: Uri.https('api.bilibili.com', '/x/web-interface/search/type', {
-          'search_type': 'video',
-          'keyword': keyword,
-          'page': '$page',
-          'page_size': '$window',
-          'order': order,
-          if (duration > 0) 'duration': '$duration',
-        }),
-        headers: await _searchHeaders(),
-      ),
+    final answer = await _searchType(
+      keyword,
+      type: 'video',
+      page: page,
+      pageSize: pageSize,
+      extra: {'order': order, if (duration > 0) 'duration': '$duration', if (partition > 0) 'tids': '$partition'},
     );
-    final json = _body(response);
-    final data = json['data'];
-    if (data is! Map) {
-      return const VodSearchPage(videos: []);
-    }
-    final results = (data['result'] as List<Object?>?) ?? const [];
     final videos = [
-      for (final hit in results)
+      for (final hit in answer.results)
         if (hit is Map) ?_videoOf(hit),
     ];
-    final numResults = _intOf(data['numResults']) ?? videos.length;
-    return VodSearchPage(videos: videos, hasMore: page * window < numResults, total: numResults);
+    return VodSearchPage(videos: videos, hasMore: answer.hasMore, total: answer.total ?? videos.length);
   }
 
   /// The station's own completions for a half-typed [term]
@@ -458,8 +519,7 @@ final class BilibiliVodClient {
     final results = (json['result'] as List<Object?>?) ?? const <Object?>[];
     return [
       for (final hit in results)
-        if (hit is Map)
-          '${hit['term'] ?? hit['value'] ?? ''}'.trim(),
+        if (hit is Map) '${hit['term'] ?? hit['value'] ?? ''}'.trim(),
     ].where((word) => word.isNotEmpty).toList(growable: false);
   }
 
@@ -490,10 +550,25 @@ final class BilibiliVodClient {
   /// file. A DASH answer with no audio track is marked [VodPlayInfo.silent]
   /// rather than pretending it has sound.
   ///
-  /// The endpoint is the unsigned one on purpose: the reference client that
-  /// tried `x/player/wbi/playurl` found it risk-controls harder for the same
-  /// ladder, and the answer here carries the whole `accept_quality` list the
-  /// viewer's session is entitled to.
+  /// A signed-in viewer is asked through the web player's own request first,
+  /// as the reference client's web interface makes it: the unsigned
+  /// `x/player/playurl` with the sign-in (`SESSDATA`, `DedeUserID`) and
+  /// `platform=oc`. Where its ladder stops short, the remaining doors follow
+  /// ([_ladderDoors]): the same unsigned ask with `try_look` — the web
+  /// player's "let me look" flag, without which the station hands a guest
+  /// nothing above 480P and with which it hands 1080P — then the signed
+  /// `x/player/wbi/playurl`, then the unsigned ask carrying the site's
+  /// device pair beside the sign-in. The widest ladder of the doors that
+  /// answered plays, the earlier door's where two are as wide; the doors stop
+  /// as soon as one reaches what the video has for a viewer without the
+  /// membership — its list's best definition under [_loginLadderTop], since
+  /// the rungs above that are the members' alone. A door that refuses — the
+  /// risk control the reference client met — costs one request and no more;
+  /// when every door refuses, the last refusal is the part's.
+  ///
+  /// A guest — anyone without `SESSDATA` — is asked on the unsigned door
+  /// alone, with the anonymous parameters the reference's web interface
+  /// sends (`try_look` among them).
   ///
   /// A non-positive [cid] — several list answers name one, and a queue
   /// restored from disk may carry zero — resolves through the page list
@@ -502,6 +577,139 @@ final class BilibiliVodClient {
   Future<VodPlayInfo> playPart({required String bvid, required int cid, bool dash = true}) async {
     final partCid = cid > 0 ? cid : int.tryParse(await _firstCidByBvid(bvid)) ?? 0;
     if (partCid <= 0) throw const VodFailure('the video names no cid');
+    if (!dash || !_signedIn) return await _playPartUnsigned(bvid, partCid, dash: dash);
+    VodPlayInfo? widest;
+    Object? refusal;
+    StackTrace refusalStack = StackTrace.empty;
+    for (final door in _ladderDoors) {
+      VodPlayInfo? answer;
+      try {
+        answer = await door.ask(bvid, partCid);
+      } on Object catch (error, stackTrace) {
+        refusal = error;
+        refusalStack = stackTrace;
+        _log?.forCategory('api').info('a play door refused', fields: {'door': door.name, 'error': '$error'});
+      }
+      if (answer case final ladder?) {
+        final top = _streamTop(ladder);
+        if (widest == null || top > _streamTop(widest)) widest = ladder;
+        if (top >= _wantedTop(ladder)) break;
+      }
+    }
+    if (widest case final ladder?) return ladder;
+    if (refusal case final last?) Error.throwWithStackTrace(last, refusalStack);
+    throw const VodFailure('the source returned no play data');
+  }
+
+  /// The doors a signed-in viewer's DASH ladder is asked through, in
+  /// [playPart]'s order.
+  ///
+  /// The web player's own request leads (the reference client's web
+  /// interface): the unsigned `x/player/playurl` with the sign-in and
+  /// `platform=oc`, carrying the login cookies and no device fingerprints.
+  /// The others follow only when it stops short of what the login reaches —
+  /// the same unsigned ask with `try_look`, the signed
+  /// `x/player/wbi/playurl`, and the unsigned ask with the site's device
+  /// pair beside the sign-in.
+  List<({String name, Future<VodPlayInfo?> Function(String bvid, int cid) ask})> get _ladderDoors => [
+    (name: 'web', ask: (bvid, cid) => _playPartUnsigned(bvid, cid, dash: true)),
+    (name: 'look', ask: (bvid, cid) => _playPartUnsigned(bvid, cid, dash: true, look: true)),
+    (name: 'signed', ask: _playPartSigned),
+    (name: 'paired', ask: (bvid, cid) => _playPartUnsigned(bvid, cid, dash: true, look: true, paired: true)),
+  ];
+
+  /// The highest definition a viewer without the membership is handed (`80`,
+  /// 1080P): every rung above it on a ladder is the members' alone.
+  static const int _loginLadderTop = 80;
+
+  /// The highest definition the app interface hands a viewer without the
+  /// membership (`64`, 720P) — the ceiling the web page's own ladder rises
+  /// above on the same archive.
+  static const int guestLadderTop = 64;
+
+  /// Whether the carried cookie carries a web session (`SESSDATA`).
+  bool get _signedIn => RegExp('SESSDATA=').hasMatch(cookie);
+
+  /// The highest definition a play answer hands a stream for; a muxed answer
+  /// names none.
+  static int _streamTop(VodPlayInfo info) =>
+      info.videos.fold(0, (top, video) => video.quality > top ? video.quality : top);
+
+  /// The top an answer's own ladder asks of the doors: the best definition
+  /// the video is filed under (the list names the members' rungs too), under
+  /// the ceiling a viewer without the membership reaches. An answer that
+  /// lists no ladder is trusted at that ceiling when it hands streams and
+  /// asks nothing of the doors when it hands none — nothing there says more
+  /// is to be had.
+  static int _wantedTop(VodPlayInfo info) {
+    final listed = info.qualities.fold(0, (top, quality) => quality.qn > top ? quality.qn : top);
+    if (listed > 0) return listed > _loginLadderTop ? _loginLadderTop : listed;
+    return info.videos.isEmpty ? 0 : _loginLadderTop;
+  }
+
+  /// The signed door's answer for a part's DASH ladder; null when it answers
+  /// nothing, so the doors below still get their turn. A refusal propagates
+  /// to [playPart], which logs it and asks on.
+  Future<VodPlayInfo?> _playPartSigned(String bvid, int cid) async {
+    final query = await _signed({
+      'bvid': bvid,
+      'cid': '$cid',
+      'qn': '$ladderQuality',
+      'fnval': '4048',
+      'fnver': '0',
+      'fourk': '1',
+      'platform': 'oc',
+      'high_quality': '1',
+      'otype': 'json',
+    });
+    final response = await http.send(
+      LiveRequest.custom(
+        method: 'GET',
+        url: Uri.https('api.bilibili.com', '/x/player/wbi/playurl', query),
+        headers: await _fingerprintHeaders(),
+      ),
+    );
+    final data = _body(response)['data'];
+    return data is Map ? _playInfoOf(data, qn: ladderQuality) : null;
+  }
+
+  /// The site's headers with the whole cookie — the credential and, where
+  /// the stored line carries none, the site's own device fingerprint pair
+  /// borrowed as the write endpoints borrow it: the browser's play request
+  /// always carries both, and the signed door reads the pair.
+  Future<Map<String, String>> _fingerprintHeaders() async {
+    final headers = {..._headers, 'referer': 'https://www.bilibili.com'};
+    if (!RegExp('buvid3=').hasMatch(cookie)) {
+      final guest = _guestCookies ?? await _fetchGuestCookies();
+      if (guest.isNotEmpty) {
+        _guestCookies = guest;
+        headers['cookie'] = '$cookie; $guest';
+      }
+    }
+    return headers;
+  }
+
+  /// The unsigned door: `x/player/playurl`, the reference client's web
+  /// interface. The reference client that tried the signed door found it
+  /// risk-controls harder, and this one's answer carries the whole
+  /// `accept_quality` list.
+  ///
+  /// A viewer without a web session is a guest on it, whatever else the
+  /// stored line carries, and gets the web player's anonymous parameters —
+  /// `try_look` among them, without which the station hands a guest nothing
+  /// above 480P and with which it hands 1080P. A signed-in viewer's web
+  /// request sends [look] for that flag on its own, and [paired] the site's
+  /// device pair beside the sign-in.
+  ///
+  /// `platform=oc` is the reference client's own platform value, the one
+  /// whose answers the station serves at the logged-in ladder.
+  Future<VodPlayInfo> _playPartUnsigned(
+    String bvid,
+    int partCid, {
+    required bool dash,
+    bool look = false,
+    bool paired = false,
+  }) async {
     final play = await http.send(
       LiveRequest.custom(
         method: 'GET',
@@ -512,11 +720,12 @@ final class BilibiliVodClient {
           'fnval': dash ? '4048' : '0',
           'fnver': '0',
           'fourk': '1',
-          'platform': 'pc',
+          'platform': 'oc',
           'otype': 'json',
-          if (cookie.isEmpty) ..._guestParams,
+          if (look) 'try_look': '1',
+          if (!_signedIn) ..._guestParams,
         }),
-        headers: _playHeaders,
+        headers: paired ? await _fingerprintHeaders() : _playHeaders,
       ),
     );
     final data = _body(play)['data'];
@@ -543,9 +752,9 @@ final class BilibiliVodClient {
           'fnval': '0',
           'fnver': '0',
           'fourk': '1',
-          'platform': 'pc',
+          'platform': 'oc',
           'otype': 'json',
-          if (cookie.isEmpty) ..._guestParams,
+          if (!_signedIn) ..._guestParams,
         }),
         headers: _playHeaders,
       ),
@@ -553,6 +762,39 @@ final class BilibiliVodClient {
     final data = _body(play)['data'];
     if (data is! Map) throw const VodFailure('the source returned no download data');
     return _playInfoOf(data, qn: qn);
+  }
+
+  /// Resolves one part's guest preview: the muxed MP4 the web player hands a
+  /// no-credential session (`platform=html5`, `try_look`), unsigned and
+  /// served by the CDN where the credential ladder's signed `pc` addresses
+  /// are refused. It tops out at the preview ladder's own tier — the last
+  /// rung under a DASH answer's mirrors and a logged-in muxed answer, the
+  /// picture that keeps the page watching when both of those fail to open.
+  Future<VodPlayInfo> playPartPreview({required String bvid, required int cid}) async {
+    final play = await http.send(
+      LiveRequest.custom(
+        method: 'GET',
+        url: Uri.https('api.bilibili.com', '/x/player/playurl', {
+          'bvid': bvid,
+          'cid': '$cid',
+          'qn': '80',
+          'fnval': '0',
+          'fnver': '0',
+          'fourk': '1',
+          'platform': 'html5',
+          'high_quality': '1',
+          'otype': 'json',
+          ..._guestParams,
+        }),
+        // No credential on the preview ask: the ladder it names is the
+        // anonymous one, and a session cookie on it reads as a mixed
+        // request the endpoint answers short.
+        headers: {'user-agent': userAgent, 'referer': 'https://www.bilibili.com'},
+      ),
+    );
+    final data = _body(play)['data'];
+    if (data is! Map) throw const VodFailure('the source returned no play data');
+    return _playInfoOf(data, qn: 80);
   }
 
   /// The anonymous preview parameters the web player sends when no cookie is
@@ -583,6 +825,41 @@ final class BilibiliVodClient {
       throw VodFailure('HTTP ${response.statusCode}', statusCode: response.statusCode);
     }
     return response.text;
+  }
+
+  /// The part's protobuf danmaku windows (`x/v2/dm/web/seg.so`), read in
+  /// order until the station answers an empty one — the track every
+  /// archive is served from, the XML door above being the fallback for a
+  /// reader this one cannot reach. Each window is raw `DmSegMobileReply`
+  /// bytes; the decoder walks its own wire format.
+  Future<List<List<int>>> danmakuSegments({required int cid, required int aid, String? bvid}) async {
+    if (cid <= 0) throw const VodFailure('the part names no cid');
+    final segments = <List<int>>[];
+    for (var index = 1; index <= 60; index++) {
+      final response = await http.send(
+        LiveRequest.custom(
+          method: 'GET',
+          url: Uri.https('api.bilibili.com', '/x/v2/dm/web/seg.so', {
+            'type': '1',
+            'oid': '$cid',
+            'pid': '$aid',
+            'segment_index': '$index',
+          }),
+          headers: {
+            ..._headers,
+            'referer': bvid == null || bvid.isEmpty
+                ? 'https://www.bilibili.com/'
+                : 'https://www.bilibili.com/video/$bvid/',
+          },
+        ),
+      );
+      // Past the part's last window the station answers an empty body —
+      // the loop's own floor.
+      if (!response.isOk || response.bodyBytes.isEmpty) break;
+      segments.add(response.bodyBytes);
+    }
+    if (segments.isEmpty) throw const VodFailure('the station answered no danmaku window');
+    return segments;
   }
 
   /// The player's own extras for one part (`/x/player/wbi/v2`): the marked
@@ -648,6 +925,10 @@ final class BilibiliVodClient {
       subtitles: [for (final track in tracks is List ? tracks : const <Object?>[]) ?_subtitleOf(track)],
       preview: _seekPreviewOf(data['video_shot']),
       needsLoginForSubtitles: data['need_login_subtitle'] == true,
+      // The station's own record of where this viewer stopped, on any
+      // device — the answer a signed-in reader gets beside the tracks.
+      lastPlayTime: _secondsOf(data['last_play_time']),
+      lastPlayCid: _intOf(data['last_play_cid']),
     );
   }
 
@@ -744,8 +1025,26 @@ final class BilibiliVodClient {
   }
 
   /// The user hits of a search (`bili_user`).
-  Future<VodUserSearchPage> searchUsers(String keyword, {int page = 1, int pageSize = 20}) async {
-    final answer = await _searchType(keyword, type: 'bili_user', page: page, pageSize: pageSize);
+  ///
+  /// [userType] narrows the hits — 0 everyone, 1 uploaders, 2 plain
+  /// members, 3 verified accounts — and [order] sorts them: `0` the
+  /// station's own, `fans` by followers, `level` by level, [ascending]
+  /// turning either around.
+  Future<VodUserSearchPage> searchUsers(
+    String keyword, {
+    int page = 1,
+    int pageSize = 20,
+    int userType = 0,
+    String order = '0',
+    bool ascending = false,
+  }) async {
+    final answer = await _searchType(
+      keyword,
+      type: 'bili_user',
+      page: page,
+      pageSize: pageSize,
+      extra: {'user_type': '$userType', 'order': order, 'order_sort': ascending ? '1' : '0'},
+    );
     return VodUserSearchPage(users: [for (final hit in answer.results) ?_userOf(hit)], hasMore: answer.hasMore);
   }
 
@@ -769,13 +1068,21 @@ final class BilibiliVodClient {
     if (card is! Map) return null;
     final name = _plain('${card['name'] ?? ''}');
     if (name.isEmpty) return null;
+    // The space's banner rides beside the card (`space.simg`) — the head
+    // picture a space page hangs its identity on.
+    final space = data['space'];
     return VodUser(
       mid: _intOf(card['mid']) ?? mid,
       name: name,
       avatar: _coverOf(card['face']),
       sign: '${card['sign'] ?? ''}'.trim(),
+      banner: _coverOf(space is Map ? space['simg'] : null),
       fans: _intOf(card['fans']),
       videoCount: _intOf(data['archive_count']),
+      // The card spells the following count `friend` and, on older answers,
+      // `attention`; the likes are the whole account's, beside the card.
+      following: _intOf(card['friend']) ?? _intOf(card['attention']),
+      likes: _intOf(data['like_num']),
     );
   }
 
@@ -785,30 +1092,60 @@ final class BilibiliVodClient {
     return VodLiveRoomSearchPage(rooms: [for (final hit in answer.results) ?_liveRoomOf(hit)], hasMore: answer.hasMore);
   }
 
-  /// The generic answer behind the typed searches: the raw hits and whether
-  /// another page follows. The window and the guest fingerprint follow the
-  /// video search — it is the same endpoint.
-  Future<({List<Object?> results, bool hasMore})> _searchType(
+  /// The generic answer behind the typed searches: the raw hits, whether
+  /// another page follows, and the whole count when the answer names one.
+  ///
+  /// The signed table (`wbi/search/type`) is the one the site's own search
+  /// page rides; the unsigned one beneath it is the door a reader the
+  /// signature refuses has always used. [extra] carries a kind's own
+  /// conditions. The signed table fixes its page at twenty hits, so
+  /// [pageSize] names the fallback's window only.
+  Future<({List<Object?> results, bool hasMore, int? total})> _searchType(
     String keyword, {
     required String type,
     required int page,
     required int pageSize,
+    Map<String, String> extra = const {},
   }) async {
-    final window = pageSize.clamp(1, 50);
-    final response = await http.send(
-      LiveRequest.custom(
-        method: 'GET',
-        url: Uri.https('api.bilibili.com', '/x/web-interface/search/type', {
-          'search_type': type,
-          'keyword': keyword,
-          'page': '$page',
-          'page_size': '$window',
-        }),
-        headers: await _searchHeaders(),
-      ),
-    );
+    try {
+      final query = await _signed({'search_type': type, 'keyword': keyword, 'page': '$page', ...extra});
+      final response = await http.send(
+        LiveRequest.custom(
+          method: 'GET',
+          url: Uri.https('api.bilibili.com', '/x/web-interface/wbi/search/type', query),
+          headers: await _searchHeaders(),
+        ),
+      );
+      return _searchAnswer(response, page: page, window: 20);
+    } on VodFailure {
+      final window = pageSize.clamp(1, 50);
+      final response = await http.send(
+        LiveRequest.custom(
+          method: 'GET',
+          url: Uri.https('api.bilibili.com', '/x/web-interface/search/type', {
+            'search_type': type,
+            'keyword': keyword,
+            'page': '$page',
+            'page_size': '$window',
+            ...extra,
+          }),
+          headers: await _searchHeaders(),
+        ),
+      );
+      return _searchAnswer(response, page: page, window: window);
+    }
+  }
+
+  /// One search answer's hits and paging: the page count when the answer
+  /// gives one, else the whole count against the window, else the hits
+  /// themselves.
+  ({List<Object?> results, bool hasMore, int? total}) _searchAnswer(
+    LiveResponse response, {
+    required int page,
+    required int window,
+  }) {
     final data = _body(response)['data'];
-    if (data is! Map) return (results: const <Object?>[], hasMore: false);
+    if (data is! Map) return (results: const <Object?>[], hasMore: false, total: null);
     final results = (data['result'] as List<Object?>?) ?? const <Object?>[];
     final pages = _intOf(data['numPages']);
     final total = _intOf(data['numResults']);
@@ -817,7 +1154,7 @@ final class BilibiliVodClient {
         : total != null
         ? page * window < total
         : results.isNotEmpty;
-    return (results: results, hasMore: hasMore);
+    return (results: results, hasMore: hasMore, total: total);
   }
 
   /// One 番剧/影视 hit as a season card: the score and the type's own name.
@@ -853,6 +1190,16 @@ final class BilibiliVodClient {
       fans: _intOf(hit['fans']),
       videoCount: _intOf(hit['videos']),
     );
+  }
+
+  /// One row of a viewer's followings list, as that list names them: `mid`,
+  /// `uname`, `face` and `sign`.
+  static VodUser? _followingOf(Object? row) {
+    if (row is! Map) return null;
+    final mid = _intOf(row['mid']) ?? 0;
+    final name = _plain('${row['uname'] ?? ''}');
+    if (mid <= 0 || name.isEmpty) return null;
+    return VodUser(mid: mid, name: name, avatar: _coverOf(row['face']), sign: '${row['sign'] ?? ''}'.trim());
   }
 
   /// One live-room hit.
@@ -1037,32 +1384,158 @@ final class BilibiliVodClient {
     );
   }
 
-  /// One page of an archive's comments; [sort] 1 is by likes (the hot list),
-  /// 2 by time.
-  Future<VodCommentPage> comments(int aid, {int page = 1, int pageSize = 20, int sort = 1}) async {
+  /// One space's dynamic feed (动态), cursored — the space reader of the
+  /// same feed the viewer's own answers, so its posts ride the same parser.
+  /// The ask needs the viewer's own cookies: the station answers a guest
+  /// with the risk page, which the caller reports as a failed load.
+  Future<VodDynamicPage> spaceDynamics(int mid, {String? offset}) async {
     final response = await http.send(
       LiveRequest.custom(
         method: 'GET',
-        url: Uri.https('api.bilibili.com', '/x/v2/reply', {
-          'type': '1',
-          'oid': '$aid',
-          'sort': '$sort',
-          'pn': '${page < 1 ? 1 : page}',
-          'ps': '${pageSize.clamp(1, 20)}',
-          'nohot': '1',
+        url: Uri.https('api.bilibili.com', '/x/polymer/web-dynamic/v1/feed/space', {
+          'host_mid': '$mid',
+          'timezone_offset': '-480',
+          if (offset != null && offset.isNotEmpty) 'offset': offset,
         }),
-        headers: _headers,
+        headers: {..._headers, 'referer': 'https://space.bilibili.com/$mid/'},
       ),
     );
     final data = _body(response)['data'];
-    if (data is! Map) return const VodCommentPage(comments: [], total: 0, hasMore: false);
-    final replies = (data['replies'] as List<Object?>?) ?? const <Object?>[];
-    final stats = data['page'];
-    final total = stats is Map ? (_intOf(stats['count']) ?? replies.length) : replies.length;
-    return VodCommentPage(
-      comments: [for (final reply in replies) ?_commentOf(reply)],
-      total: total,
-      hasMore: page * pageSize < total,
+    if (data is! Map) return const VodDynamicPage(items: [], hasMore: false);
+    final items = (data['items'] as List<Object?>?) ?? const <Object?>[];
+    final cursor = '${data['offset'] ?? ''}'.trim();
+    return VodDynamicPage(
+      items: [for (final item in items) ?_dynamicOf(item)],
+      offset: cursor.isEmpty ? null : cursor,
+      hasMore: data['has_more'] == true,
+    );
+  }
+
+  /// One page of an archive's comments; [sort] 1 is by likes (the hot
+  /// list), 2 by time. The wbi main table is the endpoint the station's
+  /// own reader rides; the legacy table stays beneath it as the fallback
+  /// for a reader the main table's signature refuses.
+  Future<VodCommentPage> comments(int aid, {int page = 1, int pageSize = 20, int sort = 1}) async {
+    final pageNumber = page < 1 ? 1 : page;
+    final size = pageSize.clamp(1, 20);
+    try {
+      final query = await _signed({
+        'oid': '$aid',
+        'type': '1',
+        'mode': sort == 2 ? '2' : '3',
+        // The numbered page rides the cursor's own shape: a standing
+        // offset with the page number in it, the jump the station accepts
+        // from its web reader.
+        'pagination_str': pageNumber <= 1
+            ? '{"offset":""}'
+            : '{"offset":"{\\"type\\":1,\\"direction\\":1,\\"data\\":{\\"pn\\":$pageNumber}}"}',
+        'plat': '1',
+      });
+      final response = await http.send(
+        LiveRequest.custom(
+          method: 'GET',
+          url: Uri.https('api.bilibili.com', '/x/v2/reply/wbi/main', query),
+          headers: {..._headers, 'referer': 'https://www.bilibili.com/'},
+        ),
+      );
+      final data = _body(response)['data'];
+      if (data is! Map) return const VodCommentPage(comments: [], total: 0, hasMore: false);
+      final floor = _commentFloor(data);
+      final cursor = data['cursor'];
+      final ended = cursor is Map && cursor['is_end'] == true;
+      final allCount = cursor is Map ? _intOf(cursor['all_count']) : null;
+      final total = allCount ?? floor.replies.length;
+      // The cursor's count is the station's "全部评论" figure — the replies
+      // under the floors (楼中楼) are in it. A page that already carries every
+      // top-level floor — the count less the replies these floors gathered,
+      // less the floors themselves — has nothing left to walk to, whatever
+      // `is_end` says: a two-floor archive whose cursor still answered
+      // "not the end" used to offer a load-more that brought the same two.
+      // Without a count to read, the cursor's own word stands.
+      final floorsLeft = allCount == null
+          ? null
+          : allCount -
+                floor.replies.fold<int>(0, (sum, comment) => sum + (comment.replyCount ?? 0)) -
+                floor.replies.length;
+      return VodCommentPage(
+        comments: floor.replies,
+        total: total,
+        hasMore: !ended && floor.replies.isNotEmpty && (floorsLeft ?? 1) > 0,
+        inputDisabled: floor.inputDisabled,
+        inputHint: floor.inputHint,
+        uploaderMid: floor.uploaderMid,
+      );
+    } on VodFailure {
+      // The main table refused this reader — the legacy table stays, the
+      // door the guests' readers have used for years.
+      final response = await http.send(
+        LiveRequest.custom(
+          method: 'GET',
+          url: Uri.https('api.bilibili.com', '/x/v2/reply', {
+            'type': '1',
+            'oid': '$aid',
+            'sort': '$sort',
+            'pn': '$pageNumber',
+            'ps': '$size',
+            'nohot': '1',
+          }),
+          headers: _headers,
+        ),
+      );
+      final data = _body(response)['data'];
+      if (data is! Map) return const VodCommentPage(comments: [], total: 0, hasMore: false);
+      final floor = _commentFloor(data);
+      final stats = data['page'];
+      final total = stats is Map ? (_intOf(stats['count']) ?? floor.replies.length) : floor.replies.length;
+      return VodCommentPage(
+        comments: floor.replies,
+        total: total,
+        hasMore: pageNumber * size < total,
+        inputDisabled: floor.inputDisabled,
+        inputHint: floor.inputHint,
+        uploaderMid: floor.uploaderMid,
+      );
+    }
+  }
+
+  /// The comments floor the two comment tables share: the uploader, the
+  /// replies with the pinned ones leading, and what the answer says about
+  /// writing there.
+  ///
+  /// The main table pins under `top` (`upper` for the uploader's own pick),
+  /// the legacy one under `upper.top`; `top_replies` rides the main table
+  /// only. A pinned reply also stands in the plain list, so the ids already
+  /// pinned are left out of the rest.
+  static ({List<VodComment> replies, int? uploaderMid, bool inputDisabled, String inputHint}) _commentFloor(
+    Map<Object?, Object?> data,
+  ) {
+    final upper = data['upper'];
+    final upperMid = upper is Map ? _intOf(upper['mid']) : null;
+    final top = data['top'];
+    final pinned = [
+      if (top is Map) ?_commentOf(top['upper'], uploaderMid: upperMid, pinned: true),
+      for (final reply in (data['top_replies'] as List<Object?>?) ?? const <Object?>[])
+        ?_commentOf(reply, uploaderMid: upperMid, pinned: true),
+      if (upper is Map) ?_commentOf(upper['top'], uploaderMid: upperMid, pinned: true),
+    ];
+    final pinnedIds = {for (final comment in pinned) comment.id};
+    final control = data['control'];
+    final closed = control is Map && control['input_disable'] == true;
+    final hint = switch (control) {
+      final Map<Object?, Object?> control when closed =>
+        '${control['bg_text'] ?? control['answer_guide_text'] ?? ''}'.trim(),
+      _ => '',
+    };
+    return (
+      uploaderMid: upperMid,
+      inputDisabled: closed,
+      inputHint: hint,
+      replies: [
+        ...pinned,
+        for (final reply in (data['replies'] as List<Object?>?) ?? const <Object?>[])
+          if (_commentOf(reply, uploaderMid: upperMid) case final comment? when !pinnedIds.contains(comment.id))
+            comment,
+      ],
     );
   }
 
@@ -1089,10 +1562,18 @@ final class BilibiliVodClient {
     if (!hasBvid && !hasAid) {
       throw const VodFailure('the row names no archive to remove');
     }
-    await _postForm('/x/v2/history/toview/del', {
-      if (hasBvid) 'bvid': bvid,
-      if (hasAid) 'aid': '$aid',
-    });
+    await _postForm('/x/v2/history/toview/del', {if (hasBvid) 'bvid': bvid, if (hasAid) 'aid': '$aid'});
+  }
+
+  /// Adds one archive to the 稍后再看 list (`x/v2/history/toview/add`) —
+  /// the list [watchLater] reads and [watchLaterDel] edits. The station caps
+  /// the list and refuses an archive it already holds; both answers come
+  /// back as business codes the shared verdict reports.
+  Future<void> watchLaterAdd({required int aid}) async {
+    if (aid <= 0) {
+      throw const VodFailure('the row names no archive to add');
+    }
+    await _postForm('/x/v2/history/toview/add', {'aid': '$aid'});
   }
 
   /// The signed-in viewer's watch history, cursor-paged. [viewAt] is the
@@ -1173,11 +1654,16 @@ final class BilibiliVodClient {
   /// reads as a missing parameter and the endpoint answers `-400` (the
   /// 收藏 tab's folder shelf never loading). A guest gets an empty answer
   /// rather than a refusal, which the caller's own sign-in check handles.
-  Future<List<VodFavFolder>> createdFavFolders(int mid) async {
+  Future<List<VodFavFolder>> createdFavFolders(int mid, {int? rid}) async {
     final response = await http.send(
       LiveRequest.custom(
         method: 'GET',
-        url: Uri.https('api.bilibili.com', '/x/v3/fav/folder/created/list-all', {'up_mid': '$mid'}),
+        url: Uri.https('api.bilibili.com', '/x/v3/fav/folder/created/list-all', {
+          'up_mid': '$mid',
+          // Naming an archive has every folder answer whether it already
+          // holds it — the pre-check a folder picker starts from.
+          if (rid != null && rid > 0) ...{'rid': '$rid', 'type': '2'},
+        }),
         headers: {..._headers, 'referer': 'https://space.bilibili.com/$mid/'},
       ),
     );
@@ -1267,12 +1753,17 @@ final class BilibiliVodClient {
   VodFavFolder? _favFolderOf(Map<Object?, Object?> row, int ownerMid) {
     final id = _intOf(row['id']) ?? 0;
     if (id <= 0) return null;
+    // `attr` is a bit field: the low bit privacy, the next one the kind —
+    // 0 there is the account's default folder, 1 an ordinary one.
+    final attr = _intOf(row['attr']) ?? 2;
     return VodFavFolder(
       id: id,
       title: _plain('${row['title'] ?? ''}'),
       mediaCount: _intOf(row['media_count']) ?? 0,
       ownerMid: _intOf(row['mid']) ?? ownerMid,
       cover: _plain('${row['cover'] ?? ''}'),
+      containsArchive: _intOf(row['fav_state']) == 1,
+      isDefault: attr & 2 == 0,
     );
   }
 
@@ -1498,7 +1989,36 @@ final class BilibiliVodClient {
       episodes: [for (final episode in episodes) ?_episodeOf(episode)],
       publishedAt: started,
       followed: status is Map && (_intOf(status['follow']) ?? 0) > 0,
+      areaLimited: _areaWall(data['rights']),
+      actors: _peopleOf(data['actors']),
+      staff: '${data['staff'] ?? ''}'.trim(),
+      extras: [
+        for (final group in _sectionGroupsOf(data['section']))
+          VodEpisodeSection(
+            title: _plain('${group['title'] ?? ''}'),
+            episodes: [
+              for (final episode in (group['episodes'] as List<Object?>?) ?? const <Object?>[]) ?_episodeOf(episode),
+            ],
+          ),
+      ].where((group) => group.episodes.isNotEmpty).toList(growable: false),
     );
+  }
+
+  /// The named people of a credits line (`演员`), as the answer writes them
+  /// in one string with separators.
+  static List<String> _peopleOf(Object? value) =>
+      [for (final name in '${value ?? ''}'.split(RegExp(r'[;；,，/\n]'))) name.trim()]
+          .where((name) => name.isNotEmpty)
+          .toList(growable: false);
+
+  /// The non-main groups of a season answer: a list of groups, or an object
+  /// whose values are the groups.
+  static Iterable<Map<Object?, Object?>> _sectionGroupsOf(Object? section) sync* {
+    if (section is List) {
+      yield* section.whereType<Map<Object?, Object?>>();
+      return;
+    }
+    if (section is Map) yield* section.values.whereType<Map<Object?, Object?>>();
   }
 
   /// The answer's score in the shape both of its spellings carry: a feed card
@@ -1658,9 +2178,13 @@ final class BilibiliVodClient {
     return keys;
   }
 
-  /// One dynamic post: the author module, the words, and the archive it
-  /// shares when it shares one.
-  static VodDynamic? _dynamicOf(Object? item) {
+  /// One dynamic post: the author module, the words, and what the post
+  /// centres on — an archive, a season, pictures, an article, a live room, or
+  /// another post it forwards.
+  ///
+  /// [nested] reads a forwarded post: the feed nests one level, so it has no
+  /// forward of its own.
+  static VodDynamic? _dynamicOf(Object? item, {bool nested = false}) {
     if (item is! Map) return null;
     final id = '${item['id_str'] ?? item['id'] ?? ''}'.trim();
     final modules = item['modules'];
@@ -1668,25 +2192,119 @@ final class BilibiliVodClient {
     final name = author is Map ? '${author['name'] ?? ''}'.trim() : '';
     if (id.isEmpty || name.isEmpty) return null;
     final card = modules is Map ? modules['module_dynamic'] : null;
-    final desc = card is Map ? card['desc'] : null;
     final major = card is Map ? card['major'] : null;
     final archive = major is Map ? major['archive'] : null;
+    final archiveOwner = archive is Map ? archive['owner'] : null;
+    final pgc = major is Map ? major['pgc'] : null;
+    final draw = major is Map ? major['draw'] : null;
+    final article = major is Map ? major['article'] : null;
+    final opus = major is Map ? major['opus'] : null;
+    final live = major is Map ? major['live_rcmd'] : null;
+    final desc = card is Map ? card['desc'] : null;
+    final opusSummary = opus is Map ? opus['summary'] : null;
     final stamp = author is Map ? _intOf(author['pub_ts']) : null;
-    final bvid = archive is Map ? '${archive['bvid'] ?? ''}'.trim() : '';
+    final forward = nested ? null : _dynamicOf(item['orig'], nested: true);
+    final pictures = [
+      if (draw is Map)
+        for (final entry in (draw['items'] as List<Object?>?) ?? const <Object?>[])
+          if (entry is Map) ?_coverOf(entry['src']),
+      if (opus is Map)
+        for (final entry in (opus['pics'] as List<Object?>?) ?? const <Object?>[])
+          if (entry is Map) ?_coverOf(entry['url']),
+    ];
+    final ownText = [
+      if (desc is Map) '${desc['text'] ?? ''}'.trim(),
+      if (opusSummary is Map) '${opusSummary['text'] ?? ''}'.trim(),
+    ].firstWhere((part) => part.isNotEmpty, orElse: () => '');
+    final stat = modules is Map ? modules['module_stat'] : null;
+    final like = stat is Map ? stat['like'] : null;
+    final comment = stat is Map ? stat['comment'] : null;
+    final kind = archive != null
+        ? VodDynamicKind.video
+        : pgc != null
+        ? VodDynamicKind.season
+        : article != null
+        ? VodDynamicKind.article
+        : pictures.isNotEmpty
+        ? VodDynamicKind.images
+        : live != null
+        ? VodDynamicKind.live
+        : forward != null
+        ? VodDynamicKind.forward
+        : VodDynamicKind.text;
+    final liveRoom = _recommendedRoomOf(live);
+    final articleCovers = article is Map ? article['covers'] : null;
     return VodDynamic(
       id: id,
       author: name,
-      avatar: author is Map ? _coverOf(author['face']) : null,
-      text: desc is Map ? '${desc['text'] ?? ''}'.trim() : '',
-      title: archive is Map ? '${archive['title'] ?? ''}'.trim() : '',
-      coverUrl: archive is Map ? _coverOf(archive['cover']) : null,
+      // The face hunt: the post's author module first, then the shared
+      // archive's own owner — the station sometimes answers with only one
+      // of the two, and the card rides either way. A forward's quoted post
+      // is the last rung: it came in with a face of its own.
+      avatar: _coverOf(
+        (author is Map ? author['face'] : null) ??
+            (archiveOwner is Map ? archiveOwner['face'] : null) ??
+            (nested ? null : forward?.avatar),
+      ),
+      text: ownText,
+      title: switch ((archive, pgc, article, opus, forward)) {
+        (final Map<Object?, Object?> archive, _, _, _, _) => _plain('${archive['title'] ?? ''}'),
+        (_, final Map<Object?, Object?> pgc, _, _, _) => _plain('${pgc['title'] ?? ''}'),
+        (_, _, final Map<Object?, Object?> article, _, _) => _plain('${article['title'] ?? ''}'),
+        (_, _, _, final Map<Object?, Object?> opus, _) when opus['title'] is String => _plain('${opus['title']}'),
+        (_, _, _, _, final quoted?) => quoted.title,
+        _ => '',
+      },
+      coverUrl: switch ((archive, pgc, article, opus, forward)) {
+        (final Map<Object?, Object?> archive, _, _, _, _) => _coverOf(archive['cover']),
+        (_, final Map<Object?, Object?> pgc, _, _, _) => _coverOf(pgc['cover']),
+        (_, _, final Map<Object?, Object?> _, _, _) when articleCovers is List && articleCovers.isNotEmpty => _coverOf(
+          articleCovers.first,
+        ),
+        (_, _, _, _, final quoted?) => quoted.coverUrl,
+        _ => pictures.isNotEmpty ? pictures.first : null,
+      },
       publishedAt: stamp == null ? null : DateTime.fromMillisecondsSinceEpoch(stamp * 1000),
-      bvid: bvid.isEmpty ? null : bvid,
+      bvid: archive is Map && '${archive['bvid'] ?? ''}'.trim().isNotEmpty
+          ? '${archive['bvid']}'.trim()
+          : forward?.bvid,
+      kind: kind,
+      // A forward shows what it quotes: its pictures, or the quoted post's.
+      images: pictures.isNotEmpty ? pictures : (forward?.images ?? const <String>[]),
+      seasonId: pgc is Map ? _intOf(pgc['season_id']) : null,
+      episodeId: pgc is Map ? _intOf(pgc['epid']) : null,
+      forward: forward,
+      likeCount: like is Map ? _intOf(like['count']) : null,
+      commentCount: comment is Map ? _intOf(comment['count']) : null,
+      url: article is Map
+          ? _plain('${article['jump_url'] ?? ''}').isNotEmpty
+                ? _plain('${article['jump_url']}')
+                : 'https://www.bilibili.com/read/cv${_intOf(article['id']) ?? ''}'
+          : null,
+      liveRoomId: liveRoom,
     );
   }
 
+  /// The live room a live recommendation names: its `content` is a JSON
+  /// string of the room's own card.
+  static int? _recommendedRoomOf(Object? live) {
+    if (live is! Map<Object?, Object?>) return null;
+    final content = live['content'];
+    if (content is! String) return null;
+    final decoded = _tryDecode(content);
+    if (decoded is! Map<Object?, Object?>) return null;
+    final info = decoded['live_play_info'];
+    return info is Map<Object?, Object?> ? _intOf(info['room_id']) : null;
+  }
+
   /// One reply of the `x/v2/reply` answer.
-  static VodComment? _commentOf(Object? reply) {
+  ///
+  /// [uploaderMid] is the area's own uploader: a reply by them wears the UP
+  /// mark. [pinned] keeps the answer's own word that the uploader pinned it.
+  /// The emoticons the text names ride along as the pictures to draw for
+  /// them, the pictures the comment carries as addresses, and the replies the
+  /// answer previews under it as replies of their own.
+  static VodComment? _commentOf(Object? reply, {int? uploaderMid, bool pinned = false}) {
     if (reply is! Map) return null;
     final id = _intOf(reply['rpid']) ?? int.tryParse('${reply['rpid_str'] ?? ''}') ?? 0;
     if (id == 0) return null;
@@ -1696,6 +2314,24 @@ final class BilibiliVodClient {
     final message = content is Map ? '${content['message'] ?? ''}'.trim() : '';
     if (author.isEmpty || message.isEmpty) return null;
     final stamp = _intOf(reply['ctime']);
+    final mid = member is Map ? _intOf(member['mid']) : null;
+    final control = reply['reply_control'];
+    final upAction = reply['up_action'];
+    // The emotes the text names, each by the code it stands as and the
+    // picture to draw for it; the pictures the comment carries.
+    final emotePictures = <String, String>{};
+    if (content case final Map<Object?, Object?> content) {
+      final emotes = content['emote'];
+      if (emotes is Map<Object?, Object?>) {
+        for (final entry in emotes.entries) {
+          final emote = entry.value;
+          if (emote is! Map<Object?, Object?>) continue;
+          if (_coverOf(emote['url']) case final url?) emotePictures['${entry.key}'] = url;
+        }
+      }
+    }
+    final rawPictures = content is Map && content['pictures'] is List ? (content['pictures'] as List<Object?>) : null;
+    final nested = reply['replies'];
     return VodComment(
       id: id,
       author: author,
@@ -1704,6 +2340,25 @@ final class BilibiliVodClient {
       likeCount: _intOf(reply['like']),
       replyCount: _intOf(reply['rcount']) ?? _intOf(reply['count']),
       createdAt: stamp == null ? null : DateTime.fromMillisecondsSinceEpoch(stamp * 1000),
+      mid: mid,
+      isUp: uploaderMid != null && mid == uploaderMid,
+      isTop: pinned,
+      location: control is Map ? '${control['location'] ?? ''}'.trim() : '',
+      // The viewer's own verdict: 1 liked (2 disliked), 0 none; a guest's
+      // answer says 0 for everything, so null is not claimed here.
+      liked: _intOf(reply['action']) == 1,
+      upLiked: upAction is Map && upAction['like'] == true,
+      emotes: emotePictures,
+      pictures: [
+        if (rawPictures != null)
+          for (final picture in rawPictures)
+            if (picture is Map) ?_coverOf(picture['img_src']),
+      ],
+      previews: [
+        if (nested is List)
+          for (final child in nested)
+            if (child != null) ?_commentOf(child, uploaderMid: uploaderMid),
+      ],
     );
   }
 
@@ -1761,6 +2416,12 @@ final class BilibiliVodClient {
     final millis = _intOf(value['duration']) ?? 0;
     final cid = _intOf(value['cid']) ?? 0;
     final aid = _intOf(value['aid']) ?? 0;
+    // The station's own opening and ending marks, in seconds.
+    final skip = value['skip'];
+    final opening = skip is Map ? skip['op'] : null;
+    final ending = skip is Map ? skip['ed'] : null;
+    final openingEnd = opening is Map ? _intOf(opening['end']) : null;
+    final endingStart = ending is Map ? _intOf(ending['start']) : null;
     return VodEpisode(
       id: id,
       title: long.isEmpty ? name : long,
@@ -1769,6 +2430,10 @@ final class BilibiliVodClient {
       duration: millis > 0 ? Duration(milliseconds: millis) : null,
       cid: cid > 0 ? cid : null,
       aid: aid > 0 ? aid : null,
+      badge: _plain('${value['badge'] ?? ''}'),
+      badgeType: _intOf(value['badge_type']) ?? 0,
+      openingEnd: openingEnd == null || openingEnd <= 0 ? null : Duration(seconds: openingEnd),
+      endingStart: endingStart == null || endingStart <= 0 ? null : Duration(seconds: endingStart),
     );
   }
 
@@ -1780,9 +2445,8 @@ final class BilibiliVodClient {
   /// and the length comparison only stands in for answers that name
   /// nothing.
   VodPlayInfo _playInfoOf(Map<Object?, Object?> data, {required int qn}) {
-    final qualities = _qualitiesOf(data);
+    final listed = _qualitiesOf(data);
     final served = _intOf(data['quality']) ?? qn;
-    final label = _qualityLabel(qualities, served);
     // The answer's own preview verdict (the PGC answer carries it directly;
     // the archive answer names it here too when the source restricts it).
     // The station serves the verdict as a number on both PGC routes — `1`
@@ -1796,6 +2460,21 @@ final class BilibiliVodClient {
     final length = millis > 0 ? Duration(milliseconds: millis) : null;
     final dash = data['dash'];
     final videos = _dashVideosOf(dash);
+    // The ladder as the station's own menu lists it: every definition the
+    // video is filed under, in the answer's order. The streams name the ones
+    // this session may open, and a listed rung without a stream — the
+    // membership's, above what the session reaches — stays on the list,
+    // locked, the way the web player keeps it in sight behind a members' mark
+    // instead of dropping it. A muxed answer names no streams, so its list
+    // stands whole.
+    final qualities = [
+      for (final quality in listed)
+        if (videos.isNotEmpty && !videos.any((video) => video.quality == quality.qn))
+          VodQuality(qn: quality.qn, label: quality.label, locked: true)
+        else
+          quality,
+    ];
+    final label = _qualityLabel(qualities, served);
     final audios = _dashAudiosOf(dash);
     final flac = _dashSingleAudioOf(dash is Map ? dash['flac'] : null);
     final dolby = _dashDolbyOf(dash);
@@ -1934,10 +2613,30 @@ final class BilibiliVodClient {
       LiveRequest.form(
         Uri.https('api.bilibili.com', path),
         fields: {...fields, 'csrf': _csrf, 'csrf_token': _csrf},
-        headers: referer == null ? _headers : {..._headers, 'referer': referer},
+        headers: await _writeHeaders(referer: referer),
       ),
     );
     _body(response);
+  }
+
+  /// The headers a state-changing web endpoint takes.
+  ///
+  /// The station's editor posts from its own page, and the write endpoint's
+  /// risk control reads the origin before the cookie: a form without it
+  /// reads as a stranger's script, whatever the credential riding it. The
+  /// same control wants the device fingerprint (`buvid3`, `buvid4`) beside
+  /// the credential — the interaction endpoints say so outright — so a
+  /// pasted cookie that carries none borrows the site's own pair.
+  Future<Map<String, String>> _writeHeaders({String? referer}) async {
+    final headers = {..._headers, 'origin': 'https://www.bilibili.com', 'referer': ?referer};
+    if (!RegExp('buvid3=').hasMatch(cookie)) {
+      final guest = _guestCookies ?? await _fetchGuestCookies();
+      if (guest.isNotEmpty) {
+        _guestCookies = guest;
+        headers['cookie'] = cookie.isEmpty ? guest : '$cookie; $guest';
+      }
+    }
+    return headers;
   }
 
   /// Likes (or un-likes) an archive (`x/web-interface/archive/like`).
@@ -1972,17 +2671,44 @@ final class BilibiliVodClient {
     await _postForm('/x/relation/modify', {'fid': '$mid', 'act': follow ? '1' : '2', 're_src': '11'});
   }
 
-  /// Posts one scrolling comment to an archive's track
-  /// (`x/v2/dm/web/post`) — [progress] the moment of the part the comment
-  /// rides, [cid] the track's oid. The web shape's fixed answers (white
-  /// ink, the mid font, the scrolling pool) are what the station's own
-  /// editor opens with.
+  /// The uploaders [mid] follows (`x/relation/followings`), paged — the
+  /// signed-in viewer's own list behind the 个人 page. [page] counts from 1;
+  /// the station answers at most fifty a page, and `order: desc` puts the
+  /// latest follow first. Each row carries the mid, the name, the face and
+  /// the sign; the follower and archive counts are the card endpoint's own
+  /// and stay unset here. A list its viewer keeps private answers empty.
+  Future<({List<VodUser> items, bool hasMore})> followings(int mid, {int page = 1, int pageSize = 20}) async {
+    final size = pageSize.clamp(1, 50);
+    final query = await _signed({'vmid': '$mid', 'pn': '$page', 'ps': '$size', 'order': 'desc'});
+    final response = await http.send(
+      LiveRequest.custom(
+        method: 'GET',
+        url: Uri.https('api.bilibili.com', '/x/relation/followings', query),
+        headers: {..._headers, 'referer': 'https://space.bilibili.com/$mid/'},
+      ),
+    );
+    final data = _body(response)['data'];
+    if (data is! Map) return const (items: <VodUser>[], hasMore: false);
+    final list = (data['list'] as List<Object?>?) ?? const <Object?>[];
+    final users = [
+      for (final item in list)
+        if (item is Map) ?_followingOf(item),
+    ];
+    final total = _intOf(data['total']);
+    return (items: users, hasMore: total == null ? users.length >= size : page * size < total);
+  }
+
+  /// Posts one scrolling comment to an archive's track (`x/v2/dm/post`) —
+  /// [progress] the moment of the part the comment rides, [cid] the
+  /// track's oid. The fixed answers (white ink, the mid font, the scrolling
+  /// pool) are what the station's own editor opens with.
   ///
-  /// The post is the station's most guarded write: an unsigned form is
-  /// refused by risk control (-352) before the cookie is even considered,
-  /// so the business fields — `rnd` included, as the web editor's own — go
-  /// through the wbi signer like every guarded read, and the request names
-  /// the archive's page as its referer.
+  /// The send rides the app door: the web door (`x/v2/dm/web/post`) sits
+  /// behind a browser-only risk gate and answers every outside request —
+  /// signed, fingerprinted or not — with an HTTP 404 page, while the app
+  /// door takes the plain shape (the business fields and the csrf pair in
+  /// the form, no wbi signature) as long as the cookie carries SESSDATA
+  /// and bili_jct.
   Future<void> sendDanmaku({
     required int cid,
     required int aid,
@@ -1990,20 +2716,35 @@ final class BilibiliVodClient {
     required String text,
     required Duration progress,
   }) async {
-    final signed = await _signed({
-      'type': '1',
-      'oid': '$cid',
-      'msg': text,
-      'aid': '$aid',
-      'bvid': bvid,
-      'progress': '${progress.inMilliseconds}',
-      'color': '16777215',
-      'fontsize': '25',
-      'pool': '0',
-      'mode': '1',
-      'rnd': '${DateTime.now().millisecondsSinceEpoch ~/ 1000}',
-    });
-    await _postForm('/x/v2/dm/web/post', signed, referer: 'https://www.bilibili.com/video/$bvid/');
+    if (_csrf.isEmpty) {
+      throw const VodFailure('the write needs a signed-in cookie with bili_jct');
+    }
+    final response = await http.send(
+      LiveRequest.form(
+        Uri.https('api.bilibili.com', '/x/v2/dm/post'),
+        fields: {
+          'type': '1',
+          'oid': '$cid',
+          'msg': text,
+          'aid': '$aid',
+          'bvid': bvid,
+          'progress': '${progress.inMilliseconds}',
+          'color': '16777215',
+          'fontsize': '25',
+          'pool': '0',
+          'mode': '1',
+          'rnd': '${DateTime.now().millisecondsSinceEpoch ~/ 1000}',
+          'csrf': _csrf,
+          'csrf_token': _csrf,
+        },
+        headers: {
+          ..._headers,
+          'origin': 'https://www.bilibili.com',
+          'referer': 'https://www.bilibili.com/video/$bvid/',
+        },
+      ),
+    );
+    _body(response);
   }
 
   /// Whether the signed-in viewer follows a viewer
@@ -2093,7 +2834,7 @@ final class BilibiliVodClient {
       _log
           ?.forCategory('api')
           .warning('the endpoint answered a business error', fields: {'code': code, 'message': message});
-      throw VodFailure(message);
+      throw VodFailure(message, code: code);
     }
     // A code that says OK and carries a voucher is the endpoint asking for a
     // risk-control round it did not get; the failure that follows a silent
@@ -2124,6 +2865,7 @@ final class BilibiliVodClient {
       uploaderAvatar: _coverOf(hit['upic']),
       duration: duration,
       playCount: _intOf(hit['play']),
+      danmakuCount: _intOf(hit['video_review']),
     );
   }
 
@@ -2147,11 +2889,22 @@ final class BilibiliVodClient {
     };
     final plays = stat is Map ? _intOf(stat['view']) : _intOf(item['play']);
     final danmaku = stat is Map ? _intOf(stat['danmaku']) : _intOf(item['danmaku']);
-    final face = switch ((owner, author)) {
-      (final Map<Object?, Object?> owner, _) => _coverOf(owner['face']),
-      (_, final Map<Object?, Object?> author) => _coverOf(author['face']),
-      _ => null,
-    };
+    // The feeds disagree about where the maker's face lives: `owner.face`
+    // on the popular and related lists, an `author` map on the region
+    // feed's older shape, and the newer region cards carry it at the item's
+    // own top (`face`, `upface`) or under an `uploader` map. The name's own
+    // hunt one switch above tells the same story.
+    final uploaderMap = item['uploader'];
+    final face = _coverOf(
+      switch ((owner, author)) {
+            (final Map<Object?, Object?> owner, _) => owner['face'],
+            (_, final Map<Object?, Object?> author) => author['face'],
+            _ => null,
+          } ??
+          item['face'] ??
+          item['upface'] ??
+          (uploaderMap is Map<Object?, Object?> ? uploaderMap['face'] : null),
+    );
     return VodVideo(
       id: bvid,
       bvid: bvid,
@@ -2186,16 +2939,40 @@ final class BilibiliVodClient {
     return url.isEmpty ? null : _https(url);
   }
 
-  /// The `accept_quality`/`accept_description` pair as choices, best first.
+  /// The answer's ladder as choices, best first: `accept_quality`'s order —
+  /// the formats' own list where the answer names none — each rung named as
+  /// `support_formats` names it (the web player's own words) and by
+  /// `accept_description` otherwise.
   static List<VodQuality> _qualitiesOf(Map<Object?, Object?> data) {
+    final formats = data['support_formats'];
+    final listed = <int>[];
+    final names = <int, String>{};
+    if (formats is List) {
+      for (final format in formats) {
+        if (format is! Map) continue;
+        final qn = _intOf(format['quality']);
+        if (qn == null || qn <= 0) continue;
+        listed.add(qn);
+        final name = '${format['new_description'] ?? ''}'.trim();
+        if (name.isNotEmpty) names.putIfAbsent(qn, () => name);
+      }
+    }
     final qns = data['accept_quality'];
+    final order = qns is List ? [for (final entry in qns) ?_intOf(entry)] : listed;
     final labels = data['accept_description'];
-    if (qns is! List) return const [];
-    return [
-      for (var index = 0; index < qns.length; index++)
-        if (_intOf(qns[index]) case final qn? when qn > 0)
-          VodQuality(qn: qn, label: labels is List && index < labels.length ? '${labels[index]}' : 'qn $qn'),
-    ];
+    final seen = <int>{};
+    final choices = <VodQuality>[];
+    for (var index = 0; index < order.length; index++) {
+      final qn = order[index];
+      if (qn <= 0 || !seen.add(qn)) continue;
+      choices.add(
+        VodQuality(
+          qn: qn,
+          label: names[qn] ?? (labels is List && index < labels.length ? '${labels[index]}' : 'qn $qn'),
+        ),
+      );
+    }
+    return choices;
   }
 
   /// The served quality's label, by its qn.

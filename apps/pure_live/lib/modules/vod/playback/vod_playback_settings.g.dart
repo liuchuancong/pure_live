@@ -46,7 +46,7 @@ final class VodPlaybackSettingsControllerProvider
 }
 
 String _$vodPlaybackSettingsControllerHash() =>
-    r'4bdef73054e03b31038e2f48a1c3232240003d42';
+    r'023ce9ac6f40e3771dd815cfc305513b78d53335';
 
 /// Owns the station's playback choices.
 

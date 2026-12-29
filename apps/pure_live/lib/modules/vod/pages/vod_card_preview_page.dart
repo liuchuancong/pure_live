@@ -89,12 +89,12 @@ final class VodCardPreviewPage extends ConsumerWidget {
           final video = SizedBox(
             width: videoWidth,
             height: videoHeight,
-            child: VodVideoCard(video: _sampleVideo(t)),
+            child: VodVideoCard(video: _sampleVideo(t), onOpen: () {}),
           );
           final season = SizedBox(
             width: seasonWidth,
             height: seasonHeight,
-            child: VodSeasonCard(season: _sampleSeason(t)),
+            child: VodSeasonCard(season: _sampleSeason(t), onOpen: () {}),
           );
           return SingleChildScrollView(
             padding: const EdgeInsets.all(stagePadding),
@@ -170,21 +170,19 @@ VodVideo _sampleVideo(Translations t) => VodVideo(
   id: 'preview',
   bvid: 'BVpreview000',
   title: t.vod.cardPreviewTitle,
-  coverUrl: 'https://picsum.photos/seed/pure-live-vod/640/360',
   uploader: t.vod.cardPreviewUploader,
-  uploaderAvatar: 'https://picsum.photos/seed/pure-live-vod-uploader/144/144',
   duration: const Duration(minutes: 12, seconds: 34),
   playCount: 1234567,
   danmakuCount: 4321,
 );
 
 /// The same subject as a season, which is the only card that draws the update
-/// state and the score.
+/// state and the score. Sample cards ride `CoverFallback` rather than a
+/// network URL, so the preview never flashes a failed fetch offline.
 VodSeason _sampleSeason(Translations t) => VodSeason(
   seasonId: 0,
   title: t.vod.cardPreviewTitle,
   subtitle: t.vod.cardPreviewState,
-  coverUrl: 'https://picsum.photos/seed/pure-live-vod-season/448/600',
   rating: '9.2',
   playCount: 87654321,
 );

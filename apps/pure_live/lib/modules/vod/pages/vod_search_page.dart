@@ -8,10 +8,14 @@ import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/module_route_chrome.dart' show ModuleRouteChrome;
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/vod/browse/vod_controller.dart';
+import 'package:pure_live/modules/vod/browse/vod_hot_words.dart' show vodDefaultSearchWordProvider, vodHotWordsProvider;
 import 'package:pure_live/modules/vod/widgets/vod_feed_wall.dart';
+import 'package:pure_live/modules/vod/widgets/vod_hot_search.dart' show VodHotSearch;
+import 'package:pure_live/modules/vod/widgets/vod_partition_picker.dart' show showVodPartitionPicker, vodPartitionLabel;
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show
@@ -20,7 +24,9 @@ import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
         VodUserRow,
         VodVideoCard,
         kVodCardInfoExtent,
+        kVodCardListDesignHeight,
         kVodSeasonCardInfoExtent,
+        kVodSeasonListDesignHeight,
         kVodSeasonTileAspect,
         vodPosterExtentForWidth,
         vodUserRowExtent;
@@ -41,6 +47,40 @@ const List<String> kVodSearchSorts = ['totalrank', 'click', 'pubdate', 'dm', 'st
 
 /// The archive tab's length bands, the station's own zero for any length.
 const List<int> kVodSearchDurations = [0, 1, 2, 3, 4];
+
+/// The user tab's who-counts filters: the station's own numbers — all,
+/// uploaders, plain members, verified accounts.
+const List<int> kVodSearchUserTypes = [0, 1, 2, 3];
+
+/// The user tab's orders as the menu carries them: the station's key with
+/// its direction, the default sort first.
+const List<String> kVodSearchUserOrders = ['0', 'fans-desc', 'fans-asc', 'level-desc', 'level-asc'];
+
+/// One who-counts filter's words.
+String vodSearchUserTypeLabel(Translations t, int type) => switch (type) {
+  1 => t.vod.userTypeUploader,
+  2 => t.vod.userTypeMember,
+  3 => t.vod.userTypeVerified,
+  _ => t.vod.userTypeAny,
+};
+
+/// One user order's words.
+String vodSearchUserOrderLabel(Translations t, String order) => switch (order) {
+  'fans-desc' => t.vod.userOrderFansDesc,
+  'fans-asc' => t.vod.userOrderFansAsc,
+  'level-desc' => t.vod.userOrderLevelDesc,
+  'level-asc' => t.vod.userOrderLevelAsc,
+  _ => t.vod.userOrderDefault,
+};
+
+/// The station's key a user order menu value stands for.
+String vodSearchUserOrderKey(String order) => order.split('-').first;
+
+/// Whether a user order menu value runs ascending.
+bool vodSearchUserOrderAscending(String order) => order.endsWith('-asc');
+
+/// The menu value for the station's [key] running [ascending].
+String vodSearchUserOrderValue(String key, bool ascending) => key == '0' ? '0' : '$key-${ascending ? 'asc' : 'desc'}';
 
 /// One sort id's words.
 String vodSearchSortLabel(Translations t, String sort) => switch (sort) {
@@ -78,10 +118,14 @@ const int _kSuggestMax = 8;
 final class VodSearchPage extends ConsumerStatefulWidget {
   /// The search page; [initialWord] names the query a deep link arrived
   /// with, searched as though typed here.
-  const VodSearchPage({this.initialWord, super.key});
+  const VodSearchPage({this.initialWord, this.standalone = false, super.key});
 
   /// The query the route's `?q=` carried; null arrives from the menu.
   final String? initialWord;
+
+  /// Whether this page is a pushed route hosting its own [ModuleRouteChrome]
+  /// bar, or a shell menu body drawn inside the shell's chrome.
+  final bool standalone;
 
   @override
   ConsumerState<VodSearchPage> createState() => _VodSearchPageState();
@@ -99,12 +143,23 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
   /// station's patience is not spent on words nobody finished.
   Timer? _suggestTimer;
 
+  /// The conditions popover's own switch: the sheet's partition row closes
+  /// it before the taxonomy's panel opens over it.
+  final DsOverlayController _conditionPopover = DsOverlayController();
+
   /// The word the completions answer to: the field's settled text while it
   /// still runs ahead of the committed query, '' when the field is bare.
   String _typing = '';
   late VodSearchKind _kind;
   late String _order;
   late int _duration;
+
+  /// The video tab's partition (0 = any) and the user tab's who-counts and
+  /// order — the station's own filters, kept the way the sort and the
+  /// length are.
+  late int _partition;
+  late int _userType;
+  late String _userOrder;
   late bool _autofocus;
 
   @override
@@ -114,6 +169,9 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
     _kind = ref.read(vodProvider).kind;
     _order = controller.order();
     _duration = controller.duration();
+    _partition = controller.partition();
+    _userType = controller.userType();
+    _userOrder = controller.userOrder();
     // Only a blank visit lets the field take the first focus: a re-entry
     // opens onto the last search's results and the deep link's word, and
     // the popped-up keyboard would cover them (the huya search's rule).
@@ -162,6 +220,7 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
   @override
   void dispose() {
     _suggestTimer?.cancel();
+    _conditionPopover.dispose();
     _search.dispose();
     _results.dispose();
     super.dispose();
@@ -178,7 +237,11 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
     // The words join the history wall before the search answers: a re-ask
     // of the front word is the record's own no-op.
     unawaited(ref.read(vodSearchHistoryProvider.notifier).record(word));
-    unawaited(ref.read(vodProvider.notifier).search(word, kind: _kind, order: _order, duration: _duration));
+    unawaited(
+      ref
+          .read(vodProvider.notifier)
+          .search(word, kind: _kind, order: _order, duration: _duration, partition: _partition),
+    );
   }
 
   /// The field's typing: an emptied field re-asks at once (the cleared word
@@ -218,7 +281,11 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
     // the viewer never submitted.
     final query = ref.read(vodProvider).query;
     if (query.isEmpty) return;
-    unawaited(ref.read(vodProvider.notifier).search(query, kind: kind, order: _order, duration: _duration));
+    unawaited(
+      ref
+          .read(vodProvider.notifier)
+          .search(query, kind: kind, order: _order, duration: _duration, partition: _partition),
+    );
   }
 
   /// Asks the station the query on the screen again, with the conditions the
@@ -229,16 +296,27 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
   Future<void> _rerun() async {
     final query = ref.read(vodProvider).query;
     if (query.isEmpty) return;
-    final landed = await ref.read(vodProvider.notifier).search(query, kind: _kind, order: _order, duration: _duration);
+    final landed = await _ask(query);
     if (!landed || !mounted) return;
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || !_results.hasClients) return;
     _results.jumpTo(0);
   }
 
-  /// Whether the two conditions stand away from their defaults: the entry
-  /// then wears the accent, the way the reference marks a filtered search.
-  bool get _filtered => _order != kVodSearchSorts.first || _duration != 0;
+  /// Asks the station [query] under every condition the page carries —
+  /// the one ask all the entries run.
+  Future<bool> _ask(String query) => ref
+      .read(vodProvider.notifier)
+      .search(
+        query,
+        kind: _kind,
+        order: _order,
+        duration: _duration,
+        partition: _partition,
+        userType: _userType,
+        userOrder: vodSearchUserOrderKey(_userOrder),
+        userAscending: vodSearchUserOrderAscending(_userOrder),
+      );
 
   /// The sort as its own dropdown: the station's five sorts inside, a pick
   /// asking the station again at once — the panel's waits-for-confirm flow
@@ -249,13 +327,83 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
       semanticLabel: t.vod.searchFilterTitle,
       options: [for (final sort in kVodSearchSorts) (sort, vodSearchSortLabel(t, sort))],
       value: _order,
-      filtered: _filtered,
+      filtered: _order != kVodSearchSorts.first,
       onSelected: (sort) {
         setState(() => _order = sort);
         unawaited(_rerun());
       },
     );
   }
+
+  /// Opens the taxonomy and takes the confirmed zone, when it is another
+  /// one than the page carries.
+  Future<void> _pickPartition() async {
+    final picked = await showVodPartitionPicker(context, value: _partition);
+    if (picked == null || picked == _partition || !mounted) return;
+    setState(() => _partition = picked);
+    await _rerun();
+  }
+
+  /// The partition as its own entry: the current zone's words on the
+  /// trigger, the taxonomy inside a panel — a two-level list is no menu's
+  /// business. A confirmed pick asks the station again at once.
+  Widget _partitionMenu() {
+    final t = context.t;
+    final ink = _partition != 0 ? DsTheme.colorsOf(context).accentText : DsTheme.colorsOf(context).textMuted;
+    return DsButton(
+      variant: DsButtonVariant.secondary,
+      size: DsSize.sm,
+      semanticLabel: '${t.vod.partitionTitle}: ${vodPartitionLabel(context, _partition)}',
+      trailing: DsIcon(DsIcons.chevronDown, size: 14, color: ink),
+      onPressed: () => unawaited(_pickPartition()),
+      child: Text(
+        '${t.vod.partitionTitle}: ${vodPartitionLabel(context, _partition)}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: ink),
+      ),
+    );
+  }
+
+  /// Who counts as a hit — all, uploaders, plain members, verified accounts
+  /// — as its own dropdown.
+  Widget _userTypeMenu() {
+    final t = context.t;
+    return SearchConditionMenu<int>(
+      semanticLabel: t.vod.searchFilterTitle,
+      options: [for (final type in kVodSearchUserTypes) (type, vodSearchUserTypeLabel(t, type))],
+      value: _userType,
+      filtered: _userType != 0,
+      onSelected: (type) {
+        setState(() => _userType = type);
+        unawaited(_rerun());
+      },
+    );
+  }
+
+  /// The user hits' order — the default, or by fans or by level, each way
+  /// — as its own dropdown.
+  Widget _userOrderMenu() {
+    final t = context.t;
+    return SearchConditionMenu<String>(
+      semanticLabel: t.vod.searchFilterTitle,
+      options: [for (final order in kVodSearchUserOrders) (order, vodSearchUserOrderLabel(t, order))],
+      value: _userOrder,
+      filtered: _userOrder != kVodSearchUserOrders.first,
+      onSelected: (order) {
+        setState(() => _userOrder = order);
+        unawaited(_rerun());
+      },
+    );
+  }
+
+  /// The tab's entries on the wide row: the archive tab's sort, length and
+  /// partition, the user tab's who and order; the media tabs carry none.
+  List<Widget> _entries() => switch (_kind) {
+    VodSearchKind.video => [_sortMenu(), _durationMenu(), _partitionMenu()],
+    VodSearchKind.user => [_userTypeMenu(), _userOrderMenu()],
+    _ => const [],
+  };
 
   /// The length band as its own dropdown, the sort's same shape.
   Widget _durationMenu() {
@@ -264,12 +412,138 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
       semanticLabel: t.vod.searchFilterTitle,
       options: [for (final duration in kVodSearchDurations) (duration, vodSearchDurationLabel(t, duration))],
       value: _duration,
-      filtered: _filtered,
+      filtered: _duration != 0,
       onSelected: (duration) {
         setState(() => _duration = duration);
         unawaited(_rerun());
       },
     );
+  }
+
+  /// The wide window's condition sheet behind the filter button: the tab's
+  /// scalar conditions as choice fields, the taxonomy behind its own
+  /// picker, and the reset at the foot — the live search's filter panel,
+  /// the station search's own conditions in the same shape. A pick asks
+  /// the station again at once, the dropdowns' own answer.
+  Widget _conditionSheet() {
+    final t = context.t;
+    final active = _activeConditions();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s12,
+      children: [
+        ...switch (_kind) {
+          VodSearchKind.video => [
+            DsField(
+              label: Text(t.vod.searchConditionSort),
+              child: AdaptiveChoiceField<String>(
+                value: _order,
+                title: t.vod.searchConditionSort,
+                options: [
+                  for (final sort in kVodSearchSorts) DsSelectOption(value: sort, label: vodSearchSortLabel(t, sort)),
+                ],
+                onChanged: (sort) {
+                  setState(() => _order = sort);
+                  unawaited(_rerun());
+                },
+              ),
+            ),
+            DsField(
+              label: Text(t.vod.searchConditionDuration),
+              child: AdaptiveChoiceField<int>(
+                value: _duration,
+                title: t.vod.searchConditionDuration,
+                options: [
+                  for (final duration in kVodSearchDurations)
+                    DsSelectOption(value: duration, label: vodSearchDurationLabel(t, duration)),
+                ],
+                onChanged: (duration) {
+                  setState(() => _duration = duration);
+                  unawaited(_rerun());
+                },
+              ),
+            ),
+            DsField(
+              label: Text(t.vod.partitionTitle),
+              child: DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                trailing: const DsIcon(DsIcons.chevronDown, size: 14),
+                onPressed: () {
+                  _conditionPopover.close();
+                  unawaited(_pickPartition());
+                },
+                child: Text(vodPartitionLabel(context, _partition)),
+              ),
+            ),
+          ],
+          VodSearchKind.user => [
+            DsField(
+              label: Text(t.vod.searchConditionUser),
+              child: AdaptiveChoiceField<int>(
+                value: _userType,
+                title: t.vod.searchConditionUser,
+                options: [
+                  for (final type in kVodSearchUserTypes)
+                    DsSelectOption(value: type, label: vodSearchUserTypeLabel(t, type)),
+                ],
+                onChanged: (type) {
+                  setState(() => _userType = type);
+                  unawaited(_rerun());
+                },
+              ),
+            ),
+            DsField(
+              label: Text(t.vod.searchConditionSort),
+              child: AdaptiveChoiceField<String>(
+                value: _userOrder,
+                title: t.vod.searchConditionSort,
+                options: [
+                  for (final order in kVodSearchUserOrders)
+                    DsSelectOption(value: order, label: vodSearchUserOrderLabel(t, order)),
+                ],
+                onChanged: (order) {
+                  setState(() => _userOrder = order);
+                  unawaited(_rerun());
+                },
+              ),
+            ),
+          ],
+          _ => const <Widget>[],
+        },
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: DsButton(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            onPressed: active > 0 ? _resetConditions : null,
+            child: Text(t.vod.resetFilters),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// How many conditions stand away from their defaults: the badge count
+  /// the filter button carries.
+  int _activeConditions() => switch (_kind) {
+    VodSearchKind.video =>
+      (_order != kVodSearchSorts.first ? 1 : 0) + (_duration != 0 ? 1 : 0) + (_partition != 0 ? 1 : 0),
+    VodSearchKind.user => (_userType != 0 ? 1 : 0) + (_userOrder != kVodSearchUserOrders.first ? 1 : 0),
+    _ => 0,
+  };
+
+  /// Every condition back to its default, the station asked again once.
+  void _resetConditions() {
+    setState(() {
+      _order = kVodSearchSorts.first;
+      _duration = 0;
+      _partition = 0;
+      _userType = 0;
+      _userOrder = kVodSearchUserOrders.first;
+    });
+    unawaited(_rerun());
   }
 
   void _openVideo(VodVideo video) {
@@ -278,7 +552,8 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
     unawaited(context.push('/vod/$bvid'));
   }
 
-  void _openSeason(VodSeason season) => unawaited(context.push('/vod/season/${season.seasonId}'));
+  void _openSeason(VodSeason season) =>
+      unawaited(context.push(RouteNames.vodSeasonFor(season.seasonId, episodeId: season.episodeId)));
 
   void _openUser(VodUser user) {
     if (user.mid <= 0) return;
@@ -291,12 +566,11 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
     final inset = PageLayoutScope.insetOf(context);
     final vod = ref.watch(vodProvider);
     final settings = ref.watch(browseSettingsProvider);
-    // Only the archive tab takes the station's two conditions; the other
-    // kinds answer with what they are.
-    final filterable = _kind.filterable;
+    // The archive and the user tabs take the station's conditions; the
+    // media kinds answer with what they are.
     final searched = vod.query.isNotEmpty;
     final narrow = PageLayoutScope.isNarrow(context);
-    return Column(
+    final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // The head's first row: the field alone at every width — Enter
@@ -328,7 +602,9 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
                             : DsSearchField(
                                 controller: _search,
                                 autofocus: _autofocus,
-                                placeholder: t.vod.searchHint,
+                                // The station's own hint while the field is
+                                // empty — the word its search box holds.
+                                placeholder: ref.watch(vodDefaultSearchWordProvider).value?.trim() ?? t.vod.searchHint,
                                 onChanged: _onQueryChanged,
                                 onSubmitted: (_) => _run(),
                               ),
@@ -355,7 +631,12 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
             final words = target.isEmpty
                 ? const <String>[]
                 : ref.watch(vodSearchSuggestProvider(target)).value ?? const <String>[];
-            final settledEmpty = vod.query.isNotEmpty && !vod.loading && vod.error == null && vod.videos.isEmpty;
+            final hasHits = switch (_kind) {
+              VodSearchKind.video => vod.videos.isNotEmpty,
+              VodSearchKind.bangumi || VodSearchKind.cinema => vod.seasons.isNotEmpty,
+              VodSearchKind.user => vod.users.isNotEmpty,
+            };
+            final settledEmpty = vod.query.isNotEmpty && !vod.loading && vod.error == null && !hasHits;
             if (words.isEmpty || !(ahead || settledEmpty)) return const SizedBox.shrink();
             return Padding(
               padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
@@ -424,7 +705,10 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
                   owner: NavigationItem.vodSearch,
                   tabs: Row(
                     children: [
+                      // The kinds keep the larger share of the row; the
+                      // entries share the rest between them.
                       Expanded(
+                        flex: 3,
                         child: DsTabs<VodSearchKind>(
                           semanticLabel: t.vod.search,
                           value: _kind,
@@ -441,27 +725,45 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
                       // station again at once, the way the reference's two
                       // selectors answer — one entrance, no confirm panel
                       // behind it.
-                      if (filterable && !narrow) ...[
+                      if (!narrow) ...[
                         const SizedBox(width: DsSpace.s8),
-                        Flexible(child: _sortMenu()),
-                        const SizedBox(width: DsSpace.s8),
-                        Flexible(child: _durationMenu()),
+                        DsPopover(
+                          align: DsAlign.end,
+                          semanticLabel: t.vod.searchFilterTitle,
+                          style: const DsPopoverStyle(width: 264),
+                          contentBuilder: (context) => _conditionSheet(),
+                          builder: (context, controller, _) {
+                            final active = _activeConditions();
+                            // The button carries the badge once a condition
+                            // stands away from its default, the live
+                            // search's own filter button.
+                            return DsButton(
+                              variant: active == 0 ? DsButtonVariant.secondary : DsButtonVariant.tinted,
+                              size: DsSize.sm,
+                              leading: const DsIcon(DsIcons.slidersHorizontal, size: 16),
+                              trailing: active == 0 ? null : DsCount(active),
+                              semanticLabel: active == 0
+                                  ? t.vod.searchFilterTitle
+                                  : '${t.vod.searchFilterTitle}, $active',
+                              onPressed: controller.toggle,
+                              child: Text(t.vod.searchFilterTitle),
+                            );
+                          },
+                        ),
                       ],
                     ],
                   ),
-                  showLayout: false,
                   localActions: true,
                 ),
                 // The narrow window's same two conditions on their own line:
                 // the kinds row has no room for them there, and the panel
                 // they used to hide behind is gone.
-                if (filterable && narrow)
-                  Row(
-                    children: [
-                      Flexible(child: _sortMenu()),
-                      const SizedBox(width: DsSpace.s8),
-                      Flexible(child: _durationMenu()),
-                    ],
+                if (narrow && _entries().isNotEmpty)
+                  // Each condition keeps its own words and its own width —
+                  // squeezed into equal thirds their labels ellipsized.
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: DsSpace.s8),
+                    child: Wrap(spacing: DsSpace.s8, runSpacing: DsSpace.s8, children: _entries()),
                   ),
               ],
             ),
@@ -471,10 +773,11 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
           // face, and the station's empty state stands in while it is bare.
           child: searched
               ? _SearchResults(
-                  key: ValueKey((vod.query, vod.kind, _order, _duration)),
+                  key: ValueKey((vod.query, vod.kind, _order, _duration, _partition, _userType, _userOrder)),
                   state: vod,
                   sort: _order,
                   duration: _duration,
+                  filters: '$_partition-$_userType-$_userOrder',
                   controller: ref.read(vodProvider.notifier),
                   settings: settings,
                   scrollController: _results,
@@ -486,6 +789,13 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
               : _SearchIdleHistory(onPick: _pickHistory),
         ),
       ],
+    );
+    if (!widget.standalone) return body;
+    return ModuleRouteChrome(
+      module: AppModule.vod,
+      navItem: NavigationItem.vodSearch,
+      title: t.vod.search,
+      child: body,
     );
   }
 }
@@ -500,6 +810,7 @@ final class _SearchResults extends StatelessWidget {
     required this.settings,
     required this.sort,
     required this.duration,
+    required this.filters,
     required this.scrollController,
     required this.onRefresh,
     required this.onVideo,
@@ -522,6 +833,9 @@ final class _SearchResults extends StatelessWidget {
   final String sort;
   final int duration;
 
+  /// The rest of the ask's conditions, as one word: they ride the key too.
+  final String filters;
+
   /// Loads the first page again (the pull gesture).
   final Future<void> Function() onRefresh;
 
@@ -538,21 +852,20 @@ final class _SearchResults extends StatelessWidget {
     // ValueKey rides along, so a re-ask under a new query, kind or sort
     // lands on a fresh slot instead of the old answer's depth (the pgc
     // page's 'vod-pgc-$type' shape).
-    final storage = 'vod-search-${state.kind.name}-${state.query}-$sort-$duration';
+    final storage = 'vod-search-${state.kind.name}-${state.query}-$sort-$duration-$filters';
     // The page's usable width after the shared insets: the poster wall's
     // tiles and its rows both measure from it (the pgc feed's own rule).
     final content = PageLayoutScope.contentWidthOf(context);
     switch (state.kind) {
       case VodSearchKind.video:
         // The hits read the way the browse wall does — the 16:9 cover card,
-        // the viewer's own spacing, the covers the answer always carried.
-        // No list form: a row card at the wall's tile width drops the cover,
-        // and the cover is the thing a search result is.
+        // the viewer's own spacing, the covers the answer always carried;
+        // the list face is the rankings' row card.
         return VodFeedWall<VodVideo>(
           storageKey: storage,
           scrollController: scrollController,
           items: state.videos,
-          layout: CardLayout.grid,
+          listMainAxisExtent: kVodCardListDesignHeight,
           isLoading: state.loading,
           hasMore: state.hasMore,
           error: state.error,
@@ -561,6 +874,7 @@ final class _SearchResults extends StatelessWidget {
           onRefresh: onRefresh,
           infoExtent: kVodCardInfoExtent,
           itemBuilder: (context, video) => VodVideoCard(video: video, onOpen: () => onVideo(video), preview: true),
+          listItemBuilder: (context, video) => VodVideoCard(video: video, onOpen: () => onVideo(video), listRow: true),
           emptyIcon: DsIcons.searchX,
           emptyTitle: t.vod.noResultsTitle,
           emptyHint: t.vod.noResultsDescription,
@@ -574,7 +888,6 @@ final class _SearchResults extends StatelessWidget {
           storageKey: storage,
           scrollController: scrollController,
           items: state.seasons,
-          layout: CardLayout.grid,
           isLoading: state.loading,
           hasMore: state.hasMore,
           error: state.error,
@@ -584,8 +897,11 @@ final class _SearchResults extends StatelessWidget {
           cardExtent: vodPosterExtentForWidth(content, spacing: settings.crossSpacing, pinned: settings.gridColumns),
           aspectRatio: kVodSeasonTileAspect,
           infoExtent: kVodSeasonCardInfoExtent,
+          listMainAxisExtent: kVodSeasonListDesignHeight,
           itemBuilder: (context, season) =>
               VodSeasonCard(season: season, onOpen: () => onSeason(season), preview: true),
+          listItemBuilder: (context, season) =>
+              VodSeasonCard(season: season, onOpen: () => onSeason(season), listRow: true),
           emptyIcon: DsIcons.clapperboard,
           emptyTitle: t.vod.noResultsTitle,
           emptyHint: t.vod.noResultsDescription,
@@ -604,8 +920,8 @@ final class _SearchResults extends StatelessWidget {
           // The users are rows, not cards: one list at every width.
           layout: CardLayout.list,
           listMainAxisExtent: vodUserRowExtent(context),
-          itemBuilder: (context, user) => VodUserRow(user: user, onOpen: () => onUser(user)),
-          listItemBuilder: (context, user) => VodUserRow(user: user, onOpen: () => onUser(user)),
+          itemBuilder: (context, user) => VodUserRow(user: user, onOpen: () => onUser(user), follow: true),
+          listItemBuilder: (context, user) => VodUserRow(user: user, onOpen: () => onUser(user), follow: true),
           emptyIcon: DsIcons.user,
           emptyTitle: t.vod.noResultsTitle,
           emptyHint: t.vod.noResultsDescription,
@@ -627,7 +943,8 @@ final class _SearchIdleHistory extends ConsumerWidget {
     final t = context.t;
     final inset = PageLayoutScope.insetOf(context);
     final history = ref.watch(vodSearchHistoryProvider);
-    if (history.isEmpty) {
+    final hot = ref.watch(vodHotWordsProvider).value ?? const <VodHotWord>[];
+    if (history.isEmpty && hot.isEmpty) {
       return VodStatePane(
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.search),
@@ -644,20 +961,35 @@ final class _SearchIdleHistory extends ConsumerWidget {
       key: const PageStorageKey('vod-search-history'),
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
-        // The wall reads as one column on a wide window — the clear verb
-        // stays beside the words it clears, not at the window's far edge.
-        Center(
-          child: SearchHistoryWall(
-            title: t.vod.searchHistory,
-            clearLabel: t.vod.searchHistoryClear,
-            removeLabel: (word) => t.vod.searchHistoryRemove(word: word),
-            words: history,
-            maxWidth: _kSearchHeadMaxWidth,
-            onPick: onPick,
-            onRemove: (word) => unawaited(ref.read(vodSearchHistoryProvider.notifier).remove(word)),
-            onClear: () => unawaited(ref.read(vodSearchHistoryProvider.notifier).clear()),
+        // The words this device searched stand first — the way back to what
+        // the viewer was after — over the station's billboard, the words
+        // everyone is searching now.
+        if (history.isNotEmpty)
+          Center(
+            child: SearchHistoryWall(
+              title: t.vod.searchHistory,
+              clearLabel: t.vod.searchHistoryClear,
+              removeLabel: (word) => t.vod.searchHistoryRemove(word: word),
+              words: history,
+              maxWidth: _kSearchHeadMaxWidth,
+              onPick: onPick,
+              onRemove: (word) => unawaited(ref.read(vodSearchHistoryProvider.notifier).remove(word)),
+              onClear: () => unawaited(ref.read(vodSearchHistoryProvider.notifier).clear()),
+            ),
           ),
-        ),
+        // The billboard follows, one gutter below the history's chips — the
+        // wall reads as one column on a wide window, the clear verb beside
+        // the words it clears, not at the window's far edge.
+        if (hot.isNotEmpty)
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _kSearchHeadMaxWidth),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(top: DsSpace.s20),
+                child: VodHotSearch(onPick: onPick),
+              ),
+            ),
+          ),
       ],
     );
   }

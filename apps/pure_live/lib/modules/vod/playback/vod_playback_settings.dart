@@ -113,6 +113,7 @@ final class VodPlaybackSettings {
     this.skipHeadTail = true,
     this.longPressSpeed = VodSpeedChoice.triple,
     this.seekPreview = true,
+    this.showAiSummary = true,
   });
 
   /// The reference's defaults: normal speed, the next part, details shown,
@@ -148,6 +149,12 @@ final class VodPlaybackSettings {
   /// Whether the seek line's bubble shows a picture as well as the time.
   final bool seekPreview;
 
+  /// Whether the comments floor asks the station for its own summary of the
+  /// video (the AI 视频总结) and shows the card above the comments when it
+  /// has one. The card is the station's reading, not this app's; a viewer
+  /// who wants the floor to be comments alone stands it down here.
+  final bool showAiSummary;
+
   /// A copy with selected fields replaced.
   VodPlaybackSettings copyWith({
     VodSpeedChoice? speed,
@@ -157,6 +164,7 @@ final class VodPlaybackSettings {
     bool? skipHeadTail,
     VodSpeedChoice? longPressSpeed,
     bool? seekPreview,
+    bool? showAiSummary,
   }) => VodPlaybackSettings(
     speed: speed ?? this.speed,
     finish: finish ?? this.finish,
@@ -165,6 +173,7 @@ final class VodPlaybackSettings {
     skipHeadTail: skipHeadTail ?? this.skipHeadTail,
     longPressSpeed: longPressSpeed ?? this.longPressSpeed,
     seekPreview: seekPreview ?? this.seekPreview,
+    showAiSummary: showAiSummary ?? this.showAiSummary,
   );
 
   @override
@@ -176,10 +185,12 @@ final class VodPlaybackSettings {
       other.apiType == apiType &&
       other.skipHeadTail == skipHeadTail &&
       other.longPressSpeed == longPressSpeed &&
-      other.seekPreview == seekPreview;
+      other.seekPreview == seekPreview &&
+      other.showAiSummary == showAiSummary;
 
   @override
-  int get hashCode => Object.hash(speed, finish, showDetails, apiType, skipHeadTail, longPressSpeed, seekPreview);
+  int get hashCode =>
+      Object.hash(speed, finish, showDetails, apiType, skipHeadTail, longPressSpeed, seekPreview, showAiSummary);
 }
 
 /// The keys the choices are kept under.
@@ -190,6 +201,7 @@ const String kVodApiTypePrefsKey = 'vod.playback.apiType';
 const String kVodSkipHeadTailPrefsKey = 'vod.playback.skipHeadTail';
 const String kVodLongPressSpeedPrefsKey = 'vod.playback.longPressSpeed';
 const String kVodSeekPreviewPrefsKey = 'vod.playback.seekPreview';
+const String kVodShowAiSummaryPrefsKey = 'vod.playback.showAiSummary';
 
 /// Owns the station's playback choices.
 @Riverpod(keepAlive: true, name: 'vodPlaybackSettingsProvider')
@@ -231,6 +243,7 @@ final class VodPlaybackSettingsController extends _$VodPlaybackSettingsControlle
     skipHeadTail: _readSkip(),
     longPressSpeed: _readLongPressSpeed(),
     seekPreview: _readSeekPreview(),
+    showAiSummary: _readShowAiSummary(),
   );
 
   static double? _readRate(String key) {
@@ -258,6 +271,14 @@ final class VodPlaybackSettingsController extends _$VodPlaybackSettingsControlle
   static bool _readSeekPreview() {
     try {
       return StoragePrefs.getBool(kVodSeekPreviewPrefsKey) ?? true;
+    } on Object {
+      return true;
+    }
+  }
+
+  static bool _readShowAiSummary() {
+    try {
+      return StoragePrefs.getBool(kVodShowAiSummaryPrefsKey) ?? true;
     } on Object {
       return true;
     }
@@ -365,6 +386,16 @@ final class VodPlaybackSettingsController extends _$VodPlaybackSettingsControlle
     }
   }
 
+  /// Shows or hides the station's own summary of a video above its comments.
+  Future<void> setShowAiSummary({required bool value}) async {
+    state = state.copyWith(showAiSummary: value);
+    try {
+      await StoragePrefs.setBool(kVodShowAiSummaryPrefsKey, value);
+    } on Object {
+      // A preference; a closed store loses it.
+    }
+  }
+
   /// Back to the reference's defaults. One memory write and one store write:
   /// seven sequential setter calls each restamp the whole state and can die
   /// partway — the pane would say "reset" over a half-old store that the
@@ -381,6 +412,7 @@ final class VodPlaybackSettingsController extends _$VodPlaybackSettingsControlle
         kVodSkipHeadTailPrefsKey: standard.skipHeadTail,
         kVodLongPressSpeedPrefsKey: standard.longPressSpeed.value,
         kVodSeekPreviewPrefsKey: standard.seekPreview,
+        kVodShowAiSummaryPrefsKey: standard.showAiSummary,
       });
     } on Object {
       // A preference; a closed store loses it.

@@ -117,4 +117,4 @@ final class VodAppClientProvider
   }
 }
 
-String _$vodAppClientHash() => r'5ceb60ee194c3b58d77d30ed216a71fa1a26627c';
+String _$vodAppClientHash() => r'd72063d7c8d1716cd1b3a7c8fd084be61e2ae5a0';

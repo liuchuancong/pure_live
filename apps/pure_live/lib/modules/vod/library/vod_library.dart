@@ -585,6 +585,7 @@ final class VodSeasonProgress {
     required this.episodeIndex,
     required this.updatedAt,
     this.cover,
+    this.episodeId,
     this.positionSeconds,
     this.total,
     this.finished = false,
@@ -599,8 +600,13 @@ final class VodSeasonProgress {
   /// The series' poster, when the detail had one.
   final String? cover;
 
-  /// The zero-based position of the last-opened episode.
+  /// The zero-based position of the last-opened episode in the stored
+  /// ladder (positive episodes followed by extras).
   final int episodeIndex;
+
+  /// The episode's stable `ep_id`; preferred over [episodeIndex] when the
+  /// ladder is read back so an inserted episode never shifts the resume.
+  final int? episodeId;
 
   /// The seconds into that episode the checkpoint carried — the season
   /// page's ticks write it while the picture runs; an open-time write

@@ -54,6 +54,8 @@ final class VodFeedToolbar extends ConsumerWidget {
     this.onRefresh,
     this.showLayout = true,
     this.actions = const <VodFeedAction>[],
+    this.trailing = const <Widget>[],
+    this.narrowTrailing = const <HeadVerb>[],
     this.localActions = false,
     super.key,
   });
@@ -75,6 +77,16 @@ final class VodFeedToolbar extends ConsumerWidget {
   /// The page's own actions, in the order they stand at the head's end.
   final List<VodFeedAction> actions;
 
+  /// The page's own widgets at the row's end, before the layout switch — a
+  /// view's segmented switch, a filter entry. Wide only: a narrow row keeps
+  /// its tabs alone.
+  final List<Widget> trailing;
+
+  /// The same controls as squares on a narrow window, handed up to the
+  /// shell's head — one verb takes its direct slot, the rest fold into the
+  /// ⋮ panel, the live module's phone rule.
+  final List<HeadVerb> narrowTrailing;
+
   /// Draws narrow actions below this toolbar for a standalone route that has
   /// no shell header to host them.
   final bool localActions;
@@ -91,33 +103,15 @@ final class VodFeedToolbar extends ConsumerWidget {
         ? <(String, CardLayout)>[(t.common.layoutGrid, CardLayout.grid), (t.common.layoutList, CardLayout.list)]
         : const <(String, CardLayout)>[];
     final narrow = PageLayoutScope.isNarrow(context);
-    final refresh = onRefresh == null
-        ? null
-        : // The icon lands in the shell's head on a narrow window, where the
-          // wide state's ChromeIconButton hover word is not there for it.
-          DsTooltip(
-            message: t.vod.refresh,
-            excludeFromSemantics: true,
-            child: DsButton.icon(
-              variant: DsButtonVariant.secondary,
-              size: DsSize.sm,
-              semanticLabel: t.vod.refresh,
-              onPressed: () => unawaited(onRefresh!()),
-              icon: const DsIcon(DsIcons.refreshCw, size: 16),
-            ),
-          );
     final layoutAction = layouts.isEmpty ? null : layoutHeadVerb(context, ref);
+    // A narrow head wears squares, not a strip of stretched buttons: every
+    // verb hands up as a [HeadVerb], and the shell folds one into its direct
+    // slot and the rest into the ⋮ panel (the live module's own rule).
     final narrowActions = <Widget>[
-      for (final action in actions)
-        DsButton(
-          variant: DsButtonVariant.secondary,
-          size: DsSize.sm,
-          semanticLabel: action.label,
-          leading: DsIcon(action.icon, size: 16),
-          onPressed: action.onPressed,
-          child: Text(action.label),
-        ),
-      ?refresh,
+      ...narrowTrailing,
+      for (final action in actions) HeadVerb(icon: action.icon, label: action.label, onPressed: action.onPressed),
+      if (onRefresh != null)
+        HeadVerb(icon: DsIcons.refreshCw, label: t.vod.refresh, onPressed: () => unawaited(onRefresh!())),
       ?layoutAction,
     ];
     final toolbar = ConstrainedBox(
@@ -126,6 +120,7 @@ final class VodFeedToolbar extends ConsumerWidget {
         children: [
           Expanded(child: tabs),
           if (!narrow) ...[
+            for (final extra in trailing) ...[const SizedBox(width: DsSpace.s8), extra],
             if (layouts.isNotEmpty) ...[const SizedBox(width: DsSpace.s8), const LayoutToggle()],
             for (final action in head) ...[
               const SizedBox(width: DsSpace.s8),

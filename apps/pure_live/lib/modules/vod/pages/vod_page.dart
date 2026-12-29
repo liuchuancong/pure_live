@@ -6,22 +6,24 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:live_sites/live_sites.dart' show SiteIds;
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart';
-import 'package:pure_live/features/account/account.dart' show showBilibiliWebLoginPage;
-import 'package:pure_live/features/account/bilibili/bilibili_web_cookies.dart' show bilibiliWebLoginAvailable;
 import 'package:pure_live/features/settings/room/cards/room_card_settings.dart' show kRoomCardCoverRatio;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/vod/browse/vod_controller.dart';
 import 'package:pure_live/modules/vod/social/vod_social.dart';
-import 'package:pure_live/modules/vod/widgets/vod_continue_rail.dart' show VodContinueRail;
+import 'package:pure_live/modules/vod/widgets/vod_app_login_dialog.dart' show showVodSignInPrompt;
+import 'package:pure_live/modules/vod/widgets/vod_dynamic_panel.dart'
+    show VodDynamicDoors, VodDynamicRow, vodDynamicHasContent;
 import 'package:pure_live/modules/vod/widgets/vod_feed_wall.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodDynamicRow, VodDynamicVideoX, VodStatePane, VodVideoCard, kVodCardInfoExtent;
+    show VodDynamicVideoX, VodStatePane, VodVideoCard, kVodCardInfoExtent, kVodCardListDesignHeight;
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
+import 'package:url_launcher/url_launcher.dart' show LaunchMode, launchUrl;
 
 /// The station's home: the reference's 主页 rail entry, on its three tabs in
 /// the reference's order and opening on its default tab, 动态.
@@ -131,10 +133,7 @@ final class _VodPageState extends ConsumerState<VodPage> with VodFeedPage {
       _recommendKey,
       () => ref.read(vodFeedProvider.notifier).refresh(_recommendKey),
     ),
-    VodTab.popular => refreshFeedToTop(
-      _popularKey,
-      () => ref.read(vodFeedProvider.notifier).refresh(_popularKey),
-    ),
+    VodTab.popular => refreshFeedToTop(_popularKey, () => ref.read(vodFeedProvider.notifier).refresh(_popularKey)),
     // The replaced first page is a new reading, so the scroll goes with it.
     // The jump waits out the frame the refreshed wall rebuilds in: a wall
     // that held no list kept nothing to move (the popular head verb's own
@@ -165,9 +164,8 @@ final class _VodPageState extends ConsumerState<VodPage> with VodFeedPage {
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
-          // Every tab reads as the one wall — the station's videos, posts
-          // and the dynamics' text cards in their own shapes, no second
-          // reading to switch (the search and personal pages' answer).
+          // The video tabs' wall follows the viewer's layout choice like
+          // every feed's; the dynamics' text cards keep their own shape.
           child: VodFeedToolbar(
             owner: NavigationItem.vod,
             tabs: DsTabs<VodTab>(
@@ -178,7 +176,6 @@ final class _VodPageState extends ConsumerState<VodPage> with VodFeedPage {
               tabs: [for (final tab in VodTab.values) DsTab(value: tab, label: Text(tab.label(t)))],
             ),
             onRefresh: _refreshCurrent,
-            showLayout: false,
           ),
         ),
         Expanded(
@@ -188,10 +185,6 @@ final class _VodPageState extends ConsumerState<VodPage> with VodFeedPage {
               feedKey: _recommendKey,
               scrollController: feedScrollOf(_recommendKey),
               onOpen: _openVideo,
-              // The station home's own resume band: the archives this
-              // device stopped in, above the wall the cinema page's resume
-              // card keeps. Popular and dynamics read as plain walls.
-              head: VodContinueRail(onOpen: _openVideo),
             ),
             VodTab.popular => _VodFeedView(
               key: ValueKey(_popularKey),
@@ -212,22 +205,12 @@ final class _VodPageState extends ConsumerState<VodPage> with VodFeedPage {
 /// each tab's view on its feed, so a switch starts the wide pager on the new
 /// feed's own first page instead of carrying the tab before it.
 final class _VodFeedView extends ConsumerWidget {
-  const _VodFeedView({
-    required this.feedKey,
-    required this.scrollController,
-    required this.onOpen,
-    this.head,
-    super.key,
-  });
+  const _VodFeedView({required this.feedKey, required this.scrollController, required this.onOpen, super.key});
 
   final String feedKey;
 
   final ScrollController scrollController;
   final ValueChanged<VodVideo> onOpen;
-
-  /// The band the feed wears above its wall — the recommend tab's
-  /// continue-watching rail. Null reads as no band.
-  final Widget? head;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -246,10 +229,7 @@ final class _VodFeedView extends ConsumerWidget {
       owner: NavigationItem.vod,
       storageKey: 'vod-feed-$feedKey',
       scrollController: scrollController,
-      head: head,
-      // The station home reads as one wall: no layout switch, no second
-      // shape (the toolbar's own showLayout: false).
-      layout: CardLayout.grid,
+      listMainAxisExtent: kVodCardListDesignHeight,
       items: state.videos,
       isLoading: state.loading,
       hasMore: state.hasMore,
@@ -265,6 +245,12 @@ final class _VodFeedView extends ConsumerWidget {
         video: video,
         onOpen: () => onOpen(video),
         preview: true,
+        rank: ranked ? ranks[video.bvid ?? video.id] : null,
+      ),
+      listItemBuilder: (context, video) => VodVideoCard(
+        video: video,
+        onOpen: () => onOpen(video),
+        listRow: true,
         rank: ranked ? ranks[video.bvid ?? video.id] : null,
       ),
       emptyIcon: DsIcons.film,
@@ -359,10 +345,19 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
     _jumpToTop();
   }
 
-  void _openPost(BuildContext context, VodDynamic post) {
-    final bvid = post.bvid;
-    if (bvid == null || bvid.isEmpty) return;
-    unawaited(context.push('/vod/$bvid'));
+  /// Where a post's doors lead — this page's own navigation: the archive,
+  /// the season, the live room, and the system browser for an article's page.
+  VodDynamicDoors get _doors => (
+    video: (bvid) => unawaited(context.push(RouteNames.vodVideoFor(bvid))),
+    season: (seasonId, episodeId) => unawaited(context.push(RouteNames.vodSeasonFor(seasonId, episodeId: episodeId))),
+    article: (url) => unawaited(_openArticle(url)),
+    live: (roomId) => unawaited(context.push('/room/${SiteIds.bilibili}/$roomId')),
+  );
+
+  Future<void> _openArticle(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasScheme) return;
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   @override
@@ -423,6 +418,10 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
     final controller = ref.read(vodDynamicsProvider.notifier);
     final filter = ref.watch(inlineFilterProvider(NavigationItem.vod));
     final browse = ref.watch(browseSettingsProvider);
+    // The tab's walls read the viewer's layout choice like every feed's: the
+    // archive cards as a grid or as the full-width rows, the posts' rows
+    // being rows at both settings.
+    final layout = ref.watch(browseLayoutProvider);
     final account = ref.watch(vodAccountProvider);
     final login = account.value;
     if (account.isLoading && login == null) {
@@ -430,7 +429,7 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
       // the loaded rows' inset on a wide window (the iptv page's own rule).
       return Padding(
         padding: EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context), vertical: DsSpace.s16),
-        child: const SkeletonRows(rows: 5),
+        child: FeedWallSkeleton(layout: layout),
       );
     }
     if (account.hasError && login == null) {
@@ -456,22 +455,20 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
           title: Text(t.vod.dynamicsLoginTitle),
           description: Text(t.vod.dynamicsLoginDescription),
           actions: [
-            if (bilibiliWebLoginAvailable)
-              DsButton(
-                variant: DsButtonVariant.primary,
-                onPressed: () => unawaited(showBilibiliWebLoginPage(context)),
-                child: Text(t.vod.signIn),
-              ),
+            DsButton(
+              variant: DsButtonVariant.primary,
+              onPressed: () => unawaited(showVodSignInPrompt(context)),
+              child: Text(t.vod.signIn),
+            ),
           ],
         ),
       );
     }
     // A post renders only when it has something to show: an archive opens
-    // as a card, words fill the row card. The picture-only posts the
-    // source's answer carries without their pictures would render as a
-    // bare name-and-date strip — dropped, not drawn.
-    bool hasContent(VodDynamic post) =>
-        (post.bvid != null && post.bvid!.isNotEmpty) || post.title.isNotEmpty || post.text.isNotEmpty;
+    // as a card; words, pictures, a forwarded post or a season card fill the
+    // row. A post the source's answer carries with none of these would
+    // render as a bare name-and-date strip — dropped, not drawn.
+    bool hasContent(VodDynamic post) => vodDynamicHasContent(post);
     final shownPosts = [
       for (final post in state.items)
         if (hasContent(post) && inlineFilterKeeps(filter, [post.author, post.title, post.text, ?post.bvid])) post,
@@ -513,7 +510,7 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
       return framed(
         Padding(
           padding: EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context), vertical: DsSpace.s16),
-          child: const SkeletonRows(rows: 6),
+          child: FeedWallSkeleton(layout: layout),
         ),
       );
     }
@@ -663,18 +660,32 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
             if (videos.isNotEmpty)
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s8),
-                sliver: SliverGrid(
-                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: extent,
-                    mainAxisSpacing: browse.mainSpacing,
-                    crossAxisSpacing: browse.crossSpacing,
-                    mainAxisExtent: itemExtent,
-                  ),
-                  delegate: SliverChildBuilderDelegate((context, index) {
-                    final video = videos[index];
-                    return VodVideoCard(video: video, onOpen: () => widget.onOpen(video), preview: true);
-                  }, childCount: videos.length),
-                ),
+                sliver: layout == CardLayout.list
+                    ? SliverList.builder(
+                        itemCount: videos.length,
+                        itemBuilder: (context, index) {
+                          final video = videos[index];
+                          return Padding(
+                            padding: EdgeInsets.only(bottom: browse.mainSpacing),
+                            child: SizedBox(
+                              height: kVodCardListDesignHeight,
+                              child: VodVideoCard(video: video, onOpen: () => widget.onOpen(video), listRow: true),
+                            ),
+                          );
+                        },
+                      )
+                    : SliverGrid(
+                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: extent,
+                          mainAxisSpacing: browse.mainSpacing,
+                          crossAxisSpacing: browse.crossSpacing,
+                          mainAxisExtent: itemExtent,
+                        ),
+                        delegate: SliverChildBuilderDelegate((context, index) {
+                          final video = videos[index];
+                          return VodVideoCard(video: video, onOpen: () => widget.onOpen(video), preview: true);
+                        }, childCount: videos.length),
+                      ),
               ),
             if (textPosts.isNotEmpty)
               SliverPadding(
@@ -685,10 +696,7 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
                     final post = textPosts[index];
                     return Padding(
                       padding: EdgeInsets.fromLTRB(inset, index == 0 ? 0 : DsSpace.s4, inset, 0),
-                      child: VodDynamicRow(
-                        post: post,
-                        onOpen: post.bvid == null ? null : () => _openPost(context, post),
-                      ),
+                      child: VodDynamicRow(post: post, doors: _doors),
                     );
                   },
                 ),

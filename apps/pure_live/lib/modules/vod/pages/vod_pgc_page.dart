@@ -1,19 +1,20 @@
 import 'dart:async' show unawaited;
 
-import 'package:collection/collection.dart';
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_head_actions.dart' show HeadVerb;
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/vod/browse/vod_controller.dart' show vodClientProvider;
-import 'package:pure_live/modules/vod/library/vod_library.dart' show VodSeasonProgress, vodSeasonProgressProvider;
 import 'package:pure_live/modules/vod/pgc/vod_pgc.dart';
 import 'package:pure_live/modules/vod/widgets/vod_feed_wall.dart';
+import 'package:pure_live/modules/vod/widgets/vod_pgc_filter.dart'
+    show VodPgcFilterChips, VodPgcFilterTrigger, showVodPgcFilterPanel, vodPgcActiveFilterCount;
+import 'package:pure_live/modules/vod/widgets/vod_timeline.dart' show VodTimelineView;
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show
@@ -36,8 +37,14 @@ String vodPgcLabel(Translations t, int type) => switch (type) {
   _ => '$type',
 };
 
+/// The catalogues the station keeps an airing schedule for — its timeline
+/// answers the anime, cinema and guochuang ones.
+const List<int> kVodPgcScheduledTypes = [1, 3, 4];
+
 /// The station's 影视 page: the reference's PGC entry — one catalogue at a
-/// time, its seasons in a poster grid that pages in by cursor.
+/// time, its seasons in a poster grid that pages in by cursor; under the
+/// station's index filter the same wall reads the season index instead,
+/// and the scheduled catalogues offer their 时间表 in the filter's place.
 final class VodPgcPage extends ConsumerStatefulWidget {
   /// The cinema page, opening on [type] (Bilibili's season type).
   const VodPgcPage({this.type = 1, super.key});
@@ -51,6 +58,23 @@ final class VodPgcPage extends ConsumerStatefulWidget {
 
 final class _VodPgcPageState extends ConsumerState<VodPgcPage> with VodFeedPage {
   late int _type = widget.type;
+
+  /// The index filter the wall reads under: the station's own default
+  /// reads the catalogue's feed, anything else the season index.
+  late VodPgcFilter _filter = const VodPgcFilter();
+
+  /// Whether the page reads the catalogue's airing schedule instead of its
+  /// wall.
+  bool _schedule = false;
+
+  String get _indexKey => 'index:$_type:${_filter.key}';
+
+  /// Takes the panel's answer. A filter reading the same as the standing one
+  /// keeps the instance — and with it the reading already under way.
+  void _pickFilter(VodPgcFilter filter) {
+    if (filter.key == _filter.key) return;
+    setState(() => _filter = filter);
+  }
 
   @override
   void initState() {
@@ -79,25 +103,58 @@ final class _VodPgcPageState extends ConsumerState<VodPgcPage> with VodFeedPage 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(inlineFilterProvider(NavigationItem.vodPgc).notifier).clear();
     });
-    setState(() => _type = type);
+    // Another catalogue reads whole again: its own feed, not the last one's
+    // filter or schedule.
+    setState(() {
+      _type = type;
+      _filter = const VodPgcFilter();
+      _schedule = false;
+    });
     _ensure(type);
   }
 
   void _openSeason(VodSeason season) {
-    unawaited(context.push('/vod/season/${season.seasonId}'));
+    unawaited(context.push(RouteNames.vodSeasonFor(season.seasonId, episodeId: season.episodeId)));
   }
 
-  Future<void> _refreshToTop() => refreshFeedToTop(_type, () => ref.read(vodPgcProvider.notifier).refresh(_type));
+  void _ensureIndex() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_schedule && !_filter.isDefault) {
+        unawaited(ref.read(vodPgcIndexProvider(_type, _filter).notifier).open());
+      }
+    });
+  }
+
+  /// Asks the standing wall again and jumps it back to its top: the feed,
+  /// or the index reading under the filter.
+  Future<void> _refreshToTop() {
+    if (_schedule) return Future<void>.value();
+    if (_filter.isDefault) return refreshFeedToTop(_type, () => ref.read(vodPgcProvider.notifier).refresh(_type));
+    return refreshFeedToTop(_indexKey, () async {
+      ref.invalidate(vodPgcIndexProvider(_type, _filter));
+      await ref.read(vodPgcIndexProvider(_type, _filter).notifier).open();
+      // The scroll moves only on a reading that replaced the one on screen.
+      final reading = ref.read(vodPgcIndexProvider(_type, _filter));
+      return reading.loaded && reading.error == null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     ref.listen(vodClientProvider, (_, _) => _ensure(_type));
+    // The reading the wall stands on is asked for once the frame is up — a
+    // no-op while one is loaded or under way. The 时间表 view watches
+    // neither provider, so the catalogue's feed state is dropped while it
+    // shows; coming back re-asks here, or the wall would skeleton forever.
+    if (!_schedule) {
+      if (_filter.isDefault) {
+        _ensure(_type);
+      } else {
+        _ensureIndex();
+      }
+    }
     final t = context.t;
     final inset = PageLayoutScope.insetOf(context);
-    // The one series the viewer last left unfinished: a single card above the
-    // wall, the door back to the episode the season page remembers. Finished
-    // series drop out on their own — the checkpoint says so.
-    final resume = ref.watch(vodSeasonProgressProvider).where((entry) => !entry.completed).firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -116,15 +173,68 @@ final class _VodPgcPageState extends ConsumerState<VodPgcPage> with VodFeedPage 
               tabs: [for (final type in kVodPgcTypes) DsTab(value: type, label: Text(vodPgcLabel(t, type)))],
             ),
             onRefresh: _refreshToTop,
+            // The two readings and the filter stand at the row's end, the
+            // live pages' toolbar tail; on a narrow window they fold into
+            // the shell head's actions with the verbs.
+            trailing: [
+              if (kVodPgcScheduledTypes.contains(_type))
+                DsSegmentedControl<bool>(
+                  semanticLabel: t.vod.pgcTitle,
+                  value: _schedule,
+                  onChanged: (schedule) => setState(() => _schedule = schedule),
+                  segments: [
+                    DsSegment(value: false, label: Text(t.vod.pgcIndexTitle)),
+                    DsSegment(value: true, label: Text(t.vod.timelineTitle)),
+                  ],
+                ),
+              VodPgcFilterTrigger(filter: _filter, onChanged: _pickFilter),
+            ],
+            // The narrow window hands the same two up as squares: the
+            // filter takes the head's direct slot, the readings' toggle and
+            // the reload and the layout fold behind its ⋮.
+            narrowTrailing: [
+              HeadVerb(
+                icon: DsIcons.slidersHorizontal,
+                label: t.vod.filterWithCount(count: vodPgcActiveFilterCount(_filter)),
+                onPressed: () async {
+                  final picked = await showVodPgcFilterPanel(context, value: _filter);
+                  if (picked != null && mounted) _pickFilter(picked);
+                },
+              ),
+              if (kVodPgcScheduledTypes.contains(_type))
+                HeadVerb(
+                  icon: DsIcons.calendarDays,
+                  label: _schedule ? t.vod.pgcIndexTitle : t.vod.timelineTitle,
+                  onPressed: () => setState(() => _schedule = !_schedule),
+                ),
+            ],
           ),
         ),
-        if (resume != null)
+        // The standing conditions stay under the toolbar only while they
+        // stand: the chips row appears with the first condition, goes with
+        // the last.
+        if (!_schedule && vodPgcActiveFilterCount(_filter) > 0)
           Padding(
             padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-            child: _SeasonResumeCard(entry: resume),
+            child: VodPgcFilterChips(filter: _filter, onChanged: _pickFilter),
           ),
         Expanded(
-          child: _PgcFeedView(type: _type, scrollController: feedScrollOf(_type), onOpen: _openSeason),
+          child: _schedule
+              ? VodTimelineView(
+                  type: _type,
+                  scrollController: feedScrollOf('timeline:$_type'),
+                  onOpen: (seasonId, epId) =>
+                      unawaited(context.push(RouteNames.vodSeasonFor(seasonId, episodeId: epId))),
+                )
+              : _filter.isDefault
+              ? _PgcFeedView(type: _type, scrollController: feedScrollOf(_type), onOpen: _openSeason)
+              : _PgcIndexView(
+                  type: _type,
+                  filter: _filter,
+                  storageKey: _indexKey,
+                  scrollController: feedScrollOf(_indexKey),
+                  onOpen: _openSeason,
+                ),
         ),
       ],
     );
@@ -171,7 +281,6 @@ final class _PgcFeedView extends ConsumerWidget {
       // height, at the settings' card width — the row must not take the
       // poster shelf's narrow tile, so the rows carry their own measure.
       listMainAxisExtent: kVodSeasonListDesignHeight,
-      listExtent: browseSettingsExtentForWidth(content, browse, crossSpacing: browse.crossSpacing),
       itemBuilder: (context, season) => VodSeasonCard(season: season, onOpen: () => onOpen(season), preview: true),
       listItemBuilder: (context, season) => VodSeasonCard(season: season, onOpen: () => onOpen(season), listRow: true),
       emptyIcon: DsIcons.clapperboard,
@@ -180,81 +289,55 @@ final class _PgcFeedView extends ConsumerWidget {
   }
 }
 
-/// The continue card: the series' poster, its name, where the ladder
-/// stopped and the way back in. One row, the card a wall page allows
-/// itself — gone once the series is finished or the store is cleared.
-final class _SeasonResumeCard extends ConsumerWidget {
-  const _SeasonResumeCard({required this.entry});
+/// One reading of the season index as the same poster wall the catalogue's
+/// feed reads — the filter's answer where the feed would be.
+final class _PgcIndexView extends ConsumerWidget {
+  const _PgcIndexView({
+    required this.type,
+    required this.filter,
+    required this.storageKey,
+    required this.scrollController,
+    required this.onOpen,
+  });
 
-  final VodSeasonProgress entry;
+  final int type;
+  final VodPgcFilter filter;
+  final String storageKey;
+  final ScrollController scrollController;
+  final ValueChanged<VodSeason> onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t;
-    final theme = DsTheme.of(context);
-    final colors = theme.colors;
-    final fallback = CoverFallback(title: entry.title, padding: const EdgeInsets.all(DsSpace.s4));
-    final cover = entry.cover;
-    final progress = entry.total == null
-        ? null
-        : t.vod.seasonEpisodeProgress(index: entry.episodeIndex + 1, total: entry.total!);
-    // The thumb keeps the poster's 44x58 shape at the design size and
-    // grows with the viewer's text, so a large-text run does not squeeze
-    // the row's two lines beside a small poster (the local shelf's own
-    // scaling rule).
-    final scaler = AdaptiveLayoutScope.textScalerOf(context);
-    final posterWidth = scaler.scale(44);
-    final posterHeight = scaler.scale(58);
-    return DsPressable(
-      semanticLabel: [t.vod.continueWatching, entry.title, ?progress].join(' · '),
-      onPressed: () => unawaited(context.push('/vod/season/${entry.seasonId}')),
-      builder: (context, states, _) => Container(
-        padding: const EdgeInsets.all(DsSpace.s8),
-        decoration: BoxDecoration(
-          color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
-              ? colors.hover
-              : colors.surface,
-          borderRadius: BorderRadius.circular(theme.radii.card),
-          border: Border.all(color: colors.border),
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: posterWidth,
-              height: posterHeight,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(theme.radii.card),
-                child: cover == null || cover.isEmpty
-                    ? fallback
-                    : DsImage(
-                        image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
-                        // The thumb's own box reservation at the poster's
-                        // shape the SizedBox above pins.
-                        aspectRatio: posterWidth / posterHeight,
-                        semanticLabel: entry.title,
-                        fallback: fallback,
-                      ),
-              ),
-            ),
-            const SizedBox(width: DsSpace.s12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(t.vod.continueWatching, style: theme.typography.overline.copyWith(color: colors.textMuted)),
-                  const SizedBox(height: DsSpace.s4),
-                  Text(entry.title, style: theme.typography.body, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  if (progress case final value?) ...[
-                    const SizedBox(height: DsSpace.s4),
-                    Text(value, style: theme.typography.caption.copyWith(color: colors.textMuted)),
-                  ],
-                ],
-              ),
-            ),
-            DsIcon(DsIcons.chevronRight, size: 16, color: colors.textMuted),
-          ],
-        ),
-      ),
+    final browse = ref.watch(browseSettingsProvider);
+    final index = ref.watch(vodPgcIndexProvider(type, filter));
+    // The first frame runs before `open`'s write lands.
+    final state = index.loaded || index.error != null ? index : pgcIndexInitial(loading: true);
+    final controller = ref.read(vodPgcIndexProvider(type, filter).notifier);
+    final content = PageLayoutScope.contentWidthOf(context);
+    return VodFeedWall<VodSeason>(
+      owner: NavigationItem.vodPgc,
+      storageKey: 'vod-pgc-$storageKey',
+      scrollController: scrollController,
+      items: state.seasons,
+      isLoading: state.loading,
+      hasMore: state.hasMore,
+      error: state.error,
+      onLoadMore: controller.loadMore,
+      onRetry: controller.retry,
+      onRefresh: () async {
+        // The pull reads the filter's first page again.
+        ref.invalidate(vodPgcIndexProvider(type, filter));
+        await ref.read(vodPgcIndexProvider(type, filter).notifier).open();
+      },
+      filterFields: (season) => [season.title, season.subtitle],
+      cardExtent: vodPosterExtentForWidth(content, spacing: browse.crossSpacing, pinned: browse.gridColumns),
+      aspectRatio: kVodSeasonTileAspect,
+      infoExtent: kVodSeasonCardInfoExtent,
+      listMainAxisExtent: kVodSeasonListDesignHeight,
+      itemBuilder: (context, season) => VodSeasonCard(season: season, onOpen: () => onOpen(season), preview: true),
+      listItemBuilder: (context, season) => VodSeasonCard(season: season, onOpen: () => onOpen(season), listRow: true),
+      emptyIcon: DsIcons.listFilter,
+      emptyHint: context.t.vod.pgcIndexEmpty,
     );
   }
 }

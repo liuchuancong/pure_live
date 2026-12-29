@@ -159,3 +159,114 @@ final class VodPgcController extends _$VodPgcController {
 Future<VodSeasonDetail> vodSeasonDetail(Ref ref, int seasonId) {
   return ref.watch(vodClientProvider).seasonDetail(seasonId: seasonId).timeout(kVodFetchTimeout);
 }
+
+/// One reading of a season index: the seasons it answered, the page its
+/// next ask takes, and its load state.
+typedef VodPgcIndexState = ({
+  List<VodSeason> seasons,
+  int nextPage,
+  bool hasMore,
+  bool loading,
+  bool loaded,
+
+  /// The failure as it was raised; the reader asks the failure text layer
+  /// for the viewer's line.
+  Object? error,
+});
+
+/// The index before it is read — the one shape the controller's accessor
+/// and the page's own first frame both answer from.
+VodPgcIndexState pgcIndexInitial({bool loading = false}) =>
+    (seasons: const [], nextPage: 1, hasMore: true, loading: loading, loaded: false, error: null);
+
+/// The season index (`pgc/season/index/result`) of the catalogue [type]
+/// under [filter], paged by number — the wall a filtered 影视 page reads
+/// where the unfiltered one reads the catalogue's own feed. Each filter is
+/// its own provider, so a viewer stepping between filters keeps each
+/// reading's pages.
+@Riverpod(name: 'vodPgcIndexProvider')
+final class VodPgcIndexController extends _$VodPgcIndexController {
+  int _generation = 0;
+  int? _failedPage;
+
+  @override
+  VodPgcIndexState build(int type, VodPgcFilter filter) {
+    ref.watch(vodClientProvider);
+    _generation++;
+    _failedPage = null;
+    return pgcIndexInitial();
+  }
+
+  /// Reads the first page when none was read.
+  Future<void> open() async {
+    if (state.loaded || state.loading) return;
+    await _load(1);
+  }
+
+  /// Reads the next page when the last answer named one.
+  Future<void> loadMore() async {
+    if (state.loading || !state.hasMore || !state.loaded) return;
+    await _load(state.nextPage);
+  }
+
+  /// Reads the page that failed again.
+  Future<void> retry() => _load(_failedPage ?? state.nextPage);
+
+  Future<void> _load(int page) async {
+    if (state.loading) return;
+    final generation = ++_generation;
+    state = (
+      seasons: state.seasons,
+      nextPage: state.nextPage,
+      hasMore: state.hasMore,
+      loading: true,
+      loaded: state.loaded,
+      error: null,
+    );
+    try {
+      final answer = await ref
+          .read(vodClientProvider)
+          .seasonIndex(seasonType: type, filter: filter, page: page)
+          .timeout(kVodFetchTimeout);
+      if (!ref.mounted || generation != _generation) return;
+      _failedPage = null;
+      final seasons = page == 1 ? [...answer.seasons] : [...state.seasons];
+      if (page > 1) {
+        final seen = {for (final season in seasons) season.seasonId};
+        seasons.addAll(answer.seasons.where((season) => seen.add(season.seasonId)));
+      }
+      state = (
+        seasons: seasons,
+        nextPage: answer.cursor > page ? answer.cursor : page + 1,
+        hasMore: answer.hasMore && (page == 1 || seasons.length > state.seasons.length),
+        loading: false,
+        loaded: true,
+        error: null,
+      );
+    } on Object catch (failure) {
+      if (!ref.mounted || generation != _generation) return;
+      _failedPage = page;
+      state = (
+        seasons: state.seasons,
+        nextPage: state.nextPage,
+        hasMore: (page != 1 || state.seasons.isNotEmpty) && state.hasMore,
+        loading: false,
+        loaded: state.loaded,
+        error: failure,
+      );
+    }
+  }
+}
+
+/// The airing schedule (`pgc/web/timeline`) of the catalogue [type] (1 番剧,
+/// 3 电影, 4 国创): the days around today, each with the episodes the
+/// station airs. A station that would not answer is an empty schedule —
+/// the tab then says so, never a failure of its own.
+@riverpod
+Future<List<VodTimelineDay>> vodTimeline(Ref ref, int type) async {
+  try {
+    return await ref.read(vodClientProvider).timeline(type: type).timeout(kVodFetchTimeout);
+  } on Object {
+    return const [];
+  }
+}

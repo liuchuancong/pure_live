@@ -149,6 +149,18 @@ final class VodPlaybackPane extends ConsumerWidget {
                 onChanged: (value) => unawaited(controller.setSeekPreview(value: value)),
               ),
             ),
+            // The station's own summary of a video, the card over the
+            // comments; a viewer who reads comments only stands it down.
+            SettingsConfigRow(
+              leading: const DsIcon(DsIcons.sparkles),
+              title: t.vod.showAiSummary,
+              description: t.vod.showAiSummaryDesc,
+              control: DsSwitch(
+                semanticLabel: t.vod.showAiSummary,
+                value: settings.showAiSummary,
+                onChanged: (value) => unawaited(controller.setShowAiSummary(value: value)),
+              ),
+            ),
             SettingsChoiceRow<VodApiType>(
               leading: const DsIcon(DsIcons.globe),
               title: t.vod.apiType,

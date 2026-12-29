@@ -62,7 +62,7 @@ final class VodControllerProvider
   }
 }
 
-String _$vodControllerHash() => r'f79eaa20d44f2be6c48d915927dc59bb59ac700c';
+String _$vodControllerHash() => r'5a99f1ebe3312302b50cbe65f132736fd602eeb2';
 
 /// The vod page's state and requests, paged by scroll like the home feed.
 ///
@@ -287,7 +287,7 @@ final class VodFeedControllerProvider
   }
 }
 
-String _$vodFeedControllerHash() => r'2b92841e1e07a2790e1995f446a2469d1f8cc825';
+String _$vodFeedControllerHash() => r'4f5617afdfb8ee86439116da5b8a5103e3748533';
 
 /// The station's browse feeds, cached per key (switching tabs keeps what
 /// was loaded). Each feed loads its first page on `open`; the page asks,
@@ -350,7 +350,7 @@ final class VodUploaderControllerProvider
 }
 
 String _$vodUploaderControllerHash() =>
-    r'da57feae47e396ca67f7acb69fe66ea4a7b227cd';
+    r'cb5912eeb12dff432d535b458369fb1df89c269f';
 
 /// One UP主's space videos, paged.
 

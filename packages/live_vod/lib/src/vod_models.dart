@@ -64,13 +64,18 @@ final class VodVideo {
 /// One quality a play answer offers.
 final class VodQuality {
   /// A quality choice.
-  const new({required this.qn, required this.label});
+  const new({required this.qn, required this.label, this.locked = false});
 
   /// The source's numeric quality id (Bilibili's `qn`).
   final int qn;
 
   /// The source's own name for it ("1080P 高清").
   final String label;
+
+  /// A definition the answer names but hands no stream for — the station's
+  /// members-only rung above what this session reaches. It is listed the way
+  /// the station's own menu lists it, and it cannot be chosen.
+  final bool locked;
 }
 
 /// One part of a multi-part archive ("P1", "P2").
@@ -272,6 +277,13 @@ final class VodDetail {
     this.duration,
     this.parts = const [],
     this.publishedAt,
+    this.shareCount,
+    this.replyCount,
+    this.category = '',
+    this.staff = const [],
+    this.collection,
+    this.honors = const [],
+    this.chargingExclusive = false,
   });
 
   /// The archive's bvid.
@@ -324,18 +336,126 @@ final class VodDetail {
 
   /// When it was published.
   final DateTime? publishedAt;
+
+  /// How many times it was shared, when the source says.
+  final int? shareCount;
+
+  /// How many comments it gathered, when the source says.
+  final int? replyCount;
+
+  /// The zone the source files it under, in its own current words
+  /// (`搞笑`); empty when unnamed.
+  final String category;
+
+  /// The joint upload's credited members, each with their role (`UP主`,
+  /// `曲绘`); empty for a single-author archive.
+  final List<VodStaff> staff;
+
+  /// The collection (合集) the archive belongs to, when it belongs to one.
+  final VodCollection? collection;
+
+  /// The honours the source pins on it (`入站必刷`, `全站排行榜最高第5名`).
+  final List<String> honors;
+
+  /// Whether the archive is the uploader's charging-exclusive cut (the
+  /// answer's `rights` saying `pay` or `is_charging_arc`): the station
+  /// answers the play door with its own "nothing there" for viewers who
+  /// have not charged, and the page reads this to say so instead of the
+  /// raw refusal.
+  final bool chargingExclusive;
+
+  /// The same record carrying other figures — what a quiet re-read of the
+  /// `view` answer brings back to a page that is already playing this
+  /// archive. The parts, the maker and every other object the player holds
+  /// stay the very ones they were; a figure left out keeps its value.
+  VodDetail withFigures({
+    int? playCount,
+    int? danmakuCount,
+    int? likeCount,
+    int? coinCount,
+    int? favoriteCount,
+    int? shareCount,
+    int? replyCount,
+  }) => VodDetail(
+    bvid: bvid,
+    aid: aid,
+    title: title,
+    coverUrl: coverUrl,
+    description: description,
+    tags: tags,
+    uploader: uploader,
+    uploaderMid: uploaderMid,
+    uploaderAvatar: uploaderAvatar,
+    playCount: playCount ?? this.playCount,
+    danmakuCount: danmakuCount ?? this.danmakuCount,
+    likeCount: likeCount ?? this.likeCount,
+    coinCount: coinCount ?? this.coinCount,
+    favoriteCount: favoriteCount ?? this.favoriteCount,
+    duration: duration,
+    parts: parts,
+    publishedAt: publishedAt,
+    shareCount: shareCount ?? this.shareCount,
+    replyCount: replyCount ?? this.replyCount,
+    category: category,
+    staff: staff,
+    collection: collection,
+    honors: honors,
+  );
+}
+
+/// One credited member of a joint upload.
+final class VodStaff {
+  /// A staff credit.
+  const new({required this.mid, required this.name, this.role = '', this.avatar});
+
+  /// The member's numeric id.
+  final int mid;
+
+  /// The display name.
+  final String name;
+
+  /// The credit the uploader gave them (`UP主`, `配音`, `曲绘`).
+  final String role;
+
+  /// The avatar address.
+  final String? avatar;
+}
+
+/// The collection (合集) an archive belongs to.
+final class VodCollection {
+  /// A collection summary.
+  const new({required this.id, required this.title, this.coverUrl, this.count = 0, this.mid = 0});
+
+  /// The collection's id.
+  final int id;
+
+  /// Its title.
+  final String title;
+
+  /// Its cover.
+  final String? coverUrl;
+
+  /// How many episodes it holds.
+  final int count;
+
+  /// The member who owns it; 0 when the answer said none.
+  final int mid;
 }
 
 /// The failure a VOD source reports.
 final class VodFailure implements Exception {
   /// A failure with the source's [message].
-  const new(this.message, {this.statusCode});
+  const new(this.message, {this.statusCode, this.code});
 
   /// What the source said.
   final String message;
 
   /// The HTTP status, when the failure came with one.
   final int? statusCode;
+
+  /// The source's own business code, when it answered one beside the
+  /// message (`-104` for coins run short, `12016` for a refused comment).
+  final int? code;
 
   @override
   String toString() => 'VodFailure($message)';
@@ -360,7 +480,17 @@ final class VodSearchPage {
 /// One user a search returned.
 final class VodUser {
   /// A user hit.
-  const new({required this.mid, required this.name, this.avatar, this.sign = '', this.fans, this.videoCount});
+  const new({
+    required this.mid,
+    required this.name,
+    this.avatar,
+    this.sign = '',
+    this.banner,
+    this.fans,
+    this.videoCount,
+    this.following,
+    this.likes,
+  });
 
   /// The user's numeric id.
   final int mid;
@@ -374,11 +504,20 @@ final class VodUser {
   /// The one-line signature.
   final String sign;
 
+  /// The space's own banner address; null when the answer carried none.
+  final String? banner;
+
   /// How many followers they have.
   final int? fans;
 
   /// How many videos they posted.
   final int? videoCount;
+
+  /// How many members they follow, when the card says.
+  final int? following;
+
+  /// How many likes their archives gathered, when the card says.
+  final int? likes;
 }
 
 /// One page of user hits.
@@ -491,6 +630,31 @@ final class VodRecommendPage {
   final int page;
 }
 
+/// What a dynamic post centres on — what its card leads with and where its
+/// door opens.
+enum VodDynamicKind {
+  /// A shared archive: the card opens the video.
+  video,
+
+  /// A picture post.
+  images,
+
+  /// Words only.
+  text,
+
+  /// A season card: the card opens the season.
+  season,
+
+  /// An article: the card opens it off-site.
+  article,
+
+  /// A live recommendation.
+  live,
+
+  /// A post quoting another one.
+  forward,
+}
+
 /// One dynamic post.
 final class VodDynamic {
   /// A dynamic entry.
@@ -503,6 +667,15 @@ final class VodDynamic {
     this.coverUrl,
     this.publishedAt,
     this.bvid,
+    this.kind = VodDynamicKind.text,
+    this.images = const [],
+    this.seasonId,
+    this.episodeId,
+    this.forward,
+    this.likeCount,
+    this.commentCount,
+    this.url,
+    this.liveRoomId,
   });
 
   /// The post's own id.
@@ -530,6 +703,33 @@ final class VodDynamic {
 
   /// The video the post shares, when it shares one.
   final String? bvid;
+
+  /// What the post centres on.
+  final VodDynamicKind kind;
+
+  /// The pictures a picture post carries, in order.
+  final List<String> images;
+
+  /// The season a season card names.
+  final int? seasonId;
+
+  /// The episode the card points at, when it names one.
+  final int? episodeId;
+
+  /// The post a forward quotes, when it quotes one.
+  final VodDynamic? forward;
+
+  /// How many likes it drew, when the feed says.
+  final int? likeCount;
+
+  /// How many comments it drew, when the feed says.
+  final int? commentCount;
+
+  /// Where the post leads off-site (an article's page).
+  final String? url;
+
+  /// The live room a live recommendation names, when the answer says one.
+  final int? liveRoomId;
 }
 
 /// One page of the dynamic feed.
@@ -558,6 +758,16 @@ final class VodComment {
     this.likeCount,
     this.replyCount,
     this.createdAt,
+    this.mid,
+    this.isUp = false,
+    this.isTop = false,
+    this.location = '',
+    this.liked,
+    this.upLiked = false,
+    this.emotes = const {},
+    this.pictures = const [],
+    this.previews = const [],
+    this.replyTo,
   });
 
   /// The comment's own id.
@@ -580,12 +790,76 @@ final class VodComment {
 
   /// When it was posted.
   final DateTime? createdAt;
+
+  /// The author's numeric id.
+  final int? mid;
+
+  /// Whether the author is the archive's uploader.
+  final bool isUp;
+
+  /// Whether the uploader pinned it.
+  final bool isTop;
+
+  /// The IP region the source files it under, as it spells it
+  /// (`IP属地：河北`); empty when it said none.
+  final String location;
+
+  /// Whether the signed-in viewer liked it; null when the answer does not
+  /// say (a guest's).
+  final bool? liked;
+
+  /// Whether the uploader liked it (the source's `UP主觉得很赞` card).
+  final bool upLiked;
+
+  /// The emotes the text names, by the code as it stands in the text
+  /// (`[doge]`) and the picture address to draw for it.
+  final Map<String, String> emotes;
+
+  /// The pictures the comment carries, in order.
+  final List<String> pictures;
+
+  /// The replies the answer previews under it (a few of the first).
+  final List<VodComment> previews;
+
+  /// The name of the member a reply answers, when it is one.
+  final String? replyTo;
+
+  /// The same comment with some of what it says replaced — the like and its
+  /// count after the viewer's press, the replies' count and preview after
+  /// one lands.
+  VodComment copyWith({int? likeCount, int? replyCount, bool? liked, List<VodComment>? previews, String? replyTo}) =>
+      VodComment(
+        id: id,
+        author: author,
+        message: message,
+        avatar: avatar,
+        likeCount: likeCount ?? this.likeCount,
+        replyCount: replyCount ?? this.replyCount,
+        createdAt: createdAt,
+        mid: mid,
+        isUp: isUp,
+        isTop: isTop,
+        location: location,
+        liked: liked ?? this.liked,
+        upLiked: upLiked,
+        emotes: emotes,
+        pictures: pictures,
+        previews: previews ?? this.previews,
+        replyTo: replyTo ?? this.replyTo,
+      );
 }
 
 /// One page of a video's comments.
 final class VodCommentPage {
   /// A page of comments.
-  const new({required this.comments, required this.total, required this.hasMore});
+  const new({
+    required this.comments,
+    required this.total,
+    required this.hasMore,
+    this.inputDisabled = false,
+    this.inputHint = '',
+    this.uploaderMid,
+  });
 
   /// The comments.
   final List<VodComment> comments;
@@ -595,6 +869,17 @@ final class VodCommentPage {
 
   /// Whether another page follows.
   final bool hasMore;
+
+  /// Whether the area takes no new comments (closed, or held back from this
+  /// viewer).
+  final bool inputDisabled;
+
+  /// What the source says about writing there (`需要升级成为lv2会员后才可以评论`),
+  /// for an area that is closed to this viewer; empty otherwise.
+  final String inputHint;
+
+  /// The uploader's numeric id, when the answer names them.
+  final int? uploaderMid;
 }
 
 /// One PGC title (a season): what the cinema page's cards carry.
@@ -666,6 +951,10 @@ final class VodEpisode {
     this.duration,
     this.cid,
     this.aid,
+    this.badge = '',
+    this.badgeType = 0,
+    this.openingEnd,
+    this.endingStart,
   });
 
   /// The episode id (`ep_id`), the player's key.
@@ -688,6 +977,32 @@ final class VodEpisode {
 
   /// The episode's archive id (`avid`), when the source gives one.
   final int? aid;
+
+  /// The corner the source pins on it (`会员`, `限免`, `预告`); empty for none.
+  final String badge;
+
+  /// The corner's kind, as the source numbers it (0 text, 1 theme); 0 when
+  /// it said none.
+  final int badgeType;
+
+  /// Where the opening ends, when the source marks one: playback starts
+  /// here when the viewer skips openings.
+  final Duration? openingEnd;
+
+  /// Where the ending starts, when the source marks one.
+  final Duration? endingStart;
+}
+
+/// A titled group of a season's non-main episodes (`PV&其他`, `OP&ED`).
+final class VodEpisodeSection {
+  /// A section.
+  const new({required this.title, this.episodes = const []});
+
+  /// The group's title.
+  final String title;
+
+  /// Its episodes.
+  final List<VodEpisode> episodes;
 }
 
 /// One season's page: its own head (state, score, figures, genres), its
@@ -708,6 +1023,10 @@ final class VodSeasonDetail {
     this.episodes = const [],
     this.publishedAt,
     this.followed = false,
+    this.actors = const [],
+    this.staff = '',
+    this.extras = const [],
+    this.areaLimited = false,
   });
 
   /// The season's id.
@@ -750,6 +1069,23 @@ final class VodSeasonDetail {
 
   /// Whether the signed-in viewer follows it.
   final bool followed;
+
+  /// The credited cast, in the source's order; empty when it names none.
+  final List<String> actors;
+
+  /// The production credits as one text (`监制：…; 制作：…`); empty when
+  /// the answer said none.
+  final String staff;
+
+  /// The titled groups beside the main episodes (trailers, extras, opening
+  /// and ending cuts), in the source's order.
+  final List<VodEpisodeSection> extras;
+
+  /// Whether the station walls the season off this region (the answer's
+  /// `rights` saying `ban_area_show` or a non-zero `area_limit`): the play
+  /// door answers both with its own "nothing there", and the page reads
+  /// this to say why instead of the raw refusal.
+  final bool areaLimited;
 }
 
 /// One marked moment the station files beside an archive's picture — the
@@ -945,7 +1281,15 @@ final class ReplayCollection {
 /// `favFolderResources`.
 final class VodFavFolder {
   /// A folder.
-  const new({required this.id, required this.title, this.mediaCount = 0, this.ownerMid = 0, this.cover = ''});
+  const new({
+    required this.id,
+    required this.title,
+    this.mediaCount = 0,
+    this.ownerMid = 0,
+    this.cover = '',
+    this.containsArchive = false,
+    this.isDefault = false,
+  });
 
   /// The folder's media-list id, the one the resource endpoint takes.
   final int id;
@@ -961,6 +1305,12 @@ final class VodFavFolder {
 
   /// The folder's cover picture; '' when the answer carried none.
   final String cover;
+
+  /// Whether the archive the list was asked about already sits in it.
+  final bool containsArchive;
+
+  /// Whether it is the account's default folder (the one a quick save lands in).
+  final bool isDefault;
 }
 
 /// One row of the station's watch history — the platform's own record of
@@ -1080,7 +1430,14 @@ final class VodHistoryItem {
 /// for a guest.
 final class VodPlayerExtra {
   /// The player's extras.
-  const new({this.chapters = const [], this.subtitles = const [], this.preview, this.needsLoginForSubtitles = false});
+  const new({
+    this.chapters = const [],
+    this.subtitles = const [],
+    this.preview,
+    this.needsLoginForSubtitles = false,
+    this.lastPlayTime,
+    this.lastPlayCid,
+  });
 
   /// The archive's marked moments, in the source's order.
   final List<VodChapter> chapters;
@@ -1093,4 +1450,199 @@ final class VodPlayerExtra {
 
   /// Whether the answer said the subtitle list is held back for a guest.
   final bool needsLoginForSubtitles;
+
+  /// Where the station's own record says the signed-in viewer stopped, on
+  /// any device; null when there is no such record (a guest's, a first watch).
+  final Duration? lastPlayTime;
+
+  /// The part that record names.
+  final int? lastPlayCid;
+}
+
+/// The station's own summary of an archive — what its reader shows above the
+/// comments once the picture has been summarised.
+final class VodSummary {
+  /// A summary.
+  const new({required this.summary, this.outline = const []});
+
+  /// The summary's paragraph(s).
+  final String summary;
+
+  /// Its outline, in time order.
+  final List<VodSummaryPoint> outline;
+}
+
+/// One heading of a summary's outline and where it starts.
+final class VodSummaryPoint {
+  /// An outline point.
+  const new({required this.title, required this.at});
+
+  /// The heading's words.
+  final String title;
+
+  /// Where the stretch it names starts.
+  final Duration at;
+}
+
+/// One of the station's trending searches.
+final class VodHotWord {
+  /// A trending word.
+  const new({required this.keyword, this.showName = '', this.position = 0, this.icon});
+
+  /// The word to search for.
+  final String keyword;
+
+  /// The word as the billboard writes it (with its ornament); empty keeps
+  /// the keyword itself.
+  final String showName;
+
+  /// Its rank on the board, from 1; 0 when unranked.
+  final int position;
+
+  /// The icon the billboard pins beside it, when it has one.
+  final String? icon;
+}
+
+/// One day of a season timeline.
+final class VodTimelineDay {
+  /// A day.
+  const new({required this.date, required this.dayOfWeek, required this.isToday, this.items = const []});
+
+  /// The day (midnight, in the station's own clock).
+  final DateTime date;
+
+  /// Its weekday, 1 to 7.
+  final int dayOfWeek;
+
+  /// Whether it is the day the timeline was read.
+  final bool isToday;
+
+  /// The episodes that air that day.
+  final List<VodTimelineItem> items;
+}
+
+/// One episode a timeline day airs.
+final class VodTimelineItem {
+  /// An airing.
+  const new({
+    required this.seasonId,
+    required this.title,
+    this.episodeId,
+    this.index = '',
+    this.coverUrl,
+    this.publishedAt,
+    this.published = false,
+    this.delayed = false,
+  });
+
+  /// The season the episode belongs to.
+  final int seasonId;
+
+  /// The season's title.
+  final String title;
+
+  /// The episode's id (`ep_id`), when the answer names it.
+  final int? episodeId;
+
+  /// The episode's number as the timeline writes it (`第12话`).
+  final String index;
+
+  /// The episode's cover.
+  final String? coverUrl;
+
+  /// When it airs.
+  final DateTime? publishedAt;
+
+  /// Whether it has already aired.
+  final bool published;
+
+  /// Whether the station says its airing was delayed.
+  final bool delayed;
+}
+
+/// The conditions a season index is asked with. Every field keeps the
+/// station's own "all" value, so a filter built by default reads as unset.
+final class VodPgcFilter {
+  /// A filter.
+  const new({
+    this.version = -1,
+    this.spokenLanguage = -1,
+    this.area = '-1',
+    this.isFinish = -1,
+    this.status = '-1',
+    this.order = 0,
+    this.ascending = false,
+  });
+
+  /// -1 all, 1 正片, 2 电影, 3 其他.
+  final int version;
+
+  /// -1 all, 1 原声, 2 中文配音.
+  final int spokenLanguage;
+
+  /// The area codes, comma-separated, as the station spells them (`2` for
+  /// 日本, `1,6,7` for 中国); `-1` for all.
+  final String area;
+
+  /// -1 all, 1 完结, 0 连载.
+  final int isFinish;
+
+  /// -1 all, 1 免费, `2,6` 付费, `4,6` 大会员.
+  final String status;
+
+  /// The sort key: 0 更新时间, 1 弹幕数量, 2 播放数量, 3 追剧人数,
+  /// 4 最高评分, 5 开播时间, 6 上映时间.
+  final int order;
+
+  /// Whether the sort runs ascending; the station's default is descending.
+  final bool ascending;
+
+  /// Whether anything but the sort is narrowed.
+  bool get narrowed => version != -1 || spokenLanguage != -1 || area != '-1' || isFinish != -1 || status != '-1';
+
+  /// Whether the filter is the station's own first page.
+  bool get isDefault => !narrowed && order == 0 && !ascending;
+
+  /// The filter as one word — what a page's storage slot is keyed by. Two
+  /// filters with one word are the same reading; a page keeps the instance
+  /// it has when the word does not move, so its provider's family slot holds.
+  String get key => '$version/$spokenLanguage/$area/$isFinish/$status/$order/$ascending';
+
+  /// A copy with some of its conditions replaced; a condition left out
+  /// keeps its value.
+  VodPgcFilter copyWith({
+    int? version,
+    int? spokenLanguage,
+    String? area,
+    int? isFinish,
+    String? status,
+    int? order,
+    bool? ascending,
+  }) => VodPgcFilter(
+    version: version ?? this.version,
+    spokenLanguage: spokenLanguage ?? this.spokenLanguage,
+    area: area ?? this.area,
+    isFinish: isFinish ?? this.isFinish,
+    status: status ?? this.status,
+    order: order ?? this.order,
+    ascending: ascending ?? this.ascending,
+  );
+}
+
+/// What a 一键三连 managed: each of its three as the station answered it.
+final class VodTripleResult {
+  /// A triple's verdict.
+  const new({required this.like, required this.coin, required this.fav, this.coins = 0});
+
+  /// Whether the like landed.
+  final bool like;
+
+  /// Whether the coins landed.
+  final bool coin;
+
+  /// Whether the save to the default folder landed.
+  final bool fav;
+
+  /// How many coins went in.
+  final int coins;
 }

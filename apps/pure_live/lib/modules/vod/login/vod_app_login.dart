@@ -1,7 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
-import 'package:live_vod/live_vod.dart' show BilibiliAppClient, TvLoginResult;
+import 'package:live_vod/live_vod.dart' show BilibiliAppClient, BilibiliTvLogin, TvLoginResult;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'vod_app_login.g.dart';
@@ -69,7 +69,7 @@ final class VodAppLoginController extends _$VodAppLoginController {
 BilibiliAppClient? vodAppClient(Ref ref) {
   final session = ref.watch(vodAppSessionProvider);
   if (session == null) return null;
-  final client = BilibiliAppClient(accessKey: session.accessKey, buvid: session.deviceId);
+  final client = BilibiliAppClient(accessKey: session.accessKey, buvid: BilibiliTvLogin.buvidOf(session.deviceId));
   ref.onDispose(() => unawaited(client.close()));
   return client;
 }

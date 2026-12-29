@@ -92,7 +92,7 @@ final class VodWatchLaterControllerProvider
 }
 
 String _$vodWatchLaterControllerHash() =>
-    r'b2b94695c80a742946a97dc3a24789bed9fe0344';
+    r'e024ba397520a113b16271048ffccce5a0ae1dbc';
 
 /// The signed-in viewer's 稍后再看 list, as a shelf the viewer edits: a row
 /// leaves the list the moment the station takes it, and the next watch
@@ -587,6 +587,84 @@ abstract class _$VodFollowingController extends $Notifier<VodFollowingState> {
   }
 }
 
+/// The 关注的UP主 shelf — the viewer's own followings list, the 追番 shelf's
+/// shape entry for entry. The account change starts a new shelf, so a late
+/// page from the previous viewer never lands in the current one.
+
+@ProviderFor(VodFollowingUploadersController)
+final vodFollowingUploadersProvider =
+    VodFollowingUploadersControllerProvider._();
+
+/// The 关注的UP主 shelf — the viewer's own followings list, the 追番 shelf's
+/// shape entry for entry. The account change starts a new shelf, so a late
+/// page from the previous viewer never lands in the current one.
+final class VodFollowingUploadersControllerProvider
+    extends
+        $NotifierProvider<
+          VodFollowingUploadersController,
+          VodFollowingUploadersState
+        > {
+  /// The 关注的UP主 shelf — the viewer's own followings list, the 追番 shelf's
+  /// shape entry for entry. The account change starts a new shelf, so a late
+  /// page from the previous viewer never lands in the current one.
+  VodFollowingUploadersControllerProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'vodFollowingUploadersProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$vodFollowingUploadersControllerHash();
+
+  @$internal
+  @override
+  VodFollowingUploadersController create() => VodFollowingUploadersController();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(VodFollowingUploadersState value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<VodFollowingUploadersState>(value),
+    );
+  }
+}
+
+String _$vodFollowingUploadersControllerHash() =>
+    r'4c55d70ef2a6eca36f85d6259c65977d03f70ac7';
+
+/// The 关注的UP主 shelf — the viewer's own followings list, the 追番 shelf's
+/// shape entry for entry. The account change starts a new shelf, so a late
+/// page from the previous viewer never lands in the current one.
+
+abstract class _$VodFollowingUploadersController
+    extends $Notifier<VodFollowingUploadersState> {
+  VodFollowingUploadersState build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref =
+        this.ref
+            as $Ref<VodFollowingUploadersState, VodFollowingUploadersState>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<
+                VodFollowingUploadersState,
+                VodFollowingUploadersState
+              >,
+              VodFollowingUploadersState,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// The signed-in viewer's dynamic feed, cursored: each page asks with the
 /// cursor the last one answered, and the feed ends when the answer says so.
 
@@ -688,7 +766,7 @@ final class VodCommentsControllerProvider
 }
 
 String _$vodCommentsControllerHash() =>
-    r'21c836ba4ff796d5cd638f2ba6591ccaf773b60f';
+    r'afa3f187bddfb02a093ec54609eee5ed3f0d75b3';
 
 /// The comments under an archive, cached per aid and paged by demand.
 
@@ -770,124 +848,59 @@ final class VodWriteReadyProvider extends $FunctionalProvider<bool, bool, bool>
 
 String _$vodWriteReadyHash() => r'a36e78e21908bc0f2569c20f886e1440dc15eeeb';
 
-/// One archive's like verdict: whether the signed-in viewer's like stands.
-/// A guest reads null — the action row keeps its read-only shape — and the
-/// verdict is read as one viewer, the credential changing starting it over.
+/// Whether the sign-in door may stand. The verdict waits for the account
+/// store's own opening: `true` only where the store is ready and the
+/// viewer still cannot write, so a door is never raised on an unknown —
+/// the 登录 flash and the prompt its tap opens came from raising it then.
 
-@ProviderFor(VodLikeController)
-final vodLikeProvider = VodLikeControllerFamily._();
+@ProviderFor(vodSignInDoor)
+final vodSignInDoorProvider = VodSignInDoorProvider._();
 
-/// One archive's like verdict: whether the signed-in viewer's like stands.
-/// A guest reads null — the action row keeps its read-only shape — and the
-/// verdict is read as one viewer, the credential changing starting it over.
-final class VodLikeControllerProvider
-    extends $NotifierProvider<VodLikeController, VodLikeState> {
-  /// One archive's like verdict: whether the signed-in viewer's like stands.
-  /// A guest reads null — the action row keeps its read-only shape — and the
-  /// verdict is read as one viewer, the credential changing starting it over.
-  VodLikeControllerProvider._({
-    required VodLikeControllerFamily super.from,
-    required int super.argument,
-  }) : super(
-         retry: null,
-         name: r'vodLikeProvider',
-         isAutoDispose: true,
-         dependencies: null,
-         $allTransitiveDependencies: null,
-       );
+/// Whether the sign-in door may stand. The verdict waits for the account
+/// store's own opening: `true` only where the store is ready and the
+/// viewer still cannot write, so a door is never raised on an unknown —
+/// the 登录 flash and the prompt its tap opens came from raising it then.
+
+final class VodSignInDoorProvider extends $FunctionalProvider<bool, bool, bool>
+    with $Provider<bool> {
+  /// Whether the sign-in door may stand. The verdict waits for the account
+  /// store's own opening: `true` only where the store is ready and the
+  /// viewer still cannot write, so a door is never raised on an unknown —
+  /// the 登录 flash and the prompt its tap opens came from raising it then.
+  VodSignInDoorProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'vodSignInDoorProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
-  String debugGetCreateSourceHash() => _$vodLikeControllerHash();
-
-  @override
-  String toString() {
-    return r'vodLikeProvider'
-        ''
-        '($argument)';
-  }
+  String debugGetCreateSourceHash() => _$vodSignInDoorHash();
 
   @$internal
   @override
-  VodLikeController create() => VodLikeController();
+  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  bool create(Ref ref) {
+    return vodSignInDoor(ref);
+  }
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(VodLikeState value) {
+  Override overrideWithValue(bool value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<VodLikeState>(value),
+      providerOverride: $SyncValueProvider<bool>(value),
     );
   }
-
-  @override
-  bool operator ==(Object other) {
-    return other is VodLikeControllerProvider && other.argument == argument;
-  }
-
-  @override
-  int get hashCode {
-    return argument.hashCode;
-  }
 }
 
-String _$vodLikeControllerHash() => r'fbf444332b7110c70d025b658c5231ad87d4734f';
-
-/// One archive's like verdict: whether the signed-in viewer's like stands.
-/// A guest reads null — the action row keeps its read-only shape — and the
-/// verdict is read as one viewer, the credential changing starting it over.
-
-final class VodLikeControllerFamily extends $Family
-    with
-        $ClassFamilyOverride<
-          VodLikeController,
-          VodLikeState,
-          VodLikeState,
-          VodLikeState,
-          int
-        > {
-  VodLikeControllerFamily._()
-    : super(
-        retry: null,
-        name: r'vodLikeProvider',
-        dependencies: null,
-        $allTransitiveDependencies: null,
-        isAutoDispose: true,
-      );
-
-  /// One archive's like verdict: whether the signed-in viewer's like stands.
-  /// A guest reads null — the action row keeps its read-only shape — and the
-  /// verdict is read as one viewer, the credential changing starting it over.
-
-  VodLikeControllerProvider call(int aid) =>
-      VodLikeControllerProvider._(argument: aid, from: this);
-
-  @override
-  String toString() => r'vodLikeProvider';
-}
-
-/// One archive's like verdict: whether the signed-in viewer's like stands.
-/// A guest reads null — the action row keeps its read-only shape — and the
-/// verdict is read as one viewer, the credential changing starting it over.
-
-abstract class _$VodLikeController extends $Notifier<VodLikeState> {
-  late final _$args = ref.$arg as int;
-  int get aid => _$args;
-
-  VodLikeState build(int aid);
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref = this.ref as $Ref<VodLikeState, VodLikeState>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<VodLikeState, VodLikeState>,
-              VodLikeState,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, () => build(_$args));
-  }
-}
+String _$vodSignInDoorHash() => r'4960d4abc39a46cd13f7926791211ab27210ee11';
 
 /// One uploader's follow verdict: whether the signed-in viewer follows them.
 /// A guest reads null — the uploader row keeps its door without the chip.
