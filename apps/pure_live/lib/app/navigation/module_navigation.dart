@@ -177,7 +177,7 @@ const Map<AppModule, ModuleNavigation> kModuleNavigation = {
   ),
   AppModule.vod: ModuleNavigation(
     // The station's rail in the house measure — content first, tools under:
-    // 主页 / 分区 / 影视 / 本地视频, then 搜索 / 个人.
+    // 主页 / 分区 / 影视, then 搜索 / 个人.
     // (The reference lists 搜索 first; every module here puts its surfaces
     // ahead of its tools. Live is not an entry: the station's rooms are the
     // live module's own surface.)
@@ -187,7 +187,6 @@ const Map<AppModule, ModuleNavigation> kModuleNavigation = {
         NavigationItem.vodRankings,
         NavigationItem.vodRegions,
         NavigationItem.vodPgc,
-        NavigationItem.vodLocal,
       ],
       [NavigationItem.vodSearch, NavigationItem.vodPersonal, NavigationItem.vodDownloads, NavigationItem.logs],
     ],
@@ -211,7 +210,7 @@ const Map<AppModule, ModuleNavigation> kModuleNavigation = {
     // in-app view, because neither is an anonymously readable listing.
     menu: [
       [NavigationItem.huyaHome, NavigationItem.huyaChannels, NavigationItem.huyaMaterial, NavigationItem.huyaRank],
-      [NavigationItem.huyaSearch, NavigationItem.huyaDownloads, NavigationItem.logs],
+      [NavigationItem.huyaSearch, NavigationItem.huyaPersonal, NavigationItem.huyaDownloads, NavigationItem.logs],
     ],
     landing: NavigationItem.huyaHome,
     // Huya shares the app-wide groups only. The Bilibili station's account and
@@ -305,23 +304,15 @@ const Map<AppModule, ModuleNavigation> kModuleNavigation = {
     ],
   ),
   AppModule.hongguo: ModuleNavigation(
-    // The reference's top row, entry for entry: the home feed, find-drama
-    // and the boards; then the viewer's shelves — favorites, history and
-    // the account reservations; then the account itself and the search.
+    // The reference's bottom bar, entry for entry: the immersive home feed,
+    // the theater — 筛选, the boards, the new arrivals and the reservations
+    // are its four doors — and the viewer's own page, whose tabs are the
+    // history, the favorites and the reservations; then the download queue,
+    // the search and the log console. The shelves' own entries stay in the
+    // page registry below for the links that still name them.
     menu: [
-      [
-        NavigationItem.hongguoHome,
-        NavigationItem.hongguoFind,
-        NavigationItem.hongguoLatest,
-        NavigationItem.hongguoRank,
-      ],
-      [NavigationItem.hongguoFavorites, NavigationItem.hongguoHistory, NavigationItem.hongguoReservations],
-      [
-        NavigationItem.hongguoAccount,
-        NavigationItem.hongguoSearch,
-        NavigationItem.hongguoDownloads,
-        NavigationItem.logs,
-      ],
+      [NavigationItem.hongguoHome, NavigationItem.hongguoFind, NavigationItem.hongguoAccount],
+      [NavigationItem.hongguoDownloads, NavigationItem.hongguoSearch, NavigationItem.logs],
     ],
     landing: NavigationItem.hongguoHome,
     // The station's own page: the companion service it asks and the
@@ -359,12 +350,12 @@ final Map<NavigationItem, Widget Function()> kModulePages = {
   NavigationItem.vodSearch: VodSearchPage.new,
   NavigationItem.vodPersonal: VodPersonalPage.new,
   NavigationItem.vodDownloads: VodDownloadsPage.new,
-  NavigationItem.vodLocal: VodLocalPage.new,
   NavigationItem.huyaHome: HuyaVideoPage.new,
   NavigationItem.huyaChannels: () => const HuyaVideoPage(view: HuyaView.channels),
   NavigationItem.huyaRank: () => const HuyaVideoPage(view: HuyaView.rank),
   NavigationItem.huyaMaterial: HuyaMaterialPage.new,
   NavigationItem.huyaSearch: HuyaSearchPage.new,
+  NavigationItem.huyaPersonal: HuyaPersonalPage.new,
   NavigationItem.huyaDownloads: HuyaDownloadsPage.new,
   NavigationItem.music: () => const MusicPage(view: MusicView.library),
   NavigationItem.musicDiscover: MusicPage.new,

@@ -1,99 +1,143 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:media_core/media_core.dart';
 
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/hongguo/account/hongguo_account_state.dart' show hongguoHomeProvider;
+import 'package:pure_live/modules/hongguo/account/hongguo_account_state.dart'
+    show hongguoAccountHistoryProvider, hongguoAccountProvider, hongguoHomeProvider;
 import 'package:pure_live/modules/hongguo/client/hongguo_client.dart'
     show hongguoClientProvider, hongguoFailureText, hongguoPickRendition, hongguoStreamProxyProvider;
+import 'package:pure_live/modules/hongguo/comfort/hongguo_comfort.dart' show HongguoSleepTimer;
 import 'package:pure_live/modules/hongguo/covers/hongguo_covers.dart' show hongguoCoverImage;
 import 'package:pure_live/modules/hongguo/danmaku/hongguo_danmaku.dart' show hongguoDanmakuSettingsProvider;
 import 'package:pure_live/modules/hongguo/decoder/hongguo_decoder.dart' show hongguoDecoderLessonsProvider;
 import 'package:pure_live/modules/hongguo/library/hongguo_library.dart'
     show HongguoLibraryController, HongguoWatchProgress, hongguoLibraryProvider;
+import 'package:pure_live/modules/hongguo/library/hongguo_resume.dart'
+    show hongguoCloudProgressOf, resolveHongguoResume;
 import 'package:pure_live/modules/hongguo/models/hongguo_models.dart'
-    show HongguoEpisode, HongguoSeries, HongguoSeriesDetail;
-import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show HongguoRendition, kHongguoSite;
+    show HongguoEpisode, HongguoGenre, HongguoSeries, HongguoSeriesDetail;
+import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show HongguoOfficialClient, HongguoRendition;
 import 'package:pure_live/modules/hongguo/official/hongguo_proxy.dart' show HongguoStreamProxy;
+import 'package:pure_live/modules/hongguo/settings/hongguo_home_prefs.dart' show kHongguoSpeedChoices;
+import 'package:pure_live/modules/hongguo/settings/hongguo_session_prefs.dart'
+    show hongguoAutoPlayNextProvider, hongguoSessionSpeedProvider;
 import 'package:pure_live/modules/hongguo/settings/hongguo_settings.dart' show hongguoSettingsProvider;
 import 'package:pure_live/modules/hongguo/social/hongguo_social.dart'
     show HongguoDanmakuController, hongguoDanmakuProvider;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_action_rail.dart';
-import 'package:pure_live/modules/hongguo/widgets/hongguo_comment_panel.dart' show HongguoCommentPanel;
+import 'package:pure_live/modules/hongguo/widgets/hongguo_card_menu.dart' show hongguoSeriesOpenable;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_danmaku_layer.dart' show HongguoDanmakuLayer;
+import 'package:pure_live/modules/hongguo/widgets/hongguo_feed_chrome.dart';
+import 'package:pure_live/modules/hongguo/widgets/hongguo_stage_sheets.dart';
+import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart' show shareHongguoSeries;
 import 'package:pure_live/shared/shared.dart';
 
-/// The station's own feed: the recommendation stream read as full-screen
-/// drama cards, one picture playing at a time, the vertical swipe walking
-/// the stream the way the poster wall pages it. The compact home's shape —
-/// a wide window keeps the wall, where the grid is the right reading (the
-/// station's own desktop).
-///
-/// One handle serves every card: a page change checkpoints the outgoing
-/// card's progress, forgets its decrypted address and re-opens the handle
-/// on the incoming card's episode — the stream chain the play page runs
-/// (detail → ladder → loopback relay), replayed for the glance. An
-/// episode's end leads to the next; the last one stands on its final
-/// frame. A tap hands the moment to the play page at the position the
-/// card holds, and the play page's own checkpoint comes back on top of it.
+/// The home feed, the official app's 首页: full-window vertical cards sharing
+/// one handle, the head of genres over them, the drama's own words and verbs
+/// at the picture's edges, and a chrome layer once the picture is tapped.
+/// Each card glance resolves its own episode through detail -> ladder ->
+/// decrypt relay; swiping retires the outgoing card first (A1), records the
+/// real rendition aspect (A2), claims audio focus and honors lifecycle/mute
+/// gates (A3), and never marks a mid-series episode complete (A6).
 final class HongguoDramaFeed extends ConsumerStatefulWidget {
-  /// Creates the feed.
-  const HongguoDramaFeed({super.key});
+  const HongguoDramaFeed({required this.genre, required this.onGenreChanged, super.key});
+
+  /// The genre whose feed is held; null for the cross-genre feed.
+  final HongguoGenre? genre;
+
+  /// Picks another genre.
+  final ValueChanged<HongguoGenre?> onGenreChanged;
 
   @override
   ConsumerState<HongguoDramaFeed> createState() => _HongguoDramaFeedState();
 }
 
-final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with RouteAware {
+final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with RouteAware, WidgetsBindingObserver {
   final PageController _page = PageController();
   PlayerKernel? _kernel;
   PlayerHandle? _handle;
   StreamSubscription<PlayerTransportState>? _transportSub;
   StreamSubscription<PlayerAdapterEvent>? _eventSub;
+  StreamSubscription<GeometryState>? _geometrySub;
   PlayerTransportState? _transport;
 
-  /// Guards every async leg: a page change, a genre reset or a dispose
-  /// invalidates the answers still in flight.
   int _epoch = 0;
   bool _disposed = false;
 
-  /// The card the feed is showing, and its resolved moment.
   int _activeIndex = -1;
   HongguoSeriesDetail? _detail;
   HongguoEpisode? _episode;
   HongguoRendition? _rendition;
+  double _aspectRatio = 0;
   String? _proxyUrl;
   bool _opening = false;
   String? _cardError;
+  bool _cardEnded = false;
+  bool _finishedOnce = false;
+  HongguoEpisode? _manualNext;
+  // The series whose episode the handle holds — the row it was opened from
+  // can name another drama after a 不感兴趣 took that one away.
+  String? _openedSeriesId;
 
-  /// A covered feed is a paused one: the play page over it owns the sound.
+  // The chrome layer: up once the picture is tapped, down again on its own
+  // clock or when the viewer walks to another card.
+  bool _chromeUp = false;
+  Timer? _chromeTimer;
+
+  // The pace the picture runs at, and the 2x a held thumb asks for.
+  double _speed = 1;
+  bool _speedHolding = false;
+
+  // The fit the viewer gave this session's pictures; null follows the frame.
+  PlaybackFit? _fit;
+
+  // The swipe between episodes: the drag's run, and the veil that carries
+  // the picture from the side the finger left.
+  int _veilDir = 0;
+  bool _veilOn = false;
+
+  // The session's sleep timer, polled while it counts.
+  final HongguoSleepTimer _sleep = HongguoSleepTimer();
+  Timer? _sleepPoll;
+
+  final FocusNode _feedFocus = FocusNode(debugLabel: 'hongguo-feed');
+
   bool _routeCovered = false;
+  int _routeCoverDepth = 0;
+  final List<bool> _routeCoverCounted = [];
+  PlayerId? _coverPausedId;
+  AppRouteObserver? _routeObserver;
   ModalRoute<void>? _route;
-  RouteObserver<ModalRoute<void>>? _routeObserver;
 
-  /// The watch the leaving card checkpoints — a card switch, an episode's
-  /// end and the feed's own leave each save, and a playing card saves on a
-  /// slow beat so a crash keeps most of the position.
-  Timer? _saveTicker;
+  BackgroundPlaybackGate? _backgroundGate;
+  PlayerId? _backgroundPausedHandle;
+  bool _backgroundEnabled = false;
 
-  /// The danmaku chain's owner, taken at the mount: dispose may not read
-  /// `ref`, and the feed's leave stops the walk with whatever it holds.
-  /// Taken in [initState] rather than on first use — its only use is the
-  /// leave, and a field filled on first use is filled from dispose.
+  bool _globalMute = false;
+  double _volume = 1;
+  bool get _effectivelyMuted => _globalMute;
+
+  DsIconData? _flashIcon;
+  Timer? _flashTimer;
+
   late final HongguoDanmakuController _danmakuNotifier;
-
-  /// The two the leave still needs — the library the leaving card
-  /// checkpoints into and the proxy its address goes back to — the same
-  /// rule as the chain's owner: taken at the mount, never from dispose.
   late final HongguoLibraryController _library;
   late final HongguoStreamProxy _proxy;
+  late final HongguoOfficialClient _client;
+  late final AudioArbiterController _audioArbiter;
+  late final AudioOwner _soundOwner;
+  late final String _backendId;
 
   @override
   void initState() {
@@ -101,15 +145,72 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
     _danmakuNotifier = ref.read(hongguoDanmakuProvider.notifier);
     _library = ref.read(hongguoLibraryProvider.notifier);
     _proxy = ref.read(hongguoStreamProxyProvider);
-    // A feed mounted onto a stream the provider already holds — a window
-    // narrowed over a loaded wall, a tab returned to — opens its first card
-    // at once; the listener below only sees changes, not what was there.
+    _client = ref.read(hongguoClientProvider);
+    _audioArbiter = ref.read(audioArbiterProvider.notifier);
+    _soundOwner = AudioOwner(AudioOwnerKind.audiobook, 'hongguo-feed:${identityHashCode(this)}');
+    _backendId = ref.read(playerKernelBackendProvider).id;
+    _speed = ref.read(hongguoSessionSpeedProvider);
+    _globalMute = ref.read(playbackSettingsProvider).globalMute;
+    _backgroundEnabled = ref.read(playbackSettingsProvider).backgroundPlay;
+    _volume = ref.read(modulePlaybackSettingsProvider(PlayerModule.hongguo)).volume;
+
+    ref.listenManual<bool>(playbackSettingsProvider.select((s) => s.globalMute), (_, next) {
+      _globalMute = next;
+      final handle = _handle;
+      if (handle != null) unawaited(handle.setMute(muted: next).catchError((Object _) {}));
+      if (mounted) setState(() {});
+    });
+    ref.listenManual<bool>(playbackSettingsProvider.select((s) => s.backgroundPlay), (_, next) {
+      _backgroundEnabled = next;
+    });
+    ref.listenManual<double>(modulePlaybackSettingsProvider(PlayerModule.hongguo).select((s) => s.volume), (_, next) {
+      _volume = next;
+      final handle = _handle;
+      if (handle != null) unawaited(handle.setVolume(next).catchError((Object _) {}));
+    });
+
+    _backgroundGate = BackgroundPlaybackGate(
+      backgroundEnabled: () => _backgroundEnabled,
+      shouldPause: () => (_transport?.isPlaying ?? false) && !_routeCovered,
+      pause: () async {
+        _backgroundPausedHandle = _handle?.id;
+        try {
+          await _handle?.pause();
+        } on Object {
+          // A player that will not answer still counts as paused here.
+        }
+      },
+      canResume: () =>
+          !_disposed &&
+          _backgroundPausedHandle != null &&
+          _handle != null &&
+          _handle?.id == _backgroundPausedHandle &&
+          !_routeCovered &&
+          !(_transport?.isPlaying ?? false),
+      resume: () async {
+        _backgroundPausedHandle = null;
+        try {
+          await _handle?.play();
+        } on Object {
+          // The transport's own state decides what the button shows next.
+        }
+      },
+    );
+
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !_disposed && _activeIndex < 0) _openActiveCard();
     });
     _saveTicker = Timer.periodic(const Duration(seconds: 10), (_) {
-      if (mounted && (_transport?.isPlaying ?? false)) _checkpoint();
+      if (mounted && !_disposed && !_cardEnded && (_transport?.isPlaying ?? false)) _checkpoint();
     });
+  }
+
+  Timer? _saveTicker;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _backgroundGate?.handleLifecycle(state);
   }
 
   @override
@@ -119,52 +220,58 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
     if (route is! ModalRoute<void> || identical(route, _route)) return;
     if (_route != null) _routeObserver?.unsubscribe(this);
     _route = route;
-    _routeObserver = ref.read(routeObserverProvider);
-    _routeObserver!.subscribe(this, route);
+    final observer = ref.read(routeObserverProvider);
+    _routeObserver = observer;
+    observer.subscribe(this, route);
   }
 
-  /// Another page covers the feed: the picture pauses rather than playing
-  /// under it.
+  /// Only an opaque page route covering the feed pauses it; a non-opaque
+  /// sheet or panel (`AppPanel` comments / More) never triggers a pause, and
+  /// closing one NEVER calls `play()`.
   @override
   void didPushNext() {
-    _setRouteCovered(true);
+    final route = _route;
+    final covering = route == null ? null : _routeObserver?.coveringOf(route);
+    final overlay = covering != null && !covering.opaque;
+    _routeCoverCounted.add(!overlay);
+    if (overlay) return;
+    _routeCoverDepth++;
+    if (_routeCoverDepth != 1) return;
+    _routeCovered = true;
+    final handle = _handle;
+    if (handle == null || _coverPausedId != null || !(_transport?.isPlaying ?? false)) return;
+    _coverPausedId = handle.id;
+    unawaited(handle.pause().catchError((Object _) {}));
   }
 
-  /// The play page handed the moment back — possibly a different episode or
-  /// position now, its own checkpoint written. The same episode follows the
-  /// checkpoint with a seek; anything else (another episode, no card yet)
-  /// re-resolves the card the library's row names, so the feed and the
-  /// player never disagree about where this drama is.
   @override
   void didPopNext() {
-    _setRouteCovered(false);
+    final counted = _routeCoverCounted.isEmpty || _routeCoverCounted.removeLast();
+    if (!counted) return;
+    if (_routeCoverDepth > 0) _routeCoverDepth--;
+    if (_routeCoverDepth > 0) return;
+    _routeCovered = false;
+    final pausedId = _coverPausedId;
+    _coverPausedId = null;
+    final handle = _handle;
+    if (pausedId != null && handle != null && handle.id == pausedId) {
+      // Only a handle this cover paused is resumed — a user-paused card or a
+      // comments sheet close never auto-plays.
+      unawaited(handle.play().catchError((Object _) {}));
+    }
+    if (!mounted || _disposed) return;
     final series = _activeSeries;
-    if (series == null) return;
     final detail = _detail;
     final episode = _episode;
-    final handle = _handle;
-    final transport = _transport;
-    if (detail != null && episode != null && handle != null && transport != null) {
+    if (series != null && detail != null && episode != null && handle != null && _transport != null) {
       final progress = ref.read(hongguoLibraryProvider).progressOf(series.seriesId);
-      if (progress != null && progress.episodeVid == episode.vid) {
-        final target = progress.positionMs / 1000;
-        final current = transport.position.inMilliseconds / 1000;
-        if ((target - current).abs() > 5) unawaited(handle.seek(Duration(milliseconds: (target * 1000).round())));
-        return;
+      if (progress != null && progress.episodeVid == episode.vid && !progress.completed) {
+        final targetMs = progress.positionMs;
+        final currentMs = _transport?.position.inMilliseconds ?? 0;
+        if ((targetMs - currentMs).abs() > 5000) {
+          unawaited(handle.seek(Duration(milliseconds: targetMs)).catchError((Object _) {}));
+        }
       }
-    }
-    unawaited(_openCard(series));
-  }
-
-  void _setRouteCovered(bool covered) {
-    if (_routeCovered == covered) return;
-    _routeCovered = covered;
-    final handle = _handle;
-    if (handle == null) return;
-    if (covered) {
-      unawaited(handle.pause().catchError((Object _) {}));
-    } else if (!(_transport?.isPlaying ?? true)) {
-      unawaited(handle.play().catchError((Object _) {}));
     }
   }
 
@@ -172,17 +279,23 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
   void dispose() {
     _disposed = true;
     _epoch++;
-    _routeObserver?.unsubscribe(this);
+    WidgetsBinding.instance.removeObserver(this);
+    if (_route != null) _routeObserver?.unsubscribe(this);
+    _route = null;
+    _backgroundGate?.dispose();
+    _backgroundGate = null;
+    _flashTimer?.cancel();
     _saveTicker?.cancel();
+    _chromeTimer?.cancel();
+    _sleepPoll?.cancel();
+    _feedFocus.dispose();
+    _audioArbiter.release(_soundOwner);
     _danmakuNotifier.stop();
-    // The leaving card's checkpoint waits for the frame to close: a
-    // provider's state may not change while the tree is being finalised —
-    // the assert would leave the rest of this dispose unrun — and the
-    // transport's last word is read now, before its engine goes.
     final checkpoint = _checkpointRow();
     if (checkpoint != null) unawaited(Future.microtask(() => _library.saveProgress(checkpoint)));
     unawaited(_transportSub?.cancel() ?? Future<void>.value());
     unawaited(_eventSub?.cancel() ?? Future<void>.value());
+    unawaited(_geometrySub?.cancel() ?? Future<void>.value());
     final handle = _handle;
     final kernel = _kernel;
     if (handle != null && kernel != null) {
@@ -202,22 +315,14 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
 
   bool _alive(int epoch) => mounted && !_disposed && epoch == _epoch;
 
-  /// The series the active card names, or null when the pager sits outside
-  /// the stream.
   HongguoSeries? get _activeSeries {
     final items = ref.read(hongguoHomeProvider).items;
     if (_activeIndex < 0 || _activeIndex >= items.length) return null;
     return items[_activeIndex];
   }
 
-  /// Whether a card is on the stage: resolving, playing or naming a
-  /// failure. An append that grows the stream must not re-open the card
-  /// already standing there.
   bool get _cardShowing => _opening || _detail != null || _episode != null || _cardError != null;
 
-  /// The engine options the play page runs — the stored playback options
-  /// with no proxy: the loopback relay's address is this device's own, and
-  /// an engine behind the playback proxy could never reach it.
   List<EngineOption> _engineOptions() => playerStoredEngineOptions(
     hardwareDecoding: ref.read(playbackSettingsProvider).hardwareDecoding,
     tuning: ref.read(playerTuningProvider),
@@ -225,85 +330,94 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
     preset: ref.read(modulePlayerPresetsProvider)[PlayerModuleScope.hongguo],
   );
 
-  /// A new stream under the feed — the genre bar's switch — lays the card
-  /// down and sends the pager home; the stream's first answer opens from
-  /// the listener.
   void _resetToStart() {
-    _retireCard();
+    _retireCardFields();
     if (mounted) setState(() => _activeIndex = -1);
     if (_page.hasClients) _page.jumpToPage(0);
   }
 
   void _onPageChanged(int index) {
+    // Checkpoint outgoing progress, retire the old card's handle/proxy/state
+    // and reset `_cardShowing` BEFORE opening the new card (A1).
     _checkpoint();
-    if (mounted) setState(() => _activeIndex = index);
+    _retireCardFields();
+    _chromeTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        _activeIndex = index;
+        _chromeUp = false;
+        _speedHolding = false;
+      });
+    }
     _openActiveCard();
-    // The stream keeps answering: the next batch arrives while the thumb is
-    // still three cards from the end (the wall's endless feed).
+    if (!mounted) return;
     final items = ref.read(hongguoHomeProvider).items;
     if (items.length - index <= 3) unawaited(ref.read(hongguoHomeProvider.notifier).loadMore());
   }
 
-  /// Opens the card the pager stands on, when the stream holds it and no
-  /// card is standing there already.
   void _openActiveCard() {
     final series = _activeSeries;
     if (series == null || _cardShowing) return;
     unawaited(_openCard(series));
   }
 
-  /// Lays the card down: its progress saved, its picture paused, its
-  /// decrypted address forgotten, the danmaku track stopped. The handle
-  /// itself is kept — the next card re-opens it on their own source.
-  void _retireCard() {
-    ref.read(hongguoDanmakuProvider.notifier).stop();
+  /// Drops the outgoing card's picture, proxy registration and visible state;
+  /// bumps `_epoch` so any resolve still in flight from it can never land.
+  void _retireCardFields() {
+    _epoch++;
+    _danmakuNotifier.stop();
     final handle = _handle;
-    if (handle != null && (_transport?.isPlaying ?? false)) unawaited(handle.pause().catchError((Object _) {}));
+    if (handle != null) unawaited(handle.pause().catchError((Object _) {}));
     _forgetProxy();
-    if (mounted) {
-      setState(() {
-        _detail = null;
-        _episode = null;
-        _rendition = null;
-        _transport = null;
-        _opening = false;
-        _cardError = null;
-      });
-    }
+    _audioArbiter.release(_soundOwner);
+    _detail = null;
+    _episode = null;
+    _rendition = null;
+    _aspectRatio = 0;
+    _transport = null;
+    _opening = false;
+    _cardError = null;
+    _cardEnded = false;
+    _finishedOnce = false;
+    _manualNext = null;
+    _coverPausedId = null;
+    _openedSeriesId = null;
   }
 
-  /// Resolves [episode]'s moment into a rendition and its relay address: the
-  /// best tier the ceiling and this machine's lessons allow, over the
-  /// module's own decrypt relay.
   Future<(HongguoRendition, String)?> _resolveEpisode(HongguoEpisode episode, int epoch) async {
-    final ladder = await ref.read(hongguoClientProvider).playbackLadder(episode.vid);
+    final ladder = await _client.playbackLadder(episode.vid);
     if (!_alive(epoch) || ladder.isEmpty) return null;
-    // The lessons' state is the learned-key set itself — the pick reads it
-    // straight (the play page's same shape).
     final lessons = ref.read(hongguoDecoderLessonsProvider);
     final rendition = hongguoPickRendition(
       ladder,
       ref.read(hongguoSettingsProvider).quality.maxHeight,
       learnedFailures: lessons,
     );
-    final url = await ref.read(hongguoStreamProxyProvider).register(rendition);
+    final url = await _proxy.register(rendition);
     if (!_alive(epoch)) {
-      ref.read(hongguoStreamProxyProvider).forget(url);
+      _proxy.forget(url);
       return null;
     }
     return (rendition, url);
   }
 
-  /// Opens [episode] on the feed's handle at [resume] seconds: the shared
-  /// resolve-and-open chain a page change, a checkpoint return and an
-  /// episode's end all run.
-  Future<void> _openEpisodeOnHandle(HongguoSeries series, HongguoSeriesDetail detail, HongguoEpisode episode, double resume) async {
-    final resolved = await _resolveEpisode(episode, _epoch);
-    if (resolved == null || !_alive(_epoch)) return;
+  Future<bool> _openEpisodeOnHandle(
+    HongguoSeries series,
+    HongguoSeriesDetail detail,
+    HongguoEpisode episode,
+    double resume,
+  ) async {
+    final epoch = _epoch;
+    final resolved = await _resolveEpisode(episode, epoch);
+    if (resolved == null || !_alive(epoch)) return false;
     final (rendition, url) = resolved;
+    final retired = _proxyUrl;
     _proxyUrl = url;
     final handle = _handle;
-    if (handle == null) return;
+    if (handle == null) {
+      _proxy.forget(url);
+      return false;
+    }
     final uri = Uri.parse(url);
     await handle.open(
       PlayerSource.of(
@@ -316,17 +430,39 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
       ),
       autoPlay: !_routeCovered,
     );
-    if (!_alive(_epoch)) return;
-    if (_routeCovered) unawaited(handle.pause().catchError((Object _) {}));
-    if (resume > 1) unawaited(handle.seek(Duration(milliseconds: (resume * 1000).round())));
+    if (!_alive(epoch)) return false;
+    if (retired != null && retired != url) _proxy.forget(retired);
+    // Real rendition recorded — horizontal dramas know they are landscape.
+    _rendition = rendition;
+    final rw = rendition.width ?? 0;
+    final rh = rendition.height ?? 0;
+    if (rw > 0 && rh > 0) _aspectRatio = rw / rh;
+
+    Future<void> step(Future<void> Function() action) async {
+      try {
+        await action();
+      } on Object {
+        // One refused volume/mute/seek step never tears down an open stream.
+      }
+    }
+
+    await step(() => handle.setVolume(_volume));
+    await step(() => handle.setMute(muted: _globalMute));
+    // The pace the viewer picked rides every episode, the hold's included.
+    await step(() => handle.setRate(_speedHolding ? 2 : _speed));
+    if (_routeCovered) {
+      unawaited(handle.pause().catchError((Object _) {}));
+    }
+    if (resume > 0.5) {
+      await step(() => handle.seek(Duration(milliseconds: (resume * 1000).round())));
+    }
+    return _alive(epoch);
   }
 
-  /// Resolves and opens [series]' card: the library's checkpoint (or the
-  /// first episode) on the feed's one handle — creating it when no card has
-  /// played yet.
   Future<void> _openCard(HongguoSeries series) async {
     final epoch = ++_epoch;
     final t = context.t;
+    _openedSeriesId = series.seriesId;
     _forgetProxy();
     setState(() {
       _opening = true;
@@ -335,14 +471,15 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
       _detail = null;
       _rendition = null;
       _transport = null;
+      _cardEnded = false;
+      _finishedOnce = false;
+      _manualNext = null;
     });
-    // The kernel is the feed's own from here on: one engine serves every
-    // card, the way the play page serves every episode.
     _kernel ??= ref.read(playerKernelProvider);
     final kernel = _kernel!;
     PlayerHandle? created;
     try {
-      final detail = await ref.read(hongguoClientProvider).detail(series.seriesId);
+      final detail = await _client.detail(series.seriesId);
       if (!_alive(epoch)) return;
       if (detail.episodes.isEmpty) {
         setState(() {
@@ -351,28 +488,20 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
         });
         return;
       }
-      // The checkpoint names the moment this drama opens at: the library's
-      // row when one exists (an unfinished episode, at its position), the
-      // first episode otherwise.
-      var episode = detail.episodes.first;
-      var resume = 0.0;
-      final progress = ref.read(hongguoLibraryProvider).progressOf(series.seriesId);
-      if (progress != null && !progress.completed) {
-        final byVid = detail.episodes.where((candidate) => candidate.vid == progress.episodeVid).firstOrNull;
-        final byIndex = progress.episodeIndex >= 1 && progress.episodeIndex <= detail.episodes.length
-            ? detail.episodes[progress.episodeIndex - 1]
-            : null;
-        final picked = byVid ?? byIndex;
-        if (picked != null) {
-          episode = picked;
-          resume = progress.positionMs / 1000;
-        }
-      }
+      final local = ref.read(hongguoLibraryProvider).progressOf(series.seriesId);
+      final signedIn = ref.read(hongguoAccountProvider.select((s) => s.signedIn));
+      final cloud = signedIn
+          ? hongguoCloudProgressOf(ref.read(hongguoAccountHistoryProvider).items, series.seriesId)
+          : null;
+      final target = resolveHongguoResume(episodes: detail.episodes, local: local, cloud: cloud);
+      final episode = target?.episode ?? detail.episodes.first;
+      final resume = target?.positionSeconds ?? 0;
+
       final handle = _handle;
       if (handle == null) {
         final fresh = await kernel.create(
-          config: const PlayerConfig(name: 'hongguo-feed'),
-          preferredBackend: ref.read(playerKernelBackendProvider).id,
+          config: PlayerConfig(name: 'hongguo-feed', volume: _volume, muted: _effectivelyMuted),
+          preferredBackend: _backendId,
         );
         if (!_alive(epoch)) {
           unawaited(silencePlayer(fresh));
@@ -385,29 +514,33 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
         try {
           await fresh.applyEngineOptions(_engineOptions());
         } on Object {
-          // A refused engine option is not a playback failure.
+          // Refused engine options never fail playback.
         }
       }
-      await _openEpisodeOnHandle(series, detail, episode, resume);
+      final ok = await _openEpisodeOnHandle(series, detail, episode, resume);
       if (!_alive(epoch)) return;
+      if (!ok) {
+        setState(() {
+          _opening = false;
+          _cardError = t.hongguo.loadFailed;
+        });
+        return;
+      }
       setState(() {
         _opening = false;
         _detail = detail;
         _episode = episode;
+        _finishedOnce = false;
       });
+      _holdSound();
     } on Object catch (error) {
-      if (!_alive(epoch)) {
-        // The answer outlived its card: whatever it says is not this
-        // card's problem any more.
-      } else {
+      if (_alive(epoch)) {
         setState(() {
           _opening = false;
           _cardError = hongguoFailureText(error);
         });
       }
     } finally {
-      // A half-created handle the loser of a race must not leak: the same
-      // retirement the stale paths above run.
       if (created != null && !_alive(epoch)) {
         unawaited(silencePlayer(created));
         unawaited(kernel.release(created.id));
@@ -415,48 +548,133 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
     }
   }
 
-  /// An episode's end leads to the next one; the last one stands on its
-  /// final frame, its progress marked complete.
-  Future<void> _cardFinished() async {
-    final detail = _detail;
-    final episode = _episode;
-    final series = _activeSeries;
-    if (detail == null || episode == null || series == null) return;
-    _markComplete();
-    final index = detail.episodes.indexOf(episode);
-    if (index < 0 || index + 1 >= detail.episodes.length) return;
-    final next = detail.episodes[index + 1];
-    setState(() {
-      _opening = true;
-      _episode = next;
-      _rendition = null;
-      _transport = null;
-    });
-    try {
-      await _openEpisodeOnHandle(series, detail, next, 0);
-      if (!_alive(_epoch)) return;
-      setState(() => _opening = false);
-    } on Object {
-      if (_alive(_epoch)) setState(() => _opening = false);
-    }
+  void _holdSound() {
+    unawaited(_audioArbiter.claim(_soundOwner, () => _handle?.pause() ?? Future<void>.value()));
   }
 
-  /// The card's moment as the play page's own checkpoint row — the history
-  /// shelf, the card's own return and the play page's resume all read the
-  /// one row — or null while the card holds nothing worth a row. The cloud
-  /// write-back stays with the play page: a glance through the feed is not a
-  /// session to sync.
+  Future<void> _cardFinished() async {
+    if (_finishedOnce || _opening || _disposed || !mounted) return;
+    _finishedOnce = true;
+    final detail = _detail;
+    final episode = _episode;
+    if (detail == null || episode == null) return;
+    final episodes = detail.episodes;
+    final index = episodes.indexWhere((e) => e.vid == episode.vid && e.index == episode.index);
+    final isLast = index < 0 || index + 1 >= episodes.length;
+    // The sleep timer that counts episodes spends one here; its last one
+    // stops the picture instead of rolling on.
+    if (_sleep.episodeEnded()) {
+      _sleepPoll?.cancel();
+      if (mounted) {
+        setState(() {
+          _cardEnded = true;
+          _manualNext = isLast ? null : episodes[index + 1];
+        });
+      }
+      await _stopForSleep();
+      return;
+    }
+    if (isLast) {
+      // Only the last episode's end marks the whole series completed (A6).
+      final total = _transport?.duration.inMilliseconds ?? episode.durationSeconds * 1000;
+      _library.saveProgress(
+        HongguoWatchProgress(
+          seriesId: detail.meta.seriesId,
+          title: detail.meta.title,
+          cover: detail.meta.cover,
+          episodeIndex: episode.index,
+          episodeVid: episode.vid,
+          positionMs: total,
+          durationMs: total,
+          completed: true,
+          updatedAt: DateTime.now().millisecondsSinceEpoch,
+          episodeCount: episodes.length,
+        ),
+      );
+      if (mounted) setState(() => _cardEnded = true);
+      return;
+    }
+    final next = episodes[index + 1];
+    // Non-last episode ended: the bookmark points at the next episode at 0s.
+    _writeNextCheckpoint(detail, next);
+    final autoPlay = ref.read(hongguoAutoPlayNextProvider);
+    if (!autoPlay) {
+      if (mounted) {
+        setState(() {
+          _cardEnded = true;
+          _manualNext = next;
+          _opening = false;
+        });
+      }
+      return;
+    }
+    await _advanceToEpisode(next);
+  }
+
+  /// The timer's last word: the picture pauses and the viewer is told.
+  Future<void> _stopForSleep() async {
+    try {
+      await _handle?.pause();
+    } on Object {
+      // A player that will not answer still reads as paused here.
+    }
+    if (mounted) showDsToast(context: context, title: context.t.hongguo.sleepStopped);
+  }
+
+  void _writeNextCheckpoint(HongguoSeriesDetail detail, HongguoEpisode next) {
+    _library.saveProgress(
+      HongguoWatchProgress(
+        seriesId: detail.meta.seriesId,
+        title: detail.meta.title,
+        cover: detail.meta.cover,
+        episodeIndex: next.index,
+        episodeVid: next.vid,
+        positionMs: 0,
+        durationMs: 0,
+        completed: false,
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+        episodeCount: detail.episodes.length,
+      ),
+    );
+  }
+
+  Future<void> _advanceToEpisode(HongguoEpisode next) async {
+    final detail = _detail;
+    final series = _activeSeries;
+    if (detail == null || series == null || !mounted) return;
+    final epoch = _epoch;
+    setState(() {
+      _opening = true;
+      _cardError = null;
+      _cardEnded = false;
+      _manualNext = null;
+      _finishedOnce = false;
+    });
+    final ok = await _openEpisodeOnHandle(series, detail, next, 0);
+    if (!_alive(epoch) || !mounted) return;
+    setState(() {
+      _opening = false;
+      _veilOn = false;
+      if (ok) {
+        _episode = next;
+      } else {
+        _cardError = context.t.hongguo.loadFailed;
+      }
+    });
+    if (ok) _holdSound();
+  }
+
   HongguoWatchProgress? _checkpointRow() {
     final detail = _detail;
     final episode = _episode;
     final transport = _transport;
-    if (detail == null || episode == null || transport == null) return null;
+    if (detail == null || episode == null || transport == null || _cardEnded) return null;
     if (!transport.initialized || transport.duration.inMilliseconds <= 0) return null;
     return HongguoWatchProgress(
       seriesId: detail.meta.seriesId,
       title: detail.meta.title,
       cover: detail.meta.cover,
-      episodeIndex: detail.episodes.indexOf(episode) + 1,
+      episodeIndex: episode.index,
       episodeVid: episode.vid,
       positionMs: transport.position.inMilliseconds,
       durationMs: transport.duration.inMilliseconds,
@@ -466,124 +684,345 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
     );
   }
 
-  /// Writes the card's moment into the library.
   void _checkpoint() {
     final row = _checkpointRow();
     if (row != null) _library.saveProgress(row);
   }
 
-  void _markComplete() {
-    final detail = _detail;
-    final episode = _episode;
-    final transport = _transport;
-    if (detail == null || episode == null) return;
-    ref
-        .read(hongguoLibraryProvider.notifier)
-        .saveProgress(
-          HongguoWatchProgress(
-            seriesId: detail.meta.seriesId,
-            title: detail.meta.title,
-            cover: detail.meta.cover,
-            episodeIndex: detail.episodes.indexOf(episode) + 1,
-            episodeVid: episode.vid,
-            positionMs: transport?.duration.inMilliseconds ?? 0,
-            durationMs: transport?.duration.inMilliseconds ?? 0,
-            completed: true,
-            updatedAt: DateTime.now().millisecondsSinceEpoch,
-            episodeCount: detail.episodes.length,
-          ),
-        );
+  void _togglePlayPause() {
+    final handle = _handle;
+    if (handle == null || _opening || _cardError != null) return;
+    final playing = _transport?.isPlaying ?? false;
+    _flashTimer?.cancel();
+    setState(() => _flashIcon = playing ? DsIcons.pause : DsIcons.play);
+    _flashTimer = Timer(const Duration(milliseconds: 650), () {
+      if (mounted) setState(() => _flashIcon = null);
+    });
+    if (playing) {
+      unawaited(handle.pause().catchError((Object _) {}));
+    } else {
+      _holdSound();
+      unawaited(handle.play().catchError((Object _) {}));
+    }
+    // The official app's reading of a tap: the picture answers, and the
+    // chrome comes up with it, settling away on its own clock.
+    _wakeChrome();
   }
 
-  /// A tap hands the moment to the play page: the episode the card holds at
-  /// the position it stands at — the route carries both, the play page's
-  /// resume picking them up.
+  // ---------------------------------------------------------------------------
+  // The chrome layer
+  // ---------------------------------------------------------------------------
+
+  void _wakeChrome() {
+    _chromeTimer?.cancel();
+    if (!_chromeUp && mounted) setState(() => _chromeUp = true);
+    final seconds = ref.read(modulePlaybackSettingsProvider(PlayerModule.hongguo)).controlsAutoHideSeconds;
+    if (seconds <= 0) return;
+    _chromeTimer = Timer(Duration(seconds: seconds), () {
+      if (!mounted) return;
+      setState(() {
+        _chromeUp = false;
+        _speedHolding = false;
+      });
+    });
+  }
+
+  void _hideChrome() {
+    _chromeTimer?.cancel();
+    _endSpeedHold();
+    if (_chromeUp && mounted) setState(() => _chromeUp = false);
+  }
+
+  /// The chrome's way back: the chrome stands down first; a feed the shell
+  /// pushed onto a stack leaves it, the landing one stays.
+  void _chromeBack() {
+    _hideChrome();
+    Navigator.of(context).maybePop();
+  }
+
+  // ---------------------------------------------------------------------------
+  // The pace
+  // ---------------------------------------------------------------------------
+
+  Future<void> _setSpeed(double speed) async {
+    if (!kHongguoSpeedChoices.contains(speed)) return;
+    setState(() => _speed = speed);
+    ref.read(hongguoSessionSpeedProvider.notifier).set(speed);
+    final handle = _handle;
+    if (handle != null && !_speedHolding) await handle.setRate(speed).catchError((Object _) {});
+    if (!mounted) return;
+    showDsToast(
+      context: context,
+      title: context.t.hongguo.speedSwitched(rate: playerRateLabel(speed)),
+    );
+  }
+
+  /// A thumb held on the pace chip runs the picture at 2x until it lifts.
+  void _beginSpeedHold() {
+    final handle = _handle;
+    if (handle == null || _speedHolding) return;
+    setState(() => _speedHolding = true);
+    unawaited(handle.setRate(2).catchError((Object _) {}));
+  }
+
+  void _endSpeedHold() {
+    final handle = _handle;
+    if (!_speedHolding) return;
+    setState(() => _speedHolding = false);
+    if (handle != null) unawaited(handle.setRate(_speed).catchError((Object _) {}));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Episodes: the swipe and the sheet
+  // ---------------------------------------------------------------------------
+
+  /// The episode [delta] steps away — the official app's swipe between
+  /// episodes: a veil carries the picture in from the side the finger left.
+  Future<void> _stepEpisode(int delta) async {
+    final detail = _detail;
+    final episode = _episode;
+    if (detail == null || episode == null || _opening || _disposed) return;
+    final index = detail.episodes.indexWhere((e) => e.vid == episode.vid && e.index == episode.index);
+    final target = index + delta;
+    if (index < 0 || target < 0 || target >= detail.episodes.length) {
+      showDsToast(context: context, title: delta < 0 ? context.t.hongguo.firstEpisode : context.t.hongguo.lastEpisode);
+      return;
+    }
+    _checkpoint();
+    // The veil waits off the stage on the side the finger left, then slides
+    // over the picture while the next episode resolves.
+    setState(() {
+      _veilDir = delta;
+      _veilOn = false;
+    });
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    setState(() => _veilOn = true);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    setState(() => _veilDir = 0);
+    await _advanceToEpisode(detail.episodes[target]);
+  }
+
+  /// The picture's own sheet context — what the sheets need to know.
+  HongguoStageContext _stage() {
+    final detail = _detail;
+    return HongguoStageContext(
+      seriesId: detail?.meta.seriesId ?? _activeSeries?.seriesId ?? '',
+      title: detail?.meta.title ?? _activeSeries?.title ?? '',
+      detail: detail,
+      episode: _episode,
+      speed: _speed,
+      onSpeed: (speed) => unawaited(_setSpeed(speed)),
+      onPlayEpisode: (episode) {
+        if (detail != null) unawaited(_advanceToEpisode(episode));
+      },
+      onOpenDetail: () {
+        final series = _activeSeries;
+        if (series != null) _openSeriesRoute(series);
+      },
+      fit: _fit,
+      onFit: (fit) => setState(() => _fit = fit),
+      sleepLabel: _sleep.label(context.t),
+      onPickSleep: _pickSleep,
+      onDismiss: _dismissActive,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 不感兴趣
+  // ---------------------------------------------------------------------------
+
+  /// Puts the drama on the picture away from the feed for this session; the
+  // toast takes it back.
+  void _dismissActive() {
+    final series = _activeSeries;
+    if (series == null) return;
+    ref.read(hongguoHomeProvider.notifier).dismiss(series.seriesId);
+    showDsToast(
+      context: context,
+      title: context.t.hongguo.feedDislikeDone(title: series.title),
+      actionLabel: context.t.hongguo.feedDislikeUndo,
+      onAction: () => ref.read(hongguoHomeProvider.notifier).undoDismiss(series.seriesId),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // The sleep timer
+  // ---------------------------------------------------------------------------
+
+  void _pickSleep(HongguoSleepPick pick) {
+    if (pick.minutes > 0) {
+      _sleep.afterMinutes(pick.minutes);
+    } else if (pick.episodes > 0) {
+      _sleep.afterEpisodes(pick.episodes);
+    } else {
+      _sleep.cancel();
+    }
+    _sleepPoll?.cancel();
+    if (_sleep.active) _sleepPoll = Timer.periodic(const Duration(seconds: 1), (_) => _pollSleep());
+    if (mounted) setState(() {});
+  }
+
+  void _pollSleep() {
+    if (!_sleep.poll()) return;
+    _sleepPoll?.cancel();
+    unawaited(_stopForSleep());
+    if (mounted) setState(() {});
+  }
+
+  // ---------------------------------------------------------------------------
+  // Keys
+  // ---------------------------------------------------------------------------
+
+  KeyEventResult _onFeedKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.space || key == LogicalKeyboardKey.mediaPlayPause) {
+      _togglePlayPause();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      unawaited(_stepEpisode(1));
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      unawaited(_stepEpisode(-1));
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown || key == LogicalKeyboardKey.arrowUp) {
+      _stepDrama(key == LogicalKeyboardKey.arrowDown ? 1 : -1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape && _chromeUp) {
+      _hideChrome();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  /// ↑/↓ walk to the next or previous drama the way a swipe does, and stop
+  /// at either end rather than bouncing.
+  void _stepDrama(int delta) {
+    if (!_page.hasClients || !_page.position.hasContentDimensions) return;
+    final at = _page.page?.round() ?? 0;
+    final last = (_page.position.maxScrollExtent / _page.position.viewportDimension).round();
+    final target = (at + delta).clamp(0, last);
+    if (target == at) return;
+    final motion = PlMotion.of(context);
+    _page.animateToPage(target, duration: motion.move, curve: motion.moveCurve);
+  }
+
   void _openPlayerRoute() {
     final series = _activeSeries;
-    final episode = _episode;
     if (series == null) return;
+    final episode = _episode ?? _manualNext;
+    _checkpoint();
     if (episode == null) {
-      unawaited(context.push(RouteNames.hongguoSeries.replaceFirst(':seriesId', series.seriesId)));
+      if (hongguoSeriesOpenable(series)) {
+        unawaited(context.push(RouteNames.hongguoSeriesFor(series.seriesId)));
+      }
       return;
     }
     final position = (_transport?.position.inMilliseconds ?? 0) / 1000;
-    final resume = position > 5 ? position : null;
-    unawaited(context.push(RouteNames.hongguoPlayerFor(series.seriesId, vid: episode.vid, resumeSeconds: resume)));
-  }
-
-  void _openSeriesRoute(HongguoSeries series) {
-    unawaited(context.push(RouteNames.hongguoSeries.replaceFirst(':seriesId', series.seriesId)));
-  }
-
-  void _openComments() {
-    final detail = _detail;
-    final episode = _episode;
-    if (detail == null || episode == null) return;
+    final resume = position > 1 ? position : null;
     unawaited(
-      showAppPanel<void>(
-        context: context,
-        builder: (context) => AppPanel(
-          title: Text(context.t.hongguo.comments),
-          child: HongguoCommentPanel(seriesId: detail.meta.seriesId, episodeVid: episode.vid, showTitle: false),
+      context.push(
+        RouteNames.hongguoPlayerFor(
+          series.seriesId,
+          vid: episode.vid,
+          resumeSeconds: _manualNext != null ? null : resume,
+          index: episode.index,
         ),
       ),
     );
   }
 
+  void _openSeriesRoute(HongguoSeries series) {
+    if (!hongguoSeriesOpenable(series)) return;
+    _checkpoint();
+    unawaited(context.push(RouteNames.hongguoSeriesFor(series.seriesId)));
+  }
+
+  void _openComments() {
+    if (_detail == null || _episode == null) return;
+    _wakeChrome();
+    unawaited(showHongguoCommentsSheet(context, _stage()));
+  }
+
+  void _openMore() {
+    if (_activeSeries == null) return;
+    _wakeChrome();
+    unawaited(showHongguoMoreSheet(context, _stage()));
+  }
+
+  void _openEpisodes() {
+    if (_detail == null) return;
+    _wakeChrome();
+    unawaited(showHongguoEpisodeSheet(context, _stage()));
+  }
+
+  void _openSpeed() {
+    _wakeChrome();
+    unawaited(showHongguoSpeedSheet(context, _stage()));
+  }
+
+  void _toggleDanmaku() {
+    final notifier = ref.read(hongguoDanmakuSettingsProvider.notifier);
+    unawaited(notifier.setEnabled(value: !ref.read(hongguoDanmakuSettingsProvider).enabled));
+  }
+
   void _bind(PlayerHandle handle) {
     unawaited(_transportSub?.cancel() ?? Future<void>.value());
     unawaited(_eventSub?.cancel() ?? Future<void>.value());
-    _transportSub = handle.playbackStream.listen(
-      (state) {
-        if (_disposed || _handle != handle) return;
-        _transport = state;
-        if (mounted) setState(() {});
-        final detail = _detail;
-        final episode = _episode;
-        if (state.initialized && detail != null && episode != null) {
-          ref
-              .read(hongguoDanmakuProvider.notifier)
-              .start(
-                detail.meta.seriesId,
-                episode.vid,
-                state.duration.inMilliseconds,
-                () => _transport?.position.inMilliseconds ?? 0,
-              );
-        }
-      },
-      onError: (Object _) {
-        // A dead transport stream leaves the card on its cover; the event
-        // leg below opens the failure pane when the engine says why.
-      },
-    );
-    _eventSub = handle.adapterEvents.listen(
-      (event) {
-        if (_disposed || _handle != handle) return;
-        switch (event) {
-          case PlayerAdapterCompleted():
-            // A completion heard while a card is being resolved belongs to
-            // the outgoing source, not the one being opened.
-            if (!_opening) unawaited(_cardFinished());
-          case final PlayerAdapterErrorEvent error:
-            if (!_opening && _cardError != error.message) {
-              setState(() => _cardError = hongguoFailureText(error.message));
-            }
-          default:
-            break;
-        }
-      },
-      onError: (Object _) {},
-    );
+    unawaited(_geometrySub?.cancel() ?? Future<void>.value());
+    _geometrySub = handle.geometryController.state.listen((state) {
+      if (_disposed || _handle != handle) return;
+      final size = state.geometry.videoSize;
+      if (size.width <= 0 || size.height <= 0) return;
+      final ratio = size.width / size.height;
+      if (!ratio.isFinite || (_aspectRatio - ratio).abs() < 0.02) return;
+      _aspectRatio = ratio;
+      if (mounted) setState(() {});
+    }, onError: (Object _) {});
+    _transportSub = handle.playbackStream.listen((state) {
+      if (_disposed || _handle != handle) return;
+      final wasPlaying = _transport?.isPlaying ?? false;
+      _transport = state;
+      if (state.isPlaying && !wasPlaying) _holdSound();
+      if (mounted) setState(() {});
+      final detail = _detail;
+      final episode = _episode;
+      if (state.initialized && detail != null && episode != null) {
+        _danmakuNotifier.start(
+          detail.meta.seriesId,
+          episode.vid,
+          state.duration.inMilliseconds,
+          () => _transport?.position.inMilliseconds ?? 0,
+        );
+      }
+    }, onError: (Object _) {});
+    _eventSub = handle.adapterEvents.listen((event) {
+      if (_disposed || _handle != handle) return;
+      switch (event) {
+        case PlayerAdapterCompleted():
+          if (!_opening) unawaited(_cardFinished());
+        case final PlayerAdapterErrorEvent error:
+          if (!_opening && _cardError != error.message && mounted) {
+            setState(() => _cardError = hongguoFailureText(error.message));
+          }
+        default:
+          break;
+      }
+    }, onError: (Object _) {});
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final home = ref.watch(hongguoHomeProvider);
-    // The genre bar's switch starts a fresh stream: the card goes down and
-    // the pager goes home. A batch arriving for the same stream (its genre
-    // unchanged) only feeds the pager.
     ref.listen(hongguoHomeProvider, (previous, next) {
+      if (!mounted) return;
       if (previous != null && previous.genre != next.genre) {
         _resetToStart();
         return;
@@ -593,77 +1032,237 @@ final class _HongguoDramaFeedState extends ConsumerState<HongguoDramaFeed> with 
         _onPageChanged(0);
         return;
       }
-      // A reset's answer landed while the pager was already home: no card
-      // is standing there, so open the first one.
+      // 不感兴趣 took the drama under the viewer away, or an undo put one
+      // back: the row at the active index names another drama now.
+      if (_activeIndex < next.items.length && next.items[_activeIndex].seriesId != _openedSeriesId) {
+        if (previous != null && next.dismissed.length < previous.dismissed.length) {
+          // The undo: the drama came back at its own row; go and meet it there.
+          final restored = previous.dismissed.where((id) => !next.dismissed.contains(id)).firstOrNull;
+          final at = restored == null ? -1 : next.items.indexWhere((item) => item.seriesId == restored);
+          if (at >= 0) {
+            _checkpoint();
+            _retireCardFields();
+            _chromeTimer?.cancel();
+            setState(() {
+              _activeIndex = at;
+              _chromeUp = false;
+            });
+            if (_page.hasClients && (_page.page?.round() ?? at) != at) _page.jumpToPage(at);
+            _openActiveCard();
+            return;
+          }
+        }
+        if (!_cardShowing) {
+          _openActiveCard();
+        } else if (_openedSeriesId != null) {
+          // Another drama stands where this one was opened: retire the
+          // handle's episode and open the new row in its place.
+          _checkpoint();
+          _retireCardFields();
+          _chromeTimer?.cancel();
+          setState(() => _chromeUp = false);
+          _openActiveCard();
+        }
+        return;
+      }
       if (!_cardShowing && _activeIndex < next.items.length && (_page.page?.round() ?? 0) == _activeIndex) {
         _openActiveCard();
       }
     });
     if (home.items.isEmpty) {
-      return Center(
-        // The stream's failure is the series page's own empty shape — the
-        // one vocabulary, not a hand-rolled column beside it.
-        child: home.error != null
-            ? DsEmptyState(
-                icon: const DsIcon(DsIcons.cloudOff),
-                title: Text(t.hongguo.loadFailed),
-                description: Text(hongguoFailureText(home.error!)),
-                actions: [
-                  DsButton(
-                    onPressed: () => unawaited(ref.read(hongguoHomeProvider.notifier).retry()),
-                    child: Text(t.common.retry),
+      final dark = DsTheme.of(context).copyWith(brightness: Brightness.dark);
+      return ColoredBox(
+        color: OnVideoColors.ground,
+        child: DsTheme(
+          data: dark,
+          child: Center(
+            child: home.loading
+                ? const DsSpinner(style: DsSpinnerStyle(size: 28, color: OnVideoColors.foreground))
+                : DsEmptyState(
+                    icon: const DsIcon(DsIcons.clapperboard),
+                    title: Text(t.common.empty),
+                    description: Text(home.error ?? t.hongguo.noResultsDescription),
+                    actions: [
+                      DsButton(
+                        variant: DsButtonVariant.secondary,
+                        leading: const DsIcon(DsIcons.refreshCw, size: 16),
+                        onPressed: () => unawaited(ref.read(hongguoHomeProvider.notifier).retry()),
+                        child: Text(t.common.retry),
+                      ),
+                    ],
                   ),
-                ],
-              )
-            : DsSpinner(semanticLabel: t.common.loading),
+          ),
+        ),
       );
     }
-    return PageView.builder(
-      controller: _page,
-      scrollDirection: Axis.vertical,
-      itemCount: home.items.length,
-      onPageChanged: _onPageChanged,
-      itemBuilder: (context, index) {
-        final active = index == _activeIndex;
-        return _FeedCard(
-          key: ValueKey('hongguo-feed:${home.items[index].seriesId}'),
-          series: home.items[index],
-          active: active,
-          handle: active ? _handle : null,
-          detail: active ? _detail : null,
-          episode: active ? _episode : null,
-          rendition: active ? _rendition : null,
-          opening: active && _opening,
-          error: active ? _cardError : null,
-          transport: active ? _transport : null,
-          onOpenPlayer: _openPlayerRoute,
-          onOpenSeries: _openSeriesRoute,
-          onOpenComments: _openComments,
-          onRetry: () => unawaited(_openCard(home.items[index])),
-        );
-      },
+    final tv = ref.watch(adaptiveDeviceProvider.select((device) => device.isTv));
+    final safeTop = MediaQuery.paddingOf(context).top;
+    final drawer = Scaffold.maybeOf(context);
+    return Focus(
+      focusNode: _feedFocus,
+      // The remote owns its own keys through the TV scope; a desktop's
+      // keyboard lands here.
+      autofocus: !tv,
+      onKeyEvent: _onFeedKey,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          PageView.builder(
+            controller: _page,
+            scrollDirection: Axis.vertical,
+            itemCount: home.items.length,
+            onPageChanged: _onPageChanged,
+            itemBuilder: (context, index) {
+              final active = index == _activeIndex;
+              final detail = active ? _detail : null;
+              final episode = active ? _episode : null;
+              return _FeedCard(
+                key: ValueKey('hongguo-feed-card:${home.items[index].seriesId}'),
+                series: home.items[index],
+                active: active,
+                handle: active ? _handle : null,
+                detail: detail,
+                episode: episode,
+                manualNext: active ? _manualNext : null,
+                rendition: active ? _rendition : null,
+                aspectRatio: _aspectRatio,
+                opening: active && _opening,
+                error: active ? _cardError : null,
+                transport: active ? _transport : null,
+                flashIcon: active ? _flashIcon : null,
+                chromeUp: active && _chromeUp,
+                speedLabel: playerRateLabel(_speedHolding ? 2.0 : _speed),
+                speedHolding: _speedHolding,
+                veilDir: active ? _veilDir : 0,
+                veilOn: active && _veilOn,
+                fit: _fit,
+                aiGenerated: widget.genre == HongguoGenre.aiSeries,
+                favored: ref.watch(
+                  hongguoLibraryProvider.select((library) => library.isFavorite(home.items[index].seriesId)),
+                ),
+                onTogglePlay: _togglePlayPause,
+                onToggleDanmaku: _toggleDanmaku,
+                onToggleFavorite: () => _toggleFavorite(home.items[index]),
+                onShare: () => unawaited(
+                  shareHongguoSeries(context, title: home.items[index].title, seriesId: home.items[index].seriesId),
+                ),
+                onOpenPlayer: _openPlayerRoute,
+                onOpenSeries: _openSeriesRoute,
+                onOpenComments: _openComments,
+                onOpenMore: _openMore,
+                onOpenEpisodes: _openEpisodes,
+                onOpenSpeed: _openSpeed,
+                onBack: _chromeBack,
+                onSpeedLongPress: _beginSpeedHold,
+                onSpeedLongPressEnd: _endSpeedHold,
+                onStep: _stepEpisode,
+                onRetry: () => unawaited(_openCard(home.items[index])),
+              );
+            },
+          ),
+          // The head: the genres while the chrome is down, the chrome's own
+          // row once it is up (drawn by the card, the head stands down).
+          PositionedDirectional(
+            top: 0,
+            start: 0,
+            end: 0,
+            child: HongguoFeedScrim(
+              edge: VerticalDirection.up,
+              child: Padding(
+                padding: EdgeInsets.only(top: safeTop),
+                child: AnimatedSwitcher(
+                  duration: PlMotion.of(context).crossfade,
+                  switchInCurve: PlMotion.of(context).fadeCurve,
+                  switchOutCurve: PlMotion.of(context).fadeOutCurve,
+                  child: _chromeUp
+                      ? const SizedBox(height: 56, key: ValueKey('hongguo-feed-head-down'))
+                      : HongguoFeedTabs(
+                          key: const ValueKey('hongguo-feed-head'),
+                          tabs: [
+                            (value: '', label: t.hongguo.homeTabAll),
+                            for (final value in HongguoGenre.values) (value: value.name, label: value.label(t)),
+                          ],
+                          value: widget.genre?.name ?? '',
+                          onChanged: (name) =>
+                              widget.onGenreChanged(name.isEmpty ? null : HongguoGenre.values.byName(name)),
+                          onSearch: () => openModuleLanding(
+                            context,
+                            ref,
+                            module: AppModule.hongguo,
+                            item: NavigationItem.hongguoSearch,
+                          ),
+                          onMenu: drawer?.hasDrawer == true ? () => drawer!.openDrawer() : null,
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
+  }
+
+  /// The rail's heart: the local library's favorite, said in a toast.
+  void _toggleFavorite(HongguoSeries series) {
+    final meta = _detail?.meta;
+    final t = context.t;
+    final added = ref
+        .read(hongguoLibraryProvider.notifier)
+        .toggleFavorite(
+          HongguoSeries(
+            seriesId: meta?.seriesId ?? series.seriesId,
+            title: meta?.title ?? series.title,
+            cover: meta?.cover.isNotEmpty == true ? meta!.cover : series.cover,
+            intro: meta?.intro ?? series.intro,
+            episodeCount: meta != null && meta.episodeCount > 0 ? meta.episodeCount : series.episodeCount,
+          ),
+        );
+    showDsToast(context: context, title: added ? t.hongguo.favoriteToggleOn : t.hongguo.favoriteToggleOff);
   }
 }
 
-/// One card of the feed: the picture (or its cover, before the stream
-/// lands), the danmaku over it, the words the card names itself with, the
-/// action rail at its edge, and the ways into the full drama.
+/// One card of the feed: the picture, its danmaku and the words and verbs the
+/// official app draws around it — the bare rail at the end edge, the drama's
+/// block at the bottom-start, the way into the full player under them — and,
+/// once tapped, the chrome in their place. A wide window centres a 9:16
+/// column of the picture over the cover's own blur; a phone holds it full.
 final class _FeedCard extends ConsumerWidget {
   const _FeedCard({
     required this.series,
     required this.active,
+    required this.chromeUp,
+    required this.speedLabel,
+    required this.speedHolding,
+    required this.favored,
     required this.onOpenPlayer,
     required this.onOpenSeries,
     required this.onOpenComments,
+    required this.onOpenMore,
+    required this.onOpenEpisodes,
+    required this.onOpenSpeed,
+    required this.onBack,
+    required this.onSpeedLongPress,
+    required this.onSpeedLongPressEnd,
+    required this.onStep,
     required this.onRetry,
+    required this.onTogglePlay,
+    required this.onToggleDanmaku,
+    required this.onToggleFavorite,
+    required this.onShare,
     this.handle,
     this.detail,
     this.episode,
+    this.manualNext,
     this.rendition,
+    this.aspectRatio = 0,
     this.opening = false,
     this.error,
     this.transport,
+    this.flashIcon,
+    this.veilDir = 0,
+    this.veilOn = false,
+    this.fit,
+    this.aiGenerated = false,
     super.key,
   });
 
@@ -672,69 +1271,122 @@ final class _FeedCard extends ConsumerWidget {
   final PlayerHandle? handle;
   final HongguoSeriesDetail? detail;
   final HongguoEpisode? episode;
+  final HongguoEpisode? manualNext;
   final HongguoRendition? rendition;
+  final double aspectRatio;
   final PlayerTransportState? transport;
   final bool opening;
   final String? error;
+
+  /// Whether the chrome layer stands over the card's default face.
+  final bool chromeUp;
+  final String speedLabel;
+  final bool speedHolding;
+  final bool favored;
+  final int veilDir;
+  final bool veilOn;
+  final PlaybackFit? fit;
+  final bool aiGenerated;
+  final DsIconData? flashIcon;
   final VoidCallback onOpenPlayer;
   final void Function(HongguoSeries series) onOpenSeries;
   final VoidCallback onOpenComments;
+  final VoidCallback onOpenMore;
+  final VoidCallback onOpenEpisodes;
+  final VoidCallback onOpenSpeed;
+  final VoidCallback onBack;
+  final VoidCallback onSpeedLongPress;
+  final VoidCallback onSpeedLongPressEnd;
+  final void Function(int delta) onStep;
   final VoidCallback onRetry;
+  final VoidCallback onTogglePlay;
+  final VoidCallback onToggleDanmaku;
+  final VoidCallback onToggleFavorite;
+  final VoidCallback onShare;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    final theme = DsTheme.of(context);
     final meta = detail?.meta;
-    // A sideways episode letterboxes in the upright window — the picture's
-    // own shape decides — and the letterbox's pill hands the moment to the
-    // fullscreen player.
-    final landscape = (rendition?.width ?? 0) > (rendition?.height ?? 0);
+    final rw = rendition?.width ?? 0;
+    final rh = rendition?.height ?? 0;
+    final ratio = rw > 0 && rh > 0 ? rw / rh : aspectRatio;
+    final landscape = ratio > 1.02;
     final danmaku = ref.watch(hongguoDanmakuSettingsProvider);
     final danmakuItems = active ? ref.watch(hongguoDanmakuProvider).items : const <(int, String)>[];
-    final favored = ref.watch(hongguoLibraryProvider.select((library) => library.isFavorite(series.seriesId)));
-    final cardDetail = detail;
-    final cardEpisode = episode;
-    final episodeIndex = cardDetail == null || cardEpisode == null ? 0 : cardDetail.episodes.indexOf(cardEpisode) + 1;
-    return ColoredBox(
-      color: OnVideoColors.ground,
+    final cardEpisode = episode ?? manualNext;
+    final bottomInset = math.max(BottomOverlayInset.of(context), MediaQuery.paddingOf(context).bottom);
+    final safeTop = MediaQuery.paddingOf(context).top;
+    // The head row's own height under the safe area.
+    final topInset = safeTop + 52;
+    final railBand = HongguoActionRail.widthOf(context);
+    final motion = PlMotion.of(context);
+    final episodeCount = meta != null && meta.episodeCount > 0
+        ? meta.episodeCount
+        : (detail?.episodes.length ?? series.episodeCount);
+    final duration = transport?.duration.inMilliseconds ?? 0;
+    final progress = duration > 0 ? ((transport?.position.inMilliseconds ?? 0) / duration).clamp(0.0, 1.0) : 0.0;
+    final pictureFit = fit?.boxFit ?? (landscape ? BoxFit.contain : BoxFit.cover);
+
+    final info = HongguoFeedInfo(
+      title: meta?.title ?? series.title,
+      onOpen: () => onOpenSeries(series),
+      danmakuOn: danmaku.enabled,
+      onToggleDanmaku: onToggleDanmaku,
+      episodeLabel: cardEpisode == null ? null : t.hongguo.episodeLabel(index: cardEpisode.index),
+      intro: meta?.intro.isNotEmpty == true ? meta!.intro : series.intro,
+      aiGenerated: aiGenerated,
+    );
+    final rail = HongguoActionRail(
+      bare: true,
+      onVideo: true,
+      padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
+      actions: [
+        HongguoRailAction(
+          icon: DsIcons.star,
+          fill: favored,
+          label: favored ? t.hongguo.favorited : t.hongguo.favorite,
+          selected: favored,
+          count: series.favoriteText.isNotEmpty ? series.favoriteText : null,
+          onPressed: onToggleFavorite,
+        ),
+        HongguoRailAction(icon: DsIcons.messageCircle, label: t.hongguo.comments, onPressed: onOpenComments),
+        // The platform's like count, read-only here: a tap says so.
+        HongguoRailAction(
+          icon: DsIcons.heart,
+          label: t.hongguo.likes,
+          count: series.likeText.isNotEmpty ? series.likeText : null,
+          onPressed: () => showDsToast(context: context, title: t.hongguo.likesReadonly),
+        ),
+        HongguoRailAction(icon: DsIcons.share, label: t.hongguo.share, count: t.hongguo.share, onPressed: onShare),
+      ],
+    );
+    final watchLabel = manualNext != null
+        ? t.hongguo.feedPlayNextEpisode(index: manualNext!.index)
+        : '${t.hongguo.feedWatchFull} · ${t.hongguo.allEpisodesCount(count: episodeCount)}';
+    final pickerLabel = [
+      t.hongguo.feedSelectEpisodes,
+      if (meta?.finished == true) t.hongguo.finished,
+      t.hongguo.allEpisodesCount(count: episodeCount),
+    ].join(' · ');
+
+    // The picture and what rides on it at every width.
+    Widget picture({required double height}) => SizedBox(
+      height: height,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // The card's own cover stands behind everything: the stream's
-          // first frames draw over it, and a resolution in flight keeps the
-          // card dressed (the wall's poster, carried over).
           Positioned.fill(
             child: Image(
               image: hongguoCoverImage(series.cover),
               fit: landscape ? BoxFit.contain : BoxFit.cover,
-              alignment: AlignmentDirectional.center,
               errorBuilder: (context, error, stack) => const SizedBox.shrink(),
             ),
           ),
           if (active && handle != null)
             Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onOpenPlayer,
-                child: MediaPlayerView(handle: handle!, fit: landscape ? BoxFit.contain : BoxFit.cover),
-              ),
-            ),
-          // A sideways episode's way into the fullscreen player, the
-          // letterbox's own affordance.
-          if (active && landscape && meta != null)
-            PositionedDirectional(
-              bottom: DsSpace.s20,
-              start: 0,
-              end: 0,
-              child: Center(
-                child: PlayerGlassPill(
-                  child: PlayerBarButton(
-                    label: t.hongguo.feedWatchFullscreen,
-                    icon: DsIcons.maximize,
-                    onPressed: onOpenPlayer,
-                  ),
-                ),
+              child: IgnorePointer(
+                child: MediaPlayerView(handle: handle!, fit: pictureFit),
               ),
             ),
           if (active && danmaku.enabled && danmakuItems.isNotEmpty)
@@ -748,150 +1400,325 @@ final class _FeedCard extends ConsumerWidget {
                 ),
               ),
             ),
-          // The stream's wait: the cover under a spinner, the way the
-          // previews resolve.
+          // The veil of a swipe between episodes.
+          if (veilDir != 0 || veilOn)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedSlide(
+                  duration: motion.move,
+                  curve: motion.moveCurve,
+                  offset: Offset(veilDir.toDouble(), 0),
+                  child: AnimatedOpacity(
+                    duration: motion.tone,
+                    curve: motion.toneCurve,
+                    opacity: veilOn ? 1 : 0,
+                    child: const ColoredBox(color: OnVideoColors.ground),
+                  ),
+                ),
+              ),
+            ),
+          // Tap the picture: play/pause with the chrome; drag it sideways:
+          // the episode steps.
+          if (active && error == null)
+            Positioned.fill(
+              child: _SwipeLayer(onTap: onTogglePlay, onStep: detail == null ? null : onStep),
+            ),
+          if (flashIcon case final icon?)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Center(
+                  child: Container(
+                    width: 64,
+                    height: 64,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(color: OnVideoColors.scrim, shape: BoxShape.circle),
+                    child: DsIcon(icon, size: 34, color: OnVideoColors.foreground),
+                  ),
+                ),
+              ),
+            ),
           if (active && opening && error == null)
-            const Center(child: IgnorePointer(child: DsSpinner(style: DsSpinnerStyle(size: 20)))),
-          // The card's own failure: the words the relay or the ladder said,
-          // and the read-again verb — the wall's error pane, carried over.
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: Center(child: DsSpinner(style: DsSpinnerStyle(size: 24))),
+              ),
+            ),
+          if (manualNext != null && active && !opening && !chromeUp)
+            Positioned.fill(
+              child: Center(
+                child: PlayerGlassPill(
+                  child: PlayerBarButton(
+                    label: t.hongguo.feedPlayNextEpisode(index: manualNext!.index),
+                    icon: DsIcons.play,
+                    onPressed: () => onStep(0),
+                  ),
+                ),
+              ),
+            ),
           if (active && error != null)
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: DsSpace.s12,
-                children: [
-                  const Padding(
-                    padding: EdgeInsetsDirectional.all(DsSpace.s8),
-                    child: DsIcon(DsIcons.circleAlert, size: 28, color: OnVideoColors.foreground),
-                  ),
-                  Text(
-                    error!,
-                    textAlign: TextAlign.center,
-                    style: theme.typography.body.copyWith(color: OnVideoColors.foreground),
-                  ),
-                  PlayerGlassPill(
-                    child: PlayerBarButton(label: t.common.retry, icon: DsIcons.refresh, onPressed: onRetry),
-                  ),
-                ],
-              ),
-            ),
-          // The words under the veil: the series' name and what the card is
-          // playing, bottom-left, the station's own arrangement. They stop
-          // short of the verb column's band: a long title's ellipsis and its
-          // chevron used to run under the discs, which paint after it.
-          PositionedDirectional(
-            start: DsSpace.s12,
-            end: meta != null ? DsSpace.s8 + HongguoActionRail.widthOf(context) + DsSpace.s12 : DsSpace.s16,
-            bottom: DsSpace.s16 + (meta != null ? 44.0 : 0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: DsSpace.s4,
-              children: [
-                DsPressable(
-                  semanticLabel: meta?.title ?? series.title,
-                  onPressed: () => onOpenSeries(series),
-                  builder: (context, states, _) => Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: DsSpace.s4,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          meta?.title ?? series.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.typography.title.copyWith(color: OnVideoColors.foreground),
-                        ),
+            Positioned.fill(
+              child: Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  DsSpace.s16,
+                  topInset,
+                  DsSpace.s16 + railBand,
+                  bottomInset + 132,
+                ),
+                child: DsTheme(
+                  data: DsTheme.of(context).copyWith(brightness: Brightness.dark),
+                  child: Center(
+                    child: SingleChildScrollView(
+                      child: DsEmptyState(
+                        icon: const DsIcon(DsIcons.cloudOff),
+                        title: Text(t.hongguo.loadFailed),
+                        description: Text(error!, maxLines: 3, overflow: TextOverflow.ellipsis),
+                        actions: [
+                          DsButton(variant: DsButtonVariant.primary, onPressed: onRetry, child: Text(t.common.retry)),
+                          DsButton(
+                            variant: DsButtonVariant.secondary,
+                            onPressed: () => onOpenSeries(series),
+                            child: Text(t.hongguo.feedDetailPage),
+                          ),
+                        ],
                       ),
-                      DsIcon(DsIcons.chevronRight, size: theme.sizes.iconSm, color: OnVideoColors.foreground),
-                    ],
+                    ),
                   ),
                 ),
-                if (meta != null && episode != null && episodeIndex > 0)
-                  Text(
-                    '${t.hongguo.episodeLabel(index: episodeIndex)} · ${t.hongguo.allEpisodesCount(count: meta.episodeCount)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typography.caption.copyWith(color: OnVideoColors.inkMuted),
-                  ),
-              ],
-            ),
-          ),
-          // The drama's own door: the card plays a glance, the pill names
-          // the whole thing — the station's bottom band, carried over.
-          if (meta != null)
-            PositionedDirectional(
-              start: DsSpace.s12,
-              bottom: DsSpace.s12,
-              child: PlayerGlassPill(
-                child: PlayerBarButton(
-                  label: '${t.hongguo.feedWatchFull} · ${t.hongguo.allEpisodesCount(count: meta.episodeCount)}',
-                  icon: DsIcons.play,
-                  onPressed: () => onOpenSeries(series),
-                ),
-              ),
-            ),
-          // The card's verbs, at the picture's end edge — the play page's
-          // rail, without the episode walk (the feed advances on its own).
-          if (meta != null)
-            PositionedDirectional(
-              end: DsSpace.s8,
-              bottom: DsSpace.s24,
-              child: HongguoActionRail(
-                onVideo: true,
-                actions: [
-                  HongguoRailAction(
-                    icon: favored ? DsIcons.heart : DsIcons.heartOff,
-                    label: favored ? t.hongguo.favorited : t.hongguo.favorite,
-                    count: meta.followedCount > 0 ? AudienceFormat.format(meta.followedCount) : null,
-                    selected: favored,
-                    onPressed: () {
-                      final added =
-                          ref
-                              .read(hongguoLibraryProvider.notifier)
-                              .toggleFavorite(
-                                HongguoSeries(
-                                  seriesId: meta.seriesId,
-                                  title: meta.title,
-                                  cover: meta.cover,
-                                  intro: meta.intro,
-                                  episodeCount:
-                                      meta.episodeCount > 0 ? meta.episodeCount : (detail?.episodes.length ?? series.episodeCount),
-                                ),
-                              );
-                      showDsToast(context: context, title: added ? t.hongguo.favoriteToggleOn : t.hongguo.favoriteToggleOff);
-                    },
-                  ),
-                  HongguoRailAction(icon: DsIcons.messageCircle, label: t.hongguo.comments, onPressed: onOpenComments),
-                  HongguoRailAction(
-                    icon: DsIcons.thumbsUp,
-                    label: t.hongguo.likes,
-                    onPressed: () => showDsToast(context: context, title: t.hongguo.likesReadonly),
-                  ),
-                  HongguoRailAction(
-                    icon: DsIcons.share,
-                    label: t.hongguo.share,
-                    onPressed: () => unawaited(_shareSeries(context, meta.seriesId)),
-                  ),
-                ],
               ),
             ),
         ],
       ),
     );
+
+    // The chrome rows, drawn wherever the frame stands.
+    Widget chromeTop({bool padTop = true}) => HongguoFeedScrim(
+      edge: VerticalDirection.up,
+      child: Padding(
+        padding: EdgeInsets.only(top: padTop ? safeTop : 0),
+        child: HongguoFeedChromeTop(
+          episodeLabel: cardEpisode == null
+              ? (meta?.title ?? series.title)
+              : t.hongguo.episodeLabel(index: cardEpisode.index),
+          speedLabel: speedLabel,
+          speedHolding: speedHolding,
+          onBack: onBack,
+          onSpeed: onOpenSpeed,
+          onMore: onOpenMore,
+          onSpeedLongPress: onSpeedLongPress,
+          onSpeedLongPressEnd: onSpeedLongPressEnd,
+        ),
+      ),
+    );
+    Widget chromeBottom({bool padBottom = true}) => HongguoFeedScrim(
+      edge: VerticalDirection.down,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: padBottom ? bottomInset : 0),
+        child: HongguoFeedChromeBottom(
+          label: pickerLabel,
+          onEpisodes: onOpenEpisodes,
+          onFullscreen: onOpenPlayer,
+          progress: progress,
+        ),
+      ),
+    );
+
+    return ColoredBox(
+      color: OnVideoColors.ground,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final w = constraints.maxWidth;
+          final h = constraints.maxHeight;
+          // A wide window centres a 9:16 column of the picture over the
+          // cover's own blur — the desktop's reading of the official app's
+          // full-window portrait; a phone portrait holds it edge to edge.
+          final wide = w > 720 && w > h * 0.75;
+          if (landscape) {
+            // A landscape drama letterboxes: the picture across the width,
+            // its words and verbs under it — the official app's own answer.
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                if (wide)
+                  PositionedDirectional(
+                    start: 0,
+                    end: 0,
+                    top: 0,
+                    bottom: 0,
+                    child: _AmbientBackdrop(cover: series.cover),
+                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          picture(height: h),
+                          if (!chromeUp && active && error == null && manualNext == null)
+                            PositionedDirectional(
+                              bottom: DsSpace.s8,
+                              start: 0,
+                              end: 0,
+                              child: Center(
+                                child: PlayerGlassPill(
+                                  child: PlayerBarButton(
+                                    icon: DsIcons.maximize,
+                                    label: t.hongguo.feedWatchFullscreen,
+                                    onPressed: onOpenPlayer,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (chromeUp) PositionedDirectional(top: 0, start: 0, end: 0, child: chromeTop()),
+                        ],
+                      ),
+                    ),
+                    if (chromeUp)
+                      chromeBottom()
+                    else ...[
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(top: DsSpace.s12, bottom: DsSpace.s12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsetsDirectional.only(start: DsSpace.s16),
+                                child: info,
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(end: DsSpace.s8),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(maxHeight: h * 0.42),
+                                child: SingleChildScrollView(child: rail),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      HongguoFeedWatchBar(
+                        label: watchLabel,
+                        progress: progress,
+                        onPressed: manualNext != null ? () => onStep(0) : onOpenPlayer,
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            );
+          }
+          final columnW = wide ? (h * 9 / 16).clamp(0.0, 540.0) : w;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              if (wide) Positioned.fill(child: _AmbientBackdrop(cover: series.cover)),
+              Center(
+                child: SizedBox(
+                  width: columnW,
+                  height: h,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      picture(height: h),
+                      if (!chromeUp) ...[
+                        // The rail at the picture's end edge, bottom-aligned
+                        // over the bar, scrolling when the window is short.
+                        PositionedDirectional(
+                          top: topInset,
+                          bottom: bottomInset + 46 + 150,
+                          end: DsSpace.s8,
+                          child: Align(
+                            alignment: AlignmentDirectional.bottomCenter,
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
+                              child: rail,
+                            ),
+                          ),
+                        ),
+                        // The drama's block at the bottom-start, clear of the rail.
+                        PositionedDirectional(
+                          start: DsSpace.s16,
+                          end: DsSpace.s16 + railBand + DsSpace.s4,
+                          bottom: bottomInset + 46 + DsSpace.s12,
+                          child: info,
+                        ),
+                        PositionedDirectional(
+                          bottom: bottomInset,
+                          start: 0,
+                          end: 0,
+                          child: HongguoFeedWatchBar(
+                            label: watchLabel,
+                            progress: progress,
+                            onPressed: manualNext != null ? () => onStep(0) : onOpenPlayer,
+                          ),
+                        ),
+                      ] else ...[
+                        PositionedDirectional(top: 0, start: 0, end: 0, child: chromeTop()),
+                        PositionedDirectional(bottom: 0, start: 0, end: 0, child: chromeBottom()),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 }
 
-/// Hands the series' public page out — the clipboard's link and the word of
-/// thanks, the play page's share without the page around it.
-Future<void> _shareSeries(BuildContext context, String seriesId) async {
-  try {
-    await Clipboard.setData(ClipboardData(text: '$kHongguoSite/detail?series_id=$seriesId'));
-  } on Object {
-    if (context.mounted) {
-      showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
-    }
-    return;
+/// The picture's own gesture seat: a tap plays or pauses, a drag that runs
+/// 56px sideways steps the episode in the direction the finger left — a
+/// deliberate drag, read by its run rather than its fling.
+final class _SwipeLayer extends StatefulWidget {
+  const _SwipeLayer({required this.onTap, required this.onStep});
+
+  final VoidCallback onTap;
+  final ValueChanged<int>? onStep;
+
+  @override
+  State<_SwipeLayer> createState() => _SwipeLayerState();
+}
+
+final class _SwipeLayerState extends State<_SwipeLayer> {
+  double _dragX = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap,
+      onHorizontalDragUpdate: (move) => _dragX += move.delta.dx,
+      onHorizontalDragEnd: (_) {
+        final dx = _dragX;
+        _dragX = 0;
+        final onStep = widget.onStep;
+        if (onStep != null && dx.abs() >= 56) onStep(dx < 0 ? 1 : -1);
+      },
+      onHorizontalDragCancel: () => _dragX = 0,
+      child: const SizedBox.expand(),
+    );
   }
-  if (context.mounted) showDsToast(context: context, title: context.t.hongguo.shareCopied);
+}
+
+/// The cover behind a centred picture on a wide window: itself, blurred and
+/// dimmed — a still image filtered once, never the frame per tick.
+final class _AmbientBackdrop extends StatelessWidget {
+  const _AmbientBackdrop({required this.cover});
+
+  final String cover;
+
+  @override
+  Widget build(BuildContext context) {
+    return ImageFiltered(
+      imageFilter: ui.ImageFilter.blur(sigmaX: 32, sigmaY: 32),
+      child: Image(
+        image: hongguoCoverImage(cover),
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+      ),
+    );
+  }
 }

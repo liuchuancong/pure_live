@@ -3,10 +3,12 @@ import 'dart:io' show File;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:file_picker/file_picker.dart' show FilePicker;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:pure_live/app/app.dart' show selectedNavItemProvider;
+import 'package:pure_live/app/navigation/shell_navigation.dart' show openModuleLanding;
 import 'package:pure_live/app/providers/boot/storage/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/app/providers/navigation/navigation/navigation_providers.dart';
 import 'package:pure_live/app/providers/settings/storage/storage_folder_provider.dart'
@@ -21,33 +23,31 @@ import 'package:pure_live/features/settings/surface/settings_sections.dart' show
 import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/modules/hongguo/covers/hongguo_covers.dart' show hongguoCoverImage;
+import 'package:pure_live/modules/hongguo/covers/hongguo_covers.dart' show HongguoCoverCache, hongguoCoverImage;
 import 'package:pure_live/modules/hongguo/downloads/hongguo_downloads.dart';
 import 'package:pure_live/modules/hongguo/settings/hongguo_settings.dart' show HongguoQualityChoice;
+import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart' show HongguoTvKeyScope;
+import 'package:pure_live/shared/enums/app_module.dart' show AppModule;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/network/failure_text.dart' show downloadFailureText;
 import 'package:pure_live/shared/shared.dart'
     show
         DownloadDetails,
-        DownloadGroupHead,
         DownloadQueueAction,
         DownloadQueueHeader,
-        DownloadRowActions,
-        DownloadRowMenuActions,
         DownloadRowPhase,
         DownloadStatusGroup,
         DownloadStatusTab,
         DownloadStatusTabs,
-        DownloadTaskCard,
         LiveWindow,
         NavigationItem,
         downloadEtaText,
         downloadFilePresent,
         downloadRowGroupOf,
         downloadStatusTabLabel,
-        formatDownloadBytes,
-        showDownloadDetails;
+        formatDownloadBytes;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
+import 'package:pure_live/shared/widgets/app_panel.dart' show AppPanel, showAppPanel;
 
 /// Whether a finished episode's file is still on disk where its row says.
 ///
@@ -63,7 +63,7 @@ bool _hongguoFileMissing(HongguoDownloadItem task) =>
 /// The row menu and the wide workspace's facts column both reach it, so a row
 /// that only names a file the viewer moved can be cleared from wherever the
 /// absence was noticed.
-Future<void> _removeRecord(BuildContext context, WidgetRef ref, String id) async {
+Future<void> _removeRecord(BuildContext context, ProviderContainer container, String id) async {
   final t = context.t;
   final confirmed = await showAppConfirm(
     context: context,
@@ -73,9 +73,9 @@ Future<void> _removeRecord(BuildContext context, WidgetRef ref, String id) async
     cancelLabel: t.common.cancel,
     destructive: true,
   );
-  if (!confirmed || !context.mounted) return;
+  if (!confirmed) return;
   try {
-    await ref.read(hongguoDownloadsProvider.notifier).remove(id);
+    await container.read(hongguoDownloadsProvider.notifier).remove(id);
   } on Object {
     // The record failed to leave the queue — the file itself was never
     // touched, so the plain delete-file wording would say the opposite.
@@ -85,17 +85,64 @@ Future<void> _removeRecord(BuildContext context, WidgetRef ref, String id) async
   }
 }
 
-/// Opens the app's own preview on [task], with the queue's other finished
-/// episodes beside it. Hongguo saves no danmaku file, so the stage's switch
-/// says so and stays out of reach.
-///
-/// The row card's play button and its menu all come through
-/// here, so the run an episode joins is one list rather than three that drift.
-Future<void> _openHongguoPreview(BuildContext context, WidgetRef ref, HongguoDownloadItem task) async {
+String _downloadGroupKey(HongguoDownloadItem task) => task.seriesId.isEmpty ? task.title : task.seriesId;
+
+/// Cover path for the local preview's string-only `cover` slot: HEIC covers
+/// run through the exact `HongguoCoverCache` conversion behind
+/// `hongguoCoverImage` and pass the resulting local PNG file path (which the
+/// preview page draws via `FileImage`), never a raw HEIC URL.
+Future<String> _previewCoverPath(String url) async {
+  final trimmed = url.trim();
+  if (trimmed.isEmpty) return '';
+  if (!HongguoCoverCache.isHeic(trimmed)) return trimmed;
+  final png = await HongguoCoverCache.instance.pngFor(trimmed);
+  return png?.path ?? '';
+}
+
+/// Builds the playable episodes of `focus`'s drama group, sorted by episode
+/// `index` ascending (never queue insertion order 10 -> 1), with only tasks
+/// whose file actually exists on disk.
+List<HongguoDownloadItem> _playableGroupTasks(List<HongguoDownloadItem> tasks, String groupKey) {
+  final rows = [
+    for (final task in tasks)
+      if (_downloadGroupKey(task) == groupKey &&
+          task.phase == HongguoDownloadPhase.done &&
+          downloadFilePresent(task.filePath))
+        task,
+  ]..sort((a, b) => a.index.compareTo(b.index));
+  return rows;
+}
+
+/// Opens the app's preview on [task] with its drama's playable episodes in
+/// ascending episode order beside it, converting HEIC posters ahead.
+Future<void> _openHongguoPreview(
+  BuildContext context,
+  ProviderContainer container,
+  HongguoDownloadItem task,
+) async {
   final t = context.t;
-  final items = _hongguoPreviewItems(ref.read(hongguoDownloadsProvider));
+  final groupRows = _playableGroupTasks(container.read(hongguoDownloadsProvider), _downloadGroupKey(task));
+  final items = <MediaPreviewItem>[];
+  for (final row in groupRows) {
+    items.add(
+      MediaPreviewItem(
+        id: row.id,
+        title: row.part.isEmpty ? row.title : '${row.title} · ${row.part}',
+        path: row.filePath,
+        subtitle: [
+          row.qualityLabel,
+          if (row.total > 0) formatDownloadBytes(row.total),
+          downloadStampOf(DateTime.fromMillisecondsSinceEpoch(row.stamp)),
+        ].join(' · '),
+        cover: await _previewCoverPath(row.cover),
+        groupPath: p.dirname(row.filePath),
+        groupLabel: row.title,
+      ),
+    );
+  }
+  if (!context.mounted) return;
   final index = items.indexWhere((item) => item.id == task.id);
-  if (index < 0) {
+  if (index < 0 || items.isEmpty) {
     showDsToast(context: context, title: t.hongguo.previewUnavailable, status: DsStatus.warning);
     return;
   }
@@ -104,11 +151,9 @@ Future<void> _openHongguoPreview(BuildContext context, WidgetRef ref, HongguoDow
     title: t.hongguo.previewTitle,
     items: items,
     initialIndex: index,
-    // The same rule as the video site: an episode deleted in the player has
-    // no reason to stay in the queue as a row that opens nothing.
     onDeleted: (item) async {
       try {
-        await ref.read(hongguoDownloadsProvider.notifier).remove(item.id);
+        await container.read(hongguoDownloadsProvider.notifier).remove(item.id);
       } on Object {
         if (context.mounted) {
           showDsToast(context: context, title: t.settings.downloadRecordRemoveFailed, status: DsStatus.danger);
@@ -424,6 +469,7 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
   /// the done shelf itself changed — the fingerprint gate above the read.
   String _missingFingerprint = '';
   Map<String, bool> _missingCache = const {};
+  final Set<String> _collapsedGroups = {};
 
   /// The rows on screen: searched, cut to the ticked phases, and to the files
   /// still on disk when that is ticked — in the order the store keeps them, so
@@ -492,8 +538,9 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
                   )
                   .length,
     };
-    return LayoutBuilder(
-      builder: (context, constraints) {
+    return HongguoTvKeyScope(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
         final width = constraints.maxWidth;
         final stackedFilters =
             width - 2 * _inset < LiveWindow.toolbar || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
@@ -609,7 +656,8 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
             ),
           ),
         );
-      },
+        },
+      ),
     );
   }
 
@@ -620,29 +668,42 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
   /// it — so the last row clears the system gestures itself.
   Widget _cards(List<HongguoDownloadItem> shown, Map<String, bool> missing) {
     final groups = _hongguoDownloadGroups(shown);
+    // Flatten group heads and expanded tasks into one lazy ListView.builder:
+    // `DsListSection(children: [...])` built every child of every group at
+    // once (hundreds of rows non-virtualized) — never used here.
+    final entries = <Object>[];
+    for (final group in groups) {
+      entries.add(group);
+      if (!_collapsedGroups.contains(group.key)) {
+        final ordered = [...group.tasks]..sort((a, b) => a.index.compareTo(b.index));
+        entries.addAll(ordered);
+      }
+    }
     return ListView.builder(
-      // A nav item's page rebuilds from nothing on each crossing; the key
-      // carries the reading position over, the music queue's rule. The
-      // filter is part of the slot: the status group, the playable-only cut
-      // and the search word all re-slice the queue in place, and a deep
-      // offset under one reading is not a position under the next (the
-      // vod/huya download queues' slot rule).
       key: PageStorageKey('hongguo-downloads-$_statusGroup-$_playableOnly-${_query.trim().toLowerCase()}'),
       padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s16 + MediaQuery.paddingOf(context).bottom),
-      itemCount: groups.length,
+      itemCount: entries.length,
       itemBuilder: (context, index) {
-        final group = groups[index];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _HongguoSeriesHead(group: group),
-            DsListSection(
-              children: [
-                for (final task in group.tasks)
-                  _hongguoTaskCard(context, ref, task, missing: missing[task.id] ?? false),
-              ],
-            ),
-          ],
+        final entry = entries[index];
+        if (entry is _HongguoDownloadGroup) {
+          final collapsed = _collapsedGroups.contains(entry.key);
+          return _HongguoGroupHeaderRow(
+            group: entry,
+            collapsed: collapsed,
+            onToggle: () => setState(() {
+              if (!_collapsedGroups.remove(entry.key)) _collapsedGroups.add(entry.key);
+            }),
+            onPlayAll: () {
+              final container = ProviderScope.containerOf(context, listen: false);
+              final playable = _playableGroupTasks(container.read(hongguoDownloadsProvider), entry.key);
+              if (playable.isNotEmpty) unawaited(_openHongguoPreview(context, container, playable.first));
+            },
+          );
+        }
+        final task = entry as HongguoDownloadItem;
+        return Padding(
+          padding: const EdgeInsetsDirectional.only(bottom: DsSpace.s6),
+          child: _HongguoTaskRowCard(task: task, missing: missing[task.id] ?? false),
         );
       },
     );
@@ -657,70 +718,57 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
   /// has to un-tick to see — and the un-ticking is offered here rather than
   /// left for the filter panel, the way the music queue's empty page does it.
   Widget _empty(Translations t, List<HongguoDownloadItem> tasks, String directory, bool filterActive) => Center(
-    child: DsEmptyState(
-      icon: const DsIcon(DsIcons.download),
-      title: Text(tasks.isEmpty ? t.hongguo.downloadEmpty : t.settings.downloadFilterEmpty),
-      description: Text(tasks.isEmpty ? t.hongguo.downloadEmptyDesc : t.hongguo.downloadFilterEmptyDesc),
-      actions: [
-        if (filterActive)
+    child: SingleChildScrollView(
+      child: DsEmptyState(
+        icon: const DsIcon(DsIcons.download),
+        title: Text(tasks.isEmpty ? t.hongguo.downloadEmpty : t.settings.downloadFilterEmpty),
+        description: Text(tasks.isEmpty ? t.hongguo.downloadEmptyDesc : t.hongguo.downloadFilterEmptyDesc),
+        actions: [
+          if (filterActive)
+            DsButton(
+              variant: DsButtonVariant.secondary,
+              size: DsSize.sm,
+              leading: const DsIcon(DsIcons.filter, size: 14),
+              onPressed: () => setState(() {
+                _statusGroup = DownloadStatusGroup.all;
+                _playableOnly = false;
+                _query = '';
+              }),
+              child: Text(t.settings.downloadFilterReset),
+            ),
+          if (tasks.isEmpty)
+            DsButton(
+              variant: DsButtonVariant.primary,
+              size: DsSize.sm,
+              leading: const DsIcon(DsIcons.compass, size: 14),
+              onPressed: () => openModuleLanding(context, ref, module: AppModule.hongguo, item: NavigationItem.hongguoFind),
+              child: Text(t.hongguo.goFindDrama),
+            ),
           DsButton(
             variant: DsButtonVariant.secondary,
             size: DsSize.sm,
-            leading: const DsIcon(DsIcons.filter, size: 14),
-            onPressed: () => setState(() {
-              _statusGroup = DownloadStatusGroup.all;
-              _playableOnly = false;
-              _query = '';
-            }),
-            child: Text(t.settings.downloadFilterReset),
+            leading: const DsIcon(DsIcons.folderOpen, size: 14),
+            onPressed: () => unawaited(openDownloadedPath(context, directory)),
+            child: Text(t.settings.downloadManagerOpenFolder),
           ),
-        DsButton(
-          variant: DsButtonVariant.secondary,
-          size: DsSize.sm,
-          leading: const DsIcon(DsIcons.folderOpen, size: 14),
-          onPressed: () => unawaited(openDownloadedPath(context, directory)),
-          child: Text(t.settings.downloadManagerOpenFolder),
-        ),
-      ],
+        ],
+      ),
     ),
   );
-}
-
-/// The preview page's list for the hongguo queue: every episode that finished,
-/// in the queue's own order — the same grammar the station's downloads and the
-/// recording centre hand the page, with no danmaku beside it because the
-/// platform has none to save. An episode whose file was cleaned out stays in
-/// the list; the page greys it and says the file is gone.
-List<MediaPreviewItem> _hongguoPreviewItems(List<HongguoDownloadItem> tasks) {
-  final items = <MediaPreviewItem>[];
-  for (final task in tasks) {
-    if (task.phase != HongguoDownloadPhase.done) continue;
-    items.add(
-      MediaPreviewItem(
-        id: task.id,
-        title: task.part.isEmpty ? task.title : '${task.title} · ${task.part}',
-        path: task.filePath,
-        subtitle: [
-          task.qualityLabel,
-          if (task.total > 0) formatDownloadBytes(task.total),
-          downloadStampOf(DateTime.fromMillisecondsSinceEpoch(task.stamp)),
-        ].join(' · '),
-        cover: task.cover,
-        // The list groups by the show this part belongs to, so thirty episodes
-        // of two series read as two blocks with their own folder action rather
-        // than as one numbered run the viewer has to count by hand.
-        groupPath: p.dirname(task.filePath),
-        groupLabel: task.title,
-      ),
-    );
-  }
-  return items;
 }
 
 /// One drama's block of the queue: its name, its poster where the queue kept
 /// one, and the episodes this list holds of it.
 final class _HongguoDownloadGroup {
-  _HongguoDownloadGroup({required this.title, required this.cover, required this.parts, required this.tasks});
+  _HongguoDownloadGroup({
+    required this.key,
+    required this.title,
+    required this.cover,
+    required this.parts,
+    required this.tasks,
+  });
+
+  final String key;
 
   /// The series' name, written once for the block.
   final String title;
@@ -748,7 +796,7 @@ List<_HongguoDownloadGroup> _hongguoDownloadGroups(Iterable<HongguoDownloadItem>
     final key = task.seriesId.isEmpty ? task.title : task.seriesId;
     final block = blocks[key];
     if (block == null) {
-      blocks[key] = _HongguoDownloadGroup(title: task.title, cover: task.cover, parts: task.parts, tasks: [task]);
+      blocks[key] = _HongguoDownloadGroup(key: key, title: task.title, cover: task.cover, parts: task.parts, tasks: [task]);
       order.add(key);
     } else {
       block.tasks.add(task);
@@ -760,35 +808,33 @@ List<_HongguoDownloadGroup> _hongguoDownloadGroups(Iterable<HongguoDownloadItem>
   return [for (final key in order) blocks[key]!];
 }
 
-/// The line over one drama's episodes: its poster where the queue has one, its
-/// name once for the block, how many of the drama this block holds, and the
-/// verbs that act on the whole block. A thirty-episode take whose every action
-/// sits on the row is thirty taps, and a page that counts tasks for the whole
-/// queue and for none of its parts is a flat list wearing group headers.
-final class _HongguoSeriesHead extends ConsumerWidget {
-  const _HongguoSeriesHead({required this.group});
+/// The collapsible head over one drama's block: vertical poster (HEIC-safe),
+/// title, progress/count line, visible「播放全部」verb, expand/collapse toggle
+/// and a `⋮` menu carrying every block verb (never menu-only).
+final class _HongguoGroupHeaderRow extends ConsumerWidget {
+  const _HongguoGroupHeaderRow({
+    required this.group,
+    required this.collapsed,
+    required this.onToggle,
+    required this.onPlayAll,
+  });
 
-  /// The block being introduced.
   final _HongguoDownloadGroup group;
+  final bool collapsed;
+  final VoidCallback onToggle;
+  final VoidCallback onPlayAll;
 
-  /// Runs [verb] over every id it was handed. The store writes per task, so
-  /// the ids go one after another rather than all at once.
   Future<void> _apply(
-    WidgetRef ref,
+    ProviderContainer container,
     List<String> ids,
     Future<void> Function(HongguoDownloadsController controller, String id) verb,
   ) async {
-    final controller = ref.read(hongguoDownloadsProvider.notifier);
+    final controller = container.read(hongguoDownloadsProvider.notifier);
     for (final id in ids) {
       await verb(controller, id);
     }
   }
 
-  /// The block's own phases. The removal calls this again when it runs, so
-  /// its count reads the queue as it stands at press time; the pause/resume
-  /// verbs capture the painted snapshot, and the controller re-guards each id
-  /// by the phase it holds at press — a task that finished in between falls
-  /// through its switch with no side effect.
   ({List<String> pausable, List<String> resumable}) _phases() => (
     pausable: [
       for (final task in group.tasks)
@@ -800,25 +846,23 @@ final class _HongguoSeriesHead extends ConsumerWidget {
     ],
   );
 
-  Future<void> _removeBlock(BuildContext context, WidgetRef ref, Translations t) async {
+  Future<void> _removeBlock(BuildContext context, ProviderContainer container, Translations t) async {
     final ids = [for (final task in group.tasks) task.id];
     final phases = _phases();
+    final controller = container.read(hongguoDownloadsProvider.notifier);
     final confirmed = await showAppConfirm(
       context: context,
       title: t.settings.downloadRemove,
-      // Which drama, and how many of its tasks: the row's own body says 这条
-      // 记录, and a block would be answering for thirty of them.
-      description:
-          '${group.title} · ${t.settings.downloadTaskCount(count: ids.length, active: phases.pausable.length)}',
+      description: '${group.title} · ${t.settings.downloadTaskCount(count: ids.length, active: phases.pausable.length)}',
       confirmLabel: t.settings.downloadRemove,
       cancelLabel: t.common.cancel,
       destructive: true,
     );
-    // The tap can land after the dialog's host is gone (the queue rebuilt
-    // under it); a dead context must not reach the page's store.
-    if (!confirmed || !context.mounted) return;
+    if (!confirmed) return;
     try {
-      await _apply(ref, ids, (controller, id) => controller.remove(id));
+      for (final id in ids) {
+        await controller.remove(id);
+      }
     } on Object {
       if (context.mounted) {
         showDsToast(context: context, title: t.settings.downloadRecordRemoveFailed, status: DsStatus.danger);
@@ -829,63 +873,141 @@ final class _HongguoSeriesHead extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
+    final textStyle = DefaultTextStyle.of(context).style;
+    final container = ProviderScope.containerOf(context, listen: false);
     final phases = _phases();
-    // How far this block reaches into its drama, read three ways: a partial
-    // block counts itself against the whole (「12集/60集」), a whole block keeps
-    // its plain 全60集 — that block *is* the drama, no ratio to read — and a
-    // stored total left behind by a serial that grew since the first task was
-    // queued says only the bare count. A one-episode drama has nothing to be a
-    // part of, and says nothing at all.
+    final playableCount = group.tasks
+        .where((task) => task.phase == HongguoDownloadPhase.done && downloadFilePresent(task.filePath))
+        .length;
     final scale = switch ((group.tasks.length, group.parts)) {
-      (final _, final total) when total <= 1 => null,
+      (final _, final total) when total <= 1 => t.hongguo.episodesCount(count: group.tasks.length),
       (final held, final total) when held == total => t.hongguo.allEpisodesCount(count: total),
       (final held, final total) when held < total => t.hongguo.downloadHeldOfTotal(held: held, total: total),
       (final held, final _) => t.hongguo.episodesCount(count: held),
     };
-    // The row is the shared block head; the page keeps the drama's own
-    // reading of how much it holds and the verbs.
-    return DownloadGroupHead(
-      title: group.title,
-      countLine: scale,
-      menuSemanticLabel: group.title,
-      cover: group.cover.isEmpty
-          ? null
-          : ClipRRect(
-              borderRadius: BorderRadius.circular(theme.radii.control(28)),
-              child: SizedBox(
-                width: 28,
-                height: 28,
-                child: DsImage(
-                  image: hongguoCoverImage(group.cover, width: 56, height: 56),
-                  aspectRatio: 1,
-                  semanticLabel: group.title,
-                  fallback: ColoredBox(color: colors.control),
-                ),
-              ),
+
+    final titleBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          group.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: textStyle.copyWith(fontWeight: FontWeight.w600, color: colors.text),
+        ),
+        const SizedBox(height: DsSpace.s4),
+        Text(
+          scale,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: textStyle.copyWith(fontSize: 12, color: colors.textMuted),
+        ),
+      ],
+    );
+
+    final poster = group.cover.isEmpty
+        ? null
+        : Padding(
+            padding: const EdgeInsetsDirectional.only(end: DsSpace.s8),
+            child: DsImage(
+              image: hongguoCoverImage(group.cover, width: 96, height: 128),
+              width: 36,
+              height: 48,
+              semanticLabel: group.title,
+              fallback: ColoredBox(color: colors.control),
             ),
-      menuItems: [
+          );
+
+    final playAllButton = DsButton(
+      variant: DsButtonVariant.secondary,
+      size: DsSize.sm,
+      leading: const DsIcon(DsIcons.play, size: 14),
+      onPressed: playableCount > 0 ? onPlayAll : null,
+      child: Text(t.hongguo.playAllEpisodesVerb),
+    );
+
+    final toggleButton = DsButton.icon(
+      variant: DsButtonVariant.ghost,
+      size: DsSize.sm,
+      icon: DsIcon(collapsed ? DsIcons.chevronDown : DsIcons.chevronUp, size: 18),
+      semanticLabel: group.title,
+      onPressed: onToggle,
+    );
+
+    final menu = DsMenuAnchor(
+      align: DsAlign.end,
+      semanticLabel: t.common.more,
+      items: [
+        if (playableCount > 0)
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.play),
+            label: Text(t.hongguo.playAllEpisodesVerb),
+            onPressed: onPlayAll,
+          ),
         if (phases.pausable.isNotEmpty)
           DsMenuItem(
             leading: const DsIcon(DsIcons.pause),
             label: Text(t.settings.downloadPause),
-            onPressed: () => unawaited(_apply(ref, phases.pausable, (controller, id) => controller.pause(id))),
+            onPressed: () => unawaited(_apply(container, phases.pausable, (controller, id) => controller.pause(id))),
           ),
         if (phases.resumable.isNotEmpty)
           DsMenuItem(
             leading: const DsIcon(DsIcons.play),
             label: Text(t.settings.downloadResume),
-            onPressed: () => unawaited(_apply(ref, phases.resumable, (controller, id) => controller.resume(id))),
+            onPressed: () => unawaited(_apply(container, phases.resumable, (controller, id) => controller.resume(id))),
           ),
-        if (phases.pausable.isNotEmpty || phases.resumable.isNotEmpty) const DsMenuDivider(),
+        if (phases.pausable.isNotEmpty || phases.resumable.isNotEmpty || playableCount > 0) const DsMenuDivider(),
         DsMenuItem(
           leading: const DsIcon(DsIcons.trash2),
           label: Text(t.settings.downloadRemove),
           destructive: true,
-          onPressed: () => unawaited(_removeBlock(context, ref, t)),
+          onPressed: () => unawaited(_removeBlock(context, container, t)),
         ),
       ],
+      builder: (context, menuController, child) => DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        icon: const DsIcon(DsIcons.ellipsisVertical, size: 18),
+        semanticLabel: t.common.more,
+        onPressed: menuController.toggle,
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(top: DsSpace.s12, bottom: DsSpace.s8),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final narrow = constraints.maxWidth < 440;
+          if (narrow) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    ?poster,
+                    Expanded(child: titleBlock),
+                    toggleButton,
+                    menu,
+                  ],
+                ),
+                const SizedBox(height: DsSpace.s8),
+                Align(alignment: AlignmentDirectional.centerStart, child: playAllButton),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              ?poster,
+              Expanded(child: titleBlock),
+              const SizedBox(width: DsSpace.s12),
+              playAllButton,
+              toggleButton,
+              menu,
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -960,88 +1082,466 @@ DownloadDetails _detailsOf(
   );
 }
 
-/// One episode's row, as the shared download row draws it — the state as a
-/// badge beside the rendition that came down, the facts under it, the one
-/// verb its phase allows and the menu with the rest. The poster belongs to
-/// the block header above, so the row carries no picture of its own.
-Widget _hongguoTaskCard(BuildContext context, WidgetRef ref, HongguoDownloadItem task, {required bool missing}) {
+Future<void> _redownloadHongguoTask(
+  BuildContext context,
+  ProviderContainer container,
+  HongguoDownloadItem task,
+) async {
   final t = context.t;
-  final controller = ref.read(hongguoDownloadsProvider.notifier);
-  // The row states the same facts the details do — including the wait before
-  // a pending automatic retry, which the side column this page no longer has
-  // used to be the only place to say it.
-  final retryLimit = ref.watch(hongguoDownloadRetryProvider);
-  final retryDelay = ref.watch(hongguoDownloadRetryDelayProvider);
-  final retryPending = controller.hasPendingRetry(task.id);
-  final total = task.total;
-  final fraction = total > 0 ? (task.received / total).clamp(0.0, 1.0) : null;
-  final moving = task.phase == HongguoDownloadPhase.running || task.phase == HongguoDownloadPhase.paused;
-  final caption =
-      '${_detailsOf(context, task, t, retryLimit: retryLimit, retryDelay: retryDelay, retryPending: retryPending, missingKnown: missing).status} · ${task.qualityLabel}';
-  final phase = _hongguoRowPhase(task.phase, missing: missing);
-  final label = _hongguoEpisodeLabel(t, task);
-  Future<void> deleteFile() async {
-    final confirmed = await showAppConfirm(
-      context: context,
-      title: t.settings.downloadDeleteFile,
-      description: t.settings.downloadDeleteFileBody,
-      confirmLabel: t.common.delete,
-      cancelLabel: t.common.cancel,
-      destructive: true,
-    );
-    if (!confirmed || !context.mounted) return;
-    try {
-      await controller.remove(task.id, deleteFile: true);
-    } on Object {
-      if (context.mounted) {
-        showDsToast(context: context, title: t.settings.downloadDeleteFailed, status: DsStatus.danger);
-      }
+  final result = await container.read(hongguoDownloadsProvider.notifier).redownload(task);
+  if (!context.mounted) return;
+  switch (result.outcome) {
+    case HongguoDownloadEnqueue.queued:
+      showDsToast(context: context, title: t.settings.downloadQueuedNotice, status: DsStatus.success);
+    case HongguoDownloadEnqueue.duplicate:
+      showDsToast(context: context, title: t.hongguo.downloadDuplicate);
+    case HongguoDownloadEnqueue.failed:
+      showDsToast(
+        context: context,
+        title: t.settings.downloadStatusFailed,
+        description: downloadFailureText(result.error),
+        status: DsStatus.danger,
+      );
+  }
+}
+
+Future<void> _deleteHongguoTaskFile(BuildContext context, ProviderContainer container, HongguoDownloadItem task) async {
+  final t = context.t;
+  final confirmed = await showAppConfirm(
+    context: context,
+    title: t.settings.downloadDeleteFile,
+    description: t.settings.downloadDeleteFileBody,
+    confirmLabel: t.common.delete,
+    cancelLabel: t.common.cancel,
+    destructive: true,
+  );
+  if (!confirmed) return;
+  try {
+    await container.read(hongguoDownloadsProvider.notifier).remove(task.id, deleteFile: true);
+  } on Object {
+    if (context.mounted) {
+      showDsToast(context: context, title: t.settings.downloadDeleteFailed, status: DsStatus.danger);
     }
   }
+}
 
-  return DownloadTaskCard(
-    key: ValueKey(task.id),
-    title: label,
-    phase: phase,
-    caption: caption,
-    fraction: fraction,
-    showProgress: moving && (fraction != null || task.received > 0),
-    progressLabel: task.fileName,
-    playable: task.phase == HongguoDownloadPhase.done,
-    actions: DownloadRowActions(
-      onPause: task.phase == HongguoDownloadPhase.running || task.phase == HongguoDownloadPhase.queued
-          ? () => unawaited(controller.pause(task.id))
-          : null,
-      onResume: task.phase == HongguoDownloadPhase.paused ? () => unawaited(controller.resume(task.id)) : null,
-      onRetry: task.phase == HongguoDownloadPhase.failed ? () => unawaited(controller.resume(task.id)) : null,
-      onPlay: task.phase == HongguoDownloadPhase.done ? () => unawaited(_openHongguoPreview(context, ref, task)) : null,
-    ),
-    menu: DownloadRowMenuActions(
-      onDetails: () => unawaited(
-        showDownloadDetails(
-          context,
-          _detailsOf(
-            context,
-            task,
-            t,
-            retryLimit: retryLimit,
-            retryDelay: retryDelay,
-            retryPending: retryPending,
-            onRemove: () => unawaited(_removeRecord(context, ref, task.id)),
-          ),
+String _hongguoPhaseWord(Translations t, HongguoDownloadPhase phase, bool missing) => switch (phase) {
+  HongguoDownloadPhase.queued => t.settings.downloadStatusQueued,
+  HongguoDownloadPhase.running => t.settings.downloadStatusRunning,
+  HongguoDownloadPhase.paused => t.settings.downloadStatusPaused,
+  HongguoDownloadPhase.failed => t.settings.downloadStatusFailed,
+  HongguoDownloadPhase.done => missing ? t.hongguo.downloadFileCleaned : t.settings.downloadStatusDone,
+};
+
+DsStatus _hongguoPhaseStatus(HongguoDownloadPhase phase, bool missing) => switch (phase) {
+  HongguoDownloadPhase.queued => DsStatus.info,
+  HongguoDownloadPhase.running => DsStatus.info,
+  HongguoDownloadPhase.paused => DsStatus.warning,
+  HongguoDownloadPhase.failed => DsStatus.danger,
+  HongguoDownloadPhase.done => missing ? DsStatus.warning : DsStatus.success,
+};
+
+/// One episode's task row: playable means `done` AND the file exists on disk.
+/// A missing file states `文件已清理` and carries a visible「重新下载」verb on
+/// the row itself (never hidden in a menu), and `⋮` + details reach every
+/// verb without relying on right-click / long-press alone.
+final class _HongguoTaskRowCard extends ConsumerWidget {
+  const _HongguoTaskRowCard({required this.task, required this.missing});
+
+  final HongguoDownloadItem task;
+  final bool missing;
+
+  bool get playable => task.phase == HongguoDownloadPhase.done && !missing;
+
+  void _openDetails(BuildContext context) {
+    unawaited(
+      showAppPanel<void>(
+        context: context,
+        builder: (panelContext) => _HongguoTaskDetailsPanel(
+          pageContext: context,
+          taskId: task.id,
+          fallback: task,
+          missing: missing,
         ),
       ),
-      onRemove: () => unawaited(_removeRecord(context, ref, task.id)),
-      missing: missing,
-      onOpenFile: task.phase == HongguoDownloadPhase.done && !missing
-          ? () => unawaited(openDownloadedPath(context, task.filePath))
-          : null,
-      onOpenFolder: task.phase == HongguoDownloadPhase.done
-          ? () => unawaited(openDownloadedPath(context, File(task.filePath).parent.path))
-          : null,
-      onDeleteFile: task.phase == HongguoDownloadPhase.done && !missing ? () => unawaited(deleteFile()) : null,
-    ),
-  );
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final colors = DsTheme.colorsOf(context);
+    final textStyle = DefaultTextStyle.of(context).style;
+    final controller = ref.read(hongguoDownloadsProvider.notifier);
+    final retryLimit = ref.watch(hongguoDownloadRetryProvider);
+    final retryDelay = ref.watch(hongguoDownloadRetryDelayProvider);
+    final retryPending = controller.hasPendingRetry(task.id);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final total = task.total;
+    final fraction = total > 0 ? (task.received / total).clamp(0.0, 1.0) : null;
+    final moving = task.phase == HongguoDownloadPhase.running;
+    final caption = _detailsOf(
+      context,
+      task,
+      t,
+      retryLimit: retryLimit,
+      retryDelay: retryDelay,
+      retryPending: retryPending,
+      missingKnown: missing,
+    ).status;
+    final label = _hongguoEpisodeLabel(t, task);
+    final canPause = task.phase == HongguoDownloadPhase.running || task.phase == HongguoDownloadPhase.queued;
+    final canResume = task.phase == HongguoDownloadPhase.paused;
+    final canRetry = task.phase == HongguoDownloadPhase.failed;
+    final canOpenFile = task.phase == HongguoDownloadPhase.done && !missing;
+    final canOpenFolder = task.phase == HongguoDownloadPhase.done;
+    final showRedownloadMenu = missing || task.phase == HongguoDownloadPhase.failed || task.phase == HongguoDownloadPhase.done;
+
+    final menu = DsMenuAnchor(
+      align: DsAlign.end,
+      semanticLabel: t.common.more,
+      items: [
+        DsMenuItem(
+          label: Text(t.common.downloadDetails),
+          onPressed: () => _openDetails(context),
+        ),
+        if (playable)
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.play),
+            label: Text(t.settings.downloadPlay),
+            onPressed: () => unawaited(_openHongguoPreview(context, container, task)),
+          ),
+        if (showRedownloadMenu)
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.refresh),
+            label: Text(t.hongguo.redownloadVerb),
+            onPressed: () => unawaited(_redownloadHongguoTask(context, container, task)),
+          ),
+        if (canOpenFile)
+          DsMenuItem(
+            label: Text(t.settings.downloadOpenFile),
+            onPressed: () => unawaited(openDownloadedPath(context, task.filePath)),
+          ),
+        if (canOpenFolder)
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.folderOpen),
+            label: Text(t.settings.downloadOpenFolder),
+            onPressed: () => unawaited(openDownloadedPath(context, File(task.filePath).parent.path)),
+          ),
+        if (canOpenFile) const DsMenuDivider(),
+        if (canOpenFile)
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.trash2),
+            label: Text(t.settings.downloadDeleteFile),
+            destructive: true,
+            onPressed: () => unawaited(_deleteHongguoTaskFile(context, container, task)),
+          ),
+        DsMenuItem(
+          label: Text(t.common.downloadRemoveFromList),
+          destructive: true,
+          onPressed: () => unawaited(_removeRecord(context, container, task.id)),
+        ),
+      ],
+      builder: (context, menuController, child) => DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        icon: const DsIcon(DsIcons.ellipsisVertical, size: 18),
+        semanticLabel: t.common.more,
+        onPressed: menuController.toggle,
+      ),
+    );
+
+    final phaseBadge = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 220),
+      child: DsBadge(
+        status: _hongguoPhaseStatus(task.phase, missing),
+        label: Text(_hongguoPhaseWord(t, task.phase, missing)),
+      ),
+    );
+
+    final actionButtons = Wrap(
+      spacing: DsSpace.s8,
+      runSpacing: DsSpace.s8,
+      children: [
+        if (playable)
+          DsButton(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            leading: const DsIcon(DsIcons.play, size: 14),
+            onPressed: () => unawaited(_openHongguoPreview(context, container, task)),
+            child: Text(t.settings.downloadPlay),
+          ),
+        if (missing)
+          DsButton(
+            variant: DsButtonVariant.primary,
+            size: DsSize.sm,
+            leading: const DsIcon(DsIcons.refresh, size: 14),
+            onPressed: () => unawaited(_redownloadHongguoTask(context, container, task)),
+            child: Text(t.hongguo.redownloadVerb),
+          ),
+        if (canPause)
+          DsButton(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            leading: const DsIcon(DsIcons.pause, size: 14),
+            onPressed: () => unawaited(controller.pause(task.id)),
+            child: Text(t.settings.downloadPause),
+          ),
+        if (canResume || canRetry)
+          DsButton(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            leading: const DsIcon(DsIcons.play, size: 14),
+            onPressed: () => unawaited(controller.resume(task.id)),
+            child: Text(canResume ? t.settings.downloadResume : t.common.retry),
+          ),
+      ],
+    );
+
+    return DsCard(
+      key: ValueKey(task.id),
+      style: const DsCardStyle(padding: EdgeInsetsDirectional.all(DsSpace.s12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: textStyle.copyWith(fontWeight: FontWeight.w500, color: colors.text),
+                ),
+              ),
+              const SizedBox(width: DsSpace.s8),
+              Flexible(child: phaseBadge),
+              menu,
+            ],
+          ),
+          const SizedBox(height: DsSpace.s6),
+          Text(
+            '$caption · ${task.qualityLabel}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: textStyle.copyWith(fontSize: 12, color: colors.textMuted),
+          ),
+          if (moving) ...[
+            const SizedBox(height: DsSpace.s8),
+            DsProgressBar(value: fraction, semanticLabel: label),
+          ],
+          if (missing) ...[
+            const SizedBox(height: DsSpace.s8),
+            Text(
+              t.common.downloadFileMissingBody,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: textStyle.copyWith(fontSize: 12, color: colors.textMuted),
+            ),
+          ],
+          if (playable || missing || canPause || canResume || canRetry) ...[
+            const SizedBox(height: DsSpace.s8),
+            actionButtons,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+final class _HongguoTaskDetailsPanel extends ConsumerWidget {
+  const _HongguoTaskDetailsPanel({
+    required this.pageContext,
+    required this.taskId,
+    required this.fallback,
+    required this.missing,
+  });
+
+  final BuildContext pageContext;
+  final String taskId;
+  final HongguoDownloadItem fallback;
+  final bool missing;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final colors = DsTheme.colorsOf(context);
+    final textStyle = DefaultTextStyle.of(context).style;
+    final tasks = ref.watch(hongguoDownloadsProvider);
+    final live = tasks.where((row) => row.id == taskId).firstOrNull;
+    final task = live ?? fallback;
+    final controller = ref.read(hongguoDownloadsProvider.notifier);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final retryLimit = ref.watch(hongguoDownloadRetryProvider);
+    final retryDelay = ref.watch(hongguoDownloadRetryDelayProvider);
+    final isMissing = live == null ? missing : _hongguoFileMissing(task);
+    final details = _detailsOf(
+      context,
+      task,
+      t,
+      retryLimit: retryLimit,
+      retryDelay: retryDelay,
+      retryPending: controller.hasPendingRetry(task.id),
+      missingKnown: isMissing,
+    );
+    final canOpenFile = task.phase == HongguoDownloadPhase.done && !isMissing;
+
+    return AppPanel(
+      title: Text(t.common.downloadDetails),
+      minChildHeight: 0,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              DsImage(
+                image: task.cover.isEmpty ? null : hongguoCoverImage(task.cover, width: 128, height: 172),
+                width: 56,
+                height: 75,
+                semanticLabel: task.title,
+                fallback: ColoredBox(color: colors.control),
+              ),
+              const SizedBox(width: DsSpace.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      task.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textStyle.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: DsSpace.s4),
+                    Text(
+                      _hongguoEpisodeLabel(t, task),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textStyle.copyWith(fontSize: 12, color: colors.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (isMissing) ...[
+            const SizedBox(height: DsSpace.s12),
+            DsAlert(
+              status: DsStatus.warning,
+              title: Text(t.hongguo.downloadFileCleaned),
+              description: Text(t.common.downloadFileMissingBody),
+            ),
+          ],
+          if (task.phase == HongguoDownloadPhase.failed && details.error.isNotEmpty) ...[
+            const SizedBox(height: DsSpace.s12),
+            DsAlert(
+              status: DsStatus.danger,
+              title: Text(t.common.downloadError),
+              description: Text(details.error),
+            ),
+          ],
+          const SizedBox(height: DsSpace.s12),
+          DsListSection(
+            children: [
+              DsListRow(
+                title: Text(t.common.downloadStatus),
+                description: Text(details.status),
+              ),
+              DsListRow(
+                title: Text(t.common.downloadSavePath),
+                description: Text(details.savePath),
+                trailing: DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  icon: const DsIcon(DsIcons.copy, size: 16),
+                  semanticLabel: t.settings.logCopyPath,
+                  onPressed: () async {
+                    try {
+                      await Clipboard.setData(ClipboardData(text: details.savePath));
+                      if (context.mounted) {
+                        showDsToast(context: context, title: t.common.copied, status: DsStatus.success);
+                      }
+                    } on Object {
+                      if (context.mounted) {
+                        showDsToast(context: context, title: t.common.copyFailed, status: DsStatus.danger);
+                      }
+                    }
+                  },
+                ),
+              ),
+              DsListRow(
+                title: Text(t.common.downloadQueuedAt),
+                description: Text(details.queuedAt),
+              ),
+              DsListRow(
+                title: Text(t.common.downloadRetried),
+                description: Text(t.common.downloadRetriedTimes(count: details.retries)),
+              ),
+            ],
+          ),
+          const SizedBox(height: DsSpace.s12),
+          Wrap(
+            spacing: DsSpace.s8,
+            runSpacing: DsSpace.s8,
+            children: [
+              if (canOpenFile)
+                DsButton(
+                  variant: DsButtonVariant.primary,
+                  size: DsSize.sm,
+                  leading: const DsIcon(DsIcons.play, size: 14),
+                  onPressed: () {
+                    Navigator.maybePop(context);
+                    if (pageContext.mounted) {
+                      unawaited(_openHongguoPreview(pageContext, container, task));
+                    }
+                  },
+                  child: Text(t.settings.downloadPlay),
+                ),
+              if (canOpenFile)
+                DsButton(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  onPressed: () => unawaited(openDownloadedPath(context, task.filePath)),
+                  child: Text(t.settings.downloadOpenFile),
+                ),
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                leading: const DsIcon(DsIcons.folderOpen, size: 14),
+                onPressed: () => unawaited(openDownloadedPath(context, File(task.filePath).parent.path)),
+                child: Text(t.settings.downloadOpenFolder),
+              ),
+              if (isMissing || task.phase == HongguoDownloadPhase.failed)
+                DsButton(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  leading: const DsIcon(DsIcons.refresh, size: 14),
+                  onPressed: () {
+                    Navigator.maybePop(context);
+                    if (pageContext.mounted) {
+                      unawaited(_redownloadHongguoTask(pageContext, container, task));
+                    }
+                  },
+                  child: Text(t.hongguo.redownloadVerb),
+                ),
+              DsButton(
+                variant: DsButtonVariant.dangerSoft,
+                size: DsSize.sm,
+                leading: const DsIcon(DsIcons.trash2, size: 14),
+                onPressed: () {
+                  Navigator.maybePop(context);
+                  if (pageContext.mounted) {
+                    unawaited(_removeRecord(pageContext, container, task.id));
+                  }
+                },
+                child: Text(t.common.downloadRemoveFromList),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The tier a row names: the height that actually came down once the run

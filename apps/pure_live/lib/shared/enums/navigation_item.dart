@@ -69,10 +69,6 @@ enum NavigationItem {
   /// tasks on their lanes and the files they land in.
   vodDownloads(DsIcons.download),
 
-  /// The video station's local library — the folders the viewer added and
-  /// the video files they hold, the music station's 本地音乐 shape.
-  vodLocal(DsIcons.folderVideo),
-
   /// The Huya station's home shelves.
   huyaHome(DsIcons.home),
 
@@ -90,6 +86,10 @@ enum NavigationItem {
 
   /// The Huya station's search.
   huyaSearch(DsIcons.search),
+
+  /// The Huya station's personal page: the videos the viewer kept and the
+  /// uploaders they follow, both on this device.
+  huyaPersonal(DsIcons.circleUser),
 
   /// The IPTV module's subscription-source manager.
   iptvSources(DsIcons.rss),
@@ -152,8 +152,9 @@ enum NavigationItem {
   /// The hongguo station's home feed (首页).
   hongguoHome(DsIcons.home),
 
-  /// The hongguo station's find-drama shelves (找剧).
-  hongguoFind(DsIcons.compass),
+  /// The hongguo station's theater (剧场): the shelves, with 筛选, the
+  /// boards, the new arrivals and the reservations as its doors.
+  hongguoFind(DsIcons.theater),
 
   /// The hongguo station's newest arrivals (新剧), the browse wall under
   /// the time sort.
@@ -171,7 +172,8 @@ enum NavigationItem {
   /// The hongguo station's account reservations (账户预约).
   hongguoReservations(DsIcons.calendarClock),
 
-  /// The hongguo station's account (登录/账户管理).
+  /// The hongguo station's own page (我的): the account over its history,
+  /// favorites and reservation tabs.
   hongguoAccount(DsIcons.circleUser),
 
   /// The hongguo station's download queue, the 下载管理: the episodes on
@@ -207,12 +209,12 @@ enum NavigationItem {
     NavigationItem.vodSearch => t.vod.search,
     NavigationItem.vodPersonal => t.vod.personal,
     NavigationItem.vodDownloads => t.navigation.vodDownloads,
-    NavigationItem.vodLocal => t.vod.local,
     NavigationItem.huyaHome => t.huya.home,
     NavigationItem.huyaChannels => t.huya.channels,
     NavigationItem.huyaMaterial => t.huya.material,
     NavigationItem.huyaRank => t.huya.rank,
     NavigationItem.huyaSearch => t.huya.search,
+    NavigationItem.huyaPersonal => t.huya.personal,
     NavigationItem.huyaDownloads => t.settings.downloadManagerTitle,
     NavigationItem.iptvSources => t.iptv.sourcesTitle,
     NavigationItem.iptvRecent => t.iptv.recentTitle,

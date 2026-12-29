@@ -265,7 +265,7 @@ final class HongguoDanmakuControllerProvider
 }
 
 String _$hongguoDanmakuControllerHash() =>
-    r'bba11dc84a4d744344f32bdc566e399047ed63de';
+    r'7ac3a31b109bc254f3ba18102167c0141831747b';
 
 /// Owns one episode's danmaku chain; a playback position poll feeds it.
 

@@ -3,7 +3,6 @@ import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
-
 import 'package:pure_live/l10n/translations.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -124,7 +123,6 @@ const String kHongguoDanmakuPrefsKey = 'hongguo.danmaku';
 
 /// Owns the comment settings.
 @Riverpod(keepAlive: true, name: 'hongguoDanmakuSettingsProvider')
-
 final class HongguoDanmakuSettingsController extends _$HongguoDanmakuSettingsController {
   /// The write trails the last change: the size/opacity/speed sliders land
   /// here on every drag tick, and one sweep is one preference write, not one

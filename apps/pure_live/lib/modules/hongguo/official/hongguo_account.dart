@@ -199,7 +199,10 @@ final class HongguoAccountClient {
     }
     final code = decoded['code'] is num ? (decoded['code']! as num).toInt() : -1;
     if (code != 0) {
-      throw HongguoAccountFailure(t.hongguo.accountUnavailable(code: code), requiresRelogin: true);
+      // Only an explicit session-expired message marks the login dead. Server
+      // busy, rate-limit and CDN soft-block codes are non-zero too, and signing
+      // out on those wipes a still-valid cookie for a transient refusal.
+      throw HongguoAccountFailure(t.hongguo.accountUnavailable(code: code), requiresRelogin: _authExpiredText(decoded));
     }
     return decoded;
   }
@@ -552,6 +555,36 @@ final class HongguoAccountFailure implements Exception {
 
   @override
   String toString() => message;
+}
+
+bool _authExpiredText(Map<String, Object?> root) {
+  String part(Object? value) => value is String ? value : '';
+  final data = root['data'] is Map<String, Object?> ? root['data']! as Map<String, Object?> : const <String, Object?>{};
+  final text = [
+    part(root['message']),
+    part(root['msg']),
+    part(root['err_msg']),
+    part(root['error_message']),
+    part(data['message']),
+    part(data['msg']),
+  ].join(' ').toLowerCase();
+  if (text.isEmpty) return false;
+  const needles = [
+    '未登录',
+    '登录已过期',
+    '登录过期',
+    '登录失效',
+    '登录状态失效',
+    '登录已失效',
+    '重新登录',
+    'not logged in',
+    'login expired',
+    'login required',
+    'session expired',
+    'invalid session',
+    'token expired',
+  ];
+  return needles.any(text.contains);
 }
 
 String _str(Map<String, Object?> json, String key) {

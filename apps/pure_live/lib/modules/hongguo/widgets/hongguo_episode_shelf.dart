@@ -5,74 +5,101 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter, TextInputType;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/hongguo/covers/hongguo_covers.dart' show hongguoCoverImage;
+import 'package:pure_live/modules/hongguo/downloads/hongguo_downloads.dart'
+    show HongguoDownloadEnqueue, hongguoDownloadQualityProvider, hongguoDownloadsProvider;
 import 'package:pure_live/modules/hongguo/library/hongguo_library.dart'
     show HongguoWatchProgress, hongguoLibraryProvider;
 import 'package:pure_live/modules/hongguo/models/hongguo_models.dart' show HongguoEpisode, HongguoSeriesDetail;
-import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart' show hongguoDurationText;
+import 'package:pure_live/modules/hongguo/settings/hongguo_session_prefs.dart' show hongguoAutoPlayNextProvider;
+import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart'
+    show HongguoProgressStripe, HongguoTvKeyScope, hongguoDurationText;
 import 'package:pure_live/shared/shared.dart';
 
-/// The episodes one group of the shelf lists before the pager takes over —
-/// the reference's twenty.
+/// Episodes per selector group — the reference's twenty.
 const int kHongguoEpisodeGroup = 20;
 
-/// The rail list's own insets, its default: the rail owns the page's edge,
-/// so the list carries the margins a section on the page would.
-const EdgeInsetsDirectional _railListPadding = EdgeInsetsDirectional.fromSTEB(DsSpace.s12, 0, DsSpace.s16, DsSpace.s24);
+const EdgeInsetsDirectional _railListPadding = EdgeInsetsDirectional.fromSTEB(
+  DsSpace.s12,
+  0,
+  DsSpace.s16,
+  DsSpace.s24,
+);
 
-/// How far the viewer has got, as every surface that lists the series'
-/// episodes reads it: `watchedThrough` is the last one finished — it and
-/// everything behind it take the tick — and `resumeAt` is the one stopped
-/// part-way, the only one that gets the play glyph. The immersive catalogue
-/// over the picture runs this one reading, and the shelf's own lit chip
-/// names the same episode, so the two can never disagree about what has
-/// been watched.
+/// How far the viewer has got by latest-episode inference:
+/// `completed` means the WHOLE series finished, so nothing is left as
+/// `resumeAt`; otherwise everything before `episodeIndex` is inferred watched.
 ({int watchedThrough, int? resumeAt}) hongguoEpisodeMarks(HongguoWatchProgress? progress) => (
   watchedThrough: switch (progress) {
     null => 0,
     final row when row.completed => row.episodeIndex,
-    final row => row.episodeIndex - 1,
+    final row => math.max(0, row.episodeIndex - 1),
   },
   resumeAt: progress == null || progress.completed ? null : progress.episodeIndex,
 );
 
-/// The tile group [episode] sits in, by its place in the loaded list rather
-/// than its number — a series can open mid-list, and the pages are of the
-/// list, not of the numbering.
+/// The tile group [episode] sits in by its place in [episodes].
 int hongguoEpisodeGroupOf(List<HongguoEpisode> episodes, HongguoEpisode? episode) {
   if (episode == null) return 0;
-  final position = episodes.indexWhere((row) => row.vid == episode.vid);
+  final position = episodes.indexWhere((row) => row.vid == episode.vid && row.index == episode.index);
   return position < 0 ? 0 : position ~/ kHongguoEpisodeGroup;
 }
 
-/// One page of the series, named by the episode numbers it holds — `1–20`,
-/// and the short last one `81–102`.
+/// A group's range label computed from the slice's REAL `episode.index`
+/// minimum and maximum (never list positions `first + 1`).
 String hongguoEpisodeRangeLabel(List<HongguoEpisode> episodes, int group) {
-  final first = group * kHongguoEpisodeGroup;
-  return '${first + 1}–${first + (episodes.length - first).clamp(0, kHongguoEpisodeGroup)}';
+  final start = group * kHongguoEpisodeGroup;
+  final slice = episodes.skip(start).take(kHongguoEpisodeGroup).toList();
+  if (slice.isEmpty) return '';
+  var minIndex = slice.first.index;
+  var maxIndex = slice.first.index;
+  for (final episode in slice) {
+    if (episode.index < minIndex) minIndex = episode.index;
+    if (episode.index > maxIndex) maxIndex = episode.index;
+  }
+  return '$minIndex–$maxIndex';
 }
 
-/// The series' episodes as the stations' own selection reads: one row of
-/// range tabs — `1–20`, `21–40` — and under it the group's numbers as
-/// chips, the number the only thing on them. No frames: a short drama's
-/// episodes share one cover, so a catalogue of the same picture a hundred
-/// times says nothing the numbers do not. The chip being watched stands
-/// filled in the accent, the finished ones carry the tick, the one stopped
-/// part-way the play glyph, and every chip opens its episode.
-/// [onOpen] runs when the viewer picks one.
+/// The episode shelf: numbered tiles (number + bottom progress hairline, plus
+/// 「看到此」/「播放中」 on the highlighted tile). The highlighted tile is NEVER
+/// disabled — detail taps push its playback, player taps offer replay.
 final class HongguoEpisodeShelf extends ConsumerStatefulWidget {
-  /// The shelf for the series' own episodes.
-  const HongguoEpisodeShelf({required this.detail, required this.onOpen, this.current, super.key});
+  const HongguoEpisodeShelf({
+    required this.detail,
+    required this.onOpen,
+    this.current,
+    this.currentIsPlaying = false,
+    this.showDownload = false,
+    this.showAutoPlaySwitch = false,
+    this.autofocusCurrent = false,
+    super.key,
+  });
 
   /// The series whose episodes are listed.
   final HongguoSeriesDetail detail;
 
-  /// The episode the viewer is on, when one is.
+  /// The highlighted episode (breakpoint on detail, on-air in player).
   final HongguoEpisode? current;
 
-  /// Runs when the viewer picks an episode.
+  /// Whether [current] is actively playing (player) rather than the saved
+  /// breakpoint (detail).
+  final bool currentIsPlaying;
+
+  /// Whether the header offers multi-select 选集下载 (detail page).
+  final bool showDownload;
+
+  /// Whether an auto-play-next switch row rides under the header (player).
+  final bool showAutoPlaySwitch;
+
+  /// Puts initial focus on the current (or first) cell — used when the shelf
+  /// is opened inside a TV picker panel so OK acts on a real cell at once.
+  final bool autofocusCurrent;
+
+  /// Picked when the viewer taps an episode outside download selection mode.
   final void Function(HongguoEpisode episode) onOpen;
 
   @override
@@ -81,120 +108,126 @@ final class HongguoEpisodeShelf extends ConsumerStatefulWidget {
 
 final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf> {
   int _group = 0;
-
-  /// One key per range tab, so the row can bring the selected range into
-  /// view when the episode moves under it: a series autoplaying through its
-  /// pages must not leave the selected tab scrolled out of sight.
+  bool _reversed = false;
+  bool _downloadMode = false;
+  bool _batchRunning = false;
+  final Set<String> _selectedVids = {};
   final Map<int, GlobalKey> _tabKeys = <int, GlobalKey>{};
-
-  /// Whether the selected tab still owes its reveal; set when the group
-  /// moves under the shelf rather than under the viewer's own press.
   bool _revealTabs = false;
 
   @override
   void initState() {
     super.initState();
-    _group = _groupOf(widget.current);
+    _group = hongguoEpisodeGroupOf(widget.detail.episodes, widget.current);
     _revealTabs = true;
   }
 
   @override
   void didUpdateWidget(HongguoEpisodeShelf oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final detailChanged = !identical(oldWidget.detail, widget.detail);
-    // The old series' range tabs are gone with its detail; their keys must
-    // not hold the map open to groups the new series never counts.
-    if (detailChanged) _tabKeys.clear();
-    // The same pair the row list compares: vid and index together, so an
-    // in-place re-numbering moves the shelf the way it moves the list.
-    if (detailChanged ||
+    if (!identical(oldWidget.detail, widget.detail)) {
+      _tabKeys.clear();
+      _selectedVids.clear();
+      _downloadMode = false;
+    }
+    final ordered = _ordered(widget.detail.episodes);
+    if (!identical(oldWidget.detail, widget.detail) ||
         oldWidget.current?.vid != widget.current?.vid ||
-        oldWidget.current?.index != widget.current?.index) {
-      final group = _groupOf(widget.current);
-      if (group != _group) _revealTabs = true;
+        oldWidget.current?.index != widget.current?.index ||
+        oldWidget.currentIsPlaying != widget.currentIsPlaying) {
+      final group = hongguoEpisodeGroupOf(ordered, widget.current);
+      if (group != _group || !identical(oldWidget.detail, widget.detail)) _revealTabs = true;
       _group = group;
     }
   }
 
-  /// The group [episode] sits in, by its place in the loaded list.
-  int _groupOf(HongguoEpisode? episode) => hongguoEpisodeGroupOf(widget.detail.episodes, episode);
+  List<HongguoEpisode> _ordered(List<HongguoEpisode> episodes) =>
+      _reversed ? episodes.reversed.toList() : episodes;
 
-  /// Asks for an episode number and opens it; an empty or unknown answer
-  /// leaves the shelf where it was.
-  Future<void> _jumpToEpisode() async {
-    final episodes = widget.detail.episodes;
+  Future<void> _jumpToEpisode(List<HongguoEpisode> episodes) async {
     if (episodes.isEmpty) return;
-    // The typed digits ride a plain capture, not a TextEditingController:
-    // the dialog's subtree outlives this future by the whole exit
-    // animation, so a controller disposed here would still be held by the
-    // field when it unmounts — a use-after-dispose on every close (the
-    // github mirror dialog's no-controller form).
-    var typed = '';
-    int? parse() {
-      final number = int.tryParse(typed.trim());
-      if (number == null) return null;
-      final byIndex = episodes.where((episode) => episode.index == number);
-      if (byIndex.isNotEmpty) return episodes.indexOf(byIndex.first);
-      return number >= 1 && number <= episodes.length ? number - 1 : null;
-    }
-
     final position = await showAppDialog<int>(
       context: context,
-      builder: (dialogContext) {
-        final t = dialogContext.t;
-        // A number off the shelf keeps the dialog up — the viewer typed a
-        // thing and gets to correct it; Cancel alone is the way out, and a
-        // silent close on Confirm would read as broken.
-        void accept() {
-          final position = parse();
-          if (position != null) Navigator.of(dialogContext).pop(position);
-        }
-
-        return AppDialog(
-          title: Text(t.hongguo.episodesJump),
-          // Off a TV build this is the field itself; elsewhere it is the
-          // plain text field — the remote's arrows must not be eaten for
-          // caret moves (the history limit dialog's rule).
-          description: TvInputField(
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            placeholder: '1–${episodes.length}',
-            semanticLabel: t.hongguo.episodesJump,
-            onChanged: (value) => typed = value,
-            onSubmitted: (_) => accept(),
-          ),
-          actions: [
-            DsButton(
-              variant: DsButtonVariant.secondary,
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(t.common.cancel),
-            ),
-            DsButton(onPressed: accept, child: Text(t.common.confirm)),
-          ],
-        );
-      },
+      builder: (dialogContext) => _JumpEpisodeDialog(episodes: episodes),
     );
-    if (position == null || !mounted) return;
-    widget.onOpen(episodes[position]);
+    if (position == null || !mounted || position < 0 || position >= episodes.length) return;
+    final ordered = _ordered(episodes);
+    final chosen = episodes[position];
+    final group = hongguoEpisodeGroupOf(ordered, chosen);
+    if (group != _group) {
+      setState(() {
+        _group = group;
+        _revealTabs = true;
+      });
+    }
+    widget.onOpen(chosen);
+  }
+
+  Future<void> _downloadSelected(List<HongguoEpisode> allEpisodes) async {
+    if (_batchRunning || _selectedVids.isEmpty) return;
+    final selected = [
+      for (final episode in allEpisodes)
+        if (_selectedVids.contains(episode.vid)) episode,
+    ]..sort((a, b) => a.index.compareTo(b.index));
+    if (selected.isEmpty) return;
+    final t = context.t;
+    final downloads = ref.read(hongguoDownloadsProvider.notifier);
+    final maxHeight = ref.read(hongguoDownloadQualityProvider).maxHeight;
+    final detail = widget.detail;
+    setState(() => _batchRunning = true);
+    var queued = 0;
+    var duplicate = 0;
+    var failed = 0;
+    for (final episode in selected) {
+      final result = await downloads.download(
+        vid: episode.vid,
+        seriesId: detail.meta.seriesId,
+        title: detail.meta.title,
+        part: episode.title.isEmpty ? t.hongguo.episodeLabel(index: episode.index) : episode.title,
+        index: episode.index > 0 ? episode.index : 1,
+        parts: allEpisodes.length,
+        maxHeight: maxHeight,
+        cover: detail.meta.cover,
+      );
+      switch (result.outcome) {
+        case HongguoDownloadEnqueue.queued:
+          queued++;
+        case HongguoDownloadEnqueue.duplicate:
+          duplicate++;
+        case HongguoDownloadEnqueue.failed:
+          failed++;
+      }
+      if (!mounted) return;
+    }
+    setState(() {
+      _batchRunning = false;
+      _downloadMode = false;
+      _selectedVids.clear();
+    });
+    if (!mounted) return;
+    showDsToast(
+      context: context,
+      title: t.hongguo.batchDownloadSummary(queued: queued, duplicate: duplicate, failed: failed),
+      status: failed > 0 && queued == 0 ? DsStatus.danger : DsStatus.success,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final current = widget.current;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final tv = ref.watch(adaptiveDeviceProvider.select((d) => d.isTv));
+    final autoPlayNext = ref.watch(hongguoAutoPlayNextProvider);
     final episodes = widget.detail.episodes;
+    final ordered = _ordered(episodes);
     final groups = (episodes.length + kHongguoEpisodeGroup - 1) ~/ kHongguoEpisodeGroup;
     final group = _group.clamp(0, groups <= 0 ? 0 : groups - 1);
-    final shown = episodes.skip(group * kHongguoEpisodeGroup).take(kHongguoEpisodeGroup).toList();
-    // The watch marks come off the local library, the same reading the
-    // player's own catalogue runs, so shelf and catalogue never disagree
-    // about what has been seen.
-    final marks = hongguoEpisodeMarks(ref.watch(hongguoLibraryProvider).progressOf(widget.detail.meta.seriesId));
-    bool isCurrent(HongguoEpisode episode) => episode.vid == current?.vid && episode.index == current?.index;
-    // The selected tab's reveal, once the tabs are on stage: the row walks
-    // the range in — centred when it can be — and the debt is cleared, so a
-    // plain rebuild never scrolls the row again.
+    final shown = ordered.skip(group * kHongguoEpisodeGroup).take(kHongguoEpisodeGroup).toList();
+    final localProgress = ref.watch(
+      hongguoLibraryProvider.select((library) => library.progressOf(widget.detail.meta.seriesId)),
+    );
+
     if (_revealTabs) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -206,97 +239,265 @@ final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf>
       });
       _revealTabs = false;
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DsSpace.s8,
-      children: [
-        SectionHeader(title: t.hongguo.episodes, count: episodes.length, trailing: [_jumpButton()]),
-        // The ranges as the page's own tabs, one per group: the selected one
-        // carries the accent, the rest stay quiet. A hundred-plus-episode
-        // series walks them sideways.
-        if (groups > 1)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              spacing: DsSpace.s6,
-              children: [
-                for (var index = 0; index < groups; index++)
-                  _RangeTab(
-                    key: _tabKeys.putIfAbsent(index, GlobalKey.new),
-                    label: hongguoEpisodeRangeLabel(episodes, index),
-                    selected: index == group,
-                    onPressed: () => setState(() => _group = index),
+
+    return HongguoTvKeyScope(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: DsSpace.s8,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final verbs = Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: DsSpace.s4,
+                children: [
+                  _HeaderIconButton(
+                    icon: DsIcons.arrowUpDown,
+                    label: t.hongguo.sortOrderToggle,
+                    selected: _reversed,
+                    onPressed: episodes.isEmpty
+                        ? null
+                        : () {
+                            final nextOrdered = _reversed ? episodes : episodes.reversed.toList();
+                            setState(() {
+                              _reversed = !_reversed;
+                              _group = hongguoEpisodeGroupOf(nextOrdered, widget.current);
+                            });
+                          },
                   ),
+                  // Jump only appears for shelves longer than one 20-episode
+                  // group: a 1-20 series never gets a jump button.
+                  if (episodes.length > kHongguoEpisodeGroup)
+                    _HeaderIconButton(
+                      icon: DsIcons.listOrdered,
+                      label: t.hongguo.episodesJump,
+                      onPressed: () => unawaited(_jumpToEpisode(episodes)),
+                    ),
+                  if (widget.showDownload)
+                    _HeaderIconButton(
+                      icon: _downloadMode ? DsIcons.x : DsIcons.download,
+                      label: t.hongguo.episodesDownloadVerb,
+                      selected: _downloadMode,
+                      onPressed: episodes.isEmpty
+                          ? null
+                          : () => setState(() {
+                              _downloadMode = !_downloadMode;
+                              _selectedVids.clear();
+                            }),
+                    ),
+                ],
+              );
+              final title = Text(
+                '${t.hongguo.episodes} · ${t.hongguo.allEpisodesCount(count: episodes.length)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typography.bodyStrong.copyWith(color: colors.text),
+              );
+              if (constraints.maxWidth < 360) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: DsSpace.s4,
+                  children: [title, Align(alignment: AlignmentDirectional.centerEnd, child: verbs)],
+                );
+              }
+              return Row(
+                spacing: DsSpace.s8,
+                children: [Expanded(child: title), verbs],
+              );
+            },
+          ),
+          if (widget.showAutoPlaySwitch)
+            Row(
+              spacing: DsSpace.s8,
+              children: [
+                Expanded(
+                  child: Text(
+                    t.hongguo.autoPlayNextLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(color: colors.textMuted),
+                  ),
+                ),
+                DsSwitch(
+                  value: autoPlayNext,
+                  semanticLabel: t.hongguo.autoPlayNextLabel,
+                  onChanged: (value) => unawaited(ref.read(hongguoAutoPlayNextProvider.notifier).set(value: value)),
+                ),
               ],
             ),
-          ),
-        Wrap(
-          spacing: DsSpace.s6,
-          runSpacing: DsSpace.s6,
-          children: [
-            for (final episode in shown)
-              _EpisodeChip(
-                episode: episode,
-                playing: isCurrent(episode),
-                marks: marks,
-                onOpen: isCurrent(episode) ? null : () => widget.onOpen(episode),
+          if (groups > 1)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                spacing: DsSpace.s6,
+                children: [
+                  for (var index = 0; index < groups; index++)
+                    KeyedSubtree(
+                      key: _tabKeys.putIfAbsent(index, GlobalKey.new),
+                      child: _RangeTab(
+                        label: hongguoEpisodeRangeLabel(ordered, index),
+                        selected: index == group,
+                        onPressed: () => setState(() => _group = index),
+                      ),
+                    ),
+                ],
               ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _jumpButton() {
-    final t = context.t;
-    return DsButton(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      leading: const DsIcon(DsIcons.listOrdered, size: 16),
-      onPressed: widget.detail.episodes.isEmpty ? null : () => unawaited(_jumpToEpisode()),
-      child: Text(t.hongguo.episodesJump),
+            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 360.0;
+              final columns = tv
+                  ? 5
+                  : width < 420
+                  ? 5
+                  : width < 640
+                  ? 6
+                  : width < 900
+                  ? 8
+                  : width < 1200
+                  ? 10
+                  : 12;
+              final cellBase = tv ? 56.0 : 52.0;
+              final scaled = AdaptiveLayoutScope.textScalerOf(context).scale(cellBase);
+              final cellExtent = math.max(cellBase, scaled);
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  crossAxisSpacing: DsSpace.s8,
+                  mainAxisSpacing: DsSpace.s8,
+                  mainAxisExtent: cellExtent,
+                ),
+                itemCount: shown.length,
+                itemBuilder: (context, index) {
+                  final episode = shown[index];
+                  final isCurrent = episode.vid == widget.current?.vid && episode.index == widget.current?.index;
+                  final selectedForDownload = _selectedVids.contains(episode.vid);
+                  return _EpisodeCell(
+                    episode: episode,
+                    highlighted: isCurrent,
+                    currentIsPlaying: widget.currentIsPlaying,
+                    downloadMode: _downloadMode,
+                    selectedForDownload: selectedForDownload,
+                    progressFraction:
+                        isCurrent &&
+                            !widget.currentIsPlaying &&
+                            localProgress != null &&
+                            !localProgress.completed &&
+                            localProgress.episodeVid == episode.vid
+                        ? localProgress.fraction
+                        : 0,
+                    autofocus: widget.autofocusCurrent &&
+                        (isCurrent || (widget.current == null && index == 0 && group == 0)),
+                    onOpen: _downloadMode
+                        ? () => setState(() {
+                            if (!_selectedVids.remove(episode.vid)) _selectedVids.add(episode.vid);
+                          })
+                        : () => widget.onOpen(episode),
+                  );
+                },
+              );
+            },
+          ),
+          if (_downloadMode)
+            Wrap(
+              spacing: DsSpace.s8,
+              runSpacing: DsSpace.s8,
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  t.hongguo.selectedCountSimple(count: _selectedVids.length),
+                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+                ),
+                DsButton(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  onPressed: _batchRunning
+                      ? null
+                      : () => setState(() {
+                          _downloadMode = false;
+                          _selectedVids.clear();
+                        }),
+                  child: Text(t.common.cancel),
+                ),
+                DsButton(
+                  size: DsSize.sm,
+                  variant: DsButtonVariant.primary,
+                  loading: _batchRunning,
+                  onPressed: _selectedVids.isEmpty || _batchRunning
+                      ? null
+                      : () => unawaited(_downloadSelected(episodes)),
+                  child: Text(t.hongguo.downloadSelectedCount(count: _selectedVids.length)),
+                ),
+              ],
+            ),
+        ],
+      ),
     );
   }
 }
 
-/// The episode row's height — the extent the list's itemExtent runs on,
-/// scaled with the system text. The foldaway's opened height reads the same
-/// source, so the opened box never overshoots the rows it holds.
+final class _HeaderIconButton extends StatelessWidget {
+  const _HeaderIconButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.selected = false,
+  });
+
+  final DsIconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = DsButton.icon(
+      variant: selected ? DsButtonVariant.tinted : DsButtonVariant.ghost,
+      size: DsSize.sm,
+      icon: DsIcon(icon, size: 16),
+      semanticLabel: label,
+      onPressed: onPressed,
+    );
+    return DsTooltip(message: label, excludeFromSemantics: true, child: button);
+  }
+}
+
+/// The episode row's height for a plain `ListView` itemExtent (scaled once).
 double hongguoEpisodeRowExtentOf(BuildContext context) {
   final scale = AdaptiveLayoutScope.textScalerOf(context).scale(14) / 14;
   return 68 * (scale < 1 ? 1 : scale);
 }
 
-/// The series' episodes as one scrolling list — the rail's shape on a wide
-/// window: a row per episode, with its frame where the source gives each
-/// episode one of its own, its number, how long it runs and how many
-/// commented. A series whose episodes share one frame shows no frames: the
-/// same picture a hundred times says nothing the numbers do not. The episode
-/// on air is filled, the finished ones ticked, the one stopped part-way
-/// marked, and the list opens on the episode on air rather than past the
-/// fold. [onOpen] runs when the viewer picks one.
+/// One scrolling episode list (side rail or drawer). Current row stays
+/// focusable and clickable (`onPressed` never null).
 final class HongguoEpisodeList extends ConsumerStatefulWidget {
-  /// The list for the series' own episodes.
   const HongguoEpisodeList({
     required this.detail,
     required this.onOpen,
     this.current,
+    this.currentIsPlaying = true,
     this.padding = _railListPadding,
     super.key,
   });
 
-  /// The series whose episodes are listed.
+  /// The series' episodes.
   final HongguoSeriesDetail detail;
 
-  /// The episode the viewer is on, when one is.
+  /// Highlighted episode.
   final HongguoEpisode? current;
 
-  /// Runs when the viewer picks an episode.
-  final void Function(HongguoEpisode episode) onOpen;
+  /// Whether [current] is actively playing vs the breakpoint.
+  final bool currentIsPlaying;
 
-  /// The list's own insets — the rail's by default, tighter where the
-  /// section around the list owns the page's margins already.
+  /// List padding.
   final EdgeInsetsDirectional padding;
+
+  /// Runs on any row press, including the highlighted one.
+  final void Function(HongguoEpisode episode) onOpen;
 
   @override
   ConsumerState<HongguoEpisodeList> createState() => _HongguoEpisodeListState();
@@ -305,8 +506,6 @@ final class HongguoEpisodeList extends ConsumerStatefulWidget {
 final class _HongguoEpisodeListState extends ConsumerState<HongguoEpisodeList> {
   final ScrollController _scroll = ScrollController();
 
-  /// The row's rhythm follows system text scaling as well as the app's own
-  /// type, so the index-based reveal and the list never disagree.
   double get _rowExtent => hongguoEpisodeRowExtentOf(context);
 
   @override
@@ -329,9 +528,6 @@ final class _HongguoEpisodeListState extends ConsumerState<HongguoEpisodeList> {
     super.dispose();
   }
 
-  /// Brings the episode on air to the list's middle once the rows have their
-  /// places — a series autoplaying through its episodes must not leave the
-  /// current row scrolled out of sight.
   void _reveal() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
@@ -344,7 +540,6 @@ final class _HongguoEpisodeListState extends ConsumerState<HongguoEpisodeList> {
     });
   }
 
-  /// Where [episode] sits in the loaded list, by its id and number together.
   int _indexOf(HongguoEpisode? episode) {
     if (episode == null) return -1;
     final episodes = widget.detail.episodes;
@@ -358,15 +553,12 @@ final class _HongguoEpisodeListState extends ConsumerState<HongguoEpisodeList> {
   @override
   Widget build(BuildContext context) {
     final episodes = widget.detail.episodes;
-    final current = widget.current;
-    final currentIndex = _indexOf(current);
-    // The watch marks come off the local library, the same reading the
-    // player's own catalogue runs, so list and catalogue never disagree
-    // about what has been seen.
+    final currentIndex = _indexOf(widget.current);
     final marks = hongguoEpisodeMarks(ref.watch(hongguoLibraryProvider).progressOf(widget.detail.meta.seriesId));
-    // Frames only where they tell episodes apart.
     final frames = episodes.map((episode) => episode.cover).where((cover) => cover.isNotEmpty).toSet().length;
     final withFrames = frames > 1;
+    final tv = ref.watch(adaptiveDeviceProvider.select((d) => d.isTv));
+    final watchedTip = context.t.hongguo.watchedEstimateHint;
     return ListView.builder(
       controller: _scroll,
       padding: widget.padding,
@@ -374,15 +566,17 @@ final class _HongguoEpisodeListState extends ConsumerState<HongguoEpisodeList> {
       itemCount: episodes.length,
       itemBuilder: (context, index) {
         final episode = episodes[index];
-        final playing = index == currentIndex;
+        final current = index == currentIndex;
         return Padding(
           padding: const EdgeInsetsDirectional.only(bottom: DsSpace.s4),
           child: _EpisodeRow(
             episode: episode,
-            playing: playing,
+            current: current,
+            currentIsPlaying: current && widget.currentIsPlaying,
             marks: marks,
             withFrame: withFrames,
-            onPressed: playing ? null : () => widget.onOpen(episode),
+            watchedTip: tv ? null : watchedTip,
+            onPressed: () => widget.onOpen(episode),
           ),
         );
       },
@@ -390,30 +584,26 @@ final class _HongguoEpisodeListState extends ConsumerState<HongguoEpisodeList> {
   }
 }
 
-/// One episode's row in the list: its frame or its number, its label and its
-/// figures, and the mark for how far the viewer got — filled while it plays.
 final class _EpisodeRow extends StatelessWidget {
   const _EpisodeRow({
     required this.episode,
-    required this.playing,
+    required this.current,
+    required this.currentIsPlaying,
     required this.marks,
     required this.withFrame,
     required this.onPressed,
+    this.watchedTip,
+    this.expandChevron = false,
   });
 
   final HongguoEpisode episode;
-
-  /// Whether this is the episode on air: filled, and inert.
-  final bool playing;
-
-  /// How far the viewer has got through the series.
+  final bool current;
+  final bool currentIsPlaying;
   final ({int watchedThrough, int? resumeAt}) marks;
-
-  /// Whether the series' episodes have frames of their own to show.
   final bool withFrame;
-
-  /// Opens the episode; null leaves the row inert.
   final VoidCallback? onPressed;
+  final String? watchedTip;
+  final bool expandChevron;
 
   @override
   Widget build(BuildContext context) {
@@ -421,29 +611,35 @@ final class _EpisodeRow extends StatelessWidget {
     final colors = DsTheme.colorsOf(context);
     final t = context.t;
     final label = t.hongguo.episodeLabel(index: episode.index);
-    final resume = !playing && episode.index == marks.resumeAt;
-    final watched = !playing && !resume && episode.index <= marks.watchedThrough;
-    final figures = [
-      if (episode.durationSeconds > 0) hongguoDurationText(Duration(seconds: episode.durationSeconds)),
-      if (episode.commentCount > 0) '${AudienceFormat.format(episode.commentCount)} ${t.hongguo.comments}',
-    ];
+    final resume = !current && episode.index == marks.resumeAt;
+    final watched = !current && !resume && episode.index <= marks.watchedThrough;
+    final status = currentIsPlaying && current
+        ? t.hongguo.playingNowMark
+        : current
+        ? t.hongguo.resumeHereMark
+        : [
+            if (episode.durationSeconds > 0) hongguoDurationText(Duration(seconds: episode.durationSeconds)),
+            if (episode.commentCount > 0) '${AudienceFormat.format(episode.commentCount)} ${t.hongguo.comments}',
+          ].join(' · ');
     final radius = theme.radii.controlCorners(null, theme.sizes.lg);
     return DsPressable(
       semanticLabel: episode.title.isEmpty ? label : '$label ${episode.title}',
       onPressed: onPressed,
+      selected: current,
       builder: (context, states, _) {
         final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         return DecoratedBox(
-          decoration: DsBoxDecoration(
-            color: playing
-                ? colors.accent.withValues(alpha: 0.14)
+          decoration: BoxDecoration(
+            color: current
+                ? (currentIsPlaying ? colors.accent.withValues(alpha: 0.18) : colors.accent.withValues(alpha: 0.1))
                 : lit
                 ? colors.hover
                 : null,
             borderRadius: radius,
+            border: current && !currentIsPlaying ? Border.all(color: colors.accent, width: 1) : null,
           ),
           child: Padding(
-            padding: const EdgeInsetsDirectional.all(DsSpace.s4),
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s4),
             child: Row(
               spacing: DsSpace.s12,
               children: [
@@ -451,9 +647,6 @@ final class _EpisodeRow extends StatelessWidget {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(theme.radii.control(theme.sizes.sm)),
                     child: DsImage(
-                      // The module's one-face-one-provider rule: the platform's stills are
-                      // often HEIC and the engine's decoder cannot read them — the frame
-                      // reads through hongguoCoverImage like every other face of it.
                       image: hongguoCoverImage(episode.cover, width: 96, height: 54),
                       width: 96,
                       height: 54,
@@ -469,8 +662,8 @@ final class _EpisodeRow extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: theme.typography.numeric(
                         theme.typography.bodyStrong.copyWith(
-                          color: playing ? colors.accentText : colors.textMuted,
-                          fontWeight: playing ? FontWeight.w600 : null,
+                          color: current ? colors.accentText : colors.textMuted,
+                          fontWeight: current ? FontWeight.w600 : null,
                         ),
                       ),
                     ),
@@ -479,17 +672,16 @@ final class _EpisodeRow extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: DsSpace.s3,
                     children: [
                       Text(
-                        label,
+                        episode.title.isNotEmpty ? episode.title : label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.typography.bodyStrong.copyWith(color: playing ? colors.accentText : colors.text),
+                        style: theme.typography.bodyStrong.copyWith(color: current ? colors.accentText : colors.text),
                       ),
-                      if (figures.isNotEmpty)
+                      if (status.isNotEmpty)
                         Text(
-                          figures.join(' · '),
+                          status,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.typography.caption.copyWith(color: colors.textMuted),
@@ -497,10 +689,12 @@ final class _EpisodeRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (resume)
+                if (expandChevron)
+                  DsIcon(DsIcons.chevronDown, size: 16, color: colors.textMuted)
+                else if (resume)
                   DsIcon(DsIcons.play, size: 14, color: colors.textMuted)
                 else if (watched)
-                  DsIcon(DsIcons.check, size: 14, color: colors.textSubtle),
+                  _WatchedTick(tip: watchedTip),
               ],
             ),
           ),
@@ -510,39 +704,57 @@ final class _EpisodeRow extends StatelessWidget {
   }
 }
 
-/// One range of the selection: `1–20` on a quiet pill, the group on stage
-/// filled and accented.
-final class _RangeTab extends StatelessWidget {
-  const _RangeTab({required this.label, required this.selected, required this.onPressed, super.key});
+final class _WatchedTick extends StatelessWidget {
+  const _WatchedTick({this.tip});
+
+  final String? tip;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = DsIcon(DsIcons.check, size: 14, color: DsTheme.colorsOf(context).textSubtle);
+    final tip = this.tip;
+    if (tip == null) return icon;
+    return DsTooltip(message: tip, child: icon);
+  }
+}
+
+final class _RangeTab extends ConsumerWidget {
+  const _RangeTab({required this.label, required this.selected, required this.onPressed});
 
   final String label;
   final bool selected;
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
+    final tv = ref.watch(adaptiveDeviceProvider.select((d) => d.isTv));
     return DsPressable(
       semanticLabel: label,
+      selected: selected,
       onPressed: onPressed,
       builder: (context, states, _) {
         final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         return Container(
-          constraints: BoxConstraints(minHeight: theme.sizes.xs),
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s6),
-          decoration: DsBoxDecoration(
+          constraints: BoxConstraints(minHeight: tv ? 40 : 32),
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s4),
+          decoration: BoxDecoration(
             color: selected
                 ? colors.accent.withValues(alpha: 0.14)
                 : hovered
                 ? colors.hover
-                : null,
-            borderRadius: theme.radii.controlCorners(null, theme.sizes.xs),
+                : colors.control,
+            borderRadius: theme.radii.controlCorners(null, tv ? 40 : 32),
+            border: focusedBorder(states, selected, colors.accent),
           ),
           child: Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: theme.typography.numeric(
               theme.typography.caption.copyWith(
+                fontSize: tv ? 14 : null,
                 color: selected ? colors.accentText : colors.textMuted,
                 fontWeight: selected ? FontWeight.w600 : null,
               ),
@@ -554,71 +766,126 @@ final class _RangeTab extends StatelessWidget {
   }
 }
 
-/// One number of the selection: the episode's index on a small tile — filled
-/// in the accent while it plays, ticked once finished, the play glyph where
-/// the viewer stopped part-way. The episode's own name, where the source
-/// gives one, rides in the semantics rather than on the tile: the number is
-/// what the grid reads.
-final class _EpisodeChip extends StatelessWidget {
-  const _EpisodeChip({required this.episode, required this.playing, required this.marks, required this.onOpen});
+Border? focusedBorder(Set<WidgetState> states, bool selected, Color accent) {
+  if (states.contains(WidgetState.focused)) return Border.all(color: accent, width: 2);
+  if (selected) return Border.all(color: accent.withValues(alpha: 0.4));
+  return null;
+}
+
+/// One numbered tile of the shelf: fixed cell box, episode number scaled down
+/// to fit whole, optional 「看到此」/「播放中」 tag and bottom progress hairline.
+final class _EpisodeCell extends ConsumerWidget {
+  const _EpisodeCell({
+    required this.episode,
+    required this.highlighted,
+    required this.currentIsPlaying,
+    required this.downloadMode,
+    required this.selectedForDownload,
+    required this.progressFraction,
+    required this.onOpen,
+    this.autofocus = false,
+  });
 
   final HongguoEpisode episode;
-
-  /// Whether this is the episode on air: filled, and inert.
-  final bool playing;
-
-  /// How far the viewer has got through the series.
-  final ({int watchedThrough, int? resumeAt}) marks;
-
-  /// Opens the episode; null leaves the chip inert.
-  final VoidCallback? onOpen;
+  final bool highlighted;
+  final bool currentIsPlaying;
+  final bool downloadMode;
+  final bool selectedForDownload;
+  final double progressFraction;
+  final VoidCallback onOpen;
+  final bool autofocus;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
+    final tv = ref.watch(adaptiveDeviceProvider.select((d) => d.isTv));
     final t = context.t;
     final label = t.hongguo.episodeLabel(index: episode.index);
-    final height = theme.sizes.xs < 28.0 ? 28.0 : theme.sizes.xs;
+    final tag = highlighted ? (currentIsPlaying ? t.hongguo.playingNowMark : t.hongguo.resumeHereMark) : '';
+    final fillAccent = highlighted && currentIsPlaying;
     return DsPressable(
-      semanticLabel: episode.title.isEmpty ? label : '$label ${episode.title}',
+      semanticLabel: tag.isEmpty ? label : '$label · $tag',
+      selected: highlighted || selectedForDownload,
       onPressed: onOpen,
+      autofocus: autofocus,
       builder: (context, states, _) {
         final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-        final resume = !playing && episode.index == marks.resumeAt;
-        final watched = !playing && !resume && episode.index <= marks.watchedThrough;
-        final ink = playing
-            ? colors.onAccent
-            : watched
-            ? colors.textSubtle
-            : colors.textMuted;
+        final border = states.contains(WidgetState.focused)
+            ? Border.all(color: colors.accent, width: 2)
+            : selectedForDownload
+            ? Border.all(color: colors.accent, width: 2)
+            : highlighted
+            ? Border.all(color: colors.accent, width: 1.5)
+            : null;
+        final background = fillAccent
+            ? colors.accent
+            : highlighted
+            ? colors.accent.withValues(alpha: 0.12)
+            : selectedForDownload
+            ? colors.accent.withValues(alpha: 0.16)
+            : lit
+            ? colors.hover
+            : colors.control;
+        final ink = fillAccent ? colors.onAccent : highlighted ? colors.accentText : colors.text;
         return Container(
-          constraints: BoxConstraints(minHeight: height, minWidth: height + 20),
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4, vertical: DsSpace.s4),
-          decoration: DsBoxDecoration(
-            color: playing
-                ? colors.accent
-                : lit
-                ? colors.hover
-                : colors.control,
-            borderRadius: theme.radii.controlCorners(null, height),
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: theme.radii.controlCorners(null, 40),
+            border: border,
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 2,
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, DsSpace.s4, DsSpace.s4, 3),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (resume)
-                DsIcon(DsIcons.play, size: 10, color: ink)
-              else if (watched)
-                DsIcon(DsIcons.check, size: 10, color: ink),
-              Text(
-                '${episode.index}',
-                style: theme.typography.numeric(
-                  theme.typography.caption.copyWith(
-                    color: playing ? ink : (watched ? colors.textSubtle : colors.text),
-                    fontWeight: playing ? FontWeight.w600 : null,
+              Expanded(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${episode.index}',
+                      maxLines: 1,
+                      style: theme.typography.numeric(
+                        theme.typography.bodyStrong.copyWith(color: ink, fontWeight: highlighted ? FontWeight.w700 : null),
+                      ),
+                    ),
                   ),
                 ),
+              ),
+              if (downloadMode)
+                SizedBox(
+                  height: 15,
+                  child: Center(
+                    child: DsIcon(
+                      selectedForDownload ? DsIcons.check : DsIcons.plus,
+                      size: 11,
+                      color: selectedForDownload ? (fillAccent ? colors.onAccent : colors.accentText) : ink,
+                    ),
+                  ),
+                )
+              else if (tag.isNotEmpty)
+                SizedBox(
+                  height: tv ? 20 : 15,
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        tag,
+                        maxLines: 1,
+                        style: theme.typography.caption.copyWith(
+                          fontSize: tv ? 12 : 10,
+                          color: fillAccent ? colors.onAccent : colors.accentText,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 2),
+              SizedBox(
+                height: 3,
+                child: progressFraction > 0
+                    ? HongguoProgressStripe(fraction: progressFraction)
+                    : const SizedBox.shrink(),
               ),
             ],
           ),
@@ -628,22 +895,27 @@ final class _EpisodeChip extends StatelessWidget {
   }
 }
 
-/// The compact window's episode section — the list the rail runs, folded by
-/// default to the one row that is on air and opened into a bounded list on
-/// demand. A phone reading a short drama wants the episode it is on and the
-/// way out of it; a hundred rows of numbers under the picture only push the
-/// comments out of reach. [onOpen] runs when the viewer picks one.
+/// Compact window's episode fold: folded, the current row itself is a button
+/// that expands the list (not only a corner label).
 final class HongguoEpisodeFoldaway extends ConsumerStatefulWidget {
-  /// The section for the series' own episodes.
-  const HongguoEpisodeFoldaway({required this.detail, required this.onOpen, this.current, super.key});
+  const HongguoEpisodeFoldaway({
+    required this.detail,
+    required this.onOpen,
+    this.current,
+    this.currentIsPlaying = true,
+    super.key,
+  });
 
   /// The series whose episodes are listed.
   final HongguoSeriesDetail detail;
 
-  /// The episode the viewer is on, when one is.
+  /// Current episode.
   final HongguoEpisode? current;
 
-  /// Runs when the viewer picks an episode.
+  /// Whether current is playing.
+  final bool currentIsPlaying;
+
+  /// Runs when an episode inside the opened list is chosen.
   final void Function(HongguoEpisode episode) onOpen;
 
   @override
@@ -651,11 +923,7 @@ final class HongguoEpisodeFoldaway extends ConsumerStatefulWidget {
 }
 
 final class _HongguoEpisodeFoldawayState extends ConsumerState<HongguoEpisodeFoldaway> {
-  /// Folded until the viewer asks for the series; the fold keeps itself
-  /// open while episodes move under it.
   bool _open = false;
-
-  /// The height the opened list grows to; beyond it the list scrolls inside.
   static const double _openedHeight = 420;
 
   double get _rowRun => hongguoEpisodeRowExtentOf(context);
@@ -665,20 +933,23 @@ final class _HongguoEpisodeFoldawayState extends ConsumerState<HongguoEpisodeFol
     final t = context.t;
     final episodes = widget.detail.episodes;
     final current = widget.current;
-    // The watch marks come off the local library, the same reading the
-    // player's own catalogue runs, so foldaway and catalogue never disagree
-    // about what has been seen.
     final marks = hongguoEpisodeMarks(ref.watch(hongguoLibraryProvider).progressOf(widget.detail.meta.seriesId));
-    // Frames only where they tell episodes apart.
     final frames = episodes.map((episode) => episode.cover).where((cover) => cover.isNotEmpty).toSet().length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s8,
       children: [
-        SectionHeader(
-          title: t.hongguo.episodes,
-          count: episodes.length,
-          trailing: [
+        Row(
+          spacing: DsSpace.s8,
+          children: [
+            Expanded(
+              child: Text(
+                '${t.hongguo.episodes} · ${t.hongguo.allEpisodesCount(count: episodes.length)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: DsTheme.of(context).typography.bodyStrong.copyWith(color: DsTheme.colorsOf(context).text),
+              ),
+            ),
             DsButton(
               variant: DsButtonVariant.secondary,
               size: DsSize.sm,
@@ -688,19 +959,116 @@ final class _HongguoEpisodeFoldawayState extends ConsumerState<HongguoEpisodeFol
             ),
           ],
         ),
-        if (!_open) ...[
+        if (!_open)
           if (current != null)
-            _EpisodeRow(episode: current, playing: true, marks: marks, withFrame: frames > 1, onPressed: null),
-        ] else
+            _EpisodeRow(
+              episode: current,
+              current: true,
+              currentIsPlaying: widget.currentIsPlaying,
+              marks: marks,
+              withFrame: frames > 1,
+              onPressed: episodes.isEmpty ? null : () => setState(() => _open = true),
+              expandChevron: true,
+            )
+          else
+            DsButton(
+              variant: DsButtonVariant.secondary,
+              size: DsSize.sm,
+              onPressed: episodes.isEmpty ? null : () => setState(() => _open = true),
+              child: Text(t.hongguo.episodes),
+            )
+        else
           SizedBox(
-            height: math.min(_openedHeight, episodes.length * _rowRun + DsSpace.s4),
+            height: math.min(_openedHeight, math.max(1, episodes.length) * _rowRun + DsSpace.s4),
             child: HongguoEpisodeList(
               detail: widget.detail,
               current: current,
+              currentIsPlaying: widget.currentIsPlaying,
               onOpen: widget.onOpen,
               padding: const EdgeInsetsDirectional.only(bottom: DsSpace.s4),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// Jump-to-episode dialog owning its own text controller lifecycle.
+final class _JumpEpisodeDialog extends ConsumerStatefulWidget {
+  const _JumpEpisodeDialog({required this.episodes});
+
+  final List<HongguoEpisode> episodes;
+
+  @override
+  ConsumerState<_JumpEpisodeDialog> createState() => _JumpEpisodeDialogState();
+}
+
+final class _JumpEpisodeDialogState extends ConsumerState<_JumpEpisodeDialog> {
+  final TextEditingController _controller = TextEditingController();
+  bool _invalid = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  int? _resolve() {
+    final typed = _controller.text.trim();
+    final number = int.tryParse(typed);
+    if (number == null || number <= 0) return null;
+    final episodes = widget.episodes;
+    for (var i = 0; i < episodes.length; i++) {
+      if (episodes[i].index == number) return i;
+    }
+    if (number <= episodes.length) return number - 1;
+    return null;
+  }
+
+  void _accept() {
+    final position = _resolve();
+    if (position == null) {
+      setState(() => _invalid = true);
+      return;
+    }
+    Navigator.of(context).pop(position);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final tv = ref.watch(adaptiveDeviceProvider.select((d) => d.isTv));
+    final minIndex = widget.episodes.isEmpty ? 1 : widget.episodes.first.index;
+    final maxIndex = widget.episodes.isEmpty ? 1 : widget.episodes.last.index;
+    return AppDialog(
+      title: Text(t.hongguo.episodesJump),
+      description: tv
+          ? TvInputField(
+              controller: _controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              placeholder: '$minIndex–$maxIndex',
+              semanticLabel: t.hongguo.episodesJump,
+              onSubmitted: (_) => _accept(),
+            )
+          : DsTextField(
+              controller: _controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              placeholder: '$minIndex–$maxIndex',
+              semanticLabel: t.hongguo.episodesJump,
+              error: _invalid,
+              onSubmitted: (_) => _accept(),
+            ),
+      actions: [
+        DsButton(
+          variant: DsButtonVariant.secondary,
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(t.common.cancel),
+        ),
+        DsButton(onPressed: _accept, child: Text(t.common.confirm)),
       ],
     );
   }

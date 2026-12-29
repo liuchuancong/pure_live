@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -10,34 +11,33 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/cards/hongguo_card_settings.dart';
 import 'package:pure_live/modules/hongguo/models/hongguo_models.dart' show HongguoSeries;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart';
+import 'package:pure_live/shared/grids/layout_toggle.dart' show LayoutFilterRow;
+import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
-/// The card and the list row have fixed designs; the preview page draws both with
-/// this device's appearance and carries these controls beside them, the way the
-/// room card's own page does. The station's interface settings hold one row that
-/// opens it, so the sample is where the card is tuned.
+/// The switches for a poster card's fixed design: the original 9 visibility
+/// pieces plus the 10th desktop hover-preview switch. When `meta` (the info
+/// lines master switch) is off, its four child switches render disabled with
+/// the shared hint text rather than toggling invisibly.
 final class HongguoCardSettings extends ConsumerWidget {
-  /// The controls for the design on the preview's stage: a list row draws no
-  /// cover, so [coverPieces] false leaves out the pieces only a cover carries
-  /// and keeps the panel to switches that change what the sample shows.
   const HongguoCardSettings({required this.coverPieces, super.key});
 
-  /// Whether the design on the stage has cover corners: true for the poster
-  /// card, false for the list row.
+  /// Whether cover-only switches are offered (true for poster cards).
   final bool coverPieces;
 
-  /// The pieces drawn only over a cover's corners. A row folds all of them into
-  /// its listing line whatever the switches say, so a switch here would move
-  /// nothing on the stage.
+  /// The info-line child switches folded away by `meta`.
+  static const Set<HongguoCardElement> _metaChildren = {
+    HongguoCardElement.category,
+    HongguoCardElement.episodes,
+    HongguoCardElement.hot,
+    HongguoCardElement.score,
+  };
+
   static const Set<HongguoCardElement> _coverOnly = {
     HongguoCardElement.rank,
     HongguoCardElement.coverTags,
     HongguoCardElement.today,
-    HongguoCardElement.score,
-    HongguoCardElement.episodes,
     HongguoCardElement.favorite,
-    HongguoCardElement.hot,
-    HongguoCardElement.category,
   };
 
   @override
@@ -45,33 +45,44 @@ final class HongguoCardSettings extends ConsumerWidget {
     final t = context.t;
     final appearance = ref.watch(hongguoCardSettingsProvider);
     final controller = ref.read(hongguoCardSettingsProvider.notifier);
+    final metaOn = appearance.shows(HongguoCardElement.meta);
 
     void update(HongguoCardElement element, {required bool visible}) =>
         unawaited(controller.setElement(element, visible: visible));
 
-    return DsListSection(
-      header: Text(t.settings.hongguoCardVisibleContent),
-      children: [
-        // Every piece is its own switch: a card never jumps to another layout,
-        // only the chosen pieces come and go.
-        for (final element in HongguoCardElement.values)
-          if (coverPieces || !_coverOnly.contains(element))
-            SettingsConfigRow(
+    final rows = <Widget>[
+      for (final element in HongguoCardElement.values)
+        if (coverPieces || !_coverOnly.contains(element))
+          () {
+            final enabled = !_metaChildren.contains(element) || metaOn;
+            final label = _elementLabel(t, element);
+            return SettingsConfigRow(
               leading: DsIcon(_elementIcon(element)),
-              title: _elementLabel(t, element),
+              title: label,
+              description: enabled ? null : t.hongguo.metaChildDisabledHint,
               control: DsSwitch(
                 value: appearance.shows(element),
-                onChanged: (visible) => update(element, visible: visible),
-                semanticLabel: _elementLabel(t, element),
+                onChanged: enabled ? (visible) => update(element, visible: visible) : null,
+                semanticLabel: label,
               ),
-            ),
-      ],
-    );
+            );
+          }(),
+      SettingsConfigRow(
+        leading: const DsIcon(DsIcons.eye),
+        title: t.hongguo.hoverPreviewSwitch,
+        description: t.hongguo.hoverPreviewSwitchDesc,
+        control: DsSwitch(
+          value: appearance.hoverPreview,
+          onChanged: (value) => unawaited(controller.setHoverPreview(value: value)),
+          semanticLabel: t.hongguo.hoverPreviewSwitch,
+        ),
+      ),
+    ];
+    return DsListSection(header: Text(t.settings.hongguoCardVisibleContent), children: rows);
   }
 }
 
-/// Opens the poster card's sample full-window and alone: the station's own entry
-/// to the card, and the only page that tunes it.
+/// Opens the poster card's sample full-window and alone.
 Future<void> showHongguoCardPreview(BuildContext context) {
   return Navigator.of(
     context,
@@ -79,12 +90,12 @@ Future<void> showHongguoCardPreview(BuildContext context) {
   ).push(DsPageRoute<void>(fullscreenDialog: true, builder: (context) => const HongguoCardPreviewPage()));
 }
 
-/// The poster card and the list row at a feed's size, full-window: the real
-/// widgets, drawn with the appearance this device uses, under the controls that
-/// shape them. The design switch only changes what the preview shows — the walls
-/// keep choosing their own layout.
+/// The card preview: real `HongguoSeriesCard` widgets at 140px and 164px side
+/// by side plus a real `HongguoSeriesRow` below, drawn on a vertical 3:4
+/// vector poster (never a 16:9 banner cropped into a 3:4 frame and never an
+/// offline-broken external image URL). Sample fields default to what a normal
+/// listing sends, with a switch for board-only fields labelled as such.
 final class HongguoCardPreviewPage extends ConsumerStatefulWidget {
-  /// The page.
   const HongguoCardPreviewPage({super.key});
 
   @override
@@ -92,35 +103,18 @@ final class HongguoCardPreviewPage extends ConsumerStatefulWidget {
 }
 
 final class _HongguoCardPreviewPageState extends ConsumerState<HongguoCardPreviewPage> {
-  /// The sample's own artwork, bundled rather than fetched: the station's
-  /// posters are HEIC behind a signature that expires with the listing, and a
-  /// settings page has no business asking for one.
-  static const AssetImage _poster = AssetImage('assets/preview/banner.png');
-
-  /// The card's width on the stage: the widest share a poster wall ever gives a
-  /// tile, so the cover is drawn with all four corners — under
-  /// [kHongguoCoverChipFloor] the card folds the viewer's place and the category
-  /// into the listing line, and those switches would look dead here.
-  static const double _tileWidth = 216;
-
-  /// The row's width on the stage: a feed's own column, the width the row is
-  /// read at rather than the tile the grid cuts.
-  static const double _rowWidth = 320;
-
-  bool _list = false;
+  bool _rankSample = false;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    final series = _sampleSeries(t);
-    final design = _list ? t.common.layoutList : t.common.layoutGrid;
+    final theme = DsTheme.of(context);
+    final metaOn = ref.watch(hongguoCardSettingsProvider.select((v) => v.shows(HongguoCardElement.meta)));
+    final series = _sampleSeries(t, rankFields: _rankSample);
     return SettingsPreviewPage(
-      icon: _list ? DsIcons.layoutList : DsIcons.layoutGrid,
+      icon: DsIcons.idCard,
       title: t.settings.hongguoCardPreview,
-      // One action over the whole set, so it rides the bar's top-right rather
-      // than the list of switches, and asks before it acts.
       barTrailing: DsTooltip(
         message: t.settings.hongguoCardResetCurrent,
         excludeFromSemantics: true,
@@ -131,82 +125,111 @@ final class _HongguoCardPreviewPageState extends ConsumerState<HongguoCardPrevie
           onPressed: () => unawaited(_confirmReset(context)),
         ),
       ),
-      // The card lives on the app's page, not over media: the stage takes the
-      // page's colour so a light skin previews a light page.
       stageColor: colors.canvas,
-      stage: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(DsSpace.s20),
-                // Both designs are laid out at their own width and scaled down
-                // whole, so a small stage shrinks the sample instead of
-                // squeezing its information lines.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: _list
-                      ? SizedBox(
-                          width: _rowWidth,
-                          // The real hosts scale this row with the text
-                          // scale; the sample must ask the same answer or
-                          // the staged row overflows where the live one
-                          // grows.
-                          height: hongguoSeriesRowExtentOf(context),
-                          child: HongguoSeriesRow(series: series, poster: _poster),
-                        )
-                      : SizedBox(
-                          width: _tileWidth,
-                          height: hongguoSeriesTileHeight(_tileWidth, infoExtent: hongguoSeriesCardInfoExtent(context)),
-                          child: HongguoSeriesCard(series: series, poster: _poster, favorited: true),
+      stage: LayoutBuilder(
+        builder: (context, constraints) {
+          final rowWidth = math.max<double>(120, math.min<double>(constraints.maxWidth - 32, 520));
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(DsSpace.s16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s16,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: DsSpace.s6,
+                  children: [
+                    Row(
+                      spacing: DsSpace.s8,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            t.hongguo.cardSampleRankMode,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.bodyStrong.copyWith(color: colors.text),
+                          ),
                         ),
+                        DsSwitch(
+                          value: _rankSample,
+                          semanticLabel: t.hongguo.cardSampleRankMode,
+                          onChanged: (value) => setState(() => _rankSample = value),
+                        ),
+                      ],
+                    ),
+                    // Exactly one caption line — never a four-line banner.
+                    Text(
+                      _rankSample ? t.hongguo.cardSampleRankCaption : t.hongguo.cardSamplePlainCaption,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.caption.copyWith(color: colors.textMuted),
+                    ),
+                  ],
                 ),
-              ),
+                Wrap(
+                  spacing: DsSpace.s16,
+                  runSpacing: DsSpace.s16,
+                  children: [
+                    for (final width in const <double>[140, 164])
+                      SizedBox(
+                        width: width,
+                        height: hongguoSeriesTileHeightOf(context, width, meta: metaOn),
+                        child: HongguoSeriesCard(
+                          series: series,
+                          posterWidget: _SampleVerticalPoster(title: series.title),
+                          favorited: true,
+                          favoritable: true,
+                        ),
+                      ),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: DsSpace.s8,
+                  children: [
+                    Text(
+                      t.common.layoutList,
+                      style: theme.typography.caption.copyWith(color: colors.textMuted),
+                    ),
+                    SizedBox(
+                      width: rowWidth,
+                      height: hongguoSeriesRowExtentOf(context),
+                      child: HongguoSeriesRow(
+                        series: series,
+                        posterWidget: _SampleVerticalPoster(title: series.title),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
+          );
+        },
+      ),
+      settings: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: DsSpace.s12,
+        children: [
+          DsListSection(
+            header: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: DsSpace.s4,
+              children: [
+                Text(t.common.layoutName),
+                Text(
+                  t.hongguo.globalLayoutPrefCaption,
+                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+                ),
+              ],
+            ),
+            children: const [LayoutFilterRow()],
           ),
-          // The strip under the stage wears the theme's own fill and type: on a
-          // page-coloured stage the floating white controls would vanish.
-          DecoratedBox(
-            decoration: BoxDecoration(
-              border: BorderDirectional(top: BorderSide(color: colors.border)),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
-              child: Row(
-                spacing: DsSpace.s8,
-                children: [
-                  SettingsPreviewCircleButton(
-                    icon: DsIcons.layoutGrid,
-                    semanticLabel: t.common.layoutGrid,
-                    selected: !_list,
-                    onSurface: true,
-                    onPressed: () => setState(() => _list = false),
-                  ),
-                  SettingsPreviewCircleButton(
-                    icon: DsIcons.layoutList,
-                    semanticLabel: t.common.layoutList,
-                    selected: _list,
-                    onSurface: true,
-                    onPressed: () => setState(() => _list = true),
-                  ),
-                  const SizedBox(width: DsSpace.s8),
-                  Text(design, style: theme.typography.small.copyWith(color: colors.textMuted)),
-                  const Spacer(),
-                ],
-              ),
-            ),
-          ),
+          const HongguoCardSettings(coverPieces: true),
         ],
       ),
-      // The panel follows the design on the stage: a list row has no cover
-      // corners, so the pieces only a cover carries are not offered while it
-      // shows.
-      settings: HongguoCardSettings(coverPieces: !_list),
     );
   }
 
-  /// Asks before every piece goes back to the designed default, then does it.
   Future<void> _confirmReset(BuildContext context) async {
     final t = context.t;
     final confirmed = await showAppDialog<bool>(
@@ -229,31 +252,30 @@ final class _HongguoCardPreviewPageState extends ConsumerState<HongguoCardPrevie
         ],
       ),
     );
-    if (!(confirmed ?? false)) return;
-    if (!mounted) return; // the ask outlived the page that raised it
+    if (!(confirmed ?? false) || !mounted) return;
     await ref.read(hongguoCardSettingsProvider.notifier).reset();
+    if (!mounted) return;
+    showDsToast(context: this.context, title: t.hongguo.resetDefaultsDone, status: DsStatus.success);
   }
 }
 
-/// A stable public sample: every piece has something to show, so turning one on
-/// and off is visible at a glance. The corner holds one state, and the sample
-/// carries all four of its candidates — the viewer's own place is left out,
-/// because a settings page cannot say where this device stopped.
-HongguoSeries _sampleSeries(Translations t) => HongguoSeries(
+/// Honest sample fields: normal list fields by default; board-only fields
+/// (`score`, `rank`, `coverTags`, heat, follower figure) only behind the
+/// explicit board-field switch. `today` stays false because no endpoint sends
+/// it — it is never fabricated even for the sample.
+HongguoSeries _sampleSeries(Translations t, {required bool rankFields}) => HongguoSeries(
   seriesId: 'preview',
   title: t.settings.hongguoCardPreviewTitle,
   episodeCount: 80,
-  score: '8.6',
-  playCount: 1280000,
+  score: rankFields ? '8.6' : '',
   intro: t.settings.hongguoCardPreviewIntro,
   category: t.settings.hongguoCardPreviewCategory,
-  hot: t.settings.hongguoCardPreviewHot,
-  coverTags: [t.settings.hongguoCardPreviewTag],
-  rank: 2,
-  today: true,
+  hot: rankFields ? t.settings.hongguoCardPreviewHot : '',
+  favoriteText: rankFields ? t.settings.hongguoCardPreviewHot : '',
+  coverTags: rankFields ? [t.settings.hongguoCardPreviewTag] : const [],
+  rank: rankFields ? 2 : null,
 );
 
-/// The switch's glyph for one card piece, drawn like the piece it stands for.
 DsIconData _elementIcon(HongguoCardElement element) => switch (element) {
   HongguoCardElement.rank => DsIcons.trophy,
   HongguoCardElement.coverTags => DsIcons.badge,
@@ -277,3 +299,85 @@ String _elementLabel(Translations t, HongguoCardElement element) => switch (elem
   HongguoCardElement.category => t.settings.hongguoCardCategory,
   HongguoCardElement.meta => t.settings.hongguoCardMeta,
 };
+
+/// A self-contained vertical 3:4 illustration used as sample poster artwork:
+/// dusk sky gradient, moon and layered mountain silhouettes — a real vertical
+/// poster composition at any resolution, with zero bundled asset changes.
+final class _SampleVerticalPoster extends StatelessWidget {
+  const _SampleVerticalPoster({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const CustomPaint(painter: _PosterArtPainter()),
+        PositionedDirectional(
+          bottom: 8,
+          start: 8,
+          end: 8,
+          child: IgnorePointer(
+            child: Text(
+              title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: OnVideoColors.foreground,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                height: 1.25,
+                shadows: [Shadow(color: Color(0x88000000), blurRadius: 6)],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+final class _PosterArtPainter extends CustomPainter {
+  const _PosterArtPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final sky = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFF223056), Color(0xFF5E4B8B), Color(0xFFD9836B)],
+      ).createShader(rect);
+    canvas.drawRect(rect, sky);
+
+    // Moon glow and moon disc.
+    final moonCenter = Offset(size.width * 0.68, size.height * 0.27);
+    canvas
+      ..drawCircle(moonCenter, size.width * 0.2, Paint()..color = const Color(0x22FFF2D6))
+      ..drawCircle(moonCenter, size.width * 0.12, Paint()..color = const Color(0xFFFFF1D0));
+
+    Path ridge(double baseY, List<double> peaks) {
+      final path = Path()
+        ..moveTo(0, size.height)
+        ..lineTo(0, baseY);
+      for (var i = 0; i < peaks.length; i++) {
+        final x = size.width * (i / (peaks.length - 1));
+        path.lineTo(x, baseY - size.height * peaks[i]);
+      }
+      path
+        ..lineTo(size.width, size.height)
+        ..close();
+      return path;
+    }
+
+    canvas
+      ..drawPath(ridge(size.height * 0.62, [0.06, 0.14, 0.08, 0.18, 0.09, 0.12, 0.05]), Paint()..color = const Color(0xFF5A4C7E))
+      ..drawPath(ridge(size.height * 0.76, [0.1, 0.04, 0.15, 0.07, 0.12, 0.05, 0.09]), Paint()..color = const Color(0xFF38335E))
+      ..drawPath(ridge(size.height * 0.9, [0.05, 0.09, 0.03, 0.08, 0.04, 0.07, 0.03]), Paint()..color = const Color(0xFF1D1A36));
+  }
+
+  @override
+  bool shouldRepaint(covariant _PosterArtPainter oldDelegate) => false;
+}

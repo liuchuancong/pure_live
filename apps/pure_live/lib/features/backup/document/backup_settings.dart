@@ -257,7 +257,6 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('danmaku.pip.scale', BackupPrefKind.floating),
   ('danmaku.showChatGifts', BackupPrefKind.boolean),
   ('danmaku.chatGiftsAboveTier', BackupPrefKind.boolean),
-  ('danmaku.superChatIncludesMembership', BackupPrefKind.boolean),
   ('danmaku.showGifts', BackupPrefKind.boolean),
   ('danmaku.chatCollapsed', BackupPrefKind.boolean),
   ('danmaku.interaction.tap', BackupPrefKind.boolean),
@@ -364,6 +363,7 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   // The huya video page's own column width.
   ('huya.videoColumnWidth', BackupPrefKind.floating),
   ('huya.followedUploaders', BackupPrefKind.string),
+  ('huya.favouriteVideos', BackupPrefKind.string),
   ('huya.search.history', BackupPrefKind.string),
   // The default Bilibili quality number and the station's playback choices.
   ('vod.quality.qn', BackupPrefKind.integer),
@@ -382,8 +382,6 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('vod.download.danmaku', BackupPrefKind.boolean),
   ('vod.download.retryAttempts', BackupPrefKind.integer),
   ('vod.download.retryDelaySeconds', BackupPrefKind.integer),
-  // The local library's folders, the music station's 本地音乐 shape.
-  ('vod.local.roots', BackupPrefKind.string),
   // The music module's source choice, rendition, list behaviour and the
   // imported scripts themselves.
   ('music.source.default', BackupPrefKind.string),
@@ -497,6 +495,9 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('hongguo.search.history', BackupPrefKind.string),
   // The series page's own episode rail width.
   ('hongguo.seriesRailWidth', BackupPrefKind.floating),
+  // The home's shape and the speed an episode opens at.
+  ('hongguo.homeForm', BackupPrefKind.string),
+  ('hongguo.defaultSpeed', BackupPrefKind.floating),
   // The station's download lane count and rendition; its queue itself points
   // at files this machine holds (see the gate's exclusion list).
   ('hongguo.download.maxConcurrent', BackupPrefKind.integer),

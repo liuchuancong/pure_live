@@ -12,32 +12,29 @@ enum HongguoCardElement {
   /// The board position flag in the cover's top-left corner.
   rank,
 
-  /// The source's own corner tags (爆剧 / 新剧 / 独播).
+  /// The source's own corner tag (爆剧 / 新剧 / 独播) beside the rank pill.
   coverTags,
 
-  /// The 今日 marker, as one of the cover's state candidates.
+  /// The 今日 marker at the cover's bottom-start (only when `today` is sent).
   today,
 
-  /// The score, as one of the cover's state candidates.
+  /// The score at the end of info line 3 (and only when a listing sends it).
   score,
 
-  /// The episode count, as one of the cover's state candidates. The corner
-  /// holds one state, and the listing's own reading is the last of them.
+  /// The episode count at the end of info line 2.
   episodes,
 
-  /// The red heart naming a title this device keeps, at the cover's end —
-  /// what a followed room's heart is on the room card. Off, the corner keeps
-  /// the state alone and the shelf is tended from the card's menu.
+  /// The red heart naming a title this device keeps, bare at the cover's end.
   favorite,
 
-  /// The heat text along the cover's foot.
+  /// The heat line in info line 3.
   hot,
 
-  /// The categories chip along the cover's foot.
+  /// The category line in info line 2.
   category,
 
-  /// The listing line under the title (whatever the cover's own corners
-  /// leave out — the heat or the categories, whichever their switch closed).
+  /// The whole info lines 2 and 3 under the title. When off, lines 2 and 3
+  /// fold away together and their child switches disable.
   meta,
 }
 
@@ -45,11 +42,11 @@ enum HongguoCardElement {
 @immutable
 final class HongguoCardVisibility {
   /// Creates a visibility set.
-  const HongguoCardVisibility(this.hidden);
+  const HongguoCardVisibility(this.hidden, {this.hoverPreview = true});
 
   /// Hides exactly [hidden].
-  factory HongguoCardVisibility.hiding(Iterable<HongguoCardElement> hidden) =>
-      HongguoCardVisibility(Set.unmodifiable(hidden));
+  factory HongguoCardVisibility.hiding(Iterable<HongguoCardElement> hidden, {bool hoverPreview = true}) =>
+      HongguoCardVisibility(Set.unmodifiable(hidden), hoverPreview: hoverPreview);
 
   /// Reads stored visibility; anything unreadable falls back to the default.
   ///
@@ -71,12 +68,12 @@ final class HongguoCardVisibility {
         }
       }
     }
-    return HongguoCardVisibility.hiding(elements);
+    final hoverPreview = value['hoverPreview'] != false;
+    return HongguoCardVisibility.hiding(elements, hoverPreview: hoverPreview);
   }
 
-  /// The designed default. The episode count and the score are off: the cover
-  /// carries one state pill, and where a poster wall has to choose, the
-  /// viewer's own progress and the station's newest marker read before them.
+  /// The designed default. The episode count and the score start off; hover
+  /// preview keeps its historical on default.
   static const HongguoCardVisibility standard = HongguoCardVisibility({
     HongguoCardElement.episodes,
     HongguoCardElement.score,
@@ -85,6 +82,10 @@ final class HongguoCardVisibility {
   /// The pieces not drawn.
   final Set<HongguoCardElement> hidden;
 
+  /// Whether a resting mouse pointer on a poster card starts a muted trial
+  /// preview of the drama on desktop (the 10th switch, alongside the 9 pieces).
+  final bool hoverPreview;
+
   /// Whether [element] is drawn.
   bool shows(HongguoCardElement element) => !hidden.contains(element);
 
@@ -92,8 +93,11 @@ final class HongguoCardVisibility {
   HongguoCardVisibility withElement(HongguoCardElement element, {required bool visible}) {
     final next = {...hidden};
     visible ? next.remove(element) : next.add(element);
-    return HongguoCardVisibility.hiding(next);
+    return HongguoCardVisibility.hiding(next, hoverPreview: hoverPreview);
   }
+
+  /// A copy with desktop hover preview on or off.
+  HongguoCardVisibility withHoverPreview({required bool value}) => HongguoCardVisibility(hidden, hoverPreview: value);
 
   /// The stored form.
   Map<String, Object?> toJson() => {
@@ -101,14 +105,18 @@ final class HongguoCardVisibility {
       for (final element in HongguoCardElement.values)
         if (hidden.contains(element)) element.name,
     ],
+    'hoverPreview': hoverPreview,
   };
 
   @override
   bool operator ==(Object other) =>
-      other is HongguoCardVisibility && other.hidden.length == hidden.length && other.hidden.containsAll(hidden);
+      other is HongguoCardVisibility &&
+      other.hoverPreview == hoverPreview &&
+      other.hidden.length == hidden.length &&
+      other.hidden.containsAll(hidden);
 
   @override
-  int get hashCode => Object.hashAllUnordered(hidden);
+  int get hashCode => Object.hash(hoverPreview, Object.hashAllUnordered(hidden));
 }
 
 /// The key the card visibility lives under; one set for every device.
@@ -150,6 +158,9 @@ base class HongguoCardSettingsController extends _$HongguoCardSettingsController
   /// Puts one piece on or off.
   Future<void> setElement(HongguoCardElement element, {required bool visible}) =>
       set(state.withElement(element, visible: visible));
+
+  /// Puts desktop hover preview on or off.
+  Future<void> setHoverPreview({required bool value}) => set(state.withHoverPreview(value: value));
 
   /// Puts the card back to the designed default.
   Future<void> reset() => set(HongguoCardVisibility.standard);

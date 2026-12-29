@@ -1,21 +1,24 @@
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey, PhysicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:pure_live/app/app.dart' show browseSettingsProvider;
+import 'package:pure_live/app/providers/boot/environment/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/features/settings/room/cards/room_card_settings.dart'
-    show kRoomCardInfoExtent, kRoomCardListDesignHeight;
+    show kRoomCardListDesignHeight;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/cards/hongguo_card_settings.dart';
 import 'package:pure_live/modules/hongguo/covers/hongguo_covers.dart';
 import 'package:pure_live/modules/hongguo/library/hongguo_library.dart';
 import 'package:pure_live/modules/hongguo/models/hongguo_models.dart';
+import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show kHongguoSite;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_series_preview.dart';
 import 'package:pure_live/shared/shared.dart';
 
-/// "1:02:03" for an episode's length, mirroring the station pages' clock.
+/// "1:02:03" (or "12:03") for a clock duration.
 String hongguoDurationText(Duration duration) {
   final hours = duration.inHours;
   final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
@@ -23,144 +26,124 @@ String hongguoDurationText(Duration duration) {
   return hours > 0 ? '$hours:$minutes:$seconds' : '${duration.inMinutes}:$seconds';
 }
 
-/// The information block under a poster card: the name on one line and the
-/// listing line on the next, at the height the room card's information area
-/// keeps. Held at a fixed height so a row of cards ends at the same line
-/// whatever its column width, and so a poster wall — whose tiles the grid
-/// fixes — never pushes the two lines over the card's edge.
-const double kHongguoSeriesCardInfoExtent = kRoomCardInfoExtent;
+/// The info block's base design height (at text scale 1.0) under a poster card:
+/// two fixed title slots plus two fixed meta line slots and gaps when [meta]
+/// is on; just the two title slots when [meta] is off. Passed unscaled to
+/// `CardGrid.infoExtent`, which scales it once.
+double hongguoSeriesCardInfoBase({required bool meta}) => meta ? 92.0 : 54.0;
 
-/// The name block's designed height, grown with system text so every poster
-/// grid and shelf gives the title and listing line the same room.
-double hongguoSeriesCardInfoExtent(BuildContext context) {
-  final scaled = AdaptiveLayoutScope.textScalerOf(context).scale(kHongguoSeriesCardInfoExtent);
-  return scaled < kHongguoSeriesCardInfoExtent ? kHongguoSeriesCardInfoExtent : scaled;
-}
-
-/// The poster card's width over height: the one measure both of its homes use,
-/// the card grids' tiles and [HongguoShelf]'s row. The 3:4 cover is a preference
-/// under it and takes the height the name block leaves.
-const double kHongguoSeriesTileAspect = 0.62;
-
-/// The height a poster tile of [width] stands at: the card's own measure, stated
-/// once because both of its homes and the card preview need the same number — the
-/// cover takes whatever the fixed name block leaves, so a caller that knows the
-/// width knows the height.
-double hongguoSeriesTileHeight(double width, {double? infoExtent}) {
-  final extra = infoExtent == null ? 0 : math.max(0, infoExtent - kHongguoSeriesCardInfoExtent);
-  return width / kHongguoSeriesTileAspect + extra;
-}
-
-/// The list layout's row height: the room card's own list measure, which this
-/// module's rows keep and the grids that host them hand them. A row built by
-/// hand — the shelf's, the board's — lands on it through [kHongguoSeriesRowPosterHeight]
-/// rather than by being told, so one change moves every list of titles.
-const double kHongguoSeriesRowExtent = kRoomCardListDesignHeight;
-
-/// The list row's height at the viewer's text scale: the design measure
-/// grows with the words the row carries — the title, the listing line, the
-/// board marks — so a scaled-up reading never wraps past the row. Hosts that
-/// hand a fixed extent to their grid ask this instead.
-double hongguoSeriesRowExtentOf(BuildContext context) {
-  final scaled = MediaQuery.textScalerOf(context).scale(kHongguoSeriesRowExtent);
-  return math.max(kHongguoSeriesRowExtent, scaled);
-}
-
-/// The extra line the board row's marks can wrap into: favorite, like, two
-/// tags, score and today fill one phone-wide line several times over, and a
-/// wrapped badge line inside the base measure overflows the fixed extent —
-/// the room list's own tags height, paid for the same reason.
-const double kHongguoRankRowMarksHeight = DsSpace.s20;
-
-/// The board row's height at the viewer's text scale: the lists' measure
-/// plus the marks line. Every board row pays it whether this one carries
-/// marks or not — a grid holds one extent for all its rows.
-double hongguoRankRowExtentOf(BuildContext context) {
-  const base = kHongguoSeriesRowExtent + kHongguoRankRowMarksHeight;
-  final scaled = MediaQuery.textScalerOf(context).scale(base);
+/// The info block's laid-out height, scaled once with system text using the
+/// exact formula `CardGrid` applies to `infoExtent` (`max(base, scale(base))`).
+double hongguoSeriesCardInfoExtent(BuildContext context, {bool meta = true}) {
+  final base = hongguoSeriesCardInfoBase(meta: meta);
+  final scaled = AdaptiveLayoutScope.textScalerOf(context).scale(base);
   return math.max(base, scaled);
 }
 
-/// The poster a list row leads with: as tall as that measure keeps once the
-/// row's own s8 band is off, so an intrinsic row is exactly the tile a grid
-/// gives it, and the two layouts of one feed cannot disagree by a few pixels.
+/// Base constant kept for callers that only need a design-time constant.
+const double kHongguoSeriesCardInfoExtent = 92;
+
+/// The exact tile height a poster card stands at in a bounded box of [width]:
+/// 3:4 cover plus the info block's laid-out height.
+double hongguoSeriesTileHeightOf(BuildContext context, double width, {required bool meta}) =>
+    width * 4 / 3 + hongguoSeriesCardInfoExtent(context, meta: meta);
+
+/// Legacy-compatible tile height helper for unscaled `infoExtent` callers.
+double hongguoSeriesTileHeight(double width, {double? infoExtent, bool meta = true}) =>
+    width * 4 / 3 + (infoExtent ?? hongguoSeriesCardInfoBase(meta: meta));
+
+/// The width/height ratio to pass as `CardGrid.aspectRatio` together with
+/// `infoExtent: hongguoSeriesCardInfoBase(meta:)` so `CardGrid`'s
+/// `ratioCardTileHeight` lands on `w*4/3 + scaledInfo` to the pixel, leaving
+/// the cover inside an exact 3:4 box (`w / (w*4/3 + I)`).
+double hongguoPosterTileAspect(
+  BuildContext context,
+  double content, {
+  required bool meta,
+  double spacing = DsSpace.s12,
+  int pinned = 0,
+  int phoneColumns = 0,
+}) {
+  final columns = hongguoPosterColumns(content, spacing: spacing, pinned: pinned, phoneColumns: phoneColumns);
+  final width = math.max<double>(1, (content - spacing * (columns - 1)) / columns);
+  return width / (width * 4 / 3 + hongguoSeriesCardInfoBase(meta: meta));
+}
+
+/// Kept for source compatibility with older references; new grids compute
+/// tile height through [hongguoPosterTileAspect] and [hongguoSeriesTileHeightOf].
+const double kHongguoSeriesTileAspect = 0.62;
+
+/// The list row's base design height (unscaled — hand this to
+/// `PagedCardGrid.listMainAxisExtent` so `_listDelegate` scales it once).
+const double kHongguoSeriesRowExtent = kRoomCardListDesignHeight;
+
+/// A list row's laid-out height for manual `SizedBox` hosts (already scaled).
+double hongguoSeriesRowExtentOf(BuildContext context) =>
+    math.max(kHongguoSeriesRowExtent, AdaptiveLayoutScope.textScalerOf(context).scale(kHongguoSeriesRowExtent));
+
+/// The base height of one board row's marks line (already accounted for in
+/// [kHongguoRankRowBaseExtent]).
+const double kHongguoRankRowMarksHeight = DsSpace.s20;
+
+/// The board row's base design height, unscaled for `listMainAxisExtent`.
+const double kHongguoRankRowBaseExtent = kHongguoSeriesRowExtent + kHongguoRankRowMarksHeight;
+
+/// A board row's laid-out height for manual `SizedBox` hosts (already scaled).
+double hongguoRankRowExtentOf(BuildContext context) =>
+    math.max(kHongguoRankRowBaseExtent, AdaptiveLayoutScope.textScalerOf(context).scale(kHongguoRankRowBaseExtent));
+
+/// Base row poster height kept as a constant for non-grid callers.
 const double kHongguoSeriesRowPosterHeight = kHongguoSeriesRowExtent - 2 * DsSpace.s8;
 
-/// The widest a poster tile gets: the app's own poster measure — what the area
-/// catalogue keeps — rather than the room feed's card width. A 16:9 cover can
-/// spend 340 pixels of width because it asks for 191 of height; the station's
-/// 0.62 tile asks for 548 at that same width, so a wall measured by the room
-/// feed shows one poster the height of a phone screen instead of a wall.
-const double kHongguoPosterCardWidth = 176;
+/// Target poster card width for a poster wall's column count.
+const double kHongguoPosterCardWidth = 168;
 
-/// The narrowest a poster tile may get: the share a row of [kHongguoPosterCardWidth]
-/// tiles leaves when the window cannot pay for another whole one. Below it the
-/// row takes a column back rather than thinning the posters into slivers.
-const double kHongguoPosterMinWidth = 140;
+/// Poster floor width reference (documented; unpinned walls aim at
+/// [kHongguoPosterCardWidth] with monotonic columns so transitions never drop
+/// a card from 215px to 140px in a single pixel of window resize).
+const double kHongguoPosterMinWidth = 136;
 
-/// Below this tile width the cover stops carrying two sayings: the viewer's own
-/// place in the title and the category phrase join the listing line, which says
-/// both wherever a row draws the title. At a phone's width the corner's mark,
-/// its pill and its heart cannot all fit between the cover's edges — they meet
-/// in the middle of the picture — while the station's short markers (今日, its
-/// score) still have room to stay on the cover.
+/// Kept for callers that branch on card width for layout density.
 const double kHongguoCoverChipFloor = 190;
 
-/// The columns a poster wall of [content] pixels takes: as many tiles of
-/// [kHongguoPosterCardWidth] as the row holds, less one when that would thin
-/// them past [kHongguoPosterMinWidth]; the viewer's [pinned] count raises
-/// the total when it asks for more columns. 0 — no pin — leaves the width
-/// to say.
-int hongguoPosterColumns(double content, {double spacing = DsSpace.s16, int pinned = 0}) {
+/// Monotonic poster columns for [content] width:
+/// - column count never decreases when width grows (`round` of a linear
+///   function, never `ceil` + single-step trim);
+/// - `pinned > 0` is honored at every width (a pin of 3 works below 444 too);
+/// - `phoneColumns > 0` (a phone's `browse.phoneColumns` setting) speaks on
+///   compact phone portrait widths so phones get 2 columns by default.
+int hongguoPosterColumns(double content, {double spacing = DsSpace.s12, int pinned = 0, int phoneColumns = 0}) {
   if (content <= 0) return 1;
-  double width(int columns) => (content - spacing * (columns - 1)) / columns;
-  var columns = math.max(1, ((content + spacing) / (kHongguoPosterCardWidth + spacing)).ceil());
-  if (columns > 1 && width(columns) < kHongguoPosterMinWidth) columns--;
-  if (pinned > columns) {
-    final fits = math.max(1, ((content + spacing) / (kHongguoPosterMinWidth + spacing)).floor());
-    columns = math.max(columns, math.min(pinned, fits));
-  }
+  if (phoneColumns > 0 && content < LiveWindow.compact) return phoneColumns.clamp(1, 3);
+  if (pinned > 0) return pinned.clamp(1, 12);
+  final columns = ((content + spacing) / (kHongguoPosterCardWidth + spacing)).round();
   return math.max(1, columns);
 }
 
-/// The card width a poster wall of [content] pixels gives itself: one even
-/// share of the row at the columns [hongguoPosterColumns] counts — the number
-/// a card grid hands its delegate as its own measure.
-double hongguoPosterExtentForWidth(double content, {double spacing = DsSpace.s16, int pinned = 0}) => content <= 0
+/// The `cardExtent` a poster wall hands `CardGrid` (`SliverGridDelegate` max
+/// cross-axis extent): the exact even share plus a 0.01 hair so Flutter's
+/// `ceil` picks exactly `hongguoPosterColumns` and never tips into `n + 1`.
+double hongguoPosterExtentForWidth(double content, {double spacing = DsSpace.s12, int pinned = 0, int phoneColumns = 0}) =>
+    content <= 0
     ? kHongguoPosterCardWidth
-    : columnExtentForWidth(content, hongguoPosterColumns(content, spacing: spacing, pinned: pinned), spacing);
+    : columnExtentForWidth(
+        content,
+        hongguoPosterColumns(content, spacing: spacing, pinned: pinned, phoneColumns: phoneColumns),
+        spacing,
+      );
 
-/// Where the head's 续播 puts the viewer, in seconds — null when the shelf has
-/// no place to go back to: an unfinished title, stopped partway inside, on an
-/// episode it can name. The head's verb reads the same answer, so the word on
-/// the button and the position it opens at cannot disagree.
+/// Where an unfinished local checkpoint puts the viewer, in seconds.
 double? hongguoResumeSeconds(HongguoWatchProgress? seen) =>
     seen != null && !seen.completed && seen.positionMs > 0 && seen.episodeVid.isNotEmpty
     ? seen.positionMs / 1000
     : null;
 
-/// What the local shelf says about a title: 已看完 once this device finished it,
-/// the episode it stopped at otherwise. One wording for the board's row, the
-/// poster card and the list row — the viewer's own state is said the same way
-/// wherever it appears.
+/// What the local shelf says about a title: 已看完 for a finished series,
+/// 看到第 N 集 otherwise.
 String hongguoWatchedLabel(Translations t, HongguoWatchProgress watched) =>
     watched.completed ? t.hongguo.watchedBadge : t.hongguo.favoriteWatchedTo(index: watched.episodeIndex);
 
-/// The one listing line a title gets, wherever it is listed: the poster card's
-/// line under its name, a list row's, a board row's, the shelf head's and the
-/// card menu's hover label. It joins the viewer's own progress — where the
-/// shelf knows it — with the episode total, the heat and the category, and the
-/// caller says which of those it has already drawn somewhere else.
-///
-/// [withEpisodeCount] is false where a figure the line would sit beside already
-/// names the series' own total — a favorite's 「共 80 集（+3）」 — and on the
-/// poster card, whose cover corners carry the reading and whose line is kept to
-/// one. Printing the count again in front of the number that is the count says
-/// one thing twice in a line, which a line does not do. [withFigure] and
-/// [withCategory] are false where the cover's foot holds the heat or the
-/// categories chip. [note] is the page's own reading of this title — the clock
-/// playback stood on — said once, at the line's end, the way the room card's row
-/// ends its meta line with the watch time.
+/// The listing line used by list rows, board rows and menus.
 String hongguoSeriesListingLine(
   Translations t,
   HongguoSeries series, {
@@ -176,7 +159,6 @@ String hongguoSeriesListingLine(
       ? '${t.hongguo.plays} ${AudienceFormat.format(series.playCount)}'
       : '';
   final parts = <String>[
-    // The viewer's own state leads the line, as it leads the board row's marks.
     if (watched case final seen?) hongguoWatchedLabel(t, seen),
     if (withEpisodeCount && series.episodeCount > 0) t.hongguo.episodesCount(count: series.episodeCount),
     if (withFigure && figure.isNotEmpty) figure,
@@ -186,9 +168,7 @@ String hongguoSeriesListingLine(
   return parts.join(' · ');
 }
 
-/// One favorite's own line: the reference's two readings — the episode
-/// total with what the check found it gained, or the pending note when the
-/// platform has not said — and where the viewer stopped.
+/// One favorite's own line on local favorites rows.
 String hongguoFavoriteLine(Translations t, HongguoLibraryState library, HongguoSeries series) {
   final update = library.updates[series.seriesId];
   final total = update?.total ?? series.episodeCount;
@@ -205,28 +185,127 @@ String hongguoFavoriteLine(Translations t, HongguoLibraryState library, HongguoS
   return parts.join(' · ');
 }
 
-/// One series as a poster card, in the room card's corner structure: the
-/// cover carries the scrim with one mark in each corner — the board place or
-/// the source's tag at its start, one state pill and the kept heart at its
-/// end, the category and the heat along its foot — then the title and the
-/// listing line under it. Which of the station's pieces appear is the card
-/// visibility setting's to say; the viewer's own progress is not one of them,
-/// the way it is not on the board's row.
+/// The one public share entry for a Hongguo series: detail, player, feed and
+/// card surfaces all call this so the link and share mechanism never diverge.
+Future<void> shareHongguoSeries(BuildContext context, {required String title, required String seriesId}) async {
+  final link = '$kHongguoSite/detail?series_id=${Uri.encodeComponent(seriesId)}';
+  await shareVideoLink(context, title.trim(), link);
+}
+
+/// Activates the currently focused control as a TV remote's OK would, by
+/// forwarding an `Enter` key-down to the focus node's own key handler (the
+/// exact callback Flutter's key dispatch invokes).
+bool hongguoActivateFocusedNode() {
+  final node = FocusManager.instance.primaryFocus;
+  final handler = node?.onKeyEvent;
+  if (node == null || handler == null || !node.hasPrimaryFocus) return false;
+  final result = handler(
+    node,
+    const KeyDownEvent(
+      logicalKey: LogicalKeyboardKey.enter,
+      physicalKey: PhysicalKeyboardKey.enter,
+      timeStamp: Duration.zero,
+    ),
+  );
+  return result == KeyEventResult.handled;
+}
+
+bool hongguoFocusIsEditing() {
+  var editing = false;
+  FocusManager.instance.primaryFocus?.context?.visitAncestorElements((element) {
+    if (element.widget is EditableText) {
+      editing = true;
+      return false;
+    }
+    return true;
+  });
+  return editing;
+}
+
+/// Wraps a subtree so a TV remote's `select` / `gameButtonA` OK key activates
+/// whichever real control currently holds focus (desen_ui pressables handle
+/// Enter/Space directly and ignore `select`, so `select` bubbles here).
+final class HongguoTvKeyScope extends StatelessWidget {
+  /// Creates the scope around [child].
+  const HongguoTvKeyScope({required this.child, super.key});
+
+  /// The subtree.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (node, event) {
+        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        final key = event.logicalKey;
+        if (key != LogicalKeyboardKey.select && key != LogicalKeyboardKey.gameButtonA) {
+          return KeyEventResult.ignored;
+        }
+        if (hongguoFocusIsEditing()) return KeyEventResult.ignored;
+        return hongguoActivateFocusedNode() ? KeyEventResult.handled : KeyEventResult.ignored;
+      },
+      child: child,
+    );
+  }
+}
+
+/// A corner capsule on a poster cover with a hard width cap and one-line
+/// ellipsis so it can never collide with the opposite corner.
+final class _CornerPill extends StatelessWidget {
+  const _CornerPill({required this.text, required this.maxWidth, this.background, this.foreground, this.bold = false});
+
+  final String text;
+  final double maxWidth;
+  final Color? background;
+  final Color? foreground;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: 2),
+        decoration: BoxDecoration(
+          color: background ?? OnVideoColors.coverMark,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.typography.caption.copyWith(
+            color: foreground ?? OnVideoColors.foreground,
+            fontSize: 11,
+            fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+            height: 1.3,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One series as a poster card: fixed 3:4 cover box (never derived from tile
+/// height minus info height), three fixed-slot info lines gated by the card
+/// switches, and non-colliding corner slots:
+/// - top-left: rank (<=48px) and source tag (<=54px) side by side inside
+///   `width - 52` so the right corner always has its own space;
+/// - top-right: the kept local favorite's bare red heart (no disc, no border);
+/// - bottom-left: 今日 only when the interface actually marks `today`;
+/// - bottom edge: the watch progress hairline; no category/heat chips on cover.
 final class HongguoSeriesCard extends ConsumerStatefulWidget {
-  /// The card for [series]; [onOpen] opens its page. [watched] is the local
-  /// shelf's row for the same series, drawn as the cover's state.
-  ///
-  /// [poster] replaces the series' own picture and [favorited] states the kept
-  /// mark without a shelf lookup — the card preview's sample, which must draw
-  /// both while never rewriting this device's library. [preview] true plays
-  /// the series' first episode on the poster while a pointer rests on the
-  /// card.
+  /// The card for [series]; [onOpen] opens its page.
   const HongguoSeriesCard({
     required this.series,
     this.onOpen,
     this.favoritable = false,
     this.watched,
     this.poster,
+    this.posterWidget,
     this.favorited,
     this.preview = false,
     super.key,
@@ -238,21 +317,24 @@ final class HongguoSeriesCard extends ConsumerStatefulWidget {
   /// Opens the series; null leaves the card inert.
   final VoidCallback? onOpen;
 
-  /// Whether the card offers the local shelf: the title kept is the red heart
-  /// at the cover's end, the way a followed room is.
+  /// Whether the card offers the local shelf's heart toggle.
   final bool favoritable;
 
-  /// Where this device left the series; null when it never opened it.
+  /// Where this device left the series; null when never opened.
   final HongguoWatchProgress? watched;
 
   /// The picture over [HongguoSeries.cover], when a caller brings one.
   final ImageProvider<Object>? poster;
 
-  /// Whether the title reads as kept, decided by the caller: null asks this
-  /// device's shelf, and a state given here draws the heart inert.
+  /// Custom cover artwork widget (the card preview's vertical poster art);
+  /// takes precedence over [poster] and [HongguoSeries.cover].
+  final Widget? posterWidget;
+
+  /// Whether the title reads as kept, decided by the caller (sample inert heart).
   final bool? favorited;
 
-  /// Whether resting a pointer on the card plays the series on its poster.
+  /// Whether resting a pointer on the card plays the series on its poster
+  /// (additionally gated by the card setting's `hoverPreview` switch).
   final bool preview;
 
   @override
@@ -260,12 +342,11 @@ final class HongguoSeriesCard extends ConsumerStatefulWidget {
 }
 
 final class _HongguoSeriesCardState extends ConsumerState<HongguoSeriesCard> with CoverPreviewDwell<HongguoSeriesCard> {
-  /// The card's own interaction states, observed through the pressable: the
-  /// preview's dwell rides them, a press rebuilds nothing.
   final WidgetStatesController _states = WidgetStatesController();
+  bool _hoverPreviewAllowed = true;
 
   @override
-  bool get coverPreviewEnabled => widget.preview;
+  bool get coverPreviewEnabled => widget.preview && _hoverPreviewAllowed;
 
   @override
   Widget buildCoverPreview() => HongguoSeriesPreview(series: widget.series);
@@ -291,103 +372,88 @@ final class _HongguoSeriesCardState extends ConsumerState<HongguoSeriesCard> wit
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
     final t = context.t;
+    final tv = ref.watch(adaptiveDeviceProvider.select((d) => d.isTv));
     final visibility = ref.watch(hongguoCardSettingsProvider);
+    final hoverSetting = visibility.hoverPreview;
+    final previewAllowed = hoverSetting && !tv;
+    if (previewAllowed != _hoverPreviewAllowed) {
+      _hoverPreviewAllowed = previewAllowed;
+    }
+    if (coverPreviewing && !coverPreviewEnabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) endCoverPreview();
+      });
+    }
+
+    final metaOn = visibility.shows(HongguoCardElement.meta);
+    final infoH = hongguoSeriesCardInfoExtent(context, meta: metaOn);
     final fallback = CoverFallback(title: series.title, padding: const EdgeInsets.all(DsSpace.s8));
     final rank = series.rank;
     final showsRank = visibility.shows(HongguoCardElement.rank) && rank != null;
     final firstTag = series.coverTags.isEmpty ? '' : series.coverTags.first;
-    // The corner's one mark: the board place where it is drawn and ranked,
-    // the source's tag wherever the corner is free — including where the
-    // board place is switched off.
-    final showsTag = visibility.shows(HongguoCardElement.coverTags) && !showsRank && firstTag.isNotEmpty;
+    final showsTag = visibility.shows(HongguoCardElement.coverTags) && firstTag.isNotEmpty;
     final showsToday = visibility.shows(HongguoCardElement.today) && series.today;
     final showsScore = visibility.shows(HongguoCardElement.score) && series.score.isNotEmpty;
     final showsEpisodes = visibility.shows(HongguoCardElement.episodes) && series.episodeCount > 0;
     final showsHot = visibility.shows(HongguoCardElement.hot) && series.hot.isNotEmpty;
     final showsCategory = visibility.shows(HongguoCardElement.category) && series.category.isNotEmpty;
-    // The corner holds the one state a wall of posters cannot show: where this
-    // device stopped, else the newest marker, else the listing's own reading.
     final seen = widget.watched;
-    final stateText = seen != null
-        ? hongguoWatchedLabel(t, seen)
-        : showsToday
-        ? t.hongguo.todayTag
-        : showsScore
-        ? series.score
-        : showsEpisodes
-        ? t.hongguo.allEpisodesCount(count: series.episodeCount)
-        : null;
     final favored =
         visibility.shows(HongguoCardElement.favorite) &&
         (widget.favorited ??
             (widget.favoritable &&
                 ref.watch(hongguoLibraryProvider.select((library) => library.isFavorite(series.seriesId)))));
-    // A kept state the caller gave is the sample's own: a heart that wrote would
-    // rewrite this device's library from a settings page.
     final onUnfavorite = widget.favorited == null
         ? () {
             final added = ref.read(hongguoLibraryProvider.notifier).toggleFavorite(series);
             showDsToast(context: context, title: added ? t.hongguo.favoriteToggleOn : t.hongguo.favoriteToggleOff);
           }
         : null;
-    return DsCard(
+
+    final titleStyle = theme.typography.bodyStrong.copyWith(color: colors.text, height: 1.3);
+    final captionStyle = theme.typography.caption.copyWith(color: colors.textMuted, height: 1.3);
+    final heatLine = showsHot ? series.hot : '';
+    final categoryLine = showsCategory ? series.category : '';
+
+
+    final card = DsCard(
       onPressed: widget.onOpen,
       semanticLabel: series.title,
       statesController: _states,
-      // The station's own poster wall: the picture and its words sit on the
-      // page, not in a plate. A white card under every poster is this app's
-      // room-card language, and on 红果 it read as a form of boxes — the
-      // reference lists posters straight on the canvas. The press, focus
-      // and hover vocabulary stays the card's; only its fill leaves.
-      style: const DsCardStyle(
+      style: DsCardStyle(
         padding: EdgeInsets.zero,
-        background: Color(0x00000000),
-        shadows: [],
-        hovered: DsCardStyle(background: Color(0x00000000), shadows: []),
+        background: const Color(0x00000000),
+        shadows: theme.shadows.surface,
+        hovered: DsCardStyle(background: const Color(0x00000000), shadows: theme.shadows.surfaceRaised),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(theme.radii.card),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 320.0;
-            // A tile at a phone's width carries one saying per corner, not two:
-            // the reading that belongs to the viewer — where this device stopped
-            // — joins the listing line, which says it wherever a row draws the
-            // title, and the category phrase does the same. What stays on the
-            // cover is the board place and the station's heat.
-            final wideCover = width >= kHongguoCoverChipFloor;
-            final onCoverState = wideCover || seen == null;
-            final onCoverCategory = showsCategory && wideCover;
-            // The card's own line is the listing line with whatever its corners
-            // carry taken out of it, and without the total: the cover's foot and
-            // the state pill say the readings, this line says what they left.
-            final metaLine = visibility.shows(HongguoCardElement.meta)
-                ? hongguoSeriesListingLine(
-                    t,
-                    series,
-                    withEpisodeCount: false,
-                    watched: onCoverState ? null : seen,
-                    withFigure: !showsHot,
-                    withCategory: !onCoverCategory,
-                  )
-                : '';
+            final width = constraints.maxWidth.isFinite && constraints.maxWidth > 0 ? constraints.maxWidth : 160.0;
+            final coverH = constraints.hasBoundedHeight ? math.max<double>(0, constraints.maxHeight - infoH) : width * 4 / 3;
+            final unit = infoH / hongguoSeriesCardInfoBase(meta: metaOn);
+            final padTop = 6.0 * unit;
+            final titleSlotH = 40.0 * unit;
+            final gapH = 2.0 * unit;
+            final metaSlotH = 17.0 * unit;
+            final usedH = metaOn
+                ? padTop + titleSlotH + gapH + metaSlotH + gapH + metaSlotH
+                : padTop + titleSlotH;
+            final padBottom = math.max<double>(0, infoH - usedH);
+            final leftMaxWidth = math.max<double>(0, width - 52);
+
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Both of the card's homes bound its height — a poster wall's
-                // tile, the shelf's own measure — so the cover takes the height
-                // the fixed name block leaves instead of asking for a 3:4 a
-                // narrow column cannot pay for.
-                Expanded(
-                  // The poster is its own rounded picture now that no card
-                  // plate backs it: all four corners follow the theme's card
-                  // radius, the way the station's posters are cut.
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(theme.radii.card),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        ListenableBuilder(
+                SizedBox(
+                  height: coverH,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(theme.radii.card),
+                        child: ListenableBuilder(
                           listenable: _states,
                           builder: (context, child) => AnimatedScale(
                             scale: _states.value.contains(WidgetState.hovered) ? 1.03 : 1.0,
@@ -395,126 +461,186 @@ final class _HongguoSeriesCardState extends ConsumerState<HongguoSeriesCard> wit
                             curve: PlMotion.of(context).moveCurve,
                             child: child,
                           ),
-                          child: widget.poster == null && series.cover.isEmpty
+                          child: widget.posterWidget != null
+                              ? widget.posterWidget!
+                              : (widget.poster == null && series.cover.isEmpty)
                               ? fallback
                               : DsImage(
                                   image: widget.poster ?? hongguoCoverImage(series.cover),
-                                  aspectRatio: 3 / 4,
+                                  width: width,
+                                  height: coverH,
                                   semanticLabel: series.title,
                                   fallback: fallback,
                                 ),
                         ),
-                        const Positioned.fill(
-                          child: IgnorePointer(
-                            child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
+                      ),
+                      // Cheap top shade so corner pills and the bare heart stay
+                      // legible on bright posters; no blur, no bottom chips.
+                      const PositionedDirectional(
+                        top: 0,
+                        start: 0,
+                        end: 0,
+                        height: 44,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [OnVideoColors.veil, OnVideoColors.clear],
+                              ),
+                            ),
                           ),
                         ),
+                      ),
+                      if (coverPreviewing && previewAllowed)
                         Positioned.fill(
-                          child: AnimatedSwitcher(
-                            duration: PlMotion.of(context).crossfade,
-                            switchInCurve: PlMotion.of(context).fadeCurve,
-                            switchOutCurve: PlMotion.of(context).fadeOutCurve,
-                            child: coverPreviewing ? buildCoverPreview() : const SizedBox.shrink(),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(theme.radii.card),
+                            child: buildCoverPreview(),
                           ),
                         ),
-                        if (showsRank || showsTag)
-                          PositionedDirectional(
-                            top: DsSpace.s8,
-                            start: DsSpace.s8,
-                            // One mark, not a column of them: the board place
-                            // where it is drawn and ranked, the source's own tag
-                            // wherever the corner is left free.
-                            child: _CoverMark(rank: showsRank ? rank : null, label: showsTag ? firstTag : null),
+                      if (seen != null && (seen.completed || seen.fraction > 0))
+                        PositionedDirectional(
+                          bottom: 0,
+                          start: 0,
+                          end: 0,
+                          child: IgnorePointer(
+                            child: HongguoProgressStripe(fraction: seen.completed ? 1.0 : seen.fraction),
                           ),
-                        if ((stateText != null && onCoverState) || favored)
-                          PositionedDirectional(
-                            top: DsSpace.s8,
-                            end: DsSpace.s8,
+                        ),
+                      if ((showsRank || showsTag) && leftMaxWidth > 8)
+                        PositionedDirectional(
+                          top: DsSpace.s6,
+                          start: DsSpace.s6,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: leftMaxWidth),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
-                              spacing: DsSpace.s6,
+                              spacing: DsSpace.s4,
                               children: [
-                                if (stateText != null && onCoverState)
-                                  // Half the tile, not six-tenths: the mark holds
-                                  // the corner this row faces, and at a phone's
-                                  // width the two readings would otherwise meet
-                                  // in the middle of the cover.
-                                  RoomCoverChip(compact: true, text: stateText, maxWidth: width * 0.5),
-                                // The heart is the kept state, not an offer: an
-                                // unkept title leaves the corner to the state, the
-                                // way an unfollowed room leaves it to nothing.
-                                if (favored) _FavoriteHeartButton(onPressed: onUnfavorite),
+                                if (showsRank)
+                                  Flexible(
+                                    child: _CornerPill(
+                                      text: '$rank',
+                                      maxWidth: 48,
+                                      background: rank <= 3 ? colors.accent : OnVideoColors.coverMark,
+                                      foreground: rank <= 3 ? colors.onAccent : OnVideoColors.foreground,
+                                      bold: true,
+                                    ),
+                                  ),
+                                if (showsTag)
+                                  Flexible(child: _CornerPill(text: firstTag, maxWidth: 54)),
                               ],
                             ),
                           ),
-                        if (onCoverCategory || showsHot)
-                          PositionedDirectional(
-                            start: DsSpace.s8,
-                            end: DsSpace.s8,
-                            bottom: DsSpace.s8,
+                        ),
+                      if (favored && !tv)
+                        PositionedDirectional(
+                          top: DsSpace.s4,
+                          end: DsSpace.s4,
+                          child: DsTooltip(
+                            message: t.hongguo.unfavorite,
+                            excludeFromSemantics: true,
+                            child: DsPressable(
+                              semanticLabel: t.hongguo.unfavorite,
+                              onPressed: onUnfavorite,
+                              builder: (context, states, _) => SizedBox(
+                                width: 32,
+                                height: 32,
+                                child: Center(
+                                  child: DsIcon(DsIcons.heart, size: 20, fill: true, color: colors.danger.fill),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (showsToday)
+                        PositionedDirectional(
+                          bottom: DsSpace.s6,
+                          start: DsSpace.s6,
+                          child: _CornerPill(text: t.hongguo.todayTag, maxWidth: math.max<double>(32, width * 0.5)),
+                        ),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  height: infoH,
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(2, padTop, 2, padBottom),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          height: titleSlotH,
+                          child: Text(
+                            series.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: titleStyle,
+                            strutStyle: StrutStyle.fromTextStyle(
+                              titleStyle,
+                              height: 1.3,
+                              forceStrutHeight: true,
+                            ),
+                          ),
+                        ),
+                        if (metaOn) ...[
+                          SizedBox(height: gapH),
+                          SizedBox(
+                            height: metaSlotH,
                             child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
+                              spacing: DsSpace.s4,
                               children: [
-                                // The category holds the corner it starts in and
-                                // the figure the opposite one, as the room card
-                                // does — the spacer takes what is left over.
                                 Expanded(
-                                  child: Align(
-                                    alignment: AlignmentDirectional.centerStart,
-                                    child: onCoverCategory
-                                        ? RoomCoverChip(text: series.category, maxWidth: width * 0.55)
-                                        : const SizedBox.shrink(),
+                                  child: Text(
+                                    categoryLine,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: captionStyle,
                                   ),
                                 ),
-                                if (onCoverCategory && showsHot) const SizedBox(width: DsSpace.s8),
-                                if (showsHot)
-                                  RoomCoverChip(
-                                    text: series.hot,
-                                    icon: DsIcons.flame,
-                                    // The station's heat line is a phrase
-                                    // ("1.2万人在看"), not the bare figure the
-                                    // room card's corner carries, so it takes
-                                    // the wider of the foot's two shares.
-                                    maxWidth: width * 0.55,
+                                if (showsEpisodes)
+                                  Text(
+                                    t.hongguo.episodesCount(count: series.episodeCount),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: captionStyle,
+                                  ),
+                              ],
+                            ),
+                          ),
+                          SizedBox(height: gapH),
+                          SizedBox(
+                            height: metaSlotH,
+                            child: Row(
+                              spacing: DsSpace.s4,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    heatLine,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: captionStyle,
+                                  ),
+                                ),
+                                if (showsScore)
+                                  Text(
+                                    series.score,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: theme.typography.numeric(
                                       theme.typography.caption.copyWith(
-                                        color: OnVideoColors.foreground,
-                                        fontWeight: FontWeight.w600,
+                                        color: colors.accentText,
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.3,
                                       ),
                                     ),
                                   ),
                               ],
                             ),
                           ),
-                      ],
-                    ),
-                  ),
-                ),
-                ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: hongguoSeriesCardInfoExtent(context)),
-                  child: Padding(
-                    // The name sits close under the poster and the listing line
-                    // under it, both on one line — the room card's information
-                    // area, at its height.
-                    padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: DsSpace.s3,
-                      children: [
-                        Text(
-                          series.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.typography.bodyStrong.copyWith(color: colors.text),
-                        ),
-                        if (metaLine.isNotEmpty)
-                          Text(
-                            metaLine,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.typography.caption.copyWith(color: colors.textMuted),
-                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -525,155 +651,61 @@ final class _HongguoSeriesCardState extends ConsumerState<HongguoSeriesCard> wit
         ),
       ),
     );
+    return HongguoTvKeyScope(child: card);
   }
 }
 
-/// The one mark the cover's top-left corner carries: the board place, or the
-/// source's own tag where the listing ranks nothing — at the size the room
-/// card's platform mark keeps.
-final class _CoverMark extends StatelessWidget {
-  const _CoverMark({this.rank, this.label});
-
-  final int? rank;
-
-  /// The source's corner label (爆剧 / 新剧 / 独播); null when [rank] is the mark.
-  final String? label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    final leading = rank != null && rank! <= 3;
-    final text = label ?? '$rank';
-    return DsBadge(
-      label: Text(text),
-      dot: false,
-      icon: rank == null ? null : const DsIcon(DsIcons.trophy),
-      style: DsBadgeStyle(
-        // The badge grows with its caption instead of a fixed height: a
-        // scaled-up font would clip inside a pinned 22px (the room card's
-        // platform mark keeps the same padding-shaped badge).
-        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s3),
-        background: leading ? colors.accent : OnVideoColors.scrim,
-        foreground: leading ? colors.onAccent : OnVideoColors.foreground,
-        borderRadius: BorderRadius.circular(6),
-        textStyle: theme.typography.caption.copyWith(fontWeight: FontWeight.w700),
-        iconSize: 12,
-        gap: DsSpace.s4,
-      ),
-    );
-  }
-}
-
-/// The card's kept state at the cover's corner: the red heart the room card's
-/// follow button is, and the press takes the title off the shelf. A null
-/// [onPressed] draws it inert, which is how the card preview shows the mark.
-final class _FavoriteHeartButton extends StatelessWidget {
-  const _FavoriteHeartButton({required this.onPressed});
-
-  /// Takes the title off this device's shelf; null leaves the mark inert.
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    return DsTooltip(
-      message: t.hongguo.unfavorite,
-      excludeFromSemantics: true,
-      child: DsButton.icon(
-        onPressed: onPressed,
-        semanticLabel: t.hongguo.unfavorite,
-        size: DsSize.xs,
-        variant: DsButtonVariant.ghost,
-        icon: const DsIcon(DsIcons.heart),
-        style: DsButtonStyle(
-          height: 28,
-          padding: EdgeInsets.zero,
-          background: const Color(0x00000000),
-          foreground: DsTheme.colorsOf(context).danger.fill,
-          borderWidth: 0,
-          borderRadius: BorderRadius.circular(DsRadii.pill),
-          iconSize: 14,
-          shadows: const [],
-          hovered: const DsButtonStyle(background: Color(0x00000000)),
-          pressed: const DsButtonStyle(background: Color(0x00000000)),
-        ),
-      ),
-    );
-  }
-}
-
-/// The poster both list rows lead with: the series' own picture at the row's
-/// measure, read through [hongguoCoverImage] like every other face of it — the
-/// station's covers are HEIC behind a path-bound URL, and a row that asked for
-/// the bare link would show a blank. [poster] replaces that picture for a caller
-/// that brings its own, the card preview's sample.
+/// The poster a list row leads with, at the row's real height (never a fixed
+/// 72px thumbnail floating inside a scaled-up row box).
 final class _RowPoster extends StatelessWidget {
-  const _RowPoster({required this.series, this.poster});
+  const _RowPoster({required this.series, required this.height, this.poster, this.posterWidget});
 
   final HongguoSeries series;
-
-  /// The picture over [HongguoSeries.cover], when a caller brings one.
+  final double height;
   final ImageProvider<Object>? poster;
+  final Widget? posterWidget;
 
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
     final fallback = CoverFallback(title: series.title, padding: const EdgeInsets.all(DsSpace.s4));
+    final posterHeight = math.max<double>(24, height);
+    final posterWidth = posterHeight * 3 / 4;
     return SizedBox(
-      height: kHongguoSeriesRowPosterHeight,
-      child: AspectRatio(
-        aspectRatio: 3 / 4,
-        child: ClipRRect(
-          // The radius reads the poster's width — height at the 3:4 face —
-          // the same measure the AspectRatio below renders.
-          borderRadius: BorderRadius.circular(theme.radii.control(kHongguoSeriesRowPosterHeight * 3 / 4)),
-          child: poster == null && series.cover.isEmpty
-              ? fallback
-              : DsImage(
-                  image: poster ?? hongguoCoverImage(series.cover),
-                  aspectRatio: 3 / 4,
-                  semanticLabel: series.title,
-                  fallback: fallback,
-                ),
-        ),
+      width: posterWidth,
+      height: posterHeight,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(theme.radii.control(posterWidth)),
+        child: posterWidget != null
+            ? posterWidget!
+            : (poster == null && series.cover.isEmpty)
+            ? fallback
+            : DsImage(
+                image: poster ?? hongguoCoverImage(series.cover),
+                width: posterWidth,
+                height: posterHeight,
+                semanticLabel: series.title,
+                fallback: fallback,
+              ),
       ),
     );
   }
 }
 
-/// One series as the list layout's row: the poster at the row's measure, then
-/// the title and the listing line beside it — the same two lines, and the same
-/// words, as [HongguoSeriesCard] — with the listing's own synopsis on a third
-/// line under them. The row is that card with its cover taken down to a poster
-/// and its corners folded into the listing line; the poster's fixed height never
-/// had room for the synopsis, so only the row reads it, the way only the room
-/// card's row reads a room's follow tags.
-///
-/// The row is the other shape of the same feed — a wall and its rows are one
-/// listing seen through [PagedCardGrid]'s layout switch — so the card's
-/// 「信息行」 switch closes this line as it closes the card's, and the pieces the
-/// row folds into it stay folded: the switches that choose a cover corner have
-/// no corner to choose here.
+/// One series as a list row: fixed 3:4 poster, title line, meta line and one
+/// detail line inside the grid's scaled-once row extent.
 final class HongguoSeriesRow extends ConsumerWidget {
-  /// The row for [series]; [onOpen] opens its page. [withEpisodeCount] is false
-  /// where the row's own figure line already names the series' total, so the
-  /// listing line must not say it a second time. [watched] is the local shelf's
-  /// row for the same series, where the listing is one the viewer browses rather
-  /// than one read by progress (收藏 and 历史 say it themselves). [note] is this
-  /// page's own reading of the title — the history's clock — said once at the
-  /// listing line's end. [progress] is the watched fraction the history holds,
-  /// drawn as [HongguoProgressStripe] along the card's bottom inner edge —
-  /// part of the card, not a bar stacked under it.
   const HongguoSeriesRow({
     required this.series,
     this.onOpen,
-    this.trailing,
     this.withEpisodeCount = true,
     this.watched,
     this.note,
     this.progress,
     this.poster,
+    this.posterWidget,
+    this.trailing,
+    this.onMenu,
     super.key,
   });
 
@@ -683,94 +715,116 @@ final class HongguoSeriesRow extends ConsumerWidget {
   /// Opens the series; null leaves the row inert.
   final VoidCallback? onOpen;
 
-  /// Whether the row's own figure line already names the episode total.
+  /// Whether the row's line names the episode total.
   final bool withEpisodeCount;
 
-  /// Where this device left the series; null when it never opened it.
+  /// Where this device left the series.
   final HongguoWatchProgress? watched;
 
-  /// The page's own reading, at the listing line's end; null when it has none.
+  /// The page's own note (clock, premiere text) at the line's end.
   final String? note;
 
-  /// The share of the series this device has watched, 0..1; null when the
-  /// caller holds no reading of it. Non-null draws [HongguoProgressStripe]
-  /// along the card's bottom inner edge, the history's marker kept on the
-  /// card instead of stacked under it.
+  /// Watch fraction drawn as a hairline at the row's bottom edge.
   final double? progress;
 
-  /// The row's own action, drawn at the row's end — the ✕ that drops the
-  /// series from the page showing it, the box that picks it for a batch, the
-  /// button that reserves it.
+  /// Replaces the poster picture.
+  final ImageProvider<Object>? poster;
+
+  /// Custom poster widget (preview samples).
+  final Widget? posterWidget;
+
+  /// Trailing widget(s) at the row's end (checkbox, button).
   final Widget? trailing;
 
-  /// The picture over [HongguoSeries.cover], when a caller brings one.
-  final ImageProvider<Object>? poster;
+  /// Opens the card's menu from a visible `⋮` button at the row's end.
+  final VoidCallback? onMenu;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
-    final line = ref.watch(hongguoCardSettingsProvider).shows(HongguoCardElement.meta)
-        ? hongguoSeriesListingLine(context.t, series, withEpisodeCount: withEpisodeCount, watched: watched, note: note)
+    final t = context.t;
+    final line = ref.watch(hongguoCardSettingsProvider.select((v) => v.shows(HongguoCardElement.meta)))
+        ? hongguoSeriesListingLine(t, series, withEpisodeCount: withEpisodeCount, watched: watched, note: note)
         : '';
+    final second = series.intro.isNotEmpty ? series.intro : series.category;
     return DsCard(
       onPressed: onOpen,
       semanticLabel: series.title,
       style: const DsCardStyle(padding: EdgeInsets.zero),
-      // The watched stripe overlays the card instead of stacking under it:
-      // a row is one card, and its marker sits on the card's bottom inner
-      // edge, the way the cover card's chips belong to its cover.
       child: Stack(
         children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: DsSpace.s16, vertical: DsSpace.s8),
-              child: Row(
-                spacing: DsSpace.s12,
-                children: [
-                  _RowPoster(series: series, poster: poster),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: DsSpace.s4,
-                      children: [
-                        Text(
-                          series.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.typography.bodyStrong.copyWith(color: colors.text),
-                        ),
-                        if (line.isNotEmpty)
-                          Text(
-                            line,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.typography.caption.copyWith(color: colors.textMuted),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final h = constraints.maxHeight.isFinite && constraints.maxHeight > 0 ? constraints.maxHeight : kHongguoSeriesRowExtent;
+              final innerH = math.max<double>(24, h - 16);
+              final unit = innerH / (kHongguoSeriesRowExtent - 16);
+              final titleH = 24.0 * unit;
+              final metaH = 20.0 * unit;
+              final gapH = 4.0 * unit;
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
+                child: Row(
+                  spacing: DsSpace.s12,
+                  children: [
+                    _RowPoster(series: series, height: innerH, poster: poster, posterWidget: posterWidget),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            height: titleH,
+                            child: Text(
+                              series.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.bodyStrong.copyWith(color: colors.text),
+                            ),
                           ),
-                        // The row's own third line, the way the room card's row
-                        // keeps a line for the follow tags: the listing's synopsis,
-                        // which a poster's fixed height never had room for.
-                        if (series.intro.isNotEmpty)
-                          Text(
-                            series.intro,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                          SizedBox(height: gapH),
+                          SizedBox(
+                            height: metaH,
+                            child: line.isEmpty
+                                ? const SizedBox.shrink()
+                                : Text(
+                                    line,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.typography.caption.copyWith(color: colors.textMuted),
+                                  ),
                           ),
-                      ],
+                          SizedBox(height: gapH),
+                          SizedBox(
+                            height: metaH,
+                            child: second.isEmpty
+                                ? const SizedBox.shrink()
+                                : Text(
+                                    second,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                                  ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  ?trailing,
-                ],
-              ),
-            ),
+                    ?trailing,
+                    if (onMenu != null)
+                      DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        icon: const DsIcon(DsIcons.ellipsisVertical, size: 18),
+                        semanticLabel: t.common.more,
+                        onPressed: onMenu,
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
           if (progress != null)
             PositionedDirectional(
-              // Inside the s8 band the row's own padding leaves at its foot,
-              // so the stripe never covers the poster or the three lines.
               bottom: 0,
               start: DsSpace.s12,
               end: DsSpace.s12,
@@ -782,31 +836,200 @@ final class HongguoSeriesRow extends ConsumerWidget {
   }
 }
 
-/// One board title as the station's app lists it: the place, the poster, the
-/// name with its heat beside it, then the listing line the poster card and the
-/// list row use, and under it the board's own marks — the tags, the score, the
-/// newest marker and the social figures. The board reads as rows because a
-/// hundred titles have to be scanned, not admired; its lines, its measure and
-/// its words are [HongguoSeriesRow]'s, so one feed in either layout is one
-/// design.
+/// A history row (local or cloud): poster, title, 「第 N 集 · mm:ss」 clock,
+/// progress bar, a direct resume primary button and a `⋮` menu door. Tapping
+/// the title or cover opens detail; 「续播」 goes straight to that second.
+final class HongguoHistoryRow extends StatelessWidget {
+  const HongguoHistoryRow({
+    required this.series,
+    required this.episodeIndex,
+    required this.positionMs,
+    this.fraction,
+    this.completed = false,
+    this.onOpen,
+    this.onResume,
+    this.trailing,
+    this.onMenu,
+    this.posterWidget,
+    super.key,
+  });
+
+  /// The series snapshot.
+  final HongguoSeries series;
+
+  /// The 1-based episode number shown on the row.
+  final int episodeIndex;
+
+  /// Position in milliseconds.
+  final int positionMs;
+
+  /// Watched fraction 0..1 (null when unknown).
+  final double? fraction;
+
+  /// Whether the whole series is finished.
+  final bool completed;
+
+  /// Opens the series detail.
+  final VoidCallback? onOpen;
+
+  /// Resumes directly at this episode and second in the player.
+  final VoidCallback? onResume;
+
+  /// Trailing widget (e.g. manage checkbox) replacing the resume button.
+  final Widget? trailing;
+
+  /// Opens the row's menu.
+  final VoidCallback? onMenu;
+
+  /// Custom poster art (samples).
+  final Widget? posterWidget;
+
+  /// Base row extent passed unscaled to `listMainAxisExtent`.
+  static const double baseExtent = 108;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = DsTheme.colorsOf(context);
+    final theme = DsTheme.of(context);
+    final t = context.t;
+    final clock = hongguoDurationText(Duration(milliseconds: positionMs));
+    final statusLine = completed
+        ? '${t.hongguo.watchedBadge} · ${t.hongguo.episodeLabel(index: episodeIndex)}'
+        : t.hongguo.historyEpisodeClock(index: episodeIndex, time: clock);
+    final ratio = fraction?.clamp(0.0, 1.0);
+
+    return DsCard(
+      onPressed: onOpen,
+      semanticLabel: series.title,
+      style: const DsCardStyle(padding: EdgeInsets.zero),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final h = constraints.maxHeight.isFinite && constraints.maxHeight > 0 ? constraints.maxHeight : baseExtent;
+          final w = constraints.maxWidth.isFinite && constraints.maxWidth > 0 ? constraints.maxWidth : 320.0;
+          final innerH = math.max<double>(40, h - 16);
+          final unit = innerH / (baseExtent - 16);
+          final titleH = 26.0 * unit;
+          final metaH = 26.0 * unit;
+          final gapH = 6.0 * unit;
+          final progressSlotH = 28.0 * unit;
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
+            child: Row(
+              spacing: DsSpace.s12,
+              children: [
+                _RowPoster(series: series, height: innerH, posterWidget: posterWidget),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        height: titleH,
+                        child: Text(
+                          series.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.bodyStrong.copyWith(color: colors.text),
+                        ),
+                      ),
+                      SizedBox(height: gapH),
+                      SizedBox(
+                        height: metaH,
+                        child: Text(
+                          statusLine,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.caption.copyWith(color: colors.textMuted),
+                        ),
+                      ),
+                      SizedBox(height: gapH),
+                      SizedBox(
+                        height: progressSlotH,
+                        child: ratio == null
+                            ? (series.category.isEmpty
+                                  ? const SizedBox.shrink()
+                                  : Text(
+                                      series.category,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                                    ))
+                            : Center(
+                                child: DsProgressBar(
+                                  value: ratio,
+                                  semanticLabel: statusLine,
+                                  style: const DsProgressBarStyle(height: 4),
+                                ),
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+                ?trailing,
+                if (trailing == null && onResume != null && w >= 380)
+                  DsButton(
+                    variant: DsButtonVariant.primary,
+                    size: DsSize.sm,
+                    leading: const DsIcon(DsIcons.play, size: 14),
+                    onPressed: onResume,
+                    child: Text(t.hongguo.resumePlayVerb),
+                  )
+                else if (trailing == null && onResume != null)
+                  DsButton.icon(
+                    variant: DsButtonVariant.primary,
+                    size: DsSize.sm,
+                    icon: const DsIcon(DsIcons.play, size: 16),
+                    semanticLabel: t.hongguo.resumePlayVerb,
+                    onPressed: onResume,
+                  ),
+                if (onMenu != null)
+                  DsButton.icon(
+                    variant: DsButtonVariant.ghost,
+                    size: DsSize.sm,
+                    icon: const DsIcon(DsIcons.ellipsisVertical, size: 18),
+                    semanticLabel: t.common.more,
+                    onPressed: onMenu,
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// One board title as a rank row: place, 3:4 poster, title (+heat), listing
+/// line and at most three non-empty marks on one fixed-height line — never a
+/// wrapping badge pile that overflows the row extent.
 final class HongguoRankRow extends ConsumerWidget {
-  /// The row for [series] at [position], used when the listing carries no
-  /// place of its own. [watched] is the local shelf's row for the same
-  /// series, when there is one: it joins the listing line, not the marks.
-  const HongguoRankRow({required this.series, this.position = 1, this.watched, this.onOpen, super.key});
+  const HongguoRankRow({
+    required this.series,
+    this.position = 1,
+    this.watched,
+    this.onOpen,
+    this.onMenu,
+    this.posterWidget,
+    super.key,
+  });
 
   /// The series shown.
   final HongguoSeries series;
 
-  /// The fallback place.
+  /// Fallback place.
   final int position;
 
-  /// Where this device left the series: the line says 已看完 or the episode it
-  /// stopped at. Null when nothing of it has been watched.
+  /// Local progress.
   final HongguoWatchProgress? watched;
 
-  /// Opens the series; null leaves the row inert.
+  /// Opens the series.
   final VoidCallback? onOpen;
+
+  /// Opens the card's menu.
+  final VoidCallback? onMenu;
+
+  /// Custom poster art (samples).
+  final Widget? posterWidget;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -814,139 +1037,159 @@ final class HongguoRankRow extends ConsumerWidget {
     final theme = DsTheme.of(context);
     final t = context.t;
     final rank = series.rank ?? position;
-    // The column grades its ink by place: the accent is the first place's
-    // alone, the second and third keep the primary and secondary inks a step
-    // below it, and every place after is the subtle ink any number is read in.
     final tone = switch (rank) {
       1 => colors.accentText,
       2 => colors.text,
       3 => colors.textMuted,
       _ => colors.textSubtle,
     };
-    // The heat keeps the place the board gives it — beside the name — so the
-    // listing line is built without the figure it would print a second time.
-    // That line is the card's 「信息行」 switch's; the board's own marks — its
-    // place, its tags, its score — are the page's subject, not a cover corner.
-    final listing = ref.watch(hongguoCardSettingsProvider).shows(HongguoCardElement.meta)
+    final listing = ref.watch(hongguoCardSettingsProvider.select((v) => v.shows(HongguoCardElement.meta)))
         ? hongguoSeriesListingLine(t, series, watched: watched, withFigure: false)
         : '';
-    final marks = <Widget>[
-      if (series.favoriteText.isNotEmpty) _RankFigure(icon: DsIcons.heart, label: series.favoriteText),
-      if (series.likeText.isNotEmpty) _RankFigure(icon: DsIcons.thumbsUp, label: series.likeText),
-      // The station's own tags lead the marks, as the board prints them beside
-      // the score, and carry their own tone rather than the score badge's.
-      for (final tag in series.coverTags.take(2)) DsBadge(label: Text(tag), status: DsStatus.info),
-      if (series.score.isNotEmpty) DsBadge(label: Text(series.score)),
-      if (series.today) DsBadge(label: Text(t.hongguo.todayTag)),
-    ];
+    // At most three real non-empty marks, one line, fixed-height pills.
+    final marks = <String>[
+      if (series.score.isNotEmpty) t.hongguo.rating(score: series.score),
+      if (series.favoriteText.isNotEmpty) series.favoriteText,
+      if (series.likeText.isNotEmpty) series.likeText,
+      if (series.coverTags.isNotEmpty) series.coverTags.first,
+      if (series.today) t.hongguo.todayTag,
+    ].take(3).toList();
+
     return DsCard(
       onPressed: onOpen,
       semanticLabel: series.title,
       style: const DsCardStyle(padding: EdgeInsets.zero),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s16, vertical: DsSpace.s8),
-          child: Row(
-            spacing: DsSpace.s12,
-            children: [
-              // A three-digit place at a scaled-up title would wrap past the
-              // row's fixed height; shrink to fit instead of wrapping.
-              SizedBox(
-                width: 36,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '$rank',
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    style: theme.typography.numeric(
-                      theme.typography.title.copyWith(color: tone, fontWeight: FontWeight.w700),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final h = constraints.maxHeight.isFinite && constraints.maxHeight > 0
+              ? constraints.maxHeight
+              : kHongguoRankRowBaseExtent;
+          final innerH = math.max<double>(40, h - 16);
+          final unit = innerH / (kHongguoRankRowBaseExtent - 16);
+          final titleH = 28.0 * unit;
+          final metaH = 26.0 * unit;
+          final marksBoxH = 26.0 * unit;
+          final gapH = 6.0 * unit;
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
+            child: Row(
+              spacing: DsSpace.s8,
+              children: [
+                SizedBox(
+                  width: 32,
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '$rank',
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        style: theme.typography.numeric(
+                          theme.typography.title.copyWith(color: tone, fontWeight: FontWeight.w700),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              _RowPoster(series: series),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: DsSpace.s4,
-                  children: [
-                    Row(
-                      spacing: DsSpace.s8,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            series.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.typography.bodyStrong.copyWith(color: colors.text),
-                          ),
+                _RowPoster(series: series, height: innerH, posterWidget: posterWidget),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        height: titleH,
+                        child: Row(
+                          spacing: DsSpace.s8,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                series.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.typography.bodyStrong.copyWith(color: colors.text),
+                              ),
+                            ),
+                            if (series.hot.isNotEmpty)
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 140),
+                                child: Text(
+                                  series.hot,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.typography.caption.copyWith(color: colors.accentText),
+                                ),
+                              ),
+                          ],
                         ),
-                        if (series.hot.isNotEmpty)
-                          _RankFigure(icon: DsIcons.flame, label: series.hot, color: colors.accentText),
-                      ],
-                    ),
-                    if (listing.isNotEmpty)
-                      Text(
-                        listing,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(color: colors.textMuted),
                       ),
-                    if (marks.isNotEmpty) Wrap(spacing: DsSpace.s8, runSpacing: DsSpace.s4, children: marks),
-                  ],
+                      SizedBox(height: gapH),
+                      SizedBox(
+                        height: metaH,
+                        child: listing.isEmpty
+                            ? const SizedBox.shrink()
+                            : Text(
+                                listing,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.typography.caption.copyWith(color: colors.textMuted),
+                              ),
+                      ),
+                      SizedBox(height: gapH),
+                      SizedBox(
+                        height: marksBoxH,
+                        child: marks.isEmpty
+                            ? const SizedBox.shrink()
+                            : Row(
+                                spacing: DsSpace.s6,
+                                children: [
+                                  for (final mark in marks)
+                                    Flexible(
+                                      child: Container(
+                                        height: math.max<double>(16, marksBoxH - 4.0 * unit),
+                                        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6),
+                                        decoration: BoxDecoration(
+                                          color: colors.control,
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          mark,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.typography.caption.copyWith(
+                                            color: colors.textMuted,
+                                            fontSize: 11,
+                                            height: 1.2,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
+                if (onMenu != null)
+                  DsButton.icon(
+                    variant: DsButtonVariant.ghost,
+                    size: DsSize.sm,
+                    icon: const DsIcon(DsIcons.ellipsisVertical, size: 18),
+                    semanticLabel: t.common.more,
+                    onPressed: onMenu,
+                  ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
 }
 
-/// One figure of a board row: the glyph and the source's own count.
-final class _RankFigure extends StatelessWidget {
-  /// The figure for [label]; [color] is the caller's when the row reads the
-  /// number in its own tone — the board's heat, which the poster card stamps
-  /// on its cover.
-  const _RankFigure({required this.icon, required this.label, this.color});
-
-  final DsIconData icon;
-
-  final String label;
-
-  /// The row's own tone for the figure; null keeps the muted ink of a count.
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: DsSpace.s3,
-      children: [
-        DsIcon(icon, size: theme.sizes.iconXs, color: color ?? colors.textSubtle),
-        Text(
-          label,
-          style: theme.typography.numeric(theme.typography.caption.copyWith(color: color ?? colors.textMuted)),
-        ),
-      ],
-    );
-  }
-}
-
-/// One dimension of a shelf's selector panel: the dimension's name over a
-/// wrapping row of chips — "全部" first, then the panel's own options. The
-/// chips are single-choice; choosing the lit one clears the dimension. The
-/// name heads the group rather than sitting beside it, as the station app
-/// stacks its filter groups.
+/// One dimension of a shelf's selector panel.
 final class HongguoFilterRowView extends StatelessWidget {
-  /// The row for [row] under [selection]; [onSelect] carries the chosen
-  /// option's id, or null for "全部".
   const HongguoFilterRowView({required this.row, required this.selection, required this.onSelect, super.key});
 
   /// The panel's row.
@@ -995,9 +1238,8 @@ final class HongguoFilterRowView extends StatelessWidget {
   }
 }
 
-/// A thin watched-fraction bar, the reference's history marker.
+/// A thin watched-fraction bar.
 final class HongguoProgressStripe extends StatelessWidget {
-  /// The stripe for [fraction] (0..1).
   const HongguoProgressStripe({required this.fraction, super.key});
 
   final double fraction;
@@ -1020,11 +1262,10 @@ final class HongguoProgressStripe extends StatelessWidget {
   }
 }
 
-/// One shelf of the station's home: its name with the way to the whole list
-/// beside it, and as many posters as a single row holds. The station's own
-/// page is built this way — a row per subject, the rest one click away.
-final class HongguoShelf extends ConsumerWidget {
-  /// The shelf for [items].
+/// One shelf of poster cards: never truncates to `take(columns)`. Wide shelves
+/// scroll horizontally through every item; phone shelves show a 2.2-card
+/// horizontal peek with a 「查看全部 (N)」 button that expands the full grid.
+final class HongguoShelf extends ConsumerStatefulWidget {
   const HongguoShelf({
     required this.title,
     required this.items,
@@ -1034,41 +1275,51 @@ final class HongguoShelf extends ConsumerWidget {
     this.loading = false,
     this.error,
     this.onRetry,
+    this.expandable = true,
     super.key,
   });
 
   /// The shelf's name.
   final String title;
 
-  /// The series the row draws, from its head.
+  /// All of the shelf's items.
   final List<HongguoSeries> items;
 
-  /// Draws one poster.
+  /// Draws one poster card (each already carrying its `onOpen` and menu).
   final Widget Function(BuildContext context, HongguoSeries series) cardBuilder;
 
-  /// The controls beside the title.
+  /// Controls beside the title.
   final List<Widget> actions;
 
-  /// The controls under the title, above the posters — the shelf's own
-  /// switches. They wrap instead of squeezing beside the name: the window's
-  /// floor is 300 px and a header row of chips cannot hold it.
+  /// Controls below the title.
   final List<Widget> toolbar;
 
-  /// Whether the shelf's own list is being read.
+  /// Whether the list is loading its first answer.
   final bool loading;
 
-  /// The failure to show when nothing loaded.
+  /// The failure text when nothing is held.
   final String? error;
 
   /// Reads the shelf again.
   final VoidCallback? onRetry;
 
+  /// Whether the 「查看全部 (N)」 full-grid expansion is offered.
+  final bool expandable;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HongguoShelf> createState() => _HongguoShelfState();
+}
+
+final class _HongguoShelfState extends ConsumerState<HongguoShelf> {
+  bool _allOpen = false;
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
     final browse = ref.watch(browseSettingsProvider);
+    final tv = ref.watch(adaptiveDeviceProvider.select((d) => d.isTv));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s12,
@@ -1080,76 +1331,123 @@ final class HongguoShelf extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  title,
+                  widget.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  // A shelf line reads at the section voices' level: the
-                  // page-title size outran the page heads every other
-                  // module opens with, inverting the hierarchy between
-                  // modules.
                   style: theme.typography.heading.copyWith(color: colors.text),
                 ),
               ),
-              ...actions,
+              ...widget.actions,
             ],
           ),
         ),
-        if (toolbar.isNotEmpty) Wrap(spacing: DsSpace.s8, runSpacing: DsSpace.s8, children: toolbar),
+        if (widget.toolbar.isNotEmpty) Wrap(spacing: DsSpace.s8, runSpacing: DsSpace.s8, children: widget.toolbar),
         LayoutBuilder(
           builder: (context, constraints) {
             final content = constraints.hasBoundedWidth ? constraints.maxWidth : 0.0;
             if (content <= 0) return const SizedBox.shrink();
             final spacing = browse.crossSpacing;
-            final columns = hongguoPosterColumns(content, spacing: spacing, pinned: browse.gridColumns);
-            final cardWidth = columnExtentForWidth(content, columns, spacing) - .01;
-            // The shelf's posters take the poster walls' measure, so the same
-            // card never draws two shapes; the height is stated because the
-            // cover takes whatever the fixed name block leaves it.
-            final cardHeight = hongguoSeriesTileHeight(cardWidth, infoExtent: hongguoSeriesCardInfoExtent(context));
-            if (error != null && items.isEmpty) {
-              return Row(
-                spacing: DsSpace.s12,
+            final phoneCols = ref.watch(adaptiveDeviceProvider.select((d) => d.isPhone)) ? browse.phoneColumns : 0;
+            final columns = hongguoPosterColumns(content, spacing: spacing, pinned: browse.gridColumns, phoneColumns: phoneCols);
+            final cardWidth = (content - spacing * (columns - 1)) / columns;
+            final metaOn = ref.watch(hongguoCardSettingsProvider.select((v) => v.shows(HongguoCardElement.meta)));
+            final cardHeight = hongguoSeriesTileHeightOf(context, cardWidth, meta: metaOn);
+            if (widget.error != null && widget.items.isEmpty) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: DsSpace.s8,
                 children: [
-                  Expanded(
-                    child: Text(
-                      error!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typography.caption.copyWith(color: colors.textMuted),
-                    ),
+                  Text(
+                    widget.error!,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(color: colors.textMuted),
                   ),
-                  if (onRetry != null)
+                  if (widget.onRetry != null)
                     DsButton(
                       size: DsSize.sm,
                       variant: DsButtonVariant.secondary,
-                      onPressed: onRetry,
+                      onPressed: widget.onRetry,
                       child: Text(t.common.retry),
                     ),
                 ],
               );
             }
-            final shown = items.take(columns).toList();
-            if (shown.isEmpty) {
-              if (!loading) return const SizedBox.shrink();
+            if (widget.items.isEmpty) {
+              if (!widget.loading) return const SizedBox.shrink();
               return Wrap(
                 spacing: spacing,
+                runSpacing: spacing,
                 children: [
-                  for (var row = 0; row < columns; row++)
-                    SizedBox(
-                      width: cardWidth,
-                      height: cardHeight,
-                      child: DsSkeleton.block(width: cardWidth, height: cardHeight),
-                    ),
+                  for (var row = 0; row < math.min(columns, 6); row++)
+                    DsSkeleton.block(width: cardWidth, height: cardHeight),
                 ],
               );
             }
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: [
-                for (final series in shown)
-                  SizedBox(width: cardWidth, height: cardHeight, child: cardBuilder(context, series)),
-              ],
+            final items = widget.items;
+            if (!tv && widget.expandable && content < 600 && items.length > columns) {
+              final showAll = _allOpen;
+              final peekWidth = (content - spacing * 1.2) / 2.2;
+              final peekHeight = hongguoSeriesTileHeightOf(context, peekWidth, meta: metaOn);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: DsSpace.s12,
+                children: [
+                  if (!showAll)
+                    SizedBox(
+                      height: peekHeight,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => SizedBox(width: spacing),
+                        itemBuilder: (context, index) => SizedBox(
+                          width: peekWidth,
+                          height: peekHeight,
+                          child: widget.cardBuilder(context, items[index]),
+                        ),
+                      ),
+                    )
+                  else
+                    Wrap(
+                      spacing: spacing,
+                      runSpacing: spacing,
+                      children: [
+                        for (final series in items)
+                          SizedBox(
+                            width: cardWidth,
+                            height: cardHeight,
+                            child: widget.cardBuilder(context, series),
+                          ),
+                      ],
+                    ),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: DsButton(
+                      size: DsSize.sm,
+                      variant: DsButtonVariant.ghost,
+                      onPressed: () => setState(() => _allOpen = !_allOpen),
+                      child: Text(
+                        showAll ? t.hongguo.collapse : t.hongguo.viewAllCount(count: items.length),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
+            // Wide shelves and TV: every item is reachable by horizontal
+            // scroll, never truncated to one screen's columns.
+            return SizedBox(
+              height: cardHeight,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: items.length,
+                separatorBuilder: (_, _) => SizedBox(width: spacing),
+                itemBuilder: (context, index) => SizedBox(
+                  width: cardWidth,
+                  height: cardHeight,
+                  child: widget.cardBuilder(context, items[index]),
+                ),
+              ),
             );
           },
         ),

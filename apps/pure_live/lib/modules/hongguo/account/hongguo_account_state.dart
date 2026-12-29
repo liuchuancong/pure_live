@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:flutter/foundation.dart' show immutable;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderListenableSelect;
 import 'package:live_net/live_net.dart' show ClientProfile;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
@@ -22,6 +23,7 @@ import 'package:pure_live/modules/hongguo/official/hongguo_account.dart'
 import 'package:pure_live/modules/hongguo/official/hongguo_home_feed.dart' show HongguoHomeFeed, HongguoHomeFeedFailure;
 import 'package:pure_live/modules/hongguo/official/hongguo_web_login.dart'
     show HongguoLoginFailure, HongguoQrCode, HongguoWebLogin;
+import 'package:pure_live/modules/hongguo/settings/hongguo_session_prefs.dart' show hongguoSubmittedReservationsProvider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'hongguo_account_state.g.dart';
@@ -147,12 +149,18 @@ base class HongguoAccountController extends _$HongguoAccountController {
     }
   }
 
-  /// Signs out; the local shelves stay untouched.
+  /// Signs out; the local shelves stay untouched, while every cloud shelf
+  /// cache is invalidated so no row from this account survives the session.
   Future<void> signOut() async {
     // An in-flight sign-in that lands after this must stay dead, or the
     // explicit walk-out would be silently reverted by its own late answer.
     _sessionEpoch++;
     state = const HongguoAccountState();
+    ref
+      ..invalidate(hongguoAccountFavoritesProvider)
+      ..invalidate(hongguoReservationsProvider)
+      ..invalidate(hongguoAccountHistoryProvider);
+    ref.read(hongguoSubmittedReservationsProvider.notifier).clear();
     try {
       unawaited(
         StoragePrefs.remove(_kCredentialsKey).catchError((Object error) {
@@ -358,6 +366,15 @@ const HongguoAccountListState<HongguoCloudProgress> _idleHistory = (
   error: null,
 );
 
+/// Credential identity key for shelf isolation: cookie + device, watched with
+/// `select` so profile loading ticks never reset shelves and a new account
+/// (or sign-out) always changes the key.
+String _credentialKeyOf(HongguoAccountState state) {
+  final credentials = state.credentials;
+  if (credentials == null || credentials.cookie.isEmpty) return '';
+  return '${credentials.cookie}|${credentials.deviceId}';
+}
+
 /// The account favorites shelf.
 @Riverpod(keepAlive: true, name: 'hongguoAccountFavoritesProvider')
 
@@ -366,48 +383,80 @@ final class HongguoAccountFavoritesController extends _$HongguoAccountFavoritesC
   // setFavorite's read-back under a pull-to-refresh) lets the slower ask
   // repaint a shelf the faster ask already answered.
   int _generation = 0;
+  String? _credentialKey;
+  bool _writing = false;
+  HongguoAccountListState<HongguoCloudFavorite> _last = _idleFavorites;
+
+  void _write(HongguoAccountListState<HongguoCloudFavorite> next) {
+    _last = next;
+    state = next;
+  }
 
   @override
-  HongguoAccountListState<HongguoCloudFavorite> build() => _idleFavorites;
+  HongguoAccountListState<HongguoCloudFavorite> build() {
+    final credKey = ref.watch(hongguoAccountProvider.select<String>(_credentialKeyOf));
+    if (_credentialKey != credKey) {
+      _credentialKey = credKey;
+      _generation++;
+      if (credKey.isNotEmpty) {
+        unawaited(Future.microtask(() async {
+          if (!ref.mounted || _credentialKey != credKey) return;
+          await refresh();
+        }));
+      }
+      _last = _idleFavorites;
+    }
+    return _last;
+  }
 
   /// Reads the shelf again.
   Future<void> refresh() async {
     final run = ++_generation;
-    final account = ref.read(hongguoAccountProvider);
-    final credentials = account.credentials;
-    if (credentials == null) {
-      state = _idleFavorites;
+    final credentials = ref.read(hongguoAccountProvider).credentials;
+    if (credentials == null || credentials.cookie.isEmpty) {
+      _write(_idleFavorites);
       return;
     }
-    state = (items: state.items, loading: true, read: state.read, error: null);
+    final cookie = credentials.cookie;
+    _write((items: _last.items, loading: true, read: _last.read, error: null));
     try {
       final items = await ref.read(hongguoAccountClientProvider).favorites(credentials);
-      if (!ref.mounted || run != _generation) return;
-      state = (items: items, loading: false, read: true, error: null);
+      if (!ref.mounted || run != _generation || _credentialKey == null) return;
+      if (ref.read(hongguoAccountProvider).credentials?.cookie != cookie) return;
+      _write((items: items, loading: false, read: true, error: null));
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
       if (!ref.mounted || run != _generation) return;
-      state = (items: state.items, loading: false, read: state.read, error: hongguoFailureText(error));
+      if (ref.read(hongguoAccountProvider).credentials?.cookie != cookie) return;
+      _write((items: _last.items, loading: false, read: _last.read, error: hongguoFailureText(error)));
     }
   }
 
-  /// Adds or removes the series on the cloud shelf. Answers whether the
-  /// write itself went through: the platform only acknowledges, so the
-  /// shelf read-back decides what the shelf shows — the answer is what the
-  /// button's own feedback has to go on, so a refused write is not
-  /// reported as a done deal.
+  /// Adds or removes the series on the cloud shelf and reads the shelf back.
+  ///
+  /// Returns true ONLY when the post-write list read succeeded and contains
+  /// the expected membership (`present == add`). Single-flight: a second tap
+  /// while one write is in flight returns false without posting again.
   Future<bool> setFavorite(HongguoSeries series, {required bool add}) async {
+    if (_writing) return false;
     final credentials = ref.read(hongguoAccountProvider).credentials;
-    if (credentials == null) return false;
+    if (credentials == null || credentials.cookie.isEmpty) return false;
+    final cookie = credentials.cookie;
+    _writing = true;
     try {
       await ref.read(hongguoAccountClientProvider).setFavorite(credentials, series.seriesId, add: add);
     } on Object catch (error) {
-      // The platform only acknowledges anyway; the shelf read-back decides.
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
       return false;
+    } finally {
+      _writing = false;
     }
     await refresh();
-    return true;
+    if (!ref.mounted) return false;
+    if (ref.read(hongguoAccountProvider).credentials?.cookie != cookie) return false;
+    if (_last.loading || _last.error != null || !_last.read) return false;
+    final present = _last.items.any((row) => row.series.seriesId == series.seriesId);
+    return present == add;
   }
 }
 
@@ -416,27 +465,51 @@ final class HongguoAccountFavoritesController extends _$HongguoAccountFavoritesC
 final class HongguoAccountHistoryController extends _$HongguoAccountHistoryController {
   // A late answer must not write (favorites shelf precedent).
   int _generation = 0;
+  String? _credentialKey;
+  HongguoAccountListState<HongguoCloudProgress> _last = _idleHistory;
+
+  void _write(HongguoAccountListState<HongguoCloudProgress> next) {
+    _last = next;
+    state = next;
+  }
 
   @override
-  HongguoAccountListState<HongguoCloudProgress> build() => _idleHistory;
+  HongguoAccountListState<HongguoCloudProgress> build() {
+    final credKey = ref.watch(hongguoAccountProvider.select<String>(_credentialKeyOf));
+    if (_credentialKey != credKey) {
+      _credentialKey = credKey;
+      _generation++;
+      if (credKey.isNotEmpty) {
+        unawaited(Future.microtask(() async {
+          if (!ref.mounted || _credentialKey != credKey) return;
+          await refresh();
+        }));
+      }
+      _last = _idleHistory;
+    }
+    return _last;
+  }
 
   /// Reads the history again.
   Future<void> refresh() async {
     final run = ++_generation;
     final credentials = ref.read(hongguoAccountProvider).credentials;
-    if (credentials == null) {
-      state = _idleHistory;
+    if (credentials == null || credentials.cookie.isEmpty) {
+      _write(_idleHistory);
       return;
     }
-    state = (items: state.items, loading: true, read: state.read, error: null);
+    final cookie = credentials.cookie;
+    _write((items: _last.items, loading: true, read: _last.read, error: null));
     try {
       final items = await ref.read(hongguoAccountClientProvider).history(credentials);
       if (!ref.mounted || run != _generation) return;
-      state = (items: items, loading: false, read: true, error: null);
+      if (ref.read(hongguoAccountProvider).credentials?.cookie != cookie) return;
+      _write((items: items, loading: false, read: true, error: null));
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
       if (!ref.mounted || run != _generation) return;
-      state = (items: state.items, loading: false, read: state.read, error: hongguoFailureText(error));
+      if (ref.read(hongguoAccountProvider).credentials?.cookie != cookie) return;
+      _write((items: _last.items, loading: false, read: _last.read, error: hongguoFailureText(error)));
     }
   }
 }
@@ -450,48 +523,92 @@ typedef HongguoReservationsState = ({
   String? error,
 });
 
+const HongguoReservationsState _idleReservations = (
+  online: [],
+  upcoming: [],
+  loading: false,
+  read: false,
+  error: null,
+);
+
 /// The account's reservations, premiered and waiting.
 @Riverpod(keepAlive: true, name: 'hongguoReservationsProvider')
 
 final class HongguoReservationsController extends _$HongguoReservationsController {
   // A late answer must not write (favorites shelf precedent).
   int _generation = 0;
+  String? _credentialKey;
+  HongguoReservationsState _last = _idleReservations;
+
+  void _write(HongguoReservationsState next) {
+    _last = next;
+    state = next;
+  }
 
   @override
-  HongguoReservationsState build() => (online: const [], upcoming: const [], loading: false, read: false, error: null);
+  HongguoReservationsState build() {
+    final credKey = ref.watch(hongguoAccountProvider.select<String>(_credentialKeyOf));
+    if (_credentialKey != credKey) {
+      _credentialKey = credKey;
+      _generation++;
+      if (credKey.isNotEmpty) {
+        unawaited(Future.microtask(() async {
+          if (!ref.mounted || _credentialKey != credKey) return;
+          await refresh();
+        }));
+      }
+      _last = _idleReservations;
+    }
+    return _last;
+  }
 
   /// Reads both shelves again.
   Future<void> refresh() async {
     final run = ++_generation;
     final credentials = ref.read(hongguoAccountProvider).credentials;
-    if (credentials == null) {
-      state = (online: const [], upcoming: const [], loading: false, read: false, error: null);
+    if (credentials == null || credentials.cookie.isEmpty) {
+      _write(_idleReservations);
+      ref.read(hongguoSubmittedReservationsProvider.notifier).clear();
       return;
     }
-    state = (online: state.online, upcoming: state.upcoming, loading: true, read: state.read, error: null);
+    final cookie = credentials.cookie;
+    _write((online: _last.online, upcoming: _last.upcoming, loading: true, read: _last.read, error: null));
     try {
       final client = ref.read(hongguoAccountClientProvider);
       final online = await client.reservations(credentials, online: true);
       final upcoming = await client.reservations(credentials, online: false);
       if (!ref.mounted || run != _generation) return;
-      state = (online: online, upcoming: upcoming, loading: false, read: true, error: null);
+      if (ref.read(hongguoAccountProvider).credentials?.cookie != cookie) return;
+      _write((online: online, upcoming: upcoming, loading: false, read: true, error: null));
+      ref.read(hongguoSubmittedReservationsProvider.notifier).reconcile([
+        for (final row in online) row.series.seriesId,
+        for (final row in upcoming) row.series.seriesId,
+      ]);
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
       if (!ref.mounted || run != _generation) return;
-      state = (
-        online: state.online,
-        upcoming: state.upcoming,
+      if (ref.read(hongguoAccountProvider).credentials?.cookie != cookie) return;
+      _write((
+        online: _last.online,
+        upcoming: _last.upcoming,
         loading: false,
-        read: state.read,
+        read: _last.read,
         error: hongguoFailureText(error),
-      );
+      ));
     }
   }
 }
 
-/// The home feed: the genre held, its rows and the ask's shape. Switching
-/// the genre starts a fresh feed session, as the reference does.
-typedef HongguoHomeState = ({HongguoGenre? genre, List<HongguoSeries> items, bool loading, String? error});
+/// The home feed: the genre held, its rows, the dramas the viewer said
+/// 不感兴趣 to this session, and the ask's shape. Switching the genre starts
+/// a fresh feed session, as the reference does.
+typedef HongguoHomeState = ({
+  HongguoGenre? genre,
+  List<HongguoSeries> items,
+  Set<String> dismissed,
+  bool loading,
+  String? error,
+});
 
 /// The 首页 feed: cross-genre by default, one shelf's own feed when a genre
 /// is chosen; 换一批 walks the session cursor.
@@ -500,56 +617,135 @@ final class HongguoHomeController extends _$HongguoHomeController {
   HongguoHomeFeed? _feed;
   HongguoGenre? _genre;
   int _generation = 0;
+  String? _feedCookie;
+  HongguoHomeState _last = (genre: null, items: const [], dismissed: const {}, loading: false, error: null);
+  // 不感兴趣: the dramas put away this session, by id, with the row each
+  // stood at so an undo puts it back where the viewer skipped it.
+  final Map<String, HongguoSeries> _dismissed = {};
+  final Map<String, int> _dismissedAt = {};
+
+  void _write(HongguoHomeState next) {
+    _last = next;
+    state = next;
+  }
 
   @override
-  HongguoHomeState build() => (genre: null, items: const [], loading: false, error: null);
+  HongguoHomeState build() {
+    final cookie = ref.watch(hongguoAccountProvider.select<String>((s) => s.credentials?.cookie ?? ''));
+    final previousCookie = _feedCookie;
+    if (previousCookie != cookie) {
+      _feedCookie = cookie;
+      if (previousCookie != null) {
+        // Identity changed after the feed already had a session: a cursor
+        // minted under the old cookie must not continue paging under the
+        // new one. Start a fresh first batch.
+        _feed = null;
+        _generation++;
+        final genre = _last.genre;
+        _last = (genre: genre, items: const [], dismissed: _last.dismissed, loading: true, error: null);
+        unawaited(Future.microtask(() async {
+          if (!ref.mounted || _feedCookie != cookie) return;
+          await _load(genre);
+        }));
+      }
+    }
+    return _last;
+  }
 
   /// Loads the first batch of the genre (null for the cross-genre feed).
-  ///
-  /// A batch already held, or one still in flight, answers at once; a feed
-  /// that failed waits for the viewer's retry rather than asking again on
-  /// every rebuild of the page that holds it.
   Future<void> open(HongguoGenre? genre) {
-    if (state.genre == genre && (state.items.isNotEmpty || state.loading || state.error != null)) return Future.value();
+    if (_last.genre == genre && (_last.items.isNotEmpty || _last.loading || _last.error != null)) return Future.value();
     return _load(genre);
   }
 
-  /// The next batch of the held feed.
+  /// The next batch of the held feed. The feed's credential is refreshed from
+  /// the live account state inside `_load` before every request.
   Future<void> loadMore() {
-    if (state.loading || _feed == null) return Future.value();
-    return _load(state.genre, keep: true);
+    if (_last.loading || _feed == null) return Future.value();
+    return _load(_last.genre, keep: true);
   }
 
   /// Runs the held feed from its first batch.
-  Future<void> retry() => _load(state.genre);
+  Future<void> retry() => _load(_last.genre);
+
+  /// Puts [seriesId] away for this session — 不感兴趣 — wherever it stands in
+  /// the held feed; a batch that arrives later never brings it back.
+  void dismiss(String seriesId) {
+    final items = _last.items;
+    final at = items.indexWhere((item) => item.seriesId == seriesId);
+    if (at < 0 || _dismissed.containsKey(seriesId)) return;
+    _dismissed[seriesId] = items[at];
+    _dismissedAt[seriesId] = at;
+    _write((
+      genre: _last.genre,
+      items: [...items.take(at), ...items.skip(at + 1)],
+      dismissed: {..._last.dismissed, seriesId},
+      loading: _last.loading,
+      error: _last.error,
+    ));
+  }
+
+  /// Takes 不感兴趣 back: the drama returns to the row it was put away from.
+  void undoDismiss(String seriesId) {
+    final series = _dismissed.remove(seriesId);
+    if (series == null) return;
+    final at = (_dismissedAt.remove(seriesId) ?? 0).clamp(0, _last.items.length);
+    _write((
+      genre: _last.genre,
+      items: [..._last.items.take(at), series, ..._last.items.skip(at)],
+      dismissed: {..._last.dismissed}..remove(seriesId),
+      loading: _last.loading,
+      error: _last.error,
+    ));
+  }
 
   Future<void> _load(HongguoGenre? genre, {bool keep = false}) async {
-    // A retry while a batch is still under way starts the newer session; the
-    // older session's answer, whenever it lands, must stay out.
     final generation = ++_generation;
     if (!keep) {
       _feed = null;
       _genre = genre;
     }
-    final feed = _feed ??= HongguoHomeFeed(
+    final credentials = ref.read(hongguoAccountProvider).credentials;
+    final cookie = credentials?.cookie ?? '';
+    _feedCookie = cookie;
+    final feed = (_feed ??= HongguoHomeFeed(
       http: ref.read(networkFactoryProvider).create(profile: ClientProfile.api),
-      account: ref.read(hongguoAccountProvider).credentials,
-    );
+    ))..account = credentials;
     if (_genre != genre) _genre = genre;
-    state = (genre: genre, items: keep ? state.items : const [], loading: true, error: null);
+    _write((
+      genre: genre,
+      items: keep ? _last.items : const [],
+      dismissed: _last.dismissed,
+      loading: true,
+      error: null,
+    ));
     try {
       final items = await feed.page(genre);
       if (!ref.mounted || generation != _generation) return;
-      state = (genre: genre, items: keep ? [...state.items, ...items] : items, loading: false, error: null);
+      if ((_feedCookie ?? '') != cookie || (ref.read(hongguoAccountProvider).credentials?.cookie ?? '') != cookie) return;
+      // A batch never brings back a drama the viewer put away this session.
+      final fresh = [
+        for (final item in items)
+          if (!_dismissed.containsKey(item.seriesId)) item,
+      ];
+      _write((
+        genre: genre,
+        items: keep ? [..._last.items, ...fresh] : fresh,
+        dismissed: _last.dismissed,
+        loading: false,
+        error: null,
+      ));
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
       if (!ref.mounted || generation != _generation) return;
-      state = (
+      if ((ref.read(hongguoAccountProvider).credentials?.cookie ?? '') != cookie) return;
+      _write((
         genre: genre,
-        items: state.items,
+        items: _last.items,
+        dismissed: _last.dismissed,
         loading: false,
         error: error is HongguoHomeFeedFailure ? error.message : hongguoFailureText(error),
-      );
+      ));
     }
   }
 }

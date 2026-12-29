@@ -17,11 +17,16 @@ const String _kFeedHost = 'https://api5-normal-sinfonlinea.fqnovel.com';
 /// One home feed session: the cursor and the seen-filter live here, in
 /// memory only. One instance per genre; a fresh one starts a fresh session.
 final class HongguoHomeFeed {
-  /// Creates the feed; [_account] personalizes it when signed in.
-  HongguoHomeFeed({required this._http, this._account});
+  /// Creates the feed; [account] personalizes it when signed in. The session
+  /// holder updates [account] before every page so `loadMore` never reuses the
+  /// cookie captured when the feed session was first built.
+  HongguoHomeFeed({required this._http, this.account});
 
   final LiveHttp _http;
-  final HongguoCredentials? _account;
+
+  /// The credential sent on the next `page` call; the controller refreshes it
+  /// before every request so paging never reuses a creation-time cookie.
+  HongguoCredentials? account;
   final Set<String> _seen = {};
   String _session = '';
   int _offset = 0;
@@ -57,7 +62,7 @@ final class HongguoHomeFeed {
         '_rticket': '${DateTime.now().millisecondsSinceEpoch}',
         if (_session.isNotEmpty) 'session_id': _session,
       };
-      final account = _account;
+      final account = this.account;
       if (account != null) {
         params.remove('channel');
         for (final entry in account.device.entries) {

@@ -1,294 +1,275 @@
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pure_live/app/routing/navigation/route_observer.dart' show routeObserverProvider;
+
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/modules/hongguo/covers/hongguo_covers.dart' show hongguoCoverImage;
+import 'package:pure_live/modules/hongguo/models/hongguo_models.dart' show HongguoEpisode;
 import 'package:pure_live/modules/hongguo/official/hongguo_comments.dart' show HongguoComment;
-import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show kHongguoVidPattern;
 import 'package:pure_live/modules/hongguo/official/hongguo_public_reviews.dart' show HongguoPublicReview;
 import 'package:pure_live/modules/hongguo/social/hongguo_social.dart'
-    show hongguoCommentsProvider, hongguoPublicReviewsProvider;
+    show HongguoCommentsState, HongguoPublicReviewsState;
+import 'package:pure_live/modules/hongguo/social/hongguo_social_families.dart';
 import 'package:pure_live/shared/shared.dart' show SectionHeader;
 import 'package:pure_live/shared/utils/utils.dart' show avatarInitials;
+import 'package:pure_live/shared/widgets/app_panel.dart' show AppPanel, showAppPanel;
 import 'package:pure_live/shared/widgets/skeletons.dart' show SkeletonRows;
 
-/// One episode's comments and the series' reviews, behind the reference's two
-/// tabs: the list reads its next pages through the footer button, and the
-/// panel itself never scrolls — the page it is docked in does.
-final class HongguoCommentPanel extends ConsumerStatefulWidget {
-  /// The panel for [seriesId]'s episode [episodeVid].
-  const HongguoCommentPanel({required this.seriesId, required this.episodeVid, this.showTitle = true, super.key});
+/// Formats an epoch timestamp (seconds or milliseconds) as a relative label.
+String hongguoRelativeTime(Translations t, int created) {
+  if (created <= 0) return '';
+  final ms = created < 100000000000 ? created * 1000 : created;
+  final at = DateTime.fromMillisecondsSinceEpoch(ms);
+  final diff = DateTime.now().difference(at);
+  if (diff.inSeconds < 60) return t.hongguo.timeJustNow;
+  if (diff.inHours < 1) return t.hongguo.timeMinutesAgo(count: math.max(1, diff.inMinutes));
+  if (diff.inDays < 1) return t.hongguo.timeHoursAgo(count: math.max(1, diff.inHours));
+  if (diff.inDays < 30) return t.hongguo.timeDaysAgo(count: diff.inDays);
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${at.year}-${two(at.month)}-${two(at.day)}';
+}
 
-  /// The series the panel reads.
+/// Read-only Hongguo comments (第 N 集评论) and series reviews (全剧剧评):
+/// - family providers cache pages/cursors per `(seriesId, episodeVid)` and per
+///   `seriesId` (A -> B -> A never resets pages or flashes a skeleton);
+/// - series reviews never depend on whether the viewer watched anything;
+/// - renders avatar (URL or initial block), nickname, formatted `created`,
+///   content, read-only 「赞 N」 text only when positive, review rating and
+///   `total` — and NEVER an input box, reply button or tappable like button.
+final class HongguoCommentPanel extends ConsumerStatefulWidget {
+  const HongguoCommentPanel({
+    required this.seriesId,
+    required this.episodeVid,
+    this.episodes = const [],
+    this.showTitle = true,
+    super.key,
+  });
+
+  /// The series whose comments/reviews are shown.
   final String seriesId;
 
-  /// The episode whose comments the panel lists; empty until one is known.
+  /// Default episode vid for the episode-comment tab (resume vid or playing
+  /// vid); empty falls back to the first episode in [episodes].
   final String episodeVid;
 
-  /// Whether the panel prints its own heading; a host that already names the
-  /// area passes false.
+  /// Full episode list for the episode-number label and the episode picker.
+  final List<HongguoEpisode> episodes;
+
+  /// Whether the panel prints its heading row.
   final bool showTitle;
 
   @override
   ConsumerState<HongguoCommentPanel> createState() => _HongguoCommentPanelState();
 }
 
-final class _HongguoCommentPanelState extends ConsumerState<HongguoCommentPanel> with RouteAware {
-  /// Whether the list shows this episode's comments; the other tab is the
-  /// series' own reviews, read off the website.
+final class _HongguoCommentPanelState extends ConsumerState<HongguoCommentPanel> {
   bool _episodeTab = true;
-
-  ModalRoute<void>? _route;
-  RouteObserver<ModalRoute<void>>? _routeObserver;
+  HongguoEpisode? _pickedEpisode;
+  String _lastExternalVid = '';
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final route = ModalRoute.of(context);
-    if (route is! ModalRoute<void> || identical(route, _route)) return;
-    if (_route != null) _routeObserver?.unsubscribe(this);
-    _route = route;
-    _routeObserver = ref.read(routeObserverProvider);
-    _routeObserver!.subscribe(this, route);
+  void initState() {
+    super.initState();
+    _lastExternalVid = widget.episodeVid;
   }
 
   @override
-  void didPopNext() {
-    // The player dock also feeds these two shared providers, and it moves
-    // them with every episode it plays. Uncovered again, this host asks its
-    // own pair back — `open` keeps a same-pair answer without re-asking, so
-    // the panel never wears another episode's list.
-    final series = widget.seriesId;
-    final episode = widget.episodeVid;
-    if (episode.isEmpty) return;
-    unawaited(ref.read(hongguoCommentsProvider.notifier).open(series, episode));
-    unawaited(ref.read(hongguoPublicReviewsProvider.notifier).open(series, episode));
+  void didUpdateWidget(HongguoCommentPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.seriesId != widget.seriesId) {
+      _pickedEpisode = null;
+      _lastExternalVid = widget.episodeVid;
+    } else if (oldWidget.episodeVid != widget.episodeVid && widget.episodeVid != _lastExternalVid) {
+      // Player moved to another episode: episode comments follow the episode
+      // unless the viewer manually picked a specific one just now.
+      _pickedEpisode = null;
+      _lastExternalVid = widget.episodeVid;
+    }
   }
 
-  @override
-  void dispose() {
-    if (_route != null) _routeObserver?.unsubscribe(this);
-    super.dispose();
+  HongguoEpisode? get _resolvedEpisode {
+    final picked = _pickedEpisode;
+    if (picked != null) {
+      for (final ep in widget.episodes) {
+        if (ep.vid == picked.vid) return ep;
+      }
+      return picked;
+    }
+    if (widget.episodeVid.isNotEmpty) {
+      for (final ep in widget.episodes) {
+        if (ep.vid == widget.episodeVid) return ep;
+      }
+    }
+    return widget.episodes.isNotEmpty ? widget.episodes.first : null;
+  }
+
+  String get _effectiveVid => _resolvedEpisode?.vid ?? widget.episodeVid;
+
+  Future<void> _openEpisodePicker(BuildContext context) async {
+    final t = context.t;
+    final episodes = widget.episodes;
+    if (episodes.isEmpty) return;
+    final current = _resolvedEpisode;
+    final chosen = await showAppPanel<HongguoEpisode>(
+      context: context,
+      builder: (panelContext) => AppPanel(
+        title: Text(t.hongguo.pickCommentEpisode),
+        scrollable: false,
+        minChildHeight: 0,
+        child: SizedBox(
+          height: math.min<double>(440, MediaQuery.sizeOf(panelContext).height * 0.55),
+          child: ListView.builder(
+            itemCount: episodes.length,
+            itemBuilder: (context, index) {
+              final ep = episodes[index];
+              final selected = ep.vid == current?.vid;
+              return DsListRow(
+                title: Text(t.hongguo.episodeLabel(index: ep.index)),
+                trailing: selected ? DsIcon(DsIcons.check, size: 16, color: DsTheme.colorsOf(context).accentText) : null,
+                selected: selected,
+                onPressed: () => Navigator.of(panelContext).pop(ep),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    if (chosen != null && mounted) setState(() => _pickedEpisode = chosen);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final comments = ref.watch(hongguoCommentsProvider);
-    final reviews = ref.watch(hongguoPublicReviewsProvider).data;
-    final title = _episodeTab ? t.hongguo.comments : t.hongguo.reviews;
+    final colors = DsTheme.colorsOf(context);
+    final theme = DsTheme.of(context);
+    final episodes = widget.episodes;
+    final ep = _resolvedEpisode;
+    final vid = _effectiveVid;
+    final query = HongguoCommentKey(seriesId: widget.seriesId, episodeVid: vid);
+    final commentState = _episodeTab && vid.isNotEmpty
+        ? ref.watch(hongguoEpisodeCommentsFamilyProvider(query))
+        : null;
+    final reviewsState = !_episodeTab ? ref.watch(hongguoSeriesReviewsFamilyProvider(widget.seriesId)) : null;
+    final total = _episodeTab
+        ? (commentState?.total ?? 0)
+        : (reviewsState?.data?.series.total ?? 0);
+    final episodeTabLabel = ep != null ? t.hongguo.episodeCommentsTab(index: ep.index) : t.hongguo.reviewsEpisode;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s8,
       children: [
         if (widget.showTitle)
-          Semantics(
-            header: true,
-            child: Builder(
-              builder: (context) {
-                // The header obeys the lists' own askable rule below: a pane
-                // whose episode vid is empty never opened a pair, so the
-                // station-wide slots still carry the last watched series —
-                // painting their count or rating here would dress this
-                // series' header in another show's numbers.
-                final askable = kHongguoVidPattern.hasMatch(widget.episodeVid);
-                return SectionHeader(
-                  title: title,
-                  count: askable && _episodeTab && comments.total > 0 ? comments.total : null,
-                  hint: askable && !_episodeTab && reviews != null && reviews.rating > 0
-                      ? (reviews.ratingCount > 0
-                            ? '${t.hongguo.rating(score: reviews.rating.toStringAsFixed(1))} · ${t.hongguo.ratingCount(count: reviews.ratingCount)}'
-                            : t.hongguo.rating(score: reviews.rating.toStringAsFixed(1)))
-                      : null,
-                );
-              },
+          SectionHeader(
+            title: _episodeTab ? t.hongguo.comments : t.hongguo.seriesReviewsTab,
+            count: total > 0 ? total : null,
+          ),
+        Wrap(
+          spacing: DsSpace.s8,
+          runSpacing: DsSpace.s8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            DsSegmentedControl<bool>(
+              value: _episodeTab,
+              onChanged: (value) => setState(() => _episodeTab = value),
+              semanticLabel: t.hongguo.comments,
+              segments: [
+                DsSegment(value: true, label: Text(episodeTabLabel)),
+                DsSegment(value: false, label: Text(t.hongguo.seriesReviewsTab)),
+              ],
             ),
-          ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: DsSegmentedControl<bool>(
-            value: _episodeTab,
-            onChanged: (value) => setState(() => _episodeTab = value),
-            segments: [
-              DsSegment(value: true, label: Text(t.hongguo.reviewsEpisode)),
-              DsSegment(value: false, label: Text(t.hongguo.reviewsSeries)),
-            ],
-          ),
+            if (_episodeTab && episodes.length > 1)
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                leading: const DsIcon(DsIcons.listVideo, size: 14),
+                onPressed: () => unawaited(_openEpisodePicker(context)),
+                child: Text(ep != null ? t.hongguo.episodeLabel(index: ep.index) : t.hongguo.episodes),
+              ),
+          ],
         ),
-        // The footer button in the lists is the pagination that works: both
-        // hosts sit inside a scroll view above this subtree, so a scroll
-        // listener here would never see a tick of it.
-        if (_episodeTab)
-          _CommentsList(seriesId: widget.seriesId, episodeVid: widget.episodeVid)
+        Text(
+          t.hongguo.reviewsReadonlyNote,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.typography.caption.copyWith(color: colors.textSubtle),
+        ),
+        if (_episodeTab && vid.isEmpty)
+          Text(t.hongguo.commentsPickEpisode, style: theme.typography.caption.copyWith(color: colors.textMuted))
+        else if (_episodeTab)
+          _CommentsList(key: ValueKey('hg-comments-$vid'), query: query, state: commentState!)
         else
-          _ReviewsList(seriesId: widget.seriesId, episodeVid: widget.episodeVid),
+          _ReviewsList(seriesId: widget.seriesId, state: reviewsState!),
       ],
     );
   }
 }
 
-/// The episode's own comments, paged by the server cursor, read-only.
-final class _CommentsList extends ConsumerStatefulWidget {
-  const _CommentsList({required this.seriesId, required this.episodeVid});
+final class _CommentsList extends ConsumerWidget {
+  const _CommentsList({required this.query, required this.state, super.key});
 
-  final String seriesId;
-  final String episodeVid;
-
-  @override
-  ConsumerState<_CommentsList> createState() => _CommentsListState();
-}
-
-final class _CommentsListState extends ConsumerState<_CommentsList> {
-  /// The (series, vid) this pane last asked for. The provider is one
-  /// station-wide slot: rows on it belong to the pane that asked last, so a
-  /// pane mounted before its series was ever watched — nothing asked, the
-  /// pair unopenable — must not wear whatever another series left there.
-  (String, String)? _asked;
+  final HongguoCommentKey query;
+  final HongguoCommentsState state;
 
   @override
-  void initState() {
-    super.initState();
-    _open();
-  }
-
-  @override
-  void didUpdateWidget(_CommentsList oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.seriesId != widget.seriesId || oldWidget.episodeVid != widget.episodeVid) _open();
-  }
-
-  /// Reads the pair once per mount or episode change — never from `build`,
-  /// where every rebuild would ask again.
-  void _open() {
-    final episode = widget.episodeVid;
-    if (!kHongguoVidPattern.hasMatch(episode)) {
-      _asked = null;
-      return;
-    }
-    _asked = (widget.seriesId, episode);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(ref.read(hongguoCommentsProvider.notifier).open(widget.seriesId, episode));
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    final state = ref.watch(hongguoCommentsProvider);
-    final episode = widget.episodeVid;
-    final owned = _asked != null && _asked == (widget.seriesId, episode);
-    final items = owned ? state.items : const <HongguoComment>[];
-    final error = owned ? state.error : null;
-    final loading = owned && state.loading;
+    final items = state.items;
+    final notifier = ref.read(hongguoEpisodeCommentsFamilyProvider(query).notifier);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s8,
       children: [
-        if (loading && items.isEmpty)
+        if (state.loading && items.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: DsSpace.s8, horizontal: DsSpace.s12),
             child: SkeletonRows(rows: 4, leading: 32, trailing: false),
           ),
-        // The failure names itself above whatever the list holds — with the
-        // rows standing (a page that failed mid-walk) the retry here and the
-        // footer button are the way forward.
-        if (error != null)
+        if (state.error != null)
           Row(
             spacing: DsSpace.s8,
             children: [
               Expanded(
-                child: Text(error, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+                child: Text(
+                  state.error!,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+                ),
               ),
               DsButton(
                 size: DsSize.sm,
                 variant: DsButtonVariant.ghost,
-                onPressed: () => unawaited(ref.read(hongguoCommentsProvider.notifier).retry()),
+                onPressed: () => unawaited(notifier.retry()),
                 child: Text(t.common.retry),
               ),
             ],
           ),
-        if (!loading && items.isEmpty && error == null && episode.isNotEmpty)
+        if (!state.loading && items.isEmpty && state.error == null)
           Text(t.hongguo.commentsEmpty, style: theme.typography.caption.copyWith(color: colors.textMuted)),
-        // A series never watched has no episode to read yet; a bare blank
-        // block would read as a broken pane, so the tab says what it waits
-        // for instead.
-        if (!loading && items.isEmpty && error == null && episode.isEmpty)
-          Text(t.hongguo.commentsPickEpisode, style: theme.typography.caption.copyWith(color: colors.textMuted)),
-        // The rows run in their own block with no spacing of its own: each
-        // row carries its vertical padding and a hairline sits between
-        // neighbours, so the line keeps its breathing room on both sides —
-        // the station's own comment list, one thin rule to a row.
         if (items.isNotEmpty)
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var i = 0; i < items.length; i++) ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: DsSpace.s12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: DsSpace.s8,
-                    children: [
-                      DsAvatar(
-                        initials: items[i].author.isEmpty ? 'HG' : avatarInitials(items[i].author),
-                        size: DsSize.xs,
-                        toneIndex: DsAvatar.toneFor(items[i].id),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: DsSpace.s3,
-                          children: [
-                            Row(
-                              spacing: DsSpace.s8,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    items[i].author.isEmpty ? t.hongguo.anonymousUser : items[i].author,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.typography.caption.copyWith(color: colors.textMuted),
-                                  ),
-                                ),
-                                DsIcon(DsIcons.heart, size: theme.sizes.iconXs, color: colors.textSubtle),
-                                Text(
-                                  '${items[i].likes}',
-                                  style: theme.typography.numeric(
-                                    theme.typography.caption.copyWith(color: colors.textSubtle),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Text(items[i].content, style: theme.typography.body.copyWith(color: colors.text)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                _CommentTile.comment(items[i]),
                 if (i < items.length - 1) const DsDivider(),
               ],
             ],
           ),
-        // Only this pane's own episode's pagination shows here: the slot is
-        // station-wide (the player dock drives it too), and a foreign page in
-        // flight must not paint a stray spinner under another caption — the
-        // same ownership rule the rows, the error and the loading read by.
-        if (owned && state.hasMore && state.loading)
+        if (state.hasMore && state.loading && items.isNotEmpty)
           const Center(child: DsSpinner(style: DsSpinnerStyle(size: 20)))
         else if (state.hasMore && items.isNotEmpty)
-          // The panel docks inside the page's scrollable, whose scroll
-          // events never pass through this subtree — the footer button is
-          // the pagination that always works, wherever the panel sits.
           Center(
             child: DsButton(
               size: DsSize.sm,
               variant: DsButtonVariant.ghost,
-              onPressed: () => unawaited(ref.read(hongguoCommentsProvider.notifier).loadMore()),
+              onPressed: () => unawaited(notifier.loadMore()),
               child: Text(t.hongguo.loadMore),
             ),
           ),
@@ -297,157 +278,209 @@ final class _CommentsListState extends ConsumerState<_CommentsList> {
   }
 }
 
-/// The website's public reviews — this episode's, or the series' own, per the
-/// tab. No account credential goes with the ask.
-final class _ReviewsList extends ConsumerStatefulWidget {
-  const _ReviewsList({required this.seriesId, required this.episodeVid});
+final class _ReviewsList extends ConsumerWidget {
+  const _ReviewsList({required this.seriesId, required this.state});
 
   final String seriesId;
-  final String episodeVid;
+  final HongguoPublicReviewsState state;
 
   @override
-  ConsumerState<_ReviewsList> createState() => _ReviewsListState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final data = state.data;
+    final reviews = data?.series.items ?? const <HongguoPublicReview>[];
+    final total = data?.series.total ?? 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s8,
+      children: [
+        if (state.loading && data == null)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: DsSpace.s8, horizontal: DsSpace.s12),
+            child: SkeletonRows(rows: 4, leading: 32, trailing: false),
+          ),
+        if (state.error != null)
+          Row(
+            spacing: DsSpace.s8,
+            children: [
+              Expanded(
+                child: Text(
+                  state.error!,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+                ),
+              ),
+              DsButton(
+                size: DsSize.sm,
+                variant: DsButtonVariant.ghost,
+                onPressed: () => unawaited(ref.read(hongguoSeriesReviewsFamilyProvider(seriesId).notifier).retry()),
+                child: Text(t.common.retry),
+              ),
+            ],
+          ),
+        if (data != null && reviews.isEmpty && state.error == null)
+          Text(t.hongguo.reviewsEmpty, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+        if (data == null && !state.loading && state.error == null)
+          Center(child: DsSpinner(semanticLabel: t.common.loading)),
+        if (reviews.isNotEmpty)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < reviews.length; i++) ...[
+                _CommentTile.review(reviews[i]),
+                if (i < reviews.length - 1) const DsDivider(),
+              ],
+            ],
+          ),
+        if (total > 0) ...[
+          const SizedBox(height: DsSpace.s4),
+          Text(
+            t.hongguo.reviewTotalText(total: total),
+            textAlign: TextAlign.center,
+            style: theme.typography.caption.copyWith(color: colors.textMuted),
+          ),
+          if (reviews.isNotEmpty && total > reviews.length)
+            Text(
+              t.hongguo.reviewFirstPageOnlyNote(shown: reviews.length),
+              textAlign: TextAlign.center,
+              style: theme.typography.caption.copyWith(color: colors.textSubtle),
+            ),
+        ],
+      ],
+    );
+  }
 }
 
-final class _ReviewsListState extends ConsumerState<_ReviewsList> {
-  /// The pair this pane last asked for — the comments tab's ownership gate:
-  /// rows on the shared provider belong to the pane that asked last.
-  (String, String)? _asked;
+/// One read-only comment/review row.
+final class _CommentTile extends StatelessWidget {
+  const _CommentTile({
+    required this.id,
+    required this.author,
+    required this.avatar,
+    required this.content,
+    required this.created,
+    required this.likes,
+    required this.rating,
+  });
 
-  @override
-  void initState() {
-    super.initState();
-    _open();
-  }
+  factory _CommentTile.comment(HongguoComment item) => _CommentTile(
+    id: item.id,
+    author: item.author,
+    avatar: item.avatar,
+    content: item.content,
+    created: item.created,
+    likes: item.likes,
+    rating: 0,
+  );
 
-  @override
-  void didUpdateWidget(_ReviewsList oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.seriesId != widget.seriesId || oldWidget.episodeVid != widget.episodeVid) _open();
-  }
+  factory _CommentTile.review(HongguoPublicReview item) => _CommentTile(
+    id: item.id,
+    author: item.author,
+    avatar: item.avatar,
+    content: item.content,
+    created: item.created,
+    likes: item.likes,
+    rating: item.rating,
+  );
 
-  /// Reads the pair once per mount or episode change; `build` never asks.
-  void _open() {
-    final episode = widget.episodeVid;
-    if (!kHongguoVidPattern.hasMatch(episode)) {
-      _asked = null;
-      return;
-    }
-    _asked = (widget.seriesId, episode);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(ref.read(hongguoPublicReviewsProvider.notifier).open(widget.seriesId, episode));
-    });
-  }
+  final String id;
+  final String author;
+  final String avatar;
+  final String content;
+  final int created;
+  final int likes;
+  final double rating;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    final state = ref.watch(hongguoPublicReviewsProvider);
-    final owned = _asked != null && _asked == (widget.seriesId, widget.episodeVid);
-    final data = owned ? state.data : null;
-    final error = owned ? state.error : null;
-    final loading = owned && state.loading;
-    final reviews = data?.series.items ?? const <HongguoPublicReview>[];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DsSpace.s8,
-      children: [
-        if (loading && data == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: DsSpace.s8, horizontal: DsSpace.s12),
-            child: SkeletonRows(rows: 4, leading: 32, trailing: false),
+    final timeText = hongguoRelativeTime(t, created);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: DsSpace.s12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: DsSpace.s12,
+        children: [
+          DsAvatar(
+            initials: author.isEmpty ? 'HG' : avatarInitials(author),
+            image: avatar.isEmpty ? null : hongguoCoverImage(avatar, width: 72, height: 72),
+            size: DsSize.sm,
+            toneIndex: DsAvatar.toneFor(id),
+            semanticLabel: author,
           ),
-        // A failed re-read keeps the rows it already holds; the failure
-        // still names itself above them, with the retry beside it.
-        if (error != null)
-          Row(
-            spacing: DsSpace.s8,
-            children: [
-              Expanded(
-                child: Text(error, style: theme.typography.caption.copyWith(color: colors.textMuted)),
-              ),
-              DsButton(
-                size: DsSize.sm,
-                variant: DsButtonVariant.ghost,
-                onPressed: () => unawaited(ref.read(hongguoPublicReviewsProvider.notifier).retry()),
-                child: Text(t.common.retry),
-              ),
-            ],
-          ),
-        if (data != null && reviews.isEmpty)
-          Text(t.hongguo.reviewsEmpty, style: theme.typography.caption.copyWith(color: colors.textMuted))
-        // A series never watched has no episode to read either; the
-        // comments tab's same word says what this one waits for.
-        else if (data == null && !loading && error == null)
-          Text(t.hongguo.commentsPickEpisode, style: theme.typography.caption.copyWith(color: colors.textMuted)),
-        // The reviews share the comments' row language — one thin rule to a
-        // row, the row carrying its own padding — where each review used to
-        // sit in its own card; a page speaking one list keeps its rhythm.
-        if (reviews.isNotEmpty)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < reviews.length; i++) ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: DsSpace.s12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: DsSpace.s12,
-                    children: [
-                      DsAvatar(
-                        initials: reviews[i].author.isEmpty ? 'HG' : avatarInitials(reviews[i].author),
-                        size: DsSize.sm,
-                        toneIndex: DsAvatar.toneFor(reviews[i].id),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: DsSpace.s4,
-                          children: [
-                            Row(
-                              spacing: DsSpace.s8,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    reviews[i].author.isEmpty ? t.hongguo.anonymousUser : reviews[i].author,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.typography.caption.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: colors.text,
-                                    ),
-                                  ),
-                                ),
-                                if (reviews[i].rating > 0)
-                                  Text(
-                                    reviews[i].rating.toStringAsFixed(1),
-                                    style: theme.typography.numeric(
-                                      theme.typography.caption.copyWith(color: colors.textSubtle),
-                                    ),
-                                  ),
-                                DsIcon(DsIcons.heart, size: theme.sizes.iconXs, color: colors.textSubtle),
-                                Text(
-                                  '${reviews[i].likes}',
-                                  style: theme.typography.numeric(
-                                    theme.typography.caption.copyWith(color: colors.textSubtle),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Text(reviews[i].content, style: theme.typography.body.copyWith(color: colors.text)),
-                          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: DsSpace.s4,
+              children: [
+                Row(
+                  spacing: DsSpace.s8,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        author.isEmpty ? t.hongguo.anonymousUser : author,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.caption.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: colors.text,
                         ),
                       ),
+                    ),
+                    if (timeText.isNotEmpty)
+                      Text(
+                        timeText,
+                        maxLines: 1,
+                        style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                      ),
+                  ],
+                ),
+                Text(content, style: theme.typography.body.copyWith(color: colors.text)),
+                if (likes > 0 || rating > 0)
+                  Wrap(
+                    spacing: DsSpace.s12,
+                    runSpacing: DsSpace.s4,
+                    children: [
+                      if (rating > 0)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: DsSpace.s3,
+                          children: [
+                            DsIcon(DsIcons.star, size: 12, color: colors.accentText),
+                            Text(
+                              rating.toStringAsFixed(1),
+                              style: theme.typography.numeric(
+                                theme.typography.caption.copyWith(color: colors.accentText),
+                              ),
+                            ),
+                          ],
+                        ),
+                      // Pure text, never a button or tappable disc: likes are
+                      // read-only figures from the platform and hidden at 0.
+                      if (likes > 0)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: DsSpace.s4,
+                          children: [
+                            DsIcon(DsIcons.heart, size: 12, color: colors.textSubtle),
+                            Text(
+                              t.hongguo.likeCountReadonly(count: likes),
+                              style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                            ),
+                          ],
+                        ),
                     ],
                   ),
-                ),
-                if (i < reviews.length - 1) const DsDivider(),
               ],
-            ],
+            ),
           ),
-      ],
+        ],
+      ),
     );
   }
 }

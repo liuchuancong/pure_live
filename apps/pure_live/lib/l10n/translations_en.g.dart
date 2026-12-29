@@ -608,6 +608,86 @@ class _Translations$bilimusic$en extends Translations$bilimusic$zh_CN {
 	@override String get stageLyrics => 'Lyrics';
 	@override String get stageRelated => 'Related';
 	@override String get playlistGoneDesc => 'It may have been deleted or made private.';
+	@override String get likeLocal => 'Like';
+	@override String get unlikeLocal => 'Unlike';
+	@override String get likeLocalAdded => 'Added to local Favorites';
+	@override String get likeLocalRemoved => 'Removed from local Favorites';
+	@override String get biliFavFolderAction => 'Save to Bilibili favorites';
+	@override String get localLibrarySection => 'Local likes & playlists';
+	@override String get biliPlatformActions => 'Bilibili actions';
+	@override String get loginGuideTitle => 'Sign in to Bilibili';
+	@override String get loginGuideDesc => 'Sign in to like, give coins, save to favorites, follow uploaders and post comments. QR sign-in is supported.';
+	@override String get loginWithQr => 'QR code sign-in';
+	@override String get loginWithWeb => 'Web sign-in';
+	@override String get loginToFollow => 'Sign in to follow';
+	@override String get loginToComment => 'Sign in to join the discussion';
+	@override String get loginToInteract => 'Sign in to interact';
+	@override String get workDetail => 'Details';
+	@override String get playThisPart => 'Play this part';
+	@override String get playThisPartHint => 'Play this part in the current queue';
+	@override String get playAllParts => 'Play all parts';
+	@override String get playAllPartsHint => 'Replace queue and play all parts';
+	@override String get openStagePlayer => 'Immersive player';
+	@override String get openFullVideoPage => 'Open full video page';
+	@override String get uploaderHome => 'Uploader page';
+	@override String get introAndChapters => 'About & chapters';
+	@override String get introLabel => 'About';
+	@override String get chapters => 'Chapters';
+	@override String get copyLink => 'Copy link';
+	@override String get shareLinkCopied => 'Share link copied';
+	@override String get shareNow => 'Share via system';
+	@override String get downloadPart => 'Download this part';
+	@override String get downloadFailedDetail => 'Could not load parts; action cancelled';
+	@override String get relatedShort => 'Related';
+	@override String get playFromHere => 'Play from here';
+	@override String nowPlayingPart({required Object index, required Object total}) => '${index} / ${total}';
+	@override String get playAudioPreviewHint => 'Tap to play this part\'s audio in place';
+	@override String get inlinePreviewPlaying => 'Playing this part';
+	@override String searchPageSummary({required Object page, required Object pages, required Object total}) => 'Page ${page}/${pages} · ${total} results';
+	@override String get searchPartitionMusic => 'Music zone only';
+	@override String get searchPartitionAll => 'All partitions';
+	@override String get orderDm => 'Most danmaku';
+	@override String get continueListening => 'Continue listening';
+	@override String get subtitleAndLyric => 'Subtitles & lyrics';
+	@override String get subtitleOffPure => 'Lyrics only (no Bilibili subtitles)';
+	@override String get subtitleOffNone => 'Turn off lyrics';
+	@override String get lyricSourceCurrent => 'Current lyric source';
+	@override String get lyricRematch => 'Re-match lyrics';
+	@override String get lyricLoading => 'Fetching subtitles / matching lyrics…';
+	@override String get lyricLoginUnlock => 'Sign in to Bilibili for more subtitles';
+	@override String get lyricPickTrack => 'Choose subtitle track';
+	@override String get lyricManualTitle => 'Match lyrics manually';
+	@override String get lyricTitleLabel => 'Song title';
+	@override String get lyricArtistLabel => 'Artist';
+	@override String get lyricMatchNotFound => 'No matching lyric found; try another title or artist';
+	@override String lyricOffsetValue({required Object ms}) => 'Offset ${ms} ms';
+	@override String rewindSeconds({required Object seconds}) => 'Rewind ${seconds}s';
+	@override String forwardSeconds({required Object seconds}) => 'Forward ${seconds}s';
+	@override String get qualitySwitching => 'Switching audio quality…';
+	@override String get qualityAvailableHint => 'Tiers come from the audio tracks this part actually returned';
+	@override String get localEngineBadge => 'Local audio';
+	@override String get organizeMode => 'Organize order';
+	@override String importLoadedToLocal({required Object count}) => 'Import ${count} loaded items to playlist';
+	@override String downloadLoadedCount({required Object count}) => 'Download ${count} loaded items';
+	@override String get loadAllRemaining => 'Load all remaining pages';
+	@override String loadingAllPages({required Object count}) => 'Loading remaining pages (${count} loaded)…';
+	@override String get localFoldersTab => 'Folders';
+	@override String get localRemoveFolder => 'Remove folder';
+	@override String get localSearchHint => 'Search local tracks…';
+	@override String get localOpenFolder => 'Open containing folder';
+	@override String get eqBandLow => 'Low bands (31–500Hz)';
+	@override String get eqBandHigh => 'High bands (1k–16kHz)';
+	@override String get eqFullCurve => 'Full equalizer & effect chain';
+	@override String get eqOpenGlobalCenter => 'Open Music effects centre (following)';
+	@override String get eqBandAdjustHint => 'Drag a band up or down, or fine-tune with the slider below';
+	@override String get searchVideoHint => 'Search Bilibili music videos, songs or BV id';
+	@override String get settingsPreferDashSafeDesc => 'On: prefer DASH audio tracks. Off: prefer muxed audio stream. Falls back to audio tracks when needed and never plays a silent video stream.';
+	@override String get playLoaded => 'Play loaded';
+	@override String loadedPartialCount({required Object count}) => '${count} loaded (more pages available)';
+	@override String get multiSelect => 'Select';
+	@override String selectedCountLabel({required Object count}) => '${count} selected';
+	@override String get playSelected => 'Play selected';
+	@override String get playMergeQueueHint => 'Play in current queue without clearing it';
 }
 
 // Path: common
@@ -618,6 +698,7 @@ class _Translations$common$en extends Translations$common$zh_CN {
 
 	// Translations
 	@override String get appTitle => 'Pure Live';
+	@override String windowCaption({required Object name, required Object app}) => '${name} — ${app}';
 	@override String get audienceWan => 'K';
 	@override String get audienceYi => 'M';
 	@override String get empty => 'Nothing here yet';
@@ -648,6 +729,7 @@ class _Translations$common$en extends Translations$common$zh_CN {
 	@override String get layout => 'Switch layout';
 	@override String get layoutName => 'Layout';
 	@override String get filter => 'Filter';
+	@override String get filterCurrentList => 'Filter current list';
 	@override String get platformName => 'Platform';
 	@override String get stageStyleToggle => 'Switch cover style';
 	@override String get layoutGrid => 'Card layout';
@@ -873,7 +955,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
-	@override String get navRank => 'Boards';
+	@override String get navRank => 'Rankings';
 	@override String get navSearch => 'Search';
 	@override String get genreShortPlay => 'Short drama';
 	@override String get genreComicSeries => 'Comic drama';
@@ -912,12 +994,12 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get boardComic => 'Comics';
 	@override String get boardAi => 'AI drama';
 	@override String get navHome => 'Home';
-	@override String get navFind => 'Find';
+	@override String get navFind => 'Theater';
 	@override String get navLatest => 'New';
 	@override String get navFavorites => 'Favorites';
 	@override String get navHistory => 'History';
 	@override String get navReservations => 'Reservations';
-	@override String get navAccount => 'Account';
+	@override String get navAccount => 'Me';
 	@override String get homeTabAll => 'For you';
 	@override String get localTab => 'This device';
 	@override String get accountTab => 'Account';
@@ -1205,6 +1287,121 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String totalEpisodes({required int count}) => 'All ${count} episodes';
 	@override String get maskedPhoneFallback => 'your phone';
 	@override String get cloudFavoriteSaveFailed => 'Could not add to your account favorites; try again later';
+	@override String get qualityBestCapped => 'Best available (up to 1080P)';
+	@override String get cloudFavoriteAdd => 'Add to account favorites';
+	@override String get cloudFavoriteRemove => 'Remove from account favorites';
+	@override String get cloudFavoriteAddedDone => 'Added to account favorites';
+	@override String get cloudFavoriteRemovedDone => 'Removed from account favorites';
+	@override String get cloudFavoriteRemoveFailed => 'Could not remove from account favorites. Try again.';
+	@override String get accountFavoriteMenu => 'Account favorites';
+	@override String get loginGateTitle => 'Sign in to Hongguo';
+	@override String get signInNow => 'Sign in';
+	@override String get localFavoritesLabel => 'Local favorites';
+	@override String sourceLocalCount({required Object count}) => 'Local · ${count}';
+	@override String sourceCloudCount({required Object count}) => 'Cloud · ${count}';
+	@override String get resumeHereMark => 'Up to here';
+	@override String get playingNowMark => 'Playing';
+	@override String get watchedEstimateHint => 'Estimated from latest watched episode; skipping may mislabel middle episodes';
+	@override String continueEpisodeNumber({required Object index}) => 'Continue · EP ${index}';
+	@override String playFirstEpisodeNow({required Object index}) => 'Play now · EP ${index}';
+	@override String get watchFromStartThis => 'Play this episode from start';
+	@override String historyEpisodeClock({required Object index, required Object time}) => 'EP ${index} · ${time}';
+	@override String get resumePlayVerb => 'Resume';
+	@override String get historyFilterWatching => 'Watching';
+	@override String get historyFilterSeriesDone => 'Finished (series)';
+	@override String get accountHistoryEmptyCloud => 'No cloud watch history yet';
+	@override String get accountFavoritesEmptyCloud => 'No account favorites yet';
+	@override String get emptyFavoritesTitle => 'No local favorites yet';
+	@override String get emptyHistoryTitle => 'No watch history yet';
+	@override String get goFindDrama => 'Find dramas';
+	@override String get clearFilterAction => 'Clear filter';
+	@override String viewAllCount({required Object count}) => 'View all (${count})';
+	@override String filterHitCount({required Object count}) => '${count} matches on this page';
+	@override String get onlineSearchHintBar => 'Search all results';
+	@override String get reserveSubmittedPending => 'Reservation submitted, awaiting list confirmation';
+	@override String get reserveLoginRequired => 'Sign in to reserve';
+	@override String get reserveLoginAction => 'Go to sign in';
+	@override String get reservationAppOnlyNote => 'Unreleased reservation: track release and manage it in the Hongguo app';
+	@override String get openSeriesDetailVerb => 'View series details';
+	@override String downloadEpisodeLastSeen({required Object index}) => 'Download EP ${index} (last watched)';
+	@override String get downloadEpisodeFirst => 'Download EP 1';
+	@override String downloadSelectedCount({required Object count}) => 'Download selected (${count})';
+	@override String batchDownloadSummary({required Object queued, required Object duplicate, required Object failed}) => 'Queued ${queued} · Duplicates ${duplicate} · Failed ${failed}';
+	@override String get episodesDownloadVerb => 'Download selected episodes';
+	@override String selectedCountSimple({required Object count}) => '${count} selected';
+	@override String get sortOrderToggle => 'Ascending / descending';
+	@override String get metaChildDisabledHint => 'Controlled by the info lines switch';
+	@override String get hoverPreviewSwitch => 'Desktop hover preview';
+	@override String get hoverPreviewSwitchDesc => 'Silently preview the first episode when hovering a poster card on desktop';
+	@override String get cardSampleRankMode => 'Preview rank fields';
+	@override String get cardSamplePlainCaption => 'List sample: title, episodes, category; score, rank and tags only from specific feeds';
+	@override String get cardSampleRankCaption => 'Rank sample: score, rank, tags and follower figures only appear when served';
+	@override String get globalLayoutPrefCaption => 'Global layout preference shared by browse pages';
+	@override String get resetDefaultsDone => 'Settings restored to defaults';
+	@override String get homeModeFeed => 'Immersive feed';
+	@override String get homeModeWall => 'Poster wall';
+	@override String get feedLandscapeFullscreen => 'Watch landscape fullscreen';
+	@override String feedPlayNextEpisode({required Object index}) => 'Play EP ${index}';
+	@override String get timeJustNow => 'Just now';
+	@override String timeMinutesAgo({required Object count}) => '${count} min ago';
+	@override String timeHoursAgo({required Object count}) => '${count} h ago';
+	@override String timeDaysAgo({required Object count}) => '${count} d ago';
+	@override String likeCountReadonly({required Object count}) => '${count} likes';
+	@override String reviewTotalText({required Object total}) => '${total} reviews';
+	@override String reviewFirstPageOnlyNote({required Object shown}) => 'Source page lists the first ${shown}, in Hongguo\'s order';
+	@override String get reviewsReadonlyNote => 'Comments and reviews are read-only';
+	@override String episodeCommentsTab({required Object index}) => 'EP ${index} comments';
+	@override String get seriesReviewsTab => 'Series reviews';
+	@override String get pickCommentEpisode => 'Choose episode for comments';
+	@override String nextEpisodeCountdownTitle({required Object index}) => 'Next: EP ${index}';
+	@override String get playNowVerb => 'Play now';
+	@override String get cancelAutoplayVerb => 'Cancel autoplay';
+	@override String get autoPlayNextLabel => 'Auto-play next episode';
+	@override String get selectEpisodesPanel => 'Choose episodes';
+	@override String get backToDetailVerb => 'Back to details';
+	@override String get replayCurrentEpisodeTitle => 'Replay this episode?';
+	@override String get replayCurrentEpisodeBody => 'This episode is playing and will restart from 00:00.';
+	@override String get replayFromStartVerb => 'Replay';
+	@override String get webSourceTier => 'Web source';
+	@override String get webSourceSingleTier => 'Web source (single tier)';
+	@override String get qualityLadderOnlyReal => 'Only tiers served by this stream are listed';
+	@override String get downloadFileCleaned => 'File removed';
+	@override String get redownloadVerb => 'Download again';
+	@override String get playAllEpisodesVerb => 'Play all';
+	@override String get feedDetailEntry => 'Details & episodes';
+	@override String get reservationPreviewOpen => 'View reservation preview';
+	@override String get reloadCurrentEpisode => 'Reload current episode';
+	@override String activeFilterCount({required Object count}) => '${count} active filters';
+	@override String get cloudSourceLabel => 'Cloud';
+	@override String get sortAscendingLabel => 'Ascending';
+	@override String get introLabel => 'Synopsis';
+	@override String get feedSelectEpisodes => 'Episodes';
+	@override String get feedAiNotice => 'Generated by AI';
+	@override String get feedDislike => 'Not interested';
+	@override String feedDislikeDone({required Object title}) => 'Hidden “${title}”';
+	@override String get feedDislikeUndo => 'Undo';
+	@override String feedCommentsCount({required Object count}) => '${count} comments';
+	@override String get feedSpeedDefaultTitle => 'Default speed';
+	@override String get feedSpeedDefaultDesc => 'Newly opened episodes play at this speed.';
+	@override String get feedFitTitle => 'Picture fit';
+	@override String get feedDanmakuSettingsTitle => 'Danmaku settings';
+	@override String get feedDownloadEpisode => 'Download this episode';
+	@override String get feedDownloadSeries => 'Download the series';
+	@override String get feedDetailPage => 'Details';
+	@override String get feedHomeFormTitle => 'Home shape';
+	@override String get feedHomeFormDesc => 'The immersive feed plays one drama full-window at a time; the wall browses a grid.';
+	@override String get theaterReservations => 'Reservations';
+	@override String get mineTapToSignIn => 'Tap to sign in';
+	@override String get mineHistory => 'History';
+	@override String get mineAppearance => 'Appearance';
+	@override String get mineSettings => 'Hongguo settings';
+	@override String detailSeasonsLine({required Object count}) => '${count} seasons';
+	@override String get detailCollectCount => 'Saves';
+	@override String get theaterTabFind => 'Find';
+	@override String get theaterRankBannerTitle => 'Hongguo Hot Chart';
+	@override String get mineCloudRefresh => 'Refresh cloud';
+	@override String get mineCheckFavorites => 'Check favorites';
+	@override String get mineSignInHint => 'Sign in to sync favorites, history and reservations';
 }
 
 // Path: huya
@@ -1217,6 +1414,14 @@ class _Translations$huya$en extends Translations$huya$zh_CN {
 	@override String get home => 'Home';
 	@override String get channels => 'Channels';
 	@override String get rank => 'Rankings';
+	@override String get personal => 'Personal';
+	@override String get personalFavourites => 'Favourites';
+	@override String get personalFollowing => 'Following';
+	@override String get favouritesEmptyTitle => 'No favourites yet';
+	@override String get favouritesEmptyDescription => 'Tap the heart on a video and it appears here.';
+	@override String get favouritesRemove => 'Remove from favourites';
+	@override String get followingEmptyTitle => 'No followed uploaders yet';
+	@override String get followingEmptyDescription => 'Follow an uploader on a video or on their page and they appear here.';
 	@override String get searchHint => 'Search Huya videos';
 	@override String get orderHot => 'Hot';
 	@override String get orderNew => 'Newest';
@@ -1271,6 +1476,22 @@ class _Translations$huya$en extends Translations$huya$zh_CN {
 	@override String get exchangeFailed => 'The batch did not refresh';
 	@override String get listingFailed => 'Couldn\'t load this channel\'s list';
 	@override String get filterNoMatch => 'No videos match this filter';
+	@override String get hlsDownloadUnsupported => 'HLS live streams cannot be downloaded offline; choose an MP4 replay instead';
+	@override String get comments => 'Comments';
+	@override String get copyLink => 'Copy link';
+	@override String get upHome => 'Creator page';
+	@override String get personalSpace => 'Creator space';
+	@override String get downloadSettings => 'Download settings';
+	@override String get watchLive => 'Live now — tap to open the live room';
+	@override String get linkCopied => 'Link copied';
+	@override String get opening => 'Opening the video…';
+	@override String get saveVideo => 'Favourite';
+	@override String get savedVideo => 'Favourited';
+	@override String get saveAdded => 'Added to favourites';
+	@override String get saveRemoved => 'Removed from favourites';
+	@override String get saveFailed => 'Favourite changes were not saved; please retry';
+	@override String get savedRemoveFailed => 'Could not remove';
+	@override String get share => 'Share';
 }
 
 // Path: iptv
@@ -2616,6 +2837,36 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get greetingEvening => 'Good evening';
 	@override String get greetingNight => 'Up late again';
 	@override String get discoverToday => 'Today for you';
+	@override String get localSourceName => 'Local music';
+	@override String switchToSource({required Object name}) => 'Switch to ${name}';
+	@override String get capabilitySwitchHint => 'The current source does not support this. Switch to a supported source:';
+	@override String get albumSearchUnsupportedTitle => 'This source does not support album search';
+	@override String get artistSearchUnsupportedTitle => 'This source does not support artist search';
+	@override String get artistWorksSearch => 'Search tracks';
+	@override String artistWorksSearchHint({required Object source}) => 'Artists on ${source} are shown as track search results';
+	@override String get addToQueueEnd => 'Add to queue end';
+	@override String get addedToQueueEnd => 'Added to the end of the queue';
+	@override String get openFileLocation => 'Open containing folder';
+	@override String get dislikesManage => 'Manage dislike rules';
+	@override String get dislikesListEmpty => 'No dislike rules yet';
+	@override String get dislikesListEmptyDesc => 'Tracks marked as Dislike appear here and can be removed individually.';
+	@override String dislikesLegacyRule({required Object key}) => 'Blocked rule ${key}';
+	@override String get shuffleOnce => 'Shuffle play';
+	@override String get copyName => 'Copy name';
+	@override String get similarUnsupportedTitle => 'This source does not support similar tracks';
+	@override String get similarUnsupportedDesc => 'Similar tracks require source recommendations. You can search for this track instead.';
+	@override String get searchThisSong => 'Search for this track';
+	@override String get eqBandGroupLow => 'Low bands';
+	@override String get eqBandGroupHigh => 'High bands';
+	@override String get eqTargetEngineHint => 'Effects and EQ apply to this window\'s music playback';
+	@override String get uiSpectrumStyleNeedsOn => 'Available when spectrum is enabled (bars, circle or wave)';
+	@override String get vinylStyleName => 'Vinyl';
+	@override String likesCountText({required Object count}) => '${count} likes';
+	@override String get collapseReplies => 'Hide replies';
+	@override String get localFileOpen => 'Open file';
+	@override String get exportTrackJson => 'Export track JSON';
+	@override String get filterAll => 'All';
+	@override String get playHotSongs => 'Play top songs';
 }
 
 // Path: navigation
@@ -2737,6 +2988,11 @@ class _Translations$player$en extends Translations$player$zh_CN {
 	@override String get renditionGone => 'The quality you were watching is no longer offered; pick another';
 	@override String get seekRecoveryStuck => 'The seek never got its answer; try again';
 	@override String get videoReplaced => 'Another video has taken its place';
+	@override String get shortcutSeekBack => 'Seek back';
+	@override String get shortcutSeekForward => 'Seek forward';
+	@override String get shortcutSpeedDown => 'Slower';
+	@override String get shortcutSpeedUp => 'Faster';
+	@override String get shortcutWindowFullscreen => 'Windowed fullscreen';
 }
 
 // Path: popular
@@ -3237,6 +3493,7 @@ class _Translations$room$en extends Translations$room$zh_CN {
 	@override String get bilibiliGuestNames => 'Connected as a guest — Bilibili chat hides the full nicknames';
 	@override String get bilibiliLoginExpired => 'Your Bilibili login looks expired — every nickname is masked; please sign in again';
 	@override String danmakuConnectFailed({required Object reason}) => 'Danmaku did not connect (${reason}) — the stream is unaffected';
+	@override String get danmakuConnectFailedToast => 'Danmaku did not connect — the stream is unaffected';
 	@override String get chatCookieExpired => 'The stored cookie seems expired, so chat did not connect — renew it on the account page';
 	@override String autoRoomSwitched({required Object name}) => 'This room cannot be watched — switched to ${name}';
 	@override String get autoRoomSwitchStopped => 'No live room left to switch to in the follows';
@@ -3428,7 +3685,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get navAudio => 'Audio & volume';
 	@override String get navPicture => 'Picture & floating';
 	@override String get navFloatingWindow => 'Floating window & PiP';
-	@override String get groupData => 'Data';
 	@override String get groupAbout => 'About';
 	@override String get generalDescription => 'Browsing, window and startup pages.';
 	@override String get appearanceDescription => 'Theme, typography and colours.';
@@ -3907,7 +4163,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get preferPlatformNone => 'Not set';
 	@override String get preferPlatformFilterHint => 'Search platforms';
 	@override String get preferPlatformFilterEmpty => 'No platforms match';
-	@override String get groupApp => 'App';
 	@override String get navNavigation => 'Navigation bar';
 	@override String get navRefresh => 'Auto refresh';
 	@override String get navProxy => 'Network proxy';
@@ -3954,6 +4209,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get musicEqDescription => 'The master switch, presets and the equalizer.';
 	@override String get musicDesktopLyricDescription => 'The floating lyric\'s switch, lock, font, colour and alignment.';
 	@override String get vodQuality => 'Default quality';
+	@override String get vodQualityAuto => 'Auto';
 	@override String get vodQualityDesc => 'The quality a video opens with; the higher tiers need a sign-in or membership.';
 	@override String get vodQuality720 => '720P';
 	@override String get vodQuality1080 => '1080P';
@@ -4615,7 +4871,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get pauseOnPipClose => 'Pause when picture-in-picture closes';
 	@override String get pauseOnPipCloseDesc => 'Closing the mini window pauses; returning resumes.';
 	@override String get chatGiftsAboveTier => 'Valuable gifts only';
-	@override String get superChatIncludesMembership => 'Memberships as cards';
 	@override String get floatWindowSize => 'Floating window size';
 	@override String get floatWindowSizeDesc => 'Base window size; drag-resizing is remembered per orientation.';
 	@override String get floatWindowSmall => 'Small';
@@ -4674,7 +4929,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get hongguoDeviceReset => 'Reset device identity';
 	@override String get hongguoDeviceResetDesc => 'Forgets the anonymous device; registers again on the next play.';
 	@override String get hongguoDeviceResetDone => 'Device identity reset';
-	@override String get navLogs => 'Logs';
+	@override String get navLogs => 'Logging';
 	@override String get logPageDescription => 'Record level, file rotation and where they live.';
 	@override String get logLevel => 'Record level';
 	@override String get logLevelDesc => 'Lines below this level are never produced.';
@@ -5148,6 +5403,9 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get searchKindCinema => 'Films';
 	@override String get searchKindUser => 'Users';
 	@override String get searchFilterTitle => 'Filters';
+	@override String get searchConditionSort => 'Sort';
+	@override String get searchConditionDuration => 'Length';
+	@override String get searchConditionUser => 'Account';
 	@override String get fans => 'Followers';
 	@override String get videoCount => 'Videos';
 	@override String get refresh => 'Refresh';
@@ -5239,6 +5497,9 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get previewOpenMember => 'Get membership';
 	@override String get opening => 'Opening the video…';
 	@override String get openFailed => 'The video could not be opened';
+	@override String get chargingOnly => 'This video is charging-exclusive — charge the uploader on Bilibili to watch it.';
+	@override String get areaLimited => 'This title is region-locked and can\'t be watched in your region.';
+	@override String get downloadRefused => 'The station offers no stream for this video — charging-exclusive or region-locked content can\'t be downloaded.';
 	@override String get archiveNoParts => 'This archive carries no part';
 	@override String get up => 'Uploader';
 	@override String uploaderVideos({required Object count}) => '${count} videos';
@@ -5252,6 +5513,7 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get finishRelated => 'Play the first related video';
 	@override String get showDetails => 'Show video details';
 	@override String get showDetailsDesc => 'Off hides the uploader, stats and description.';
+	@override String get infoColumn => 'Info column';
 	@override String get cardElements => 'Card information';
 	@override String get cardPlays => 'Play count';
 	@override String get cardDanmaku => 'Danmaku count';
@@ -5277,6 +5539,9 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get shortcutSpeedUp => 'Faster';
 	@override String get shortcutWindowFullscreen => 'Windowed fullscreen';
 	@override String get personalFollowing => 'Following';
+	@override String get personalUploaders => 'Followed uploaders';
+	@override String get uploadersEmptyTitle => 'No followed uploaders yet';
+	@override String get uploadersEmptyDescription => 'Follow an uploader on a video or on their page and they appear here.';
 	@override String get followingBangumi => 'Anime';
 	@override String get followingCinema => 'Cinema';
 	@override String personalCount({required Object count}) => '${count} videos';
@@ -5286,19 +5551,21 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get toViewEmptyDescription => 'Videos you mark as watch later on Bilibili appear here.';
 	@override String get toViewRemove => 'Remove from watch later';
 	@override String get toViewRemoveFailed => 'The row stayed — try again shortly';
+	@override String get toViewAdd => 'Watch later';
+	@override String get toViewAddAdded => 'Added to watch later';
+	@override String get toViewAddFailed => 'Could not add to watch later — please retry';
 	@override String get followingEmptyTitle => 'Nothing followed yet';
 	@override String get followingEmptyDescription => 'The anime and cinema you follow on Bilibili appear here.';
 	@override String get comments => 'Comments';
 	@override String get commentsHot => 'Top';
 	@override String get commentsNew => 'Newest';
+	@override String commentsCount({required int count}) => '${count} comments';
 	@override String get commentsEmpty => 'No comments yet.';
 	@override String get commentsFailed => 'The comments did not load';
 	@override String get relatedFailed => 'Related videos didn\'t load';
 	@override String commentsReplies({required Object count}) => '${count} replies';
 	@override String get historyEmptyTitle => 'Nothing watched yet';
 	@override String get historyEmptyDescription => 'Videos you watch appear here with the position you stopped at.';
-	@override String get historyCompleted => 'Finished';
-	@override String historyProgress({required Object position, required Object total}) => '${position} / ${total}';
 	@override String get historyRemove => 'Remove from history';
 	@override String get historyRemoveConfirmDesc => 'Removed for good — delete the record from this device\'s watch history?';
 	@override String get today => 'Today';
@@ -5362,39 +5629,373 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get playerActionFailed => 'The player action did not finish — try again';
 	@override String get subtitleFailed => 'Could not load the subtitle track';
 	@override String get downloadSourceSeparated => 'This quality is a separated audio/video stream; pick another quality to download';
-	@override String get local => 'Local videos';
-	@override String get localHint => 'Add folders to gather this device\'s videos into the library.';
-	@override String localFiles({required int count, required String size}) => '${count} videos · ${size}';
-	@override String localFolders({required int count}) => '${count} folders';
-	@override String get localAllFolders => 'All folders';
 	@override String get localDownloadDirectory => 'Download folder';
-	@override String get localAddFolder => 'Add folder';
-	@override String get localRescan => 'Rescan';
-	@override String get localRemoveFolder => 'Remove folder';
-	@override String get localRemoveFolderDesc => 'The folder leaves the library; the files stay on disk.';
-	@override String get localEmptyTitle => 'No videos yet';
-	@override String get localEmptyDescription => 'Add a folder to scan this device\'s video files.';
-	@override String get localFailed => 'The scan failed';
-	@override String get localSort => 'Sort';
-	@override String get localSortRecent => 'Recently modified';
-	@override String get localSortName => 'By name';
-	@override String get localSortSize => 'By size';
-	@override String get localSelect => 'Select';
-	@override String get localSelectCancel => 'Exit selection';
-	@override String get localSelectSingle => 'Single';
-	@override String get localSelectRange => 'Range';
-	@override String localSelectCount({required int count}) => '${count} selected';
-	@override String get localSelectAll => 'Select all';
-	@override String get localSelectClear => 'Clear selection';
-	@override String get localPlayAll => 'Play all';
-	@override String get localPlaySelected => 'Play selected';
-	@override String localDeleteConfirmTitle({required int count}) => 'Delete ${count} video files?';
-	@override String get localDeleteConfirmDesc => 'The files leave the disk for good; this cannot be undone.';
-	@override String localDeleteDone({required int count}) => 'Deleted ${count} files';
-	@override String get localDeleteFailed => 'The file could not be deleted';
-	@override String get localReveal => 'Show in folder';
-	@override String get localCopyPath => 'Copy path';
-	@override String get localPlay => 'Play';
+	@override String get actionTriple => 'Triple';
+	@override String get tripleHint => 'Hold to like, coin and save';
+	@override String get tripleConfirmTitle => 'Like, coin and save?';
+	@override String get tripleConfirmDesc => 'Like it, give it 2 coins and save it to the default folder.';
+	@override String get tripleDone => 'Liked, coined and saved';
+	@override String get triplePartDone => 'done';
+	@override String get triplePartFailed => 'not done';
+	@override String get coinTitle => 'Give a coin';
+	@override String get coinOne => '1 coin';
+	@override String get coinTwo => '2 coins';
+	@override String get coinAlsoLike => 'Like it too';
+	@override String coinBalance({required String count}) => '${count} coins left';
+	@override String get coinBalanceUnknown => 'Coin balance unavailable';
+	@override String coinGiven({required int count}) => '${count} given';
+	@override String get coinConfirm => 'Give coins';
+	@override String get coinDone => 'Coins given';
+	@override String get coinFailed => 'The coins were not given';
+	@override String get coinLimitReached => 'A video takes 2 coins at most, and you have given both.';
+	@override String get coinNotEnough => 'Not enough coins';
+	@override String get coinOwnVideo => 'You cannot coin your own video';
+	@override String get coinInvalidCount => 'That is not a valid number of coins';
+	@override String get coinTooFast => 'Too fast — try again in a moment';
+	@override String get coinDailyLimit => 'Today\'s coin limit is reached';
+	@override String get favPickerTitle => 'Save to';
+	@override String get favPickerEmpty => 'No folders yet';
+	@override String get favPickerEmptyDesc => 'Create a folder on Bilibili first, then come back.';
+	@override String get favPickerFailed => 'The folders did not load';
+	@override String get favPickerFailedToast => 'The folders were not updated';
+	@override String get favPickerConfirm => 'Save';
+	@override String get favPickerDone => 'Folders updated';
+	@override String get favPickerDefault => 'Default';
+	@override String favPickerCount({required int count}) => '${count} items';
+	@override String get favFolderLimit => 'A folder limit is reached';
+	@override String get actionRiskControl => 'Bilibili\'s risk control stopped this action — try again later';
+	@override String get actionNeedLogin => 'Your Bilibili sign-in has expired — sign in again';
+	@override String get inWatchLater => 'In Watch later';
+	@override String get toViewRemoveDone => 'Removed from Watch later';
+	@override String get signInToActTitle => 'Sign in to Bilibili';
+	@override String get signInToAct => 'Sign in to like, coin and save to your Bilibili folders.';
+	@override String get commentClosed => 'Comments are closed';
+	@override String get commentCaptcha => 'Bilibili asks for a verification before commenting — do it on the web, then try again';
+	@override String get commentSensitive => 'The comment has content that cannot be posted — change it and try again';
+	@override String get commentTooLong => 'A comment is 1000 characters at most';
+	@override String get commentBlacklisted => 'The uploader has blocked you from commenting';
+	@override String get commentDuplicate => 'The same comment cannot be posted twice';
+	@override String get commentTooFrequent => 'Posting too fast — wait a moment and try again';
+	@override String get commentPurchaseRequired => 'Buy the course to comment';
+	@override String get commentInputHint => 'Say something';
+	@override String commentReplyTo({required Object name}) => 'Reply to ${name}';
+	@override String get commentSend => 'Send';
+	@override String get commentPosted => 'Comment posted';
+	@override String get commentPostFailed => 'The comment was not posted';
+	@override String get commentDeleted => 'Comment deleted';
+	@override String get commentDeleteConfirmTitle => 'Delete this comment?';
+	@override String get commentDeleteConfirmDesc => 'This cannot be undone.';
+	@override String get commentDelete => 'Delete comment';
+	@override String get commentReply => 'Reply';
+	@override String commentReplyCount({required int count}) => '${count} replies';
+	@override String get commentCollapseReplies => 'Hide replies';
+	@override String get commentLikeFailed => 'The like did not land';
+	@override String get commentRepliesFailed => 'The replies did not load';
+	@override String get commentRepliesEmpty => 'No replies yet';
+	@override String get commentUpLiked => 'Liked by the uploader';
+	@override String get commentPinned => 'Pinned';
+	@override String get commentSignInToPost => 'Sign in to comment';
+	@override String get commentMe => 'You';
+	@override String get commentCancelled => 'Reply cancelled';
+	@override String commentCountLeft({required int count}) => '${count}/1000';
+	@override String pictureNumber({required int index, required int total}) => 'Picture ${index} of ${total}';
+	@override String get pictureFailed => 'The picture did not load';
+	@override String get copyPictureLink => 'Copy picture link';
+	@override String get aiSummaryTitle => 'Video summary';
+	@override String aiSummaryOutlineCount({required int count}) => '${count} outline points — open to see';
+	@override String get showAiSummary => 'Show video summary';
+	@override String get showAiSummaryDesc => 'Bilibili\'s own summary and outline of a video, above the comments; needs the web sign-in.';
+	@override String watchingNow({required Object count}) => '${count} watching';
+	@override String get partitionTitle => 'Partition';
+	@override String get partitionAny => 'Any';
+	@override String partitionSubzones({required Object name}) => '${name} · sub-zones';
+	@override String partitionWhole({required Object name}) => 'All of ${name}';
+	@override String get userTypeAny => 'Anyone';
+	@override String get userTypeUploader => 'Uploaders';
+	@override String get userTypeMember => 'Members';
+	@override String get userTypeVerified => 'Verified';
+	@override String get userOrderDefault => 'Default order';
+	@override String get userOrderFansDesc => 'Fans, high to low';
+	@override String get userOrderFansAsc => 'Fans, low to high';
+	@override String get userOrderLevelDesc => 'Level, high to low';
+	@override String get userOrderLevelAsc => 'Level, low to high';
+	@override String get hotSearchTitle => 'Trending on Bilibili';
+	@override String get pgcFilterReset => 'Reset';
+	@override String get pgcFilterApply => 'Apply';
+	@override String get seriesTitle => 'Series';
+	@override String get spaceOrderPubdate => 'Newest';
+	@override String get spaceOrderClick => 'Most played';
+	@override String get spaceOrderStow => 'Most saved';
+	@override String get spaceSearchHint => 'Search their videos';
+	@override String spaceSearchEmpty({required Object keyword}) => 'No videos matching "${keyword}"';
+	@override String get followingFigure => 'following';
+	@override String get likesFigure => 'likes';
+	@override String get p1 => 'Animation';
+	@override String get p24 => 'MAD·AMV';
+	@override String get p25 => 'MMD·3D';
+	@override String get p47 => 'Fan works';
+	@override String get p257 => 'Dubbing';
+	@override String get p210 => 'Figures & models';
+	@override String get p86 => 'Tokusatsu';
+	@override String get p253 => 'Anime talk';
+	@override String get p27 => 'Other';
+	@override String get p13 => 'Anime series';
+	@override String get p51 => 'News';
+	@override String get p152 => 'Official extras';
+	@override String get p32 => 'Finished';
+	@override String get p33 => 'Airing';
+	@override String get p167 => 'Chinese animation';
+	@override String get p153 => 'Chinese anime';
+	@override String get p168 => 'Originals';
+	@override String get p169 => 'Puppetry';
+	@override String get p170 => 'News';
+	@override String get p195 => 'Motion comics & drama';
+	@override String get p3 => 'Music';
+	@override String get p28 => 'Original';
+	@override String get p29 => 'Live';
+	@override String get p31 => 'Covers';
+	@override String get p59 => 'Performance';
+	@override String get p243 => 'Reviews';
+	@override String get p30 => 'VOCALOID·UTAU';
+	@override String get p193 => 'MV';
+	@override String get p266 => 'Fan shots';
+	@override String get p265 => 'AI music';
+	@override String get p267 => 'Radio';
+	@override String get p244 => 'Teaching';
+	@override String get p130 => 'Other';
+	@override String get p129 => 'Dance';
+	@override String get p20 => 'Otaku dance';
+	@override String get p198 => 'Street';
+	@override String get p199 => 'Idol dance';
+	@override String get p200 => 'Classical Chinese';
+	@override String get p255 => 'Looks & influencers';
+	@override String get p154 => 'Other';
+	@override String get p156 => 'Tutorials';
+	@override String get p4 => 'Games';
+	@override String get p17 => 'Single-player';
+	@override String get p171 => 'Esports';
+	@override String get p172 => 'Mobile';
+	@override String get p65 => 'Online';
+	@override String get p173 => 'Board & card';
+	@override String get p121 => 'GMV';
+	@override String get p136 => 'Rhythm';
+	@override String get p19 => 'Mugen';
+	@override String get p36 => 'Knowledge';
+	@override String get p201 => 'Science';
+	@override String get p124 => 'Society·law·psychology';
+	@override String get p228 => 'History';
+	@override String get p207 => 'Finance';
+	@override String get p208 => 'Study';
+	@override String get p209 => 'Careers';
+	@override String get p229 => 'Design';
+	@override String get p122 => 'Tech talk';
+	@override String get p188 => 'Tech';
+	@override String get p95 => 'Gadgets';
+	@override String get p230 => 'Apps';
+	@override String get p231 => 'Computing';
+	@override String get p232 => 'Engineering';
+	@override String get p233 => 'Maker';
+	@override String get p234 => 'Sports';
+	@override String get p235 => 'Basketball';
+	@override String get p249 => 'Football';
+	@override String get p164 => 'Fitness';
+	@override String get p236 => 'Athletics';
+	@override String get p237 => 'Culture';
+	@override String get p238 => 'Other';
+	@override String get p223 => 'Cars';
+	@override String get p258 => 'Know-how';
+	@override String get p227 => 'Buying';
+	@override String get p247 => 'Electric';
+	@override String get p245 => 'Racing';
+	@override String get p246 => 'Mods';
+	@override String get p240 => 'Motorcycles';
+	@override String get p248 => 'RVs';
+	@override String get p176 => 'Life';
+	@override String get p160 => 'Life';
+	@override String get p138 => 'Comedy';
+	@override String get p254 => 'Parenting';
+	@override String get p250 => 'Travel';
+	@override String get p251 => 'Rural';
+	@override String get p239 => 'Home';
+	@override String get p161 => 'Crafts';
+	@override String get p162 => 'Drawing';
+	@override String get p21 => 'Daily';
+	@override String get p211 => 'Food';
+	@override String get p76 => 'Cooking';
+	@override String get p212 => 'Food hunt';
+	@override String get p213 => 'Reviews';
+	@override String get p214 => 'Rural food';
+	@override String get p215 => 'Vlogs';
+	@override String get p217 => 'Animals';
+	@override String get p218 => 'Cats';
+	@override String get p219 => 'Dogs';
+	@override String get p222 => 'Small & exotic';
+	@override String get p221 => 'Wildlife';
+	@override String get p220 => 'Animal edits';
+	@override String get p75 => 'Other';
+	@override String get p119 => 'Guichu';
+	@override String get p22 => 'Remix';
+	@override String get p26 => 'OtoMAD';
+	@override String get p126 => 'Manual VOCALOID';
+	@override String get p216 => 'Skits';
+	@override String get p127 => 'Tutorials';
+	@override String get p155 => 'Fashion';
+	@override String get p157 => 'Beauty';
+	@override String get p252 => 'Cosplay makeup';
+	@override String get p158 => 'Outfits';
+	@override String get p159 => 'Trends';
+	@override String get p202 => 'News';
+	@override String get p203 => 'Headlines';
+	@override String get p204 => 'World';
+	@override String get p205 => 'Society';
+	@override String get p206 => 'Other';
+	@override String get p5 => 'Entertainment';
+	@override String get p241 => 'Talk';
+	@override String get p262 => 'Ship talk';
+	@override String get p263 => 'Looks';
+	@override String get p242 => 'Fan works';
+	@override String get p264 => 'News';
+	@override String get p137 => 'Celebrities';
+	@override String get p71 => 'Variety';
+	@override String get p181 => 'Film & TV';
+	@override String get p182 => 'Talk';
+	@override String get p183 => 'Edits';
+	@override String get p260 => 'Parody';
+	@override String get p259 => 'AI video';
+	@override String get p184 => 'Trailers & news';
+	@override String get p85 => 'Skits';
+	@override String get p256 => 'Shorts';
+	@override String get p261 => 'Other';
+	@override String get p177 => 'Documentary';
+	@override String get p37 => 'History';
+	@override String get p178 => 'Science & nature';
+	@override String get p179 => 'Military';
+	@override String get p180 => 'Society·food·travel';
+	@override String get p23 => 'Movies';
+	@override String get p147 => 'Chinese';
+	@override String get p145 => 'Western';
+	@override String get p146 => 'Japanese';
+	@override String get p83 => 'Other countries';
+	@override String get p11 => 'TV drama';
+	@override String get p185 => 'Chinese';
+	@override String get p187 => 'Overseas';
+	@override String get regionWhole => 'Recommended';
+	@override String get preciousTitle => 'Must-watch';
+	@override String get dynamicDetailTitle => 'Post';
+	@override String get dynamicForward => 'Repost';
+	@override String dynamicPictureCount({required int count}) => '${count} pictures';
+	@override String get dynamicOpenTarget => 'Open';
+	@override String get pgcFilterTitle => 'Filter';
+	@override String get pgcFiltered => 'Filtered';
+	@override String get pgcFilterClear => 'Clear filter';
+	@override String get pgcIndexTitle => 'Index';
+	@override String get timelineTitle => 'Schedule';
+	@override String get pgcVersionTitle => 'Version';
+	@override String get pgcVersionAny => 'Any version';
+	@override String get pgcVersionFeature => 'Feature';
+	@override String get pgcVersionMovie => 'Movie';
+	@override String get pgcVersionOther => 'Other';
+	@override String get pgcAreaTitle => 'Area';
+	@override String get pgcAreaAny => 'Any area';
+	@override String get pgcAreaChinaMainland => 'Mainland China';
+	@override String get pgcAreaJapan => 'Japan';
+	@override String get pgcAreaUsa => 'United States';
+	@override String get pgcAreaUk => 'United Kingdom';
+	@override String get pgcAreaHongKong => 'Hong Kong';
+	@override String get pgcAreaTaiwan => 'Taiwan';
+	@override String get pgcAreaKorea => 'South Korea';
+	@override String get pgcAreaFrance => 'France';
+	@override String get pgcAreaThailand => 'Thailand';
+	@override String get pgcAreaSpain => 'Spain';
+	@override String get pgcAreaRussia => 'Russia';
+	@override String get pgcAreaGermany => 'Germany';
+	@override String get pgcAreaOther => 'Other';
+	@override String get pgcAreaIndia => 'India';
+	@override String get pgcAreaItaly => 'Italy';
+	@override String get pgcAreaAustralia => 'Australia';
+	@override String get pgcLanguageTitle => 'Language';
+	@override String get pgcLanguageAny => 'Any';
+	@override String get pgcLanguageOriginal => 'Original';
+	@override String get pgcLanguageChinese => 'Chinese dub';
+	@override String get pgcFinishTitle => 'Status';
+	@override String get pgcFinishAny => 'Any';
+	@override String get pgcFinishDone => 'Finished';
+	@override String get pgcFinishAiring => 'Airing';
+	@override String get pgcPayTitle => 'Pay';
+	@override String get pgcPayAny => 'Any';
+	@override String get pgcPayFree => 'Free';
+	@override String get pgcPayPaid => 'Paid';
+	@override String get pgcPayVip => 'Premium';
+	@override String get pgcOrderUpdate => 'Updated';
+	@override String get pgcOrderDanmaku => 'Danmaku';
+	@override String get pgcOrderPlay => 'Plays';
+	@override String get pgcOrderFollow => 'Following';
+	@override String get pgcOrderScore => 'Score';
+	@override String get pgcOrderStart => 'Air date';
+	@override String get pgcOrderRelease => 'Release date';
+	@override String get pgcSortTitle => 'Direction';
+	@override String get pgcSortDesc => 'High to low';
+	@override String get pgcSortAsc => 'Low to high';
+	@override String get pgcIndexEmpty => 'No series match this filter';
+	@override String get timelineFailed => 'The schedule did not load';
+	@override String get timelineEmpty => 'This catalogue has no schedule';
+	@override String get timelineEmptyDay => 'Nothing airs this day';
+	@override String get timelineAired => 'Aired';
+	@override String get timelinePending => 'Upcoming';
+	@override String get timelineDelayed => 'Delayed';
+	@override String get timelineUntitled => 'Untitled';
+	@override String timelineDayChip({required int month, required int day}) => '${month}/${day}';
+	@override String get weekday1 => 'Monday';
+	@override String get weekday2 => 'Tuesday';
+	@override String get weekday3 => 'Wednesday';
+	@override String get weekday4 => 'Thursday';
+	@override String get weekday5 => 'Friday';
+	@override String get weekday6 => 'Saturday';
+	@override String get weekday7 => 'Sunday';
+	@override String get seasonCast => 'Cast';
+	@override String get seasonStaff => 'Crew';
+	@override String get seasonExtras => 'Trailers & extras';
+	@override String get downloadAllPartsShort => 'Download all';
+	@override String get partsJumpShort => 'Jump';
+	@override String get qualityMembersOnly => 'Members only';
+	@override String get localBookmark => 'Local bookmarks';
+	@override String get localBookmarkAdd => 'Save to local bookmarks';
+	@override String get localBookmarkRemove => 'Remove local bookmark';
+	@override String get biliFavFolder => 'Bilibili favourites';
+	@override String get signInWeb => 'Web sign-in';
+	@override String get signInAppQr => 'App QR sign-in';
+	@override String get signInChooseHint => 'Choose a sign-in method to like, coin, favourite and send danmaku.';
+	@override String get detailDoor => 'Details & comments';
+	@override String get seriesSwitch => 'More seasons';
+	@override String get localHistory => 'Local history';
+	@override String get platformHistory => 'Platform history';
+	@override String get clearHistoryConfirmTitle => 'Clear local history';
+	@override String get clearHistoryConfirmDesc => 'This deletes all locally saved playback positions and history. Continue?';
+	@override String get batchDownload => 'Batch download';
+	@override String selectedCount({required int count}) => '${count} selected';
+	@override String get downloadSelected => 'Download selected';
+	@override String filterWithCount({required int count}) => 'Filters (${count})';
+	@override String get resetFilters => 'Reset filters';
+	@override String get upSpaceTitle => 'Creator space';
+	@override String get copyLink => 'Copy link';
+	@override String get upHome => 'Creator page';
+	@override String get followUpConfirmGeneric => 'Unfollow this creator?';
+	@override String followingScope({required Object scope}) => 'Series scope: ${scope}';
+	@override String get spaceHome => 'Home';
+	@override String get spaceUploads => 'Uploads';
+	@override String get spaceCollectionsSeries => 'Collections & series';
+	@override String get spaceBangumi => 'Anime & shows';
+	@override String get spaceViewAll => 'View all';
+	@override String get spaceRecentUploads => 'Recent uploads';
+	@override String get spaceBangumiCinema => 'Shows';
+	@override String get spaceDynamicsEmptyTitle => 'No posts yet';
+	@override String get spaceDynamicsEmptyDescription => 'Their posts will appear here.';
+	@override String get spaceFavouritesEmptyTitle => 'No public folders';
+	@override String get spaceFavouritesEmptyDescription => 'Their public folders will appear here.';
+	@override String get spaceFavouritesFailed => 'The folders failed to load';
+	@override String get spaceBangumiEmptyTitle => 'Nothing followed yet';
+	@override String get spaceBangumiEmptyDescription => 'What they follow will appear here.';
+	@override String get spaceBangumiFailed => 'The follows failed to load';
 }
 
 // Path: wallpaper
@@ -6342,7 +6943,88 @@ extension on TranslationsEn {
 			'bilimusic.stageLyrics' => 'Lyrics',
 			'bilimusic.stageRelated' => 'Related',
 			'bilimusic.playlistGoneDesc' => 'It may have been deleted or made private.',
+			'bilimusic.likeLocal' => 'Like',
+			'bilimusic.unlikeLocal' => 'Unlike',
+			'bilimusic.likeLocalAdded' => 'Added to local Favorites',
+			'bilimusic.likeLocalRemoved' => 'Removed from local Favorites',
+			'bilimusic.biliFavFolderAction' => 'Save to Bilibili favorites',
+			'bilimusic.localLibrarySection' => 'Local likes & playlists',
+			'bilimusic.biliPlatformActions' => 'Bilibili actions',
+			'bilimusic.loginGuideTitle' => 'Sign in to Bilibili',
+			'bilimusic.loginGuideDesc' => 'Sign in to like, give coins, save to favorites, follow uploaders and post comments. QR sign-in is supported.',
+			'bilimusic.loginWithQr' => 'QR code sign-in',
+			'bilimusic.loginWithWeb' => 'Web sign-in',
+			'bilimusic.loginToFollow' => 'Sign in to follow',
+			'bilimusic.loginToComment' => 'Sign in to join the discussion',
+			'bilimusic.loginToInteract' => 'Sign in to interact',
+			'bilimusic.workDetail' => 'Details',
+			'bilimusic.playThisPart' => 'Play this part',
+			'bilimusic.playThisPartHint' => 'Play this part in the current queue',
+			'bilimusic.playAllParts' => 'Play all parts',
+			'bilimusic.playAllPartsHint' => 'Replace queue and play all parts',
+			'bilimusic.openStagePlayer' => 'Immersive player',
+			'bilimusic.openFullVideoPage' => 'Open full video page',
+			'bilimusic.uploaderHome' => 'Uploader page',
+			'bilimusic.introAndChapters' => 'About & chapters',
+			'bilimusic.introLabel' => 'About',
+			'bilimusic.chapters' => 'Chapters',
+			'bilimusic.copyLink' => 'Copy link',
+			'bilimusic.shareLinkCopied' => 'Share link copied',
+			'bilimusic.shareNow' => 'Share via system',
+			'bilimusic.downloadPart' => 'Download this part',
+			'bilimusic.downloadFailedDetail' => 'Could not load parts; action cancelled',
+			'bilimusic.relatedShort' => 'Related',
+			'bilimusic.playFromHere' => 'Play from here',
+			'bilimusic.nowPlayingPart' => ({required Object index, required Object total}) => '${index} / ${total}',
+			'bilimusic.playAudioPreviewHint' => 'Tap to play this part\'s audio in place',
+			'bilimusic.inlinePreviewPlaying' => 'Playing this part',
+			'bilimusic.searchPageSummary' => ({required Object page, required Object pages, required Object total}) => 'Page ${page}/${pages} · ${total} results',
+			'bilimusic.searchPartitionMusic' => 'Music zone only',
+			'bilimusic.searchPartitionAll' => 'All partitions',
+			'bilimusic.orderDm' => 'Most danmaku',
+			'bilimusic.continueListening' => 'Continue listening',
+			'bilimusic.subtitleAndLyric' => 'Subtitles & lyrics',
+			'bilimusic.subtitleOffPure' => 'Lyrics only (no Bilibili subtitles)',
+			'bilimusic.subtitleOffNone' => 'Turn off lyrics',
+			'bilimusic.lyricSourceCurrent' => 'Current lyric source',
+			'bilimusic.lyricRematch' => 'Re-match lyrics',
+			'bilimusic.lyricLoading' => 'Fetching subtitles / matching lyrics…',
+			'bilimusic.lyricLoginUnlock' => 'Sign in to Bilibili for more subtitles',
+			'bilimusic.lyricPickTrack' => 'Choose subtitle track',
+			'bilimusic.lyricManualTitle' => 'Match lyrics manually',
+			'bilimusic.lyricTitleLabel' => 'Song title',
+			'bilimusic.lyricArtistLabel' => 'Artist',
+			'bilimusic.lyricMatchNotFound' => 'No matching lyric found; try another title or artist',
+			'bilimusic.lyricOffsetValue' => ({required Object ms}) => 'Offset ${ms} ms',
+			'bilimusic.rewindSeconds' => ({required Object seconds}) => 'Rewind ${seconds}s',
+			'bilimusic.forwardSeconds' => ({required Object seconds}) => 'Forward ${seconds}s',
+			'bilimusic.qualitySwitching' => 'Switching audio quality…',
+			'bilimusic.qualityAvailableHint' => 'Tiers come from the audio tracks this part actually returned',
+			'bilimusic.localEngineBadge' => 'Local audio',
+			'bilimusic.organizeMode' => 'Organize order',
+			'bilimusic.importLoadedToLocal' => ({required Object count}) => 'Import ${count} loaded items to playlist',
+			'bilimusic.downloadLoadedCount' => ({required Object count}) => 'Download ${count} loaded items',
+			'bilimusic.loadAllRemaining' => 'Load all remaining pages',
+			'bilimusic.loadingAllPages' => ({required Object count}) => 'Loading remaining pages (${count} loaded)…',
+			'bilimusic.localFoldersTab' => 'Folders',
+			'bilimusic.localRemoveFolder' => 'Remove folder',
+			'bilimusic.localSearchHint' => 'Search local tracks…',
+			'bilimusic.localOpenFolder' => 'Open containing folder',
+			'bilimusic.eqBandLow' => 'Low bands (31–500Hz)',
+			'bilimusic.eqBandHigh' => 'High bands (1k–16kHz)',
+			'bilimusic.eqFullCurve' => 'Full equalizer & effect chain',
+			'bilimusic.eqOpenGlobalCenter' => 'Open Music effects centre (following)',
+			'bilimusic.eqBandAdjustHint' => 'Drag a band up or down, or fine-tune with the slider below',
+			'bilimusic.searchVideoHint' => 'Search Bilibili music videos, songs or BV id',
+			'bilimusic.settingsPreferDashSafeDesc' => 'On: prefer DASH audio tracks. Off: prefer muxed audio stream. Falls back to audio tracks when needed and never plays a silent video stream.',
+			'bilimusic.playLoaded' => 'Play loaded',
+			'bilimusic.loadedPartialCount' => ({required Object count}) => '${count} loaded (more pages available)',
+			'bilimusic.multiSelect' => 'Select',
+			'bilimusic.selectedCountLabel' => ({required Object count}) => '${count} selected',
+			'bilimusic.playSelected' => 'Play selected',
+			'bilimusic.playMergeQueueHint' => 'Play in current queue without clearing it',
 			'common.appTitle' => 'Pure Live',
+			'common.windowCaption' => ({required Object name, required Object app}) => '${name} — ${app}',
 			'common.audienceWan' => 'K',
 			'common.audienceYi' => 'M',
 			'common.empty' => 'Nothing here yet',
@@ -6373,6 +7055,7 @@ extension on TranslationsEn {
 			'common.layout' => 'Switch layout',
 			'common.layoutName' => 'Layout',
 			'common.filter' => 'Filter',
+			'common.filterCurrentList' => 'Filter current list',
 			'common.platformName' => 'Platform',
 			'common.stageStyleToggle' => 'Switch cover style',
 			'common.layoutGrid' => 'Card layout',
@@ -6571,7 +7254,7 @@ extension on TranslationsEn {
 			'history.limitInvalid' => 'Enter a whole number above zero.',
 			'history.refresh' => 'Refresh',
 			'history.refreshFailed' => ({required int count}) => '${count} records could not be refreshed',
-			'hongguo.navRank' => 'Boards',
+			'hongguo.navRank' => 'Rankings',
 			'hongguo.navSearch' => 'Search',
 			'hongguo.genreShortPlay' => 'Short drama',
 			'hongguo.genreComicSeries' => 'Comic drama',
@@ -6610,12 +7293,12 @@ extension on TranslationsEn {
 			'hongguo.boardComic' => 'Comics',
 			'hongguo.boardAi' => 'AI drama',
 			'hongguo.navHome' => 'Home',
-			'hongguo.navFind' => 'Find',
+			'hongguo.navFind' => 'Theater',
 			'hongguo.navLatest' => 'New',
 			'hongguo.navFavorites' => 'Favorites',
 			'hongguo.navHistory' => 'History',
 			'hongguo.navReservations' => 'Reservations',
-			'hongguo.navAccount' => 'Account',
+			'hongguo.navAccount' => 'Me',
 			'hongguo.homeTabAll' => 'For you',
 			'hongguo.localTab' => 'This device',
 			'hongguo.accountTab' => 'Account',
@@ -6632,6 +7315,8 @@ extension on TranslationsEn {
 			'hongguo.historyRemoveDesc' => 'Drops this series’ progress only',
 			'hongguo.historyManage' => 'Manage',
 			'hongguo.historyManageDone' => 'Done',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.historyManageDelete' => 'Remove the selected entries',
 			'hongguo.historyManageDeleteCount' => ({required Object count}) => 'Remove selected (${count})',
 			'hongguo.resumeAt' => 'Resume',
@@ -6714,8 +7399,6 @@ extension on TranslationsEn {
 			'hongguo.filter' => 'Filter',
 			'hongguo.filterPanelTitle' => 'Filter',
 			'hongguo.filterDone' => 'Done',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.accountIdValue' => ({required Object id}) => 'Hongguo ID: ${id}',
 			'hongguo.copyAccountId' => 'Copy',
 			'hongguo.copied' => 'Copied',
@@ -6905,9 +7588,132 @@ extension on TranslationsEn {
 			'hongguo.totalEpisodes' => ({required int count}) => 'All ${count} episodes',
 			'hongguo.maskedPhoneFallback' => 'your phone',
 			'hongguo.cloudFavoriteSaveFailed' => 'Could not add to your account favorites; try again later',
+			'hongguo.qualityBestCapped' => 'Best available (up to 1080P)',
+			'hongguo.cloudFavoriteAdd' => 'Add to account favorites',
+			'hongguo.cloudFavoriteRemove' => 'Remove from account favorites',
+			'hongguo.cloudFavoriteAddedDone' => 'Added to account favorites',
+			'hongguo.cloudFavoriteRemovedDone' => 'Removed from account favorites',
+			'hongguo.cloudFavoriteRemoveFailed' => 'Could not remove from account favorites. Try again.',
+			'hongguo.accountFavoriteMenu' => 'Account favorites',
+			'hongguo.loginGateTitle' => 'Sign in to Hongguo',
+			'hongguo.signInNow' => 'Sign in',
+			'hongguo.localFavoritesLabel' => 'Local favorites',
+			'hongguo.sourceLocalCount' => ({required Object count}) => 'Local · ${count}',
+			'hongguo.sourceCloudCount' => ({required Object count}) => 'Cloud · ${count}',
+			'hongguo.resumeHereMark' => 'Up to here',
+			'hongguo.playingNowMark' => 'Playing',
+			'hongguo.watchedEstimateHint' => 'Estimated from latest watched episode; skipping may mislabel middle episodes',
+			'hongguo.continueEpisodeNumber' => ({required Object index}) => 'Continue · EP ${index}',
+			'hongguo.playFirstEpisodeNow' => ({required Object index}) => 'Play now · EP ${index}',
+			'hongguo.watchFromStartThis' => 'Play this episode from start',
+			'hongguo.historyEpisodeClock' => ({required Object index, required Object time}) => 'EP ${index} · ${time}',
+			'hongguo.resumePlayVerb' => 'Resume',
+			'hongguo.historyFilterWatching' => 'Watching',
+			'hongguo.historyFilterSeriesDone' => 'Finished (series)',
+			'hongguo.accountHistoryEmptyCloud' => 'No cloud watch history yet',
+			'hongguo.accountFavoritesEmptyCloud' => 'No account favorites yet',
+			'hongguo.emptyFavoritesTitle' => 'No local favorites yet',
+			'hongguo.emptyHistoryTitle' => 'No watch history yet',
+			'hongguo.goFindDrama' => 'Find dramas',
+			'hongguo.clearFilterAction' => 'Clear filter',
+			'hongguo.viewAllCount' => ({required Object count}) => 'View all (${count})',
+			'hongguo.filterHitCount' => ({required Object count}) => '${count} matches on this page',
+			'hongguo.onlineSearchHintBar' => 'Search all results',
+			'hongguo.reserveSubmittedPending' => 'Reservation submitted, awaiting list confirmation',
+			'hongguo.reserveLoginRequired' => 'Sign in to reserve',
+			'hongguo.reserveLoginAction' => 'Go to sign in',
+			'hongguo.reservationAppOnlyNote' => 'Unreleased reservation: track release and manage it in the Hongguo app',
+			'hongguo.openSeriesDetailVerb' => 'View series details',
+			'hongguo.downloadEpisodeLastSeen' => ({required Object index}) => 'Download EP ${index} (last watched)',
+			'hongguo.downloadEpisodeFirst' => 'Download EP 1',
+			'hongguo.downloadSelectedCount' => ({required Object count}) => 'Download selected (${count})',
+			'hongguo.batchDownloadSummary' => ({required Object queued, required Object duplicate, required Object failed}) => 'Queued ${queued} · Duplicates ${duplicate} · Failed ${failed}',
+			'hongguo.episodesDownloadVerb' => 'Download selected episodes',
+			'hongguo.selectedCountSimple' => ({required Object count}) => '${count} selected',
+			'hongguo.sortOrderToggle' => 'Ascending / descending',
+			'hongguo.metaChildDisabledHint' => 'Controlled by the info lines switch',
+			'hongguo.hoverPreviewSwitch' => 'Desktop hover preview',
+			'hongguo.hoverPreviewSwitchDesc' => 'Silently preview the first episode when hovering a poster card on desktop',
+			'hongguo.cardSampleRankMode' => 'Preview rank fields',
+			'hongguo.cardSamplePlainCaption' => 'List sample: title, episodes, category; score, rank and tags only from specific feeds',
+			'hongguo.cardSampleRankCaption' => 'Rank sample: score, rank, tags and follower figures only appear when served',
+			'hongguo.globalLayoutPrefCaption' => 'Global layout preference shared by browse pages',
+			'hongguo.resetDefaultsDone' => 'Settings restored to defaults',
+			'hongguo.homeModeFeed' => 'Immersive feed',
+			'hongguo.homeModeWall' => 'Poster wall',
+			'hongguo.feedLandscapeFullscreen' => 'Watch landscape fullscreen',
+			'hongguo.feedPlayNextEpisode' => ({required Object index}) => 'Play EP ${index}',
+			'hongguo.timeJustNow' => 'Just now',
+			'hongguo.timeMinutesAgo' => ({required Object count}) => '${count} min ago',
+			'hongguo.timeHoursAgo' => ({required Object count}) => '${count} h ago',
+			'hongguo.timeDaysAgo' => ({required Object count}) => '${count} d ago',
+			'hongguo.likeCountReadonly' => ({required Object count}) => '${count} likes',
+			'hongguo.reviewTotalText' => ({required Object total}) => '${total} reviews',
+			'hongguo.reviewFirstPageOnlyNote' => ({required Object shown}) => 'Source page lists the first ${shown}, in Hongguo\'s order',
+			'hongguo.reviewsReadonlyNote' => 'Comments and reviews are read-only',
+			'hongguo.episodeCommentsTab' => ({required Object index}) => 'EP ${index} comments',
+			'hongguo.seriesReviewsTab' => 'Series reviews',
+			'hongguo.pickCommentEpisode' => 'Choose episode for comments',
+			'hongguo.nextEpisodeCountdownTitle' => ({required Object index}) => 'Next: EP ${index}',
+			'hongguo.playNowVerb' => 'Play now',
+			'hongguo.cancelAutoplayVerb' => 'Cancel autoplay',
+			'hongguo.autoPlayNextLabel' => 'Auto-play next episode',
+			'hongguo.selectEpisodesPanel' => 'Choose episodes',
+			'hongguo.backToDetailVerb' => 'Back to details',
+			'hongguo.replayCurrentEpisodeTitle' => 'Replay this episode?',
+			'hongguo.replayCurrentEpisodeBody' => 'This episode is playing and will restart from 00:00.',
+			'hongguo.replayFromStartVerb' => 'Replay',
+			'hongguo.webSourceTier' => 'Web source',
+			'hongguo.webSourceSingleTier' => 'Web source (single tier)',
+			'hongguo.qualityLadderOnlyReal' => 'Only tiers served by this stream are listed',
+			'hongguo.downloadFileCleaned' => 'File removed',
+			'hongguo.redownloadVerb' => 'Download again',
+			'hongguo.playAllEpisodesVerb' => 'Play all',
+			'hongguo.feedDetailEntry' => 'Details & episodes',
+			'hongguo.reservationPreviewOpen' => 'View reservation preview',
+			'hongguo.reloadCurrentEpisode' => 'Reload current episode',
+			'hongguo.activeFilterCount' => ({required Object count}) => '${count} active filters',
+			'hongguo.cloudSourceLabel' => 'Cloud',
+			'hongguo.sortAscendingLabel' => 'Ascending',
+			'hongguo.introLabel' => 'Synopsis',
+			'hongguo.feedSelectEpisodes' => 'Episodes',
+			'hongguo.feedAiNotice' => 'Generated by AI',
+			'hongguo.feedDislike' => 'Not interested',
+			'hongguo.feedDislikeDone' => ({required Object title}) => 'Hidden “${title}”',
+			'hongguo.feedDislikeUndo' => 'Undo',
+			'hongguo.feedCommentsCount' => ({required Object count}) => '${count} comments',
+			'hongguo.feedSpeedDefaultTitle' => 'Default speed',
+			'hongguo.feedSpeedDefaultDesc' => 'Newly opened episodes play at this speed.',
+			'hongguo.feedFitTitle' => 'Picture fit',
+			'hongguo.feedDanmakuSettingsTitle' => 'Danmaku settings',
+			'hongguo.feedDownloadEpisode' => 'Download this episode',
+			'hongguo.feedDownloadSeries' => 'Download the series',
+			'hongguo.feedDetailPage' => 'Details',
+			'hongguo.feedHomeFormTitle' => 'Home shape',
+			'hongguo.feedHomeFormDesc' => 'The immersive feed plays one drama full-window at a time; the wall browses a grid.',
+			'hongguo.theaterReservations' => 'Reservations',
+			'hongguo.mineTapToSignIn' => 'Tap to sign in',
+			'hongguo.mineHistory' => 'History',
+			'hongguo.mineAppearance' => 'Appearance',
+			'hongguo.mineSettings' => 'Hongguo settings',
+			'hongguo.detailSeasonsLine' => ({required Object count}) => '${count} seasons',
+			'hongguo.detailCollectCount' => 'Saves',
+			'hongguo.theaterTabFind' => 'Find',
+			'hongguo.theaterRankBannerTitle' => 'Hongguo Hot Chart',
+			'hongguo.mineCloudRefresh' => 'Refresh cloud',
+			'hongguo.mineCheckFavorites' => 'Check favorites',
+			'hongguo.mineSignInHint' => 'Sign in to sync favorites, history and reservations',
 			'huya.home' => 'Home',
 			'huya.channels' => 'Channels',
 			'huya.rank' => 'Rankings',
+			'huya.personal' => 'Personal',
+			'huya.personalFavourites' => 'Favourites',
+			'huya.personalFollowing' => 'Following',
+			'huya.favouritesEmptyTitle' => 'No favourites yet',
+			'huya.favouritesEmptyDescription' => 'Tap the heart on a video and it appears here.',
+			'huya.favouritesRemove' => 'Remove from favourites',
+			'huya.followingEmptyTitle' => 'No followed uploaders yet',
+			'huya.followingEmptyDescription' => 'Follow an uploader on a video or on their page and they appear here.',
 			'huya.searchHint' => 'Search Huya videos',
 			'huya.orderHot' => 'Hot',
 			'huya.orderNew' => 'Newest',
@@ -6962,6 +7768,22 @@ extension on TranslationsEn {
 			'huya.exchangeFailed' => 'The batch did not refresh',
 			'huya.listingFailed' => 'Couldn\'t load this channel\'s list',
 			'huya.filterNoMatch' => 'No videos match this filter',
+			'huya.hlsDownloadUnsupported' => 'HLS live streams cannot be downloaded offline; choose an MP4 replay instead',
+			'huya.comments' => 'Comments',
+			'huya.copyLink' => 'Copy link',
+			'huya.upHome' => 'Creator page',
+			'huya.personalSpace' => 'Creator space',
+			'huya.downloadSettings' => 'Download settings',
+			'huya.watchLive' => 'Live now — tap to open the live room',
+			'huya.linkCopied' => 'Link copied',
+			'huya.opening' => 'Opening the video…',
+			'huya.saveVideo' => 'Favourite',
+			'huya.savedVideo' => 'Favourited',
+			'huya.saveAdded' => 'Added to favourites',
+			'huya.saveRemoved' => 'Removed from favourites',
+			'huya.saveFailed' => 'Favourite changes were not saved; please retry',
+			'huya.savedRemoveFailed' => 'Could not remove',
+			'huya.share' => 'Share',
 			'iptv.tabAll' => 'All',
 			'iptv.live' => 'Live',
 			'iptv.sourceLabel' => 'Source',
@@ -7007,6 +7829,8 @@ extension on TranslationsEn {
 			'iptv.sourceUseGuide' => 'Use this guide',
 			'iptv.sourceUpdateFailed' => 'Update failed; try again',
 			'iptv.sourcesDeletePlaylistDesc' => ({required Object name, required int channels}) => 'Delete “${name}”? Its ${channels} channels will also be removed.',
+			_ => null,
+		} ?? switch (path) {
 			'iptv.sourcesDeleteFavourites' => ({required int count}) => 'Its ${count} favourited channels will also be removed.',
 			'iptv.sourcesDeleteGuideDesc' => ({required Object name}) => 'Delete the guide “${name}”? Channels and playlists will be kept.',
 			'iptv.customUserAgent' => 'User-Agent',
@@ -7228,8 +8052,6 @@ extension on TranslationsEn {
 			'iptv.importLinkHint' => 'GitHub page links become their raw file address and go through your GitHub accelerator.',
 			'iptv.importFileFormats' => '.m3u .m3u8 .txt; UTF-8, GBK and UTF-16 are detected',
 			'iptv.importGuideFileFormats' => '.xml .xml.gz .json',
-			_ => null,
-		} ?? switch (path) {
 			'iptv.importFileAction' => 'Choose a file',
 			'iptv.importPreviewAction' => 'Preview',
 			'iptv.importCommitAction' => ({required int count}) => 'Import ${count} channels',
@@ -7521,6 +8343,8 @@ extension on TranslationsEn {
 			'music.mineRecent' => 'Recently played',
 			'music.mineEmptyTitle' => 'No songs yet',
 			'music.mineEmptyDescription' => 'Songs you collect or play appear here.',
+			_ => null,
+		} ?? switch (path) {
 			'music.removeSong' => 'Remove',
 			'music.chartsFailed' => 'The chart did not load',
 			'music.queueEmpty' => 'Queue is empty',
@@ -7742,8 +8566,6 @@ extension on TranslationsEn {
 			'music.sleepOff' => 'Off',
 			'music.sleepMinutes' => ({required Object count}) => '${count} minutes',
 			'music.sleepAfterCurrent' => 'After this song',
-			_ => null,
-		} ?? switch (path) {
 			'music.sleepRemaining' => ({required Object value}) => 'Pauses in ${value}',
 			'music.lyricOffset' => 'Lyric delay',
 			'music.lyricOffsetDesc' => 'Positive values show the lyric later.',
@@ -8035,6 +8857,8 @@ extension on TranslationsEn {
 			'music.syncStatusHint' => 'Connect to pull the server\'s lists and push local changes back.',
 			'music.syncAuthorized' => ({required Object name}) => 'Authorized by the server (${name})',
 			'music.syncErrorNotSyncService' => 'Not an lx-music sync server',
+			_ => null,
+		} ?? switch (path) {
 			'music.syncErrorNotConnected' => 'Not connected to the sync server',
 			'music.syncErrorPortBusy' => 'The port is taken or unavailable',
 			'music.syncErrorAuth' => 'Authentication failed',
@@ -8256,8 +9080,6 @@ extension on TranslationsEn {
 			'music.sortRelevance' => 'Relevance',
 			'music.folderUp' => 'Up one level',
 			'music.folderCounts' => ({required Object tracks, required Object folders}) => '${tracks} songs · ${folders} folders',
-			_ => null,
-		} ?? switch (path) {
 			'music.allAlbums' => 'All albums',
 			'music.yearUnknown' => 'Unknown year',
 			'music.albumsLoadFailed' => 'Could not load the albums',
@@ -8286,6 +9108,36 @@ extension on TranslationsEn {
 			'music.greetingEvening' => 'Good evening',
 			'music.greetingNight' => 'Up late again',
 			'music.discoverToday' => 'Today for you',
+			'music.localSourceName' => 'Local music',
+			'music.switchToSource' => ({required Object name}) => 'Switch to ${name}',
+			'music.capabilitySwitchHint' => 'The current source does not support this. Switch to a supported source:',
+			'music.albumSearchUnsupportedTitle' => 'This source does not support album search',
+			'music.artistSearchUnsupportedTitle' => 'This source does not support artist search',
+			'music.artistWorksSearch' => 'Search tracks',
+			'music.artistWorksSearchHint' => ({required Object source}) => 'Artists on ${source} are shown as track search results',
+			'music.addToQueueEnd' => 'Add to queue end',
+			'music.addedToQueueEnd' => 'Added to the end of the queue',
+			'music.openFileLocation' => 'Open containing folder',
+			'music.dislikesManage' => 'Manage dislike rules',
+			'music.dislikesListEmpty' => 'No dislike rules yet',
+			'music.dislikesListEmptyDesc' => 'Tracks marked as Dislike appear here and can be removed individually.',
+			'music.dislikesLegacyRule' => ({required Object key}) => 'Blocked rule ${key}',
+			'music.shuffleOnce' => 'Shuffle play',
+			'music.copyName' => 'Copy name',
+			'music.similarUnsupportedTitle' => 'This source does not support similar tracks',
+			'music.similarUnsupportedDesc' => 'Similar tracks require source recommendations. You can search for this track instead.',
+			'music.searchThisSong' => 'Search for this track',
+			'music.eqBandGroupLow' => 'Low bands',
+			'music.eqBandGroupHigh' => 'High bands',
+			'music.eqTargetEngineHint' => 'Effects and EQ apply to this window\'s music playback',
+			'music.uiSpectrumStyleNeedsOn' => 'Available when spectrum is enabled (bars, circle or wave)',
+			'music.vinylStyleName' => 'Vinyl',
+			'music.likesCountText' => ({required Object count}) => '${count} likes',
+			'music.collapseReplies' => 'Hide replies',
+			'music.localFileOpen' => 'Open file',
+			'music.exportTrackJson' => 'Export track JSON',
+			'music.filterAll' => 'All',
+			'music.playHotSongs' => 'Play top songs',
 			'navigation.home' => 'Home',
 			'navigation.live' => 'Live',
 			'navigation.channels' => 'Channels',
@@ -8380,6 +9232,11 @@ extension on TranslationsEn {
 			'player.renditionGone' => 'The quality you were watching is no longer offered; pick another',
 			'player.seekRecoveryStuck' => 'The seek never got its answer; try again',
 			'player.videoReplaced' => 'Another video has taken its place',
+			'player.shortcutSeekBack' => 'Seek back',
+			'player.shortcutSeekForward' => 'Seek forward',
+			'player.shortcutSpeedDown' => 'Slower',
+			'player.shortcutSpeedUp' => 'Faster',
+			'player.shortcutWindowFullscreen' => 'Windowed fullscreen',
 			'popular.allPlatforms' => 'All platforms',
 			'popular.allPlatformsHint' => 'Tap one to switch to it right away; hide and reorder platforms under Platform display.',
 			'popular.page' => ({required int page, required int total}) => 'Page ${page} of ${total}',
@@ -8514,6 +9371,8 @@ extension on TranslationsEn {
 			'recorder.deleteSelected' => 'Delete selected',
 			'recorder.deleteTakeTitle' => ({required String name}) => 'Delete “${name}”?',
 			'recorder.deleteTakeBody' => ({required int count}) => 'Removes ${count} recording: the file with its segments and chat log beside it. The task row stays and reads file deleted.',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.deleteBlocked' => 'A recording still being captured or joined cannot be deleted',
 			'recorder.deletedToast' => ({required int count}) => 'Deleted ${count} recordings',
 			'recorder.columnCount' => 'Count',
@@ -8770,8 +9629,6 @@ extension on TranslationsEn {
 			'room.startedAt' => ({required Object time}) => 'Started ${time}',
 			'room.danmakuList' => 'Danmaku',
 			'room.danmakuListTitle' => 'Danmaku list',
-			_ => null,
-		} ?? switch (path) {
 			'room.danmakuListEmpty' => 'No danmaku yet for this recording',
 			'room.block' => 'Block',
 			'room.openExternal' => 'Open on the platform',
@@ -8855,6 +9712,7 @@ extension on TranslationsEn {
 			'room.bilibiliGuestNames' => 'Connected as a guest — Bilibili chat hides the full nicknames',
 			'room.bilibiliLoginExpired' => 'Your Bilibili login looks expired — every nickname is masked; please sign in again',
 			'room.danmakuConnectFailed' => ({required Object reason}) => 'Danmaku did not connect (${reason}) — the stream is unaffected',
+			'room.danmakuConnectFailedToast' => 'Danmaku did not connect — the stream is unaffected',
 			'room.chatCookieExpired' => 'The stored cookie seems expired, so chat did not connect — renew it on the account page',
 			'room.autoRoomSwitched' => ({required Object name}) => 'This room cannot be watched — switched to ${name}',
 			'room.autoRoomSwitchStopped' => 'No live room left to switch to in the follows',
@@ -9027,8 +9885,9 @@ extension on TranslationsEn {
 			'settings.navQuality' => 'Quality',
 			'settings.navAudio' => 'Audio & volume',
 			'settings.navPicture' => 'Picture & floating',
+			_ => null,
+		} ?? switch (path) {
 			'settings.navFloatingWindow' => 'Floating window & PiP',
-			'settings.groupData' => 'Data',
 			'settings.groupAbout' => 'About',
 			'settings.generalDescription' => 'Browsing, window and startup pages.',
 			'settings.appearanceDescription' => 'Theme, typography and colours.',
@@ -9284,8 +10143,6 @@ extension on TranslationsEn {
 			'settings.danmakuFixedGroup' => 'Pinned danmaku',
 			'settings.danmakuFont' => 'Danmaku font',
 			'settings.danmakuFontDescription' => 'For flying danmaku only; the chat list keeps the UI font.',
-			_ => null,
-		} ?? switch (path) {
 			'settings.danmakuFontManagerDescription' => 'MiSans ships with the app; pick a danmaku face.',
 			'settings.styleAdvanced' => 'Advanced',
 			'settings.styleFontSize' => 'Size',
@@ -9509,7 +10366,6 @@ extension on TranslationsEn {
 			'settings.preferPlatformNone' => 'Not set',
 			'settings.preferPlatformFilterHint' => 'Search platforms',
 			'settings.preferPlatformFilterEmpty' => 'No platforms match',
-			'settings.groupApp' => 'App',
 			'settings.navNavigation' => 'Navigation bar',
 			'settings.navRefresh' => 'Auto refresh',
 			'settings.navProxy' => 'Network proxy',
@@ -9543,6 +10399,8 @@ extension on TranslationsEn {
 			'settings.musicPlaybackDescription' => 'Sources, quality and how playback behaves.',
 			'settings.navMusicSources' => 'Custom sources',
 			'settings.musicSourcesDescription' => 'Import and manage lx-style custom music-source scripts.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.navMusicDownload' => 'Downloads',
 			'settings.musicDownloadDescription' => 'Download folder, format, naming and tags.',
 			'settings.navMusicLyric' => 'Lyrics',
@@ -9556,6 +10414,7 @@ extension on TranslationsEn {
 			'settings.musicEqDescription' => 'The master switch, presets and the equalizer.',
 			'settings.musicDesktopLyricDescription' => 'The floating lyric\'s switch, lock, font, colour and alignment.',
 			'settings.vodQuality' => 'Default quality',
+			'settings.vodQualityAuto' => 'Auto',
 			'settings.vodQualityDesc' => 'The quality a video opens with; the higher tiers need a sign-in or membership.',
 			'settings.vodQuality720' => '720P',
 			'settings.vodQuality1080' => '1080P',
@@ -9798,8 +10657,6 @@ extension on TranslationsEn {
 			'settings.backgroundPlay' => 'Background playback',
 			'settings.backgroundPlayDesc' => 'Keeps playing after you leave the app.',
 			'settings.asmrSleepMode' => 'ASMR sleep mode',
-			_ => null,
-		} ?? switch (path) {
 			'settings.asmrSleepModeDesc' => 'Rooms start audio-only and pause on time; Android only.',
 			'settings.asmrSleepTimer' => 'ASMR sleep duration',
 			'settings.asmrSleepTimerDesc' => 'Minutes before audio-only stops.',
@@ -10056,6 +10913,8 @@ extension on TranslationsEn {
 			'settings.keepScreenOnDesc' => 'The display stays on while playing.',
 			'settings.controlsAutoHide' => 'Controls auto-hide',
 			'settings.controlsAutoHideDesc' => 'Hides the controls after this much idle time while playing.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.controlsAutoHideValue' => ({required int count}) => '${count} s',
 			'settings.controlsAutoHideAlways' => 'Always show',
 			'settings.navAudience' => 'Audience figures',
@@ -10219,7 +11078,6 @@ extension on TranslationsEn {
 			'settings.pauseOnPipClose' => 'Pause when picture-in-picture closes',
 			'settings.pauseOnPipCloseDesc' => 'Closing the mini window pauses; returning resumes.',
 			'settings.chatGiftsAboveTier' => 'Valuable gifts only',
-			'settings.superChatIncludesMembership' => 'Memberships as cards',
 			'settings.floatWindowSize' => 'Floating window size',
 			'settings.floatWindowSizeDesc' => 'Base window size; drag-resizing is remembered per orientation.',
 			'settings.floatWindowSmall' => 'Small',
@@ -10278,7 +11136,7 @@ extension on TranslationsEn {
 			'settings.hongguoDeviceReset' => 'Reset device identity',
 			'settings.hongguoDeviceResetDesc' => 'Forgets the anonymous device; registers again on the next play.',
 			'settings.hongguoDeviceResetDone' => 'Device identity reset',
-			'settings.navLogs' => 'Logs',
+			'settings.navLogs' => 'Logging',
 			'settings.logPageDescription' => 'Record level, file rotation and where they live.',
 			'settings.logLevel' => 'Record level',
 			'settings.logLevelDesc' => 'Lines below this level are never produced.',
@@ -10312,8 +11170,6 @@ extension on TranslationsEn {
 			'settings.storageFolderWallpapers' => 'Wallpapers',
 			'settings.storageFolderVideoWallpapers' => 'Video wallpapers',
 			'settings.storageFolderLyrics' => 'Lyrics',
-			_ => null,
-		} ?? switch (path) {
 			'settings.storageFolderUpdates' => 'Installers',
 			'settings.storageFolderBackgrounds' => 'Background media',
 			'settings.storageFolderFonts' => 'Fonts',
@@ -10571,6 +11427,8 @@ extension on TranslationsEn {
 			'shield.rulesEnabled' => ({required int enabled, required int total}) => '${enabled}/${total} rules on',
 			'shield.entriesCount' => ({required int count}) => '${count} entries',
 			'shield.usersCount' => ({required int count}) => '${count} users',
+			_ => null,
+		} ?? switch (path) {
 			'shield.rulesTab' => 'Rules',
 			'shield.openSettings' => 'Full settings',
 			'shield.searchHint' => 'Filter blocked entries',
@@ -10718,6 +11576,9 @@ extension on TranslationsEn {
 			'vod.searchKindCinema' => 'Films',
 			'vod.searchKindUser' => 'Users',
 			'vod.searchFilterTitle' => 'Filters',
+			'vod.searchConditionSort' => 'Sort',
+			'vod.searchConditionDuration' => 'Length',
+			'vod.searchConditionUser' => 'Account',
 			'vod.fans' => 'Followers',
 			'vod.videoCount' => 'Videos',
 			'vod.refresh' => 'Refresh',
@@ -10809,6 +11670,9 @@ extension on TranslationsEn {
 			'vod.previewOpenMember' => 'Get membership',
 			'vod.opening' => 'Opening the video…',
 			'vod.openFailed' => 'The video could not be opened',
+			'vod.chargingOnly' => 'This video is charging-exclusive — charge the uploader on Bilibili to watch it.',
+			'vod.areaLimited' => 'This title is region-locked and can\'t be watched in your region.',
+			'vod.downloadRefused' => 'The station offers no stream for this video — charging-exclusive or region-locked content can\'t be downloaded.',
 			'vod.archiveNoParts' => 'This archive carries no part',
 			'vod.up' => 'Uploader',
 			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
@@ -10822,12 +11686,11 @@ extension on TranslationsEn {
 			'vod.finishRelated' => 'Play the first related video',
 			'vod.showDetails' => 'Show video details',
 			'vod.showDetailsDesc' => 'Off hides the uploader, stats and description.',
+			'vod.infoColumn' => 'Info column',
 			'vod.cardElements' => 'Card information',
 			'vod.cardPlays' => 'Play count',
 			'vod.cardDanmaku' => 'Danmaku count',
 			'vod.cardDuration' => 'Duration',
-			_ => null,
-		} ?? switch (path) {
 			'vod.cardUploader' => 'Uploader',
 			'vod.cardAvatar' => 'Uploader avatar',
 			'vod.cardSeasonState' => 'Update state',
@@ -10849,6 +11712,9 @@ extension on TranslationsEn {
 			'vod.shortcutSpeedUp' => 'Faster',
 			'vod.shortcutWindowFullscreen' => 'Windowed fullscreen',
 			'vod.personalFollowing' => 'Following',
+			'vod.personalUploaders' => 'Followed uploaders',
+			'vod.uploadersEmptyTitle' => 'No followed uploaders yet',
+			'vod.uploadersEmptyDescription' => 'Follow an uploader on a video or on their page and they appear here.',
 			'vod.followingBangumi' => 'Anime',
 			'vod.followingCinema' => 'Cinema',
 			'vod.personalCount' => ({required Object count}) => '${count} videos',
@@ -10858,19 +11724,21 @@ extension on TranslationsEn {
 			'vod.toViewEmptyDescription' => 'Videos you mark as watch later on Bilibili appear here.',
 			'vod.toViewRemove' => 'Remove from watch later',
 			'vod.toViewRemoveFailed' => 'The row stayed — try again shortly',
+			'vod.toViewAdd' => 'Watch later',
+			'vod.toViewAddAdded' => 'Added to watch later',
+			'vod.toViewAddFailed' => 'Could not add to watch later — please retry',
 			'vod.followingEmptyTitle' => 'Nothing followed yet',
 			'vod.followingEmptyDescription' => 'The anime and cinema you follow on Bilibili appear here.',
 			'vod.comments' => 'Comments',
 			'vod.commentsHot' => 'Top',
 			'vod.commentsNew' => 'Newest',
+			'vod.commentsCount' => ({required int count}) => '${count} comments',
 			'vod.commentsEmpty' => 'No comments yet.',
 			'vod.commentsFailed' => 'The comments did not load',
 			'vod.relatedFailed' => 'Related videos didn\'t load',
 			'vod.commentsReplies' => ({required Object count}) => '${count} replies',
 			'vod.historyEmptyTitle' => 'Nothing watched yet',
 			'vod.historyEmptyDescription' => 'Videos you watch appear here with the position you stopped at.',
-			'vod.historyCompleted' => 'Finished',
-			'vod.historyProgress' => ({required Object position, required Object total}) => '${position} / ${total}',
 			'vod.historyRemove' => 'Remove from history',
 			'vod.historyRemoveConfirmDesc' => 'Removed for good — delete the record from this device\'s watch history?',
 			'vod.today' => 'Today',
@@ -10934,39 +11802,375 @@ extension on TranslationsEn {
 			'vod.playerActionFailed' => 'The player action did not finish — try again',
 			'vod.subtitleFailed' => 'Could not load the subtitle track',
 			'vod.downloadSourceSeparated' => 'This quality is a separated audio/video stream; pick another quality to download',
-			'vod.local' => 'Local videos',
-			'vod.localHint' => 'Add folders to gather this device\'s videos into the library.',
-			'vod.localFiles' => ({required int count, required String size}) => '${count} videos · ${size}',
-			'vod.localFolders' => ({required int count}) => '${count} folders',
-			'vod.localAllFolders' => 'All folders',
 			'vod.localDownloadDirectory' => 'Download folder',
-			'vod.localAddFolder' => 'Add folder',
-			'vod.localRescan' => 'Rescan',
-			'vod.localRemoveFolder' => 'Remove folder',
-			'vod.localRemoveFolderDesc' => 'The folder leaves the library; the files stay on disk.',
-			'vod.localEmptyTitle' => 'No videos yet',
-			'vod.localEmptyDescription' => 'Add a folder to scan this device\'s video files.',
-			'vod.localFailed' => 'The scan failed',
-			'vod.localSort' => 'Sort',
-			'vod.localSortRecent' => 'Recently modified',
-			'vod.localSortName' => 'By name',
-			'vod.localSortSize' => 'By size',
-			'vod.localSelect' => 'Select',
-			'vod.localSelectCancel' => 'Exit selection',
-			'vod.localSelectSingle' => 'Single',
-			'vod.localSelectRange' => 'Range',
-			'vod.localSelectCount' => ({required int count}) => '${count} selected',
-			'vod.localSelectAll' => 'Select all',
-			'vod.localSelectClear' => 'Clear selection',
-			'vod.localPlayAll' => 'Play all',
-			'vod.localPlaySelected' => 'Play selected',
-			'vod.localDeleteConfirmTitle' => ({required int count}) => 'Delete ${count} video files?',
-			'vod.localDeleteConfirmDesc' => 'The files leave the disk for good; this cannot be undone.',
-			'vod.localDeleteDone' => ({required int count}) => 'Deleted ${count} files',
-			'vod.localDeleteFailed' => 'The file could not be deleted',
-			'vod.localReveal' => 'Show in folder',
-			'vod.localCopyPath' => 'Copy path',
-			'vod.localPlay' => 'Play',
+			'vod.actionTriple' => 'Triple',
+			'vod.tripleHint' => 'Hold to like, coin and save',
+			'vod.tripleConfirmTitle' => 'Like, coin and save?',
+			'vod.tripleConfirmDesc' => 'Like it, give it 2 coins and save it to the default folder.',
+			'vod.tripleDone' => 'Liked, coined and saved',
+			'vod.triplePartDone' => 'done',
+			'vod.triplePartFailed' => 'not done',
+			'vod.coinTitle' => 'Give a coin',
+			'vod.coinOne' => '1 coin',
+			'vod.coinTwo' => '2 coins',
+			'vod.coinAlsoLike' => 'Like it too',
+			'vod.coinBalance' => ({required String count}) => '${count} coins left',
+			'vod.coinBalanceUnknown' => 'Coin balance unavailable',
+			'vod.coinGiven' => ({required int count}) => '${count} given',
+			'vod.coinConfirm' => 'Give coins',
+			'vod.coinDone' => 'Coins given',
+			'vod.coinFailed' => 'The coins were not given',
+			'vod.coinLimitReached' => 'A video takes 2 coins at most, and you have given both.',
+			'vod.coinNotEnough' => 'Not enough coins',
+			'vod.coinOwnVideo' => 'You cannot coin your own video',
+			'vod.coinInvalidCount' => 'That is not a valid number of coins',
+			'vod.coinTooFast' => 'Too fast — try again in a moment',
+			'vod.coinDailyLimit' => 'Today\'s coin limit is reached',
+			'vod.favPickerTitle' => 'Save to',
+			'vod.favPickerEmpty' => 'No folders yet',
+			'vod.favPickerEmptyDesc' => 'Create a folder on Bilibili first, then come back.',
+			'vod.favPickerFailed' => 'The folders did not load',
+			'vod.favPickerFailedToast' => 'The folders were not updated',
+			'vod.favPickerConfirm' => 'Save',
+			'vod.favPickerDone' => 'Folders updated',
+			'vod.favPickerDefault' => 'Default',
+			'vod.favPickerCount' => ({required int count}) => '${count} items',
+			'vod.favFolderLimit' => 'A folder limit is reached',
+			'vod.actionRiskControl' => 'Bilibili\'s risk control stopped this action — try again later',
+			'vod.actionNeedLogin' => 'Your Bilibili sign-in has expired — sign in again',
+			'vod.inWatchLater' => 'In Watch later',
+			'vod.toViewRemoveDone' => 'Removed from Watch later',
+			'vod.signInToActTitle' => 'Sign in to Bilibili',
+			'vod.signInToAct' => 'Sign in to like, coin and save to your Bilibili folders.',
+			'vod.commentClosed' => 'Comments are closed',
+			'vod.commentCaptcha' => 'Bilibili asks for a verification before commenting — do it on the web, then try again',
+			'vod.commentSensitive' => 'The comment has content that cannot be posted — change it and try again',
+			'vod.commentTooLong' => 'A comment is 1000 characters at most',
+			'vod.commentBlacklisted' => 'The uploader has blocked you from commenting',
+			'vod.commentDuplicate' => 'The same comment cannot be posted twice',
+			'vod.commentTooFrequent' => 'Posting too fast — wait a moment and try again',
+			'vod.commentPurchaseRequired' => 'Buy the course to comment',
+			'vod.commentInputHint' => 'Say something',
+			'vod.commentReplyTo' => ({required Object name}) => 'Reply to ${name}',
+			'vod.commentSend' => 'Send',
+			'vod.commentPosted' => 'Comment posted',
+			'vod.commentPostFailed' => 'The comment was not posted',
+			'vod.commentDeleted' => 'Comment deleted',
+			'vod.commentDeleteConfirmTitle' => 'Delete this comment?',
+			'vod.commentDeleteConfirmDesc' => 'This cannot be undone.',
+			'vod.commentDelete' => 'Delete comment',
+			'vod.commentReply' => 'Reply',
+			'vod.commentReplyCount' => ({required int count}) => '${count} replies',
+			'vod.commentCollapseReplies' => 'Hide replies',
+			'vod.commentLikeFailed' => 'The like did not land',
+			'vod.commentRepliesFailed' => 'The replies did not load',
+			'vod.commentRepliesEmpty' => 'No replies yet',
+			'vod.commentUpLiked' => 'Liked by the uploader',
+			'vod.commentPinned' => 'Pinned',
+			'vod.commentSignInToPost' => 'Sign in to comment',
+			'vod.commentMe' => 'You',
+			'vod.commentCancelled' => 'Reply cancelled',
+			'vod.commentCountLeft' => ({required int count}) => '${count}/1000',
+			'vod.pictureNumber' => ({required int index, required int total}) => 'Picture ${index} of ${total}',
+			'vod.pictureFailed' => 'The picture did not load',
+			'vod.copyPictureLink' => 'Copy picture link',
+			'vod.aiSummaryTitle' => 'Video summary',
+			'vod.aiSummaryOutlineCount' => ({required int count}) => '${count} outline points — open to see',
+			'vod.showAiSummary' => 'Show video summary',
+			'vod.showAiSummaryDesc' => 'Bilibili\'s own summary and outline of a video, above the comments; needs the web sign-in.',
+			'vod.watchingNow' => ({required Object count}) => '${count} watching',
+			'vod.partitionTitle' => 'Partition',
+			'vod.partitionAny' => 'Any',
+			'vod.partitionSubzones' => ({required Object name}) => '${name} · sub-zones',
+			'vod.partitionWhole' => ({required Object name}) => 'All of ${name}',
+			'vod.userTypeAny' => 'Anyone',
+			'vod.userTypeUploader' => 'Uploaders',
+			'vod.userTypeMember' => 'Members',
+			'vod.userTypeVerified' => 'Verified',
+			'vod.userOrderDefault' => 'Default order',
+			'vod.userOrderFansDesc' => 'Fans, high to low',
+			'vod.userOrderFansAsc' => 'Fans, low to high',
+			'vod.userOrderLevelDesc' => 'Level, high to low',
+			'vod.userOrderLevelAsc' => 'Level, low to high',
+			'vod.hotSearchTitle' => 'Trending on Bilibili',
+			'vod.pgcFilterReset' => 'Reset',
+			'vod.pgcFilterApply' => 'Apply',
+			'vod.seriesTitle' => 'Series',
+			'vod.spaceOrderPubdate' => 'Newest',
+			'vod.spaceOrderClick' => 'Most played',
+			'vod.spaceOrderStow' => 'Most saved',
+			'vod.spaceSearchHint' => 'Search their videos',
+			'vod.spaceSearchEmpty' => ({required Object keyword}) => 'No videos matching "${keyword}"',
+			'vod.followingFigure' => 'following',
+			'vod.likesFigure' => 'likes',
+			'vod.p1' => 'Animation',
+			'vod.p24' => 'MAD·AMV',
+			'vod.p25' => 'MMD·3D',
+			'vod.p47' => 'Fan works',
+			'vod.p257' => 'Dubbing',
+			'vod.p210' => 'Figures & models',
+			'vod.p86' => 'Tokusatsu',
+			'vod.p253' => 'Anime talk',
+			'vod.p27' => 'Other',
+			'vod.p13' => 'Anime series',
+			'vod.p51' => 'News',
+			'vod.p152' => 'Official extras',
+			'vod.p32' => 'Finished',
+			'vod.p33' => 'Airing',
+			'vod.p167' => 'Chinese animation',
+			'vod.p153' => 'Chinese anime',
+			'vod.p168' => 'Originals',
+			'vod.p169' => 'Puppetry',
+			'vod.p170' => 'News',
+			'vod.p195' => 'Motion comics & drama',
+			'vod.p3' => 'Music',
+			'vod.p28' => 'Original',
+			'vod.p29' => 'Live',
+			'vod.p31' => 'Covers',
+			'vod.p59' => 'Performance',
+			'vod.p243' => 'Reviews',
+			'vod.p30' => 'VOCALOID·UTAU',
+			'vod.p193' => 'MV',
+			'vod.p266' => 'Fan shots',
+			'vod.p265' => 'AI music',
+			'vod.p267' => 'Radio',
+			'vod.p244' => 'Teaching',
+			'vod.p130' => 'Other',
+			'vod.p129' => 'Dance',
+			'vod.p20' => 'Otaku dance',
+			'vod.p198' => 'Street',
+			'vod.p199' => 'Idol dance',
+			'vod.p200' => 'Classical Chinese',
+			_ => null,
+		} ?? switch (path) {
+			'vod.p255' => 'Looks & influencers',
+			'vod.p154' => 'Other',
+			'vod.p156' => 'Tutorials',
+			'vod.p4' => 'Games',
+			'vod.p17' => 'Single-player',
+			'vod.p171' => 'Esports',
+			'vod.p172' => 'Mobile',
+			'vod.p65' => 'Online',
+			'vod.p173' => 'Board & card',
+			'vod.p121' => 'GMV',
+			'vod.p136' => 'Rhythm',
+			'vod.p19' => 'Mugen',
+			'vod.p36' => 'Knowledge',
+			'vod.p201' => 'Science',
+			'vod.p124' => 'Society·law·psychology',
+			'vod.p228' => 'History',
+			'vod.p207' => 'Finance',
+			'vod.p208' => 'Study',
+			'vod.p209' => 'Careers',
+			'vod.p229' => 'Design',
+			'vod.p122' => 'Tech talk',
+			'vod.p188' => 'Tech',
+			'vod.p95' => 'Gadgets',
+			'vod.p230' => 'Apps',
+			'vod.p231' => 'Computing',
+			'vod.p232' => 'Engineering',
+			'vod.p233' => 'Maker',
+			'vod.p234' => 'Sports',
+			'vod.p235' => 'Basketball',
+			'vod.p249' => 'Football',
+			'vod.p164' => 'Fitness',
+			'vod.p236' => 'Athletics',
+			'vod.p237' => 'Culture',
+			'vod.p238' => 'Other',
+			'vod.p223' => 'Cars',
+			'vod.p258' => 'Know-how',
+			'vod.p227' => 'Buying',
+			'vod.p247' => 'Electric',
+			'vod.p245' => 'Racing',
+			'vod.p246' => 'Mods',
+			'vod.p240' => 'Motorcycles',
+			'vod.p248' => 'RVs',
+			'vod.p176' => 'Life',
+			'vod.p160' => 'Life',
+			'vod.p138' => 'Comedy',
+			'vod.p254' => 'Parenting',
+			'vod.p250' => 'Travel',
+			'vod.p251' => 'Rural',
+			'vod.p239' => 'Home',
+			'vod.p161' => 'Crafts',
+			'vod.p162' => 'Drawing',
+			'vod.p21' => 'Daily',
+			'vod.p211' => 'Food',
+			'vod.p76' => 'Cooking',
+			'vod.p212' => 'Food hunt',
+			'vod.p213' => 'Reviews',
+			'vod.p214' => 'Rural food',
+			'vod.p215' => 'Vlogs',
+			'vod.p217' => 'Animals',
+			'vod.p218' => 'Cats',
+			'vod.p219' => 'Dogs',
+			'vod.p222' => 'Small & exotic',
+			'vod.p221' => 'Wildlife',
+			'vod.p220' => 'Animal edits',
+			'vod.p75' => 'Other',
+			'vod.p119' => 'Guichu',
+			'vod.p22' => 'Remix',
+			'vod.p26' => 'OtoMAD',
+			'vod.p126' => 'Manual VOCALOID',
+			'vod.p216' => 'Skits',
+			'vod.p127' => 'Tutorials',
+			'vod.p155' => 'Fashion',
+			'vod.p157' => 'Beauty',
+			'vod.p252' => 'Cosplay makeup',
+			'vod.p158' => 'Outfits',
+			'vod.p159' => 'Trends',
+			'vod.p202' => 'News',
+			'vod.p203' => 'Headlines',
+			'vod.p204' => 'World',
+			'vod.p205' => 'Society',
+			'vod.p206' => 'Other',
+			'vod.p5' => 'Entertainment',
+			'vod.p241' => 'Talk',
+			'vod.p262' => 'Ship talk',
+			'vod.p263' => 'Looks',
+			'vod.p242' => 'Fan works',
+			'vod.p264' => 'News',
+			'vod.p137' => 'Celebrities',
+			'vod.p71' => 'Variety',
+			'vod.p181' => 'Film & TV',
+			'vod.p182' => 'Talk',
+			'vod.p183' => 'Edits',
+			'vod.p260' => 'Parody',
+			'vod.p259' => 'AI video',
+			'vod.p184' => 'Trailers & news',
+			'vod.p85' => 'Skits',
+			'vod.p256' => 'Shorts',
+			'vod.p261' => 'Other',
+			'vod.p177' => 'Documentary',
+			'vod.p37' => 'History',
+			'vod.p178' => 'Science & nature',
+			'vod.p179' => 'Military',
+			'vod.p180' => 'Society·food·travel',
+			'vod.p23' => 'Movies',
+			'vod.p147' => 'Chinese',
+			'vod.p145' => 'Western',
+			'vod.p146' => 'Japanese',
+			'vod.p83' => 'Other countries',
+			'vod.p11' => 'TV drama',
+			'vod.p185' => 'Chinese',
+			'vod.p187' => 'Overseas',
+			'vod.regionWhole' => 'Recommended',
+			'vod.preciousTitle' => 'Must-watch',
+			'vod.dynamicDetailTitle' => 'Post',
+			'vod.dynamicForward' => 'Repost',
+			'vod.dynamicPictureCount' => ({required int count}) => '${count} pictures',
+			'vod.dynamicOpenTarget' => 'Open',
+			'vod.pgcFilterTitle' => 'Filter',
+			'vod.pgcFiltered' => 'Filtered',
+			'vod.pgcFilterClear' => 'Clear filter',
+			'vod.pgcIndexTitle' => 'Index',
+			'vod.timelineTitle' => 'Schedule',
+			'vod.pgcVersionTitle' => 'Version',
+			'vod.pgcVersionAny' => 'Any version',
+			'vod.pgcVersionFeature' => 'Feature',
+			'vod.pgcVersionMovie' => 'Movie',
+			'vod.pgcVersionOther' => 'Other',
+			'vod.pgcAreaTitle' => 'Area',
+			'vod.pgcAreaAny' => 'Any area',
+			'vod.pgcAreaChinaMainland' => 'Mainland China',
+			'vod.pgcAreaJapan' => 'Japan',
+			'vod.pgcAreaUsa' => 'United States',
+			'vod.pgcAreaUk' => 'United Kingdom',
+			'vod.pgcAreaHongKong' => 'Hong Kong',
+			'vod.pgcAreaTaiwan' => 'Taiwan',
+			'vod.pgcAreaKorea' => 'South Korea',
+			'vod.pgcAreaFrance' => 'France',
+			'vod.pgcAreaThailand' => 'Thailand',
+			'vod.pgcAreaSpain' => 'Spain',
+			'vod.pgcAreaRussia' => 'Russia',
+			'vod.pgcAreaGermany' => 'Germany',
+			'vod.pgcAreaOther' => 'Other',
+			'vod.pgcAreaIndia' => 'India',
+			'vod.pgcAreaItaly' => 'Italy',
+			'vod.pgcAreaAustralia' => 'Australia',
+			'vod.pgcLanguageTitle' => 'Language',
+			'vod.pgcLanguageAny' => 'Any',
+			'vod.pgcLanguageOriginal' => 'Original',
+			'vod.pgcLanguageChinese' => 'Chinese dub',
+			'vod.pgcFinishTitle' => 'Status',
+			'vod.pgcFinishAny' => 'Any',
+			'vod.pgcFinishDone' => 'Finished',
+			'vod.pgcFinishAiring' => 'Airing',
+			'vod.pgcPayTitle' => 'Pay',
+			'vod.pgcPayAny' => 'Any',
+			'vod.pgcPayFree' => 'Free',
+			'vod.pgcPayPaid' => 'Paid',
+			'vod.pgcPayVip' => 'Premium',
+			'vod.pgcOrderUpdate' => 'Updated',
+			'vod.pgcOrderDanmaku' => 'Danmaku',
+			'vod.pgcOrderPlay' => 'Plays',
+			'vod.pgcOrderFollow' => 'Following',
+			'vod.pgcOrderScore' => 'Score',
+			'vod.pgcOrderStart' => 'Air date',
+			'vod.pgcOrderRelease' => 'Release date',
+			'vod.pgcSortTitle' => 'Direction',
+			'vod.pgcSortDesc' => 'High to low',
+			'vod.pgcSortAsc' => 'Low to high',
+			'vod.pgcIndexEmpty' => 'No series match this filter',
+			'vod.timelineFailed' => 'The schedule did not load',
+			'vod.timelineEmpty' => 'This catalogue has no schedule',
+			'vod.timelineEmptyDay' => 'Nothing airs this day',
+			'vod.timelineAired' => 'Aired',
+			'vod.timelinePending' => 'Upcoming',
+			'vod.timelineDelayed' => 'Delayed',
+			'vod.timelineUntitled' => 'Untitled',
+			'vod.timelineDayChip' => ({required int month, required int day}) => '${month}/${day}',
+			'vod.weekday1' => 'Monday',
+			'vod.weekday2' => 'Tuesday',
+			'vod.weekday3' => 'Wednesday',
+			'vod.weekday4' => 'Thursday',
+			'vod.weekday5' => 'Friday',
+			'vod.weekday6' => 'Saturday',
+			'vod.weekday7' => 'Sunday',
+			'vod.seasonCast' => 'Cast',
+			'vod.seasonStaff' => 'Crew',
+			'vod.seasonExtras' => 'Trailers & extras',
+			'vod.downloadAllPartsShort' => 'Download all',
+			'vod.partsJumpShort' => 'Jump',
+			'vod.qualityMembersOnly' => 'Members only',
+			'vod.localBookmark' => 'Local bookmarks',
+			'vod.localBookmarkAdd' => 'Save to local bookmarks',
+			'vod.localBookmarkRemove' => 'Remove local bookmark',
+			'vod.biliFavFolder' => 'Bilibili favourites',
+			'vod.signInWeb' => 'Web sign-in',
+			'vod.signInAppQr' => 'App QR sign-in',
+			'vod.signInChooseHint' => 'Choose a sign-in method to like, coin, favourite and send danmaku.',
+			'vod.detailDoor' => 'Details & comments',
+			'vod.seriesSwitch' => 'More seasons',
+			'vod.localHistory' => 'Local history',
+			'vod.platformHistory' => 'Platform history',
+			'vod.clearHistoryConfirmTitle' => 'Clear local history',
+			'vod.clearHistoryConfirmDesc' => 'This deletes all locally saved playback positions and history. Continue?',
+			'vod.batchDownload' => 'Batch download',
+			'vod.selectedCount' => ({required int count}) => '${count} selected',
+			'vod.downloadSelected' => 'Download selected',
+			'vod.filterWithCount' => ({required int count}) => 'Filters (${count})',
+			'vod.resetFilters' => 'Reset filters',
+			'vod.upSpaceTitle' => 'Creator space',
+			'vod.copyLink' => 'Copy link',
+			'vod.upHome' => 'Creator page',
+			'vod.followUpConfirmGeneric' => 'Unfollow this creator?',
+			'vod.followingScope' => ({required Object scope}) => 'Series scope: ${scope}',
+			'vod.spaceHome' => 'Home',
+			'vod.spaceUploads' => 'Uploads',
+			'vod.spaceCollectionsSeries' => 'Collections & series',
+			'vod.spaceBangumi' => 'Anime & shows',
+			'vod.spaceViewAll' => 'View all',
+			'vod.spaceRecentUploads' => 'Recent uploads',
+			'vod.spaceBangumiCinema' => 'Shows',
+			'vod.spaceDynamicsEmptyTitle' => 'No posts yet',
+			'vod.spaceDynamicsEmptyDescription' => 'Their posts will appear here.',
+			'vod.spaceFavouritesEmptyTitle' => 'No public folders',
+			'vod.spaceFavouritesEmptyDescription' => 'Their public folders will appear here.',
+			'vod.spaceFavouritesFailed' => 'The folders failed to load',
+			'vod.spaceBangumiEmptyTitle' => 'Nothing followed yet',
+			'vod.spaceBangumiEmptyDescription' => 'What they follow will appear here.',
+			'vod.spaceBangumiFailed' => 'The follows failed to load',
 			'wallpaper.title' => 'Random pictures',
 			'wallpaper.description' => 'Fetch a picture from a public random source by group; preview before applying.',
 			'wallpaper.sourceCount' => ({required Object count}) => '${count} sources',

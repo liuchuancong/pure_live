@@ -93,7 +93,6 @@ final List<ProviderOrFamily> kSettingsProviders = [
   danmakuRepeatProvider,
   chatShowGiftsProvider,
   chatGiftsAboveTierProvider,
-  superChatIncludesMembershipProvider,
   danmakuShowGiftsProvider,
   detectClipboardRoomsProvider,
   chatCollapsedProvider,
@@ -211,6 +210,8 @@ final List<ProviderOrFamily> kSettingsProviders = [
   danmakuSaveFormatsProvider,
   areaLayoutProvider,
   hongguoCardSettingsProvider,
+  hongguoHomeFormProvider,
+  hongguoDefaultSpeedProvider,
   vodCardSettingsProvider,
   vodDownloadSettingsProvider,
   hongguoDownloadQualityProvider,
@@ -258,7 +259,6 @@ final List<ProviderOrFamily> kSettingsProviders = [
   musicSearchSettingsProvider,
   musicSourcePrefsProvider,
   musicSmartPlaylistsProvider,
-  vodLocalProvider,
 ];
 
 /// Marks the settings revision and rebuilds every cached settings provider.

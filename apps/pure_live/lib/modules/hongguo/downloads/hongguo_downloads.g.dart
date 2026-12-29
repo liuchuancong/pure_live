@@ -382,7 +382,7 @@ final class HongguoDownloadsControllerProvider
 }
 
 String _$hongguoDownloadsControllerHash() =>
-    r'd66015df044c1bcb29672c38dee014a1a92a5700';
+    r'59dcaaf5cde1a8d8ce1dad08e0b18495526061c6';
 
 /// The station's download queue: the rows kept for the next run, and the
 /// lanes that fetch them.

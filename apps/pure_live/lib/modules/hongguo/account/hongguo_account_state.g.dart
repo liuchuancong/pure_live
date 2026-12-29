@@ -57,7 +57,7 @@ final class HongguoAccountControllerProvider
 }
 
 String _$hongguoAccountControllerHash() =>
-    r'2c2ba1c8caee80158c09a1ff6482a9caffa24c37';
+    r'280ded668bc0fdaa9c68fb43949bd1349d4a5ab4';
 
 /// Owns the sign-in: restoring a stored login, settling a fresh QR
 /// confirmation, reading the profile, and signing out.
@@ -287,7 +287,7 @@ final class HongguoAccountFavoritesControllerProvider
 }
 
 String _$hongguoAccountFavoritesControllerHash() =>
-    r'bfb9c3ad2d71cdae4b0f91faa2818bd6e41d8cee';
+    r'c02b3ee6df9923b4ba246d393e0ef51c3f771cde';
 
 /// The account favorites shelf.
 
@@ -365,7 +365,7 @@ final class HongguoAccountHistoryControllerProvider
 }
 
 String _$hongguoAccountHistoryControllerHash() =>
-    r'f7a3b01e41053d38c81e96a33a216bb4ba39dcf4';
+    r'042522dc930d392cee19c94bc06dc2a45295bc35';
 
 /// The cloud watch history.
 
@@ -437,7 +437,7 @@ final class HongguoReservationsControllerProvider
 }
 
 String _$hongguoReservationsControllerHash() =>
-    r'c219c9fecb151010a22b000a3094c6f4aa62e827';
+    r'95ddb5578fc78bedcafcb7ac6cecbfbac57b79b2';
 
 /// The account's reservations, premiered and waiting.
 
@@ -501,7 +501,7 @@ final class HongguoHomeControllerProvider
 }
 
 String _$hongguoHomeControllerHash() =>
-    r'127f76232cdc9b89e89e1792d14005757e9ace9b';
+    r'd779642a4f3aa0e14c568885029ca2d5547a1de0';
 
 /// The 首页 feed: cross-genre by default, one shelf's own feed when a genre
 /// is chosen; 换一批 walks the session cursor.

@@ -13,6 +13,8 @@ import 'package:pure_live/modules/hongguo/client/hongguo_client.dart' show hongg
 import 'package:pure_live/modules/hongguo/danmaku/hongguo_danmaku.dart'
     show HongguoDanmakuDensity, hongguoDanmakuSettingsProvider;
 import 'package:pure_live/modules/hongguo/decoder/hongguo_decoder.dart' show hongguoDecoderLessonsProvider;
+import 'package:pure_live/modules/hongguo/settings/hongguo_home_prefs.dart'
+    show HongguoHomeForm, hongguoDefaultSpeedProvider, hongguoHomeFormProvider, kHongguoSpeedChoices;
 import 'package:pure_live/modules/hongguo/settings/hongguo_settings.dart';
 import 'package:pure_live/modules/hongguo/widgets/hongguo_card_preview.dart' show showHongguoCardPreview;
 import 'package:pure_live/shared/player/control_bar/player_rate_label.dart' show playerRateLabel;
@@ -33,6 +35,7 @@ final class HongguoSettingsPane extends ConsumerWidget {
     final t = context.t;
     final settings = ref.watch(hongguoSettingsProvider);
     final learned = ref.watch(hongguoDecoderLessonsProvider);
+    final defaultSpeed = ref.watch(hongguoDefaultSpeedProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
@@ -50,12 +53,28 @@ final class HongguoSettingsPane extends ConsumerWidget {
               ],
               onChanged: (choice) => unawaited(ref.read(hongguoSettingsProvider.notifier).setQuality(choice)),
             ),
+            // The official app's 默认倍速: what a newly opened episode plays
+            // at. The bar's own pick is the session's and starts from here.
+            SettingsChoiceRow<double>(
+              leading: const DsIcon(DsIcons.timer),
+              title: t.hongguo.feedSpeedDefaultTitle,
+              description: t.hongguo.feedSpeedDefaultDesc,
+              value: defaultSpeed,
+              options: [
+                for (final choice in kHongguoSpeedChoices.reversed)
+                  DsSelectOption(value: choice, label: playerRateLabel(choice)),
+              ],
+              onChanged: (speed) => unawaited(ref.read(hongguoDefaultSpeedProvider.notifier).set(speed)),
+            ),
             // The picture's shape, the bar's hide delay and the screen's wake
             // are the app's own player settings — this player reads all three —
             // so the row opens the page that carries them rather than a second
             // copy of each switch here. The row names what this module meets
             // there: the page is titled for the live room's full set, whose
             // floating-window rows and rendition choice it never shows.
+            // G12: SettingsChildEntry records settingsChildOriginProvider (hongguo)
+            // on open, so desktop goBack, pushed-route PopScope and the
+            // breadcrumb category click all return to hongguo settings.
             SettingsChildEntry(
               child: SettingsSection.picture,
               title: t.settings.sharedPictureEntry,
@@ -124,10 +143,29 @@ final class HongguoInterfacePane extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
+    final form = ref.watch(hongguoHomeFormProvider) ?? HongguoHomeForm.immersive;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
       children: [
+        DsListSection(
+          children: [
+            // The official app opens on one drama filling the window; the
+            // wall is the other stations' shelf. A TV opens on the wall
+            // until the viewer says otherwise.
+            SettingsChoiceRow<HongguoHomeForm>(
+              leading: const DsIcon(DsIcons.clapperboardPlay),
+              title: t.hongguo.feedHomeFormTitle,
+              description: t.hongguo.feedHomeFormDesc,
+              value: form,
+              options: [
+                DsSelectOption(value: HongguoHomeForm.immersive, label: t.hongguo.homeModeFeed),
+                DsSelectOption(value: HongguoHomeForm.wall, label: t.hongguo.homeModeWall),
+              ],
+              onChanged: (choice) => unawaited(ref.read(hongguoHomeFormProvider.notifier).set(choice)),
+            ),
+          ],
+        ),
         // The card's own page opens from here, so the section carries the entry
         // the way this pane's other entries do — without a heading that repeats
         // what the page's own switch list is called.

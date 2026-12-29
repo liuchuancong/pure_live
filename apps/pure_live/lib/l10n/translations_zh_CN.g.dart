@@ -1621,6 +1621,246 @@ class Translations$bilimusic$zh_CN {
 
 	/// zh-CN: '它可能已被删除或设为私密，稍后再来看看。'
 	String get playlistGoneDesc => '它可能已被删除或设为私密，稍后再来看看。';
+
+	/// zh-CN: '喜欢'
+	String get likeLocal => '喜欢';
+
+	/// zh-CN: '取消喜欢'
+	String get unlikeLocal => '取消喜欢';
+
+	/// zh-CN: '已加入本机「我喜欢的」'
+	String get likeLocalAdded => '已加入本机「我喜欢的」';
+
+	/// zh-CN: '已移出本机「我喜欢的」'
+	String get likeLocalRemoved => '已移出本机「我喜欢的」';
+
+	/// zh-CN: '收藏到 B站收藏夹'
+	String get biliFavFolderAction => '收藏到 B站收藏夹';
+
+	/// zh-CN: '本机喜欢与歌单'
+	String get localLibrarySection => '本机喜欢与歌单';
+
+	/// zh-CN: 'B站互动'
+	String get biliPlatformActions => 'B站互动';
+
+	/// zh-CN: '登录 Bilibili 账号'
+	String get loginGuideTitle => '登录 Bilibili 账号';
+
+	/// zh-CN: '登录后可点赞、投币、收藏到 B站收藏夹、关注 UP 主并发表评论。支持手机扫码登录。'
+	String get loginGuideDesc => '登录后可点赞、投币、收藏到 B站收藏夹、关注 UP 主并发表评论。支持手机扫码登录。';
+
+	/// zh-CN: '扫码登录'
+	String get loginWithQr => '扫码登录';
+
+	/// zh-CN: '网页登录'
+	String get loginWithWeb => '网页登录';
+
+	/// zh-CN: '登录后关注'
+	String get loginToFollow => '登录后关注';
+
+	/// zh-CN: '登录后参与讨论'
+	String get loginToComment => '登录后参与讨论';
+
+	/// zh-CN: '登录后互动'
+	String get loginToInteract => '登录后互动';
+
+	/// zh-CN: '作品详情'
+	String get workDetail => '作品详情';
+
+	/// zh-CN: '播放本集'
+	String get playThisPart => '播放本集';
+
+	/// zh-CN: '加入当前队列播放本集'
+	String get playThisPartHint => '加入当前队列播放本集';
+
+	/// zh-CN: '全部连播'
+	String get playAllParts => '全部连播';
+
+	/// zh-CN: '替换当前队列，连播全部分 P'
+	String get playAllPartsHint => '替换当前队列，连播全部分 P';
+
+	/// zh-CN: '沉浸播放页'
+	String get openStagePlayer => '沉浸播放页';
+
+	/// zh-CN: '查看视频完整播放页'
+	String get openFullVideoPage => '查看视频完整播放页';
+
+	/// zh-CN: 'UP 主主页'
+	String get uploaderHome => 'UP 主主页';
+
+	/// zh-CN: '简介与章节'
+	String get introAndChapters => '简介与章节';
+
+	/// zh-CN: '简介'
+	String get introLabel => '简介';
+
+	/// zh-CN: '章节'
+	String get chapters => '章节';
+
+	/// zh-CN: '复制链接'
+	String get copyLink => '复制链接';
+
+	/// zh-CN: '分享链接已复制'
+	String get shareLinkCopied => '分享链接已复制';
+
+	/// zh-CN: '系统分享'
+	String get shareNow => '系统分享';
+
+	/// zh-CN: '下载本集'
+	String get downloadPart => '下载本集';
+
+	/// zh-CN: '未能读取作品分 P 信息，操作已取消'
+	String get downloadFailedDetail => '未能读取作品分 P 信息，操作已取消';
+
+	/// zh-CN: '相关'
+	String get relatedShort => '相关';
+
+	/// zh-CN: '从这里播放'
+	String get playFromHere => '从这里播放';
+
+	/// zh-CN: '第 {index: int} / {total: int} 首'
+	String nowPlayingPart({required int index, required int total}) => '第 ${index} / ${total} 首';
+
+	/// zh-CN: '点击播放本集音频（不跳转播放页）'
+	String get playAudioPreviewHint => '点击播放本集音频（不跳转播放页）';
+
+	/// zh-CN: '正在播放本集音频'
+	String get inlinePreviewPlaying => '正在播放本集音频';
+
+	/// zh-CN: '第 {page: int}/{pages: int} 页 · 共 {total: int} 条'
+	String searchPageSummary({required int page, required int pages, required int total}) => '第 ${page}/${pages} 页 · 共 ${total} 条';
+
+	/// zh-CN: '仅音乐分区'
+	String get searchPartitionMusic => '仅音乐分区';
+
+	/// zh-CN: '全部分区'
+	String get searchPartitionAll => '全部分区';
+
+	/// zh-CN: '弹幕最多'
+	String get orderDm => '弹幕最多';
+
+	/// zh-CN: '继续聆听'
+	String get continueListening => '继续聆听';
+
+	/// zh-CN: '字幕与歌词'
+	String get subtitleAndLyric => '字幕与歌词';
+
+	/// zh-CN: '纯歌词（不用 B站字幕）'
+	String get subtitleOffPure => '纯歌词（不用 B站字幕）';
+
+	/// zh-CN: '关闭歌词显示'
+	String get subtitleOffNone => '关闭歌词显示';
+
+	/// zh-CN: '当前歌词源'
+	String get lyricSourceCurrent => '当前歌词源';
+
+	/// zh-CN: '重新匹配歌词'
+	String get lyricRematch => '重新匹配歌词';
+
+	/// zh-CN: '正在获取字幕 / 匹配歌词…'
+	String get lyricLoading => '正在获取字幕 / 匹配歌词…';
+
+	/// zh-CN: '登录 B站解锁更多字幕'
+	String get lyricLoginUnlock => '登录 B站解锁更多字幕';
+
+	/// zh-CN: '选择字幕轨'
+	String get lyricPickTrack => '选择字幕轨';
+
+	/// zh-CN: '手动匹配歌词'
+	String get lyricManualTitle => '手动匹配歌词';
+
+	/// zh-CN: '歌名'
+	String get lyricTitleLabel => '歌名';
+
+	/// zh-CN: '歌手'
+	String get lyricArtistLabel => '歌手';
+
+	/// zh-CN: '没有找到匹配的歌词，换个歌名或歌手试试'
+	String get lyricMatchNotFound => '没有找到匹配的歌词，换个歌名或歌手试试';
+
+	/// zh-CN: '偏移 {ms: int} ms'
+	String lyricOffsetValue({required int ms}) => '偏移 ${ms} ms';
+
+	/// zh-CN: '快退 {seconds: int} 秒'
+	String rewindSeconds({required int seconds}) => '快退 ${seconds} 秒';
+
+	/// zh-CN: '快进 {seconds: int} 秒'
+	String forwardSeconds({required int seconds}) => '快进 ${seconds} 秒';
+
+	/// zh-CN: '正在切换音质…'
+	String get qualitySwitching => '正在切换音质…';
+
+	/// zh-CN: '可选档位来自当前分 P 实际返回的音轨'
+	String get qualityAvailableHint => '可选档位来自当前分 P 实际返回的音轨';
+
+	/// zh-CN: '本地音乐'
+	String get localEngineBadge => '本地音乐';
+
+	/// zh-CN: '整理顺序'
+	String get organizeMode => '整理顺序';
+
+	/// zh-CN: '导入已加载 {count: int} 首到歌单'
+	String importLoadedToLocal({required int count}) => '导入已加载 ${count} 首到歌单';
+
+	/// zh-CN: '下载已加载 {count: int} 首'
+	String downloadLoadedCount({required int count}) => '下载已加载 ${count} 首';
+
+	/// zh-CN: '拉取全部剩余分页'
+	String get loadAllRemaining => '拉取全部剩余分页';
+
+	/// zh-CN: '正在拉取剩余分页（已加载 {count: int} 首）…'
+	String loadingAllPages({required int count}) => '正在拉取剩余分页（已加载 ${count} 首）…';
+
+	/// zh-CN: '文件夹'
+	String get localFoldersTab => '文件夹';
+
+	/// zh-CN: '移除文件夹'
+	String get localRemoveFolder => '移除文件夹';
+
+	/// zh-CN: '搜索本地歌曲…'
+	String get localSearchHint => '搜索本地歌曲…';
+
+	/// zh-CN: '打开所在文件夹'
+	String get localOpenFolder => '打开所在文件夹';
+
+	/// zh-CN: '低频段 (31–500Hz)'
+	String get eqBandLow => '低频段 (31–500Hz)';
+
+	/// zh-CN: '高频段 (1k–16kHz)'
+	String get eqBandHigh => '高频段 (1k–16kHz)';
+
+	/// zh-CN: '完整均衡器与音效链'
+	String get eqFullCurve => '完整均衡器与音效链';
+
+	/// zh-CN: '打开全局音效中心（已开启跟随）'
+	String get eqOpenGlobalCenter => '打开全局音效中心（已开启跟随）';
+
+	/// zh-CN: '拖动频点上下调节增益，点下方滑杆精调'
+	String get eqBandAdjustHint => '拖动频点上下调节增益，点下方滑杆精调';
+
+	/// zh-CN: '搜索 B 站音乐视频、歌名或 BV 号'
+	String get searchVideoHint => '搜索 B 站音乐视频、歌名或 BV 号';
+
+	/// zh-CN: '开启时优先 DASH 独立音轨；关闭时优先合流地址。无音轨时自动改选独立音轨，绝不播放无声视频流。'
+	String get settingsPreferDashSafeDesc => '开启时优先 DASH 独立音轨；关闭时优先合流地址。无音轨时自动改选独立音轨，绝不播放无声视频流。';
+
+	/// zh-CN: '播放已加载'
+	String get playLoaded => '播放已加载';
+
+	/// zh-CN: '已加载 {count: int} 首（还有更多分页）'
+	String loadedPartialCount({required int count}) => '已加载 ${count} 首（还有更多分页）';
+
+	/// zh-CN: '多选'
+	String get multiSelect => '多选';
+
+	/// zh-CN: '已选 {count: int} 首'
+	String selectedCountLabel({required int count}) => '已选 ${count} 首';
+
+	/// zh-CN: '播放所选'
+	String get playSelected => '播放所选';
+
+	/// zh-CN: '并入当前队列播放（不清空原队列）'
+	String get playMergeQueueHint => '并入当前队列播放（不清空原队列）';
 }
 
 // Path: common
@@ -1633,6 +1873,9 @@ class Translations$common$zh_CN {
 
 	/// zh-CN: 'Pure Live'
 	String get appTitle => 'Pure Live';
+
+	/// zh-CN: '{name} — {app}'
+	String windowCaption({required Object name, required Object app}) => '${name} — ${app}';
 
 	/// zh-CN: '万'
 	String get audienceWan => '万';
@@ -1723,6 +1966,9 @@ class Translations$common$zh_CN {
 
 	/// zh-CN: '筛选'
 	String get filter => '筛选';
+
+	/// zh-CN: '筛选当前列表'
+	String get filterCurrentList => '筛选当前列表';
 
 	/// zh-CN: '平台'
 	String get platformName => '平台';
@@ -2345,8 +2591,8 @@ class Translations$hongguo$zh_CN {
 
 	// Translations
 
-	/// zh-CN: '榜单'
-	String get navRank => '榜单';
+	/// zh-CN: '排行榜'
+	String get navRank => '排行榜';
 
 	/// zh-CN: '搜索'
 	String get navSearch => '搜索';
@@ -2462,8 +2708,8 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '首页'
 	String get navHome => '首页';
 
-	/// zh-CN: '找剧'
-	String get navFind => '找剧';
+	/// zh-CN: '剧场'
+	String get navFind => '剧场';
 
 	/// zh-CN: '新剧'
 	String get navLatest => '新剧';
@@ -2477,8 +2723,8 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '账户预约'
 	String get navReservations => '账户预约';
 
-	/// zh-CN: '账户'
-	String get navAccount => '账户';
+	/// zh-CN: '我的'
+	String get navAccount => '我的';
 
 	/// zh-CN: '推荐'
 	String get homeTabAll => '推荐';
@@ -3340,6 +3586,351 @@ class Translations$hongguo$zh_CN {
 
 	/// zh-CN: '加入账户收藏失败，请稍后再试'
 	String get cloudFavoriteSaveFailed => '加入账户收藏失败，请稍后再试';
+
+	/// zh-CN: '自动最佳（不超过 1080P）'
+	String get qualityBestCapped => '自动最佳（不超过 1080P）';
+
+	/// zh-CN: '加入账户收藏'
+	String get cloudFavoriteAdd => '加入账户收藏';
+
+	/// zh-CN: '移出账户收藏'
+	String get cloudFavoriteRemove => '移出账户收藏';
+
+	/// zh-CN: '已加入账户收藏'
+	String get cloudFavoriteAddedDone => '已加入账户收藏';
+
+	/// zh-CN: '已移出账户收藏'
+	String get cloudFavoriteRemovedDone => '已移出账户收藏';
+
+	/// zh-CN: '移出账户收藏失败，请稍后再试'
+	String get cloudFavoriteRemoveFailed => '移出账户收藏失败，请稍后再试';
+
+	/// zh-CN: '账户收藏'
+	String get accountFavoriteMenu => '账户收藏';
+
+	/// zh-CN: '登录红果账户'
+	String get loginGateTitle => '登录红果账户';
+
+	/// zh-CN: '立即登录'
+	String get signInNow => '立即登录';
+
+	/// zh-CN: '本机收藏'
+	String get localFavoritesLabel => '本机收藏';
+
+	/// zh-CN: '本机 {count}'
+	String sourceLocalCount({required Object count}) => '本机 ${count}';
+
+	/// zh-CN: '云端 {count}'
+	String sourceCloudCount({required Object count}) => '云端 ${count}';
+
+	/// zh-CN: '看到此'
+	String get resumeHereMark => '看到此';
+
+	/// zh-CN: '播放中'
+	String get playingNowMark => '播放中';
+
+	/// zh-CN: '按最近观看集推算，跳看可能造成中间集标记偏差'
+	String get watchedEstimateHint => '按最近观看集推算，跳看可能造成中间集标记偏差';
+
+	/// zh-CN: '继续观看 · 第 {index} 集'
+	String continueEpisodeNumber({required Object index}) => '继续观看 · 第 ${index} 集';
+
+	/// zh-CN: '立即播放 · 第 {index} 集'
+	String playFirstEpisodeNow({required Object index}) => '立即播放 · 第 ${index} 集';
+
+	/// zh-CN: '从头看本集'
+	String get watchFromStartThis => '从头看本集';
+
+	/// zh-CN: '第 {index} 集 · {time}'
+	String historyEpisodeClock({required Object index, required Object time}) => '第 ${index} 集 · ${time}';
+
+	/// zh-CN: '续播'
+	String get resumePlayVerb => '续播';
+
+	/// zh-CN: '在看'
+	String get historyFilterWatching => '在看';
+
+	/// zh-CN: '已看完(整部)'
+	String get historyFilterSeriesDone => '已看完(整部)';
+
+	/// zh-CN: '云端还没有观看历史'
+	String get accountHistoryEmptyCloud => '云端还没有观看历史';
+
+	/// zh-CN: '账户收藏还是空的'
+	String get accountFavoritesEmptyCloud => '账户收藏还是空的';
+
+	/// zh-CN: '还没有本机收藏'
+	String get emptyFavoritesTitle => '还没有本机收藏';
+
+	/// zh-CN: '还没有观看历史'
+	String get emptyHistoryTitle => '还没有观看历史';
+
+	/// zh-CN: '去找剧'
+	String get goFindDrama => '去找剧';
+
+	/// zh-CN: '清除筛选'
+	String get clearFilterAction => '清除筛选';
+
+	/// zh-CN: '查看全部 ({count})'
+	String viewAllCount({required Object count}) => '查看全部 (${count})';
+
+	/// zh-CN: '本页命中 {count} 条'
+	String filterHitCount({required Object count}) => '本页命中 ${count} 条';
+
+	/// zh-CN: '在全部结果中搜索'
+	String get onlineSearchHintBar => '在全部结果中搜索';
+
+	/// zh-CN: '已提交预约，待列表确认'
+	String get reserveSubmittedPending => '已提交预约，待列表确认';
+
+	/// zh-CN: '登录后可预约'
+	String get reserveLoginRequired => '登录后可预约';
+
+	/// zh-CN: '去登录'
+	String get reserveLoginAction => '去登录';
+
+	/// zh-CN: '未上线预约条目：可在红果 App 查看上线进度与管理预约'
+	String get reservationAppOnlyNote => '未上线预约条目：可在红果 App 查看上线进度与管理预约';
+
+	/// zh-CN: '查看剧集详情'
+	String get openSeriesDetailVerb => '查看剧集详情';
+
+	/// zh-CN: '下载第 {index} 集（上次看到）'
+	String downloadEpisodeLastSeen({required Object index}) => '下载第 ${index} 集（上次看到）';
+
+	/// zh-CN: '下载第 1 集'
+	String get downloadEpisodeFirst => '下载第 1 集';
+
+	/// zh-CN: '下载选中 ({count})'
+	String downloadSelectedCount({required Object count}) => '下载选中 (${count})';
+
+	/// zh-CN: '已加入队列 {queued} 集 · 重复 {duplicate} 集 · 失败 {failed} 集'
+	String batchDownloadSummary({required Object queued, required Object duplicate, required Object failed}) => '已加入队列 ${queued} 集 · 重复 ${duplicate} 集 · 失败 ${failed} 集';
+
+	/// zh-CN: '选集下载'
+	String get episodesDownloadVerb => '选集下载';
+
+	/// zh-CN: '已选 {count} 集'
+	String selectedCountSimple({required Object count}) => '已选 ${count} 集';
+
+	/// zh-CN: '正序 / 倒序'
+	String get sortOrderToggle => '正序 / 倒序';
+
+	/// zh-CN: '受信息区总开关控制'
+	String get metaChildDisabledHint => '受信息区总开关控制';
+
+	/// zh-CN: '桌面悬停试播预览'
+	String get hoverPreviewSwitch => '桌面悬停试播预览';
+
+	/// zh-CN: '鼠标在海报卡上停留片刻时静音试播第一集'
+	String get hoverPreviewSwitchDesc => '鼠标在海报卡上停留片刻时静音试播第一集';
+
+	/// zh-CN: '预览榜单字段样例'
+	String get cardSampleRankMode => '预览榜单字段样例';
+
+	/// zh-CN: '普通列表样例：含剧名、集数与分类；评分、名次、标签仅特定接口下发'
+	String get cardSamplePlainCaption => '普通列表样例：含剧名、集数与分类；评分、名次、标签仅特定接口下发';
+
+	/// zh-CN: '榜单字段样例：评分、名次、角标与追剧数仅榜单接口下发，普通页自动隐藏'
+	String get cardSampleRankCaption => '榜单字段样例：评分、名次、角标与追剧数仅榜单接口下发，普通页自动隐藏';
+
+	/// zh-CN: '全局排版偏好：同时作用于红果各浏览页'
+	String get globalLayoutPrefCaption => '全局排版偏好：同时作用于红果各浏览页';
+
+	/// zh-CN: '已恢复默认设置'
+	String get resetDefaultsDone => '已恢复默认设置';
+
+	/// zh-CN: '沉浸流'
+	String get homeModeFeed => '沉浸流';
+
+	/// zh-CN: '海报墙'
+	String get homeModeWall => '海报墙';
+
+	/// zh-CN: '全屏横屏观看'
+	String get feedLandscapeFullscreen => '全屏横屏观看';
+
+	/// zh-CN: '播放第 {index} 集'
+	String feedPlayNextEpisode({required Object index}) => '播放第 ${index} 集';
+
+	/// zh-CN: '刚刚'
+	String get timeJustNow => '刚刚';
+
+	/// zh-CN: '{count} 分钟前'
+	String timeMinutesAgo({required Object count}) => '${count} 分钟前';
+
+	/// zh-CN: '{count} 小时前'
+	String timeHoursAgo({required Object count}) => '${count} 小时前';
+
+	/// zh-CN: '{count} 天前'
+	String timeDaysAgo({required Object count}) => '${count} 天前';
+
+	/// zh-CN: '赞 {count}'
+	String likeCountReadonly({required Object count}) => '赞 ${count}';
+
+	/// zh-CN: '共 {total} 条剧评'
+	String reviewTotalText({required Object total}) => '共 ${total} 条剧评';
+
+	/// zh-CN: '源页仅展示前 {shown} 条，按红果公开页排序'
+	String reviewFirstPageOnlyNote({required Object shown}) => '源页仅展示前 ${shown} 条，按红果公开页排序';
+
+	/// zh-CN: '红果评论与剧评为只读同步'
+	String get reviewsReadonlyNote => '红果评论与剧评为只读同步';
+
+	/// zh-CN: '第 {index} 集评论'
+	String episodeCommentsTab({required Object index}) => '第 ${index} 集评论';
+
+	/// zh-CN: '全剧剧评'
+	String get seriesReviewsTab => '全剧剧评';
+
+	/// zh-CN: '切换评论剧集'
+	String get pickCommentEpisode => '切换评论剧集';
+
+	/// zh-CN: '即将播放第 {index} 集'
+	String nextEpisodeCountdownTitle({required Object index}) => '即将播放第 ${index} 集';
+
+	/// zh-CN: '立即播放'
+	String get playNowVerb => '立即播放';
+
+	/// zh-CN: '取消连播'
+	String get cancelAutoplayVerb => '取消连播';
+
+	/// zh-CN: '自动连播下一集'
+	String get autoPlayNextLabel => '自动连播下一集';
+
+	/// zh-CN: '选择剧集'
+	String get selectEpisodesPanel => '选择剧集';
+
+	/// zh-CN: '返回详情'
+	String get backToDetailVerb => '返回详情';
+
+	/// zh-CN: '重新播放本集？'
+	String get replayCurrentEpisodeTitle => '重新播放本集？';
+
+	/// zh-CN: '本集正在播放，将从第 0 秒重新播放。'
+	String get replayCurrentEpisodeBody => '本集正在播放，将从第 0 秒重新播放。';
+
+	/// zh-CN: '重播本集'
+	String get replayFromStartVerb => '重播本集';
+
+	/// zh-CN: '网站源'
+	String get webSourceTier => '网站源';
+
+	/// zh-CN: '网站源（单档）'
+	String get webSourceSingleTier => '网站源（单档）';
+
+	/// zh-CN: '仅列出当前流真实下发的档位'
+	String get qualityLadderOnlyReal => '仅列出当前流真实下发的档位';
+
+	/// zh-CN: '文件已清理'
+	String get downloadFileCleaned => '文件已清理';
+
+	/// zh-CN: '重新下载'
+	String get redownloadVerb => '重新下载';
+
+	/// zh-CN: '播放全部'
+	String get playAllEpisodesVerb => '播放全部';
+
+	/// zh-CN: '详情与选集'
+	String get feedDetailEntry => '详情与选集';
+
+	/// zh-CN: '查看预约预览'
+	String get reservationPreviewOpen => '查看预约预览';
+
+	/// zh-CN: '重新加载当前集'
+	String get reloadCurrentEpisode => '重新加载当前集';
+
+	/// zh-CN: '{count} 个条件'
+	String activeFilterCount({required Object count}) => '${count} 个条件';
+
+	/// zh-CN: '云端'
+	String get cloudSourceLabel => '云端';
+
+	/// zh-CN: '正序'
+	String get sortAscendingLabel => '正序';
+
+	/// zh-CN: '简介'
+	String get introLabel => '简介';
+
+	/// zh-CN: '选集'
+	String get feedSelectEpisodes => '选集';
+
+	/// zh-CN: '内容由 AI 生成'
+	String get feedAiNotice => '内容由 AI 生成';
+
+	/// zh-CN: '不感兴趣'
+	String get feedDislike => '不感兴趣';
+
+	/// zh-CN: '已隐藏《{title}》'
+	String feedDislikeDone({required Object title}) => '已隐藏《${title}》';
+
+	/// zh-CN: '撤销'
+	String get feedDislikeUndo => '撤销';
+
+	/// zh-CN: '{count} 条评论'
+	String feedCommentsCount({required Object count}) => '${count} 条评论';
+
+	/// zh-CN: '默认倍速'
+	String get feedSpeedDefaultTitle => '默认倍速';
+
+	/// zh-CN: '新打开的剧集按这个倍速播放。'
+	String get feedSpeedDefaultDesc => '新打开的剧集按这个倍速播放。';
+
+	/// zh-CN: '画幅设置'
+	String get feedFitTitle => '画幅设置';
+
+	/// zh-CN: '弹幕设置'
+	String get feedDanmakuSettingsTitle => '弹幕设置';
+
+	/// zh-CN: '下载本集'
+	String get feedDownloadEpisode => '下载本集';
+
+	/// zh-CN: '下载整剧'
+	String get feedDownloadSeries => '下载整剧';
+
+	/// zh-CN: '详情页'
+	String get feedDetailPage => '详情页';
+
+	/// zh-CN: '首页形态'
+	String get feedHomeFormTitle => '首页形态';
+
+	/// zh-CN: '沉浸流一次一部全屏播放；海报墙按网格浏览。'
+	String get feedHomeFormDesc => '沉浸流一次一部全屏播放；海报墙按网格浏览。';
+
+	/// zh-CN: '预约'
+	String get theaterReservations => '预约';
+
+	/// zh-CN: '点击登录'
+	String get mineTapToSignIn => '点击登录';
+
+	/// zh-CN: '历史'
+	String get mineHistory => '历史';
+
+	/// zh-CN: '外观'
+	String get mineAppearance => '外观';
+
+	/// zh-CN: '红果设置'
+	String get mineSettings => '红果设置';
+
+	/// zh-CN: '更新至 {count} 季'
+	String detailSeasonsLine({required Object count}) => '更新至 ${count} 季';
+
+	/// zh-CN: '收藏量'
+	String get detailCollectCount => '收藏量';
+
+	/// zh-CN: '找剧'
+	String get theaterTabFind => '找剧';
+
+	/// zh-CN: '红果热播榜'
+	String get theaterRankBannerTitle => '红果热播榜';
+
+	/// zh-CN: '刷新云端'
+	String get mineCloudRefresh => '刷新云端';
+
+	/// zh-CN: '检查收藏更新'
+	String get mineCheckFavorites => '检查收藏更新';
+
+	/// zh-CN: '登录后同步收藏、历史与预约'
+	String get mineSignInHint => '登录后同步收藏、历史与预约';
 }
 
 // Path: huya
@@ -3358,6 +3949,30 @@ class Translations$huya$zh_CN {
 
 	/// zh-CN: '排行榜'
 	String get rank => '排行榜';
+
+	/// zh-CN: '个人'
+	String get personal => '个人';
+
+	/// zh-CN: '收藏'
+	String get personalFavourites => '收藏';
+
+	/// zh-CN: '关注'
+	String get personalFollowing => '关注';
+
+	/// zh-CN: '还没有收藏的视频'
+	String get favouritesEmptyTitle => '还没有收藏的视频';
+
+	/// zh-CN: '在视频页点收藏，视频会出现在这里。'
+	String get favouritesEmptyDescription => '在视频页点收藏，视频会出现在这里。';
+
+	/// zh-CN: '取消收藏'
+	String get favouritesRemove => '取消收藏';
+
+	/// zh-CN: '还没有关注的 UP 主'
+	String get followingEmptyTitle => '还没有关注的 UP 主';
+
+	/// zh-CN: '在视频页或 UP 主主页点关注，他们会出现在这里。'
+	String get followingEmptyDescription => '在视频页或 UP 主主页点关注，他们会出现在这里。';
 
 	/// zh-CN: '搜索虎牙视频'
 	String get searchHint => '搜索虎牙视频';
@@ -3520,6 +4135,54 @@ class Translations$huya$zh_CN {
 
 	/// zh-CN: '没有匹配的视频'
 	String get filterNoMatch => '没有匹配的视频';
+
+	/// zh-CN: 'HLS 直播流不支持离线下载，请选择 MP4 回放'
+	String get hlsDownloadUnsupported => 'HLS 直播流不支持离线下载，请选择 MP4 回放';
+
+	/// zh-CN: '评论'
+	String get comments => '评论';
+
+	/// zh-CN: '复制链接'
+	String get copyLink => '复制链接';
+
+	/// zh-CN: 'UP 主页'
+	String get upHome => 'UP 主页';
+
+	/// zh-CN: '个人空间'
+	String get personalSpace => '个人空间';
+
+	/// zh-CN: '下载设置'
+	String get downloadSettings => '下载设置';
+
+	/// zh-CN: '正在直播，点击进入直播间'
+	String get watchLive => '正在直播，点击进入直播间';
+
+	/// zh-CN: '链接已复制'
+	String get linkCopied => '链接已复制';
+
+	/// zh-CN: '正在打开视频…'
+	String get opening => '正在打开视频…';
+
+	/// zh-CN: '收藏'
+	String get saveVideo => '收藏';
+
+	/// zh-CN: '已收藏'
+	String get savedVideo => '已收藏';
+
+	/// zh-CN: '已加入收藏'
+	String get saveAdded => '已加入收藏';
+
+	/// zh-CN: '已取消收藏'
+	String get saveRemoved => '已取消收藏';
+
+	/// zh-CN: '收藏更改未保存，请重试'
+	String get saveFailed => '收藏更改未保存，请重试';
+
+	/// zh-CN: '移出失败'
+	String get savedRemoveFailed => '移出失败';
+
+	/// zh-CN: '分享'
+	String get share => '分享';
 }
 
 // Path: iptv
@@ -7501,6 +8164,96 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '今日为你推荐'
 	String get discoverToday => '今日为你推荐';
+
+	/// zh-CN: '本地音乐'
+	String get localSourceName => '本地音乐';
+
+	/// zh-CN: '切换到 {name}'
+	String switchToSource({required Object name}) => '切换到 ${name}';
+
+	/// zh-CN: '当前音源不支持此功能，可切换到以下音源继续使用：'
+	String get capabilitySwitchHint => '当前音源不支持此功能，可切换到以下音源继续使用：';
+
+	/// zh-CN: '当前音源不支持专辑搜索'
+	String get albumSearchUnsupportedTitle => '当前音源不支持专辑搜索';
+
+	/// zh-CN: '当前音源不支持艺人搜索'
+	String get artistSearchUnsupportedTitle => '当前音源不支持艺人搜索';
+
+	/// zh-CN: '搜索作品'
+	String get artistWorksSearch => '搜索作品';
+
+	/// zh-CN: '{source} 的歌手以作品搜索结果展示'
+	String artistWorksSearchHint({required Object source}) => '${source} 的歌手以作品搜索结果展示';
+
+	/// zh-CN: '加入队列末尾'
+	String get addToQueueEnd => '加入队列末尾';
+
+	/// zh-CN: '已加入队列末尾'
+	String get addedToQueueEnd => '已加入队列末尾';
+
+	/// zh-CN: '所在文件夹'
+	String get openFileLocation => '所在文件夹';
+
+	/// zh-CN: '管理不喜欢列表'
+	String get dislikesManage => '管理不喜欢列表';
+
+	/// zh-CN: '还没有不喜欢规则'
+	String get dislikesListEmpty => '还没有不喜欢规则';
+
+	/// zh-CN: '在歌曲菜单里标记「不喜欢」后会出现在这里，可单条移除。'
+	String get dislikesListEmptyDesc => '在歌曲菜单里标记「不喜欢」后会出现在这里，可单条移除。';
+
+	/// zh-CN: '已屏蔽规则 {key}'
+	String dislikesLegacyRule({required Object key}) => '已屏蔽规则 ${key}';
+
+	/// zh-CN: '随机打乱播放'
+	String get shuffleOnce => '随机打乱播放';
+
+	/// zh-CN: '复制名称'
+	String get copyName => '复制名称';
+
+	/// zh-CN: '该音源不支持相似歌曲'
+	String get similarUnsupportedTitle => '该音源不支持相似歌曲';
+
+	/// zh-CN: '相似歌曲需要音源提供推荐接口，你可以直接搜索这首歌曲。'
+	String get similarUnsupportedDesc => '相似歌曲需要音源提供推荐接口，你可以直接搜索这首歌曲。';
+
+	/// zh-CN: '去搜索该曲'
+	String get searchThisSong => '去搜索该曲';
+
+	/// zh-CN: '低频段'
+	String get eqBandGroupLow => '低频段';
+
+	/// zh-CN: '高频段'
+	String get eqBandGroupHigh => '高频段';
+
+	/// zh-CN: '音效与均衡器作用于本窗口的音乐播放'
+	String get eqTargetEngineHint => '音效与均衡器作用于本窗口的音乐播放';
+
+	/// zh-CN: '开启频谱后生效（柱状、圆形或波形）'
+	String get uiSpectrumStyleNeedsOn => '开启频谱后生效（柱状、圆形或波形）';
+
+	/// zh-CN: '黑胶'
+	String get vinylStyleName => '黑胶';
+
+	/// zh-CN: '{count} 赞'
+	String likesCountText({required Object count}) => '${count} 赞';
+
+	/// zh-CN: '收起回复'
+	String get collapseReplies => '收起回复';
+
+	/// zh-CN: '打开文件'
+	String get localFileOpen => '打开文件';
+
+	/// zh-CN: '导出歌曲 JSON'
+	String get exportTrackJson => '导出歌曲 JSON';
+
+	/// zh-CN: '全部'
+	String get filterAll => '全部';
+
+	/// zh-CN: '播放热门歌曲'
+	String get playHotSongs => '播放热门歌曲';
 }
 
 // Path: navigation
@@ -7810,6 +8563,21 @@ class Translations$player$zh_CN {
 
 	/// zh-CN: '已经换到别的视频了'
 	String get videoReplaced => '已经换到别的视频了';
+
+	/// zh-CN: '后退'
+	String get shortcutSeekBack => '后退';
+
+	/// zh-CN: '快进'
+	String get shortcutSeekForward => '快进';
+
+	/// zh-CN: '减速播放'
+	String get shortcutSpeedDown => '减速播放';
+
+	/// zh-CN: '加速播放'
+	String get shortcutSpeedUp => '加速播放';
+
+	/// zh-CN: '窗口全屏'
+	String get shortcutWindowFullscreen => '窗口全屏';
 }
 
 // Path: popular
@@ -9257,6 +10025,9 @@ class Translations$room$zh_CN {
 	/// zh-CN: '弹幕连接失败（{reason}），直播画面不受影响'
 	String danmakuConnectFailed({required Object reason}) => '弹幕连接失败（${reason}），直播画面不受影响';
 
+	/// zh-CN: '弹幕连接失败，直播画面不受影响'
+	String get danmakuConnectFailedToast => '弹幕连接失败，直播画面不受影响';
+
 	/// zh-CN: '登录用的 Cookie 似乎已失效，弹幕没连上；请到账号页重新填写'
 	String get chatCookieExpired => '登录用的 Cookie 似乎已失效，弹幕没连上；请到账号页重新填写';
 
@@ -9793,9 +10564,6 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '小窗与画中画'
 	String get navFloatingWindow => '小窗与画中画';
-
-	/// zh-CN: '数据'
-	String get groupData => '数据';
 
 	/// zh-CN: '关于'
 	String get groupAbout => '关于';
@@ -11231,9 +11999,6 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '没有匹配的平台'
 	String get preferPlatformFilterEmpty => '没有匹配的平台';
 
-	/// zh-CN: '应用'
-	String get groupApp => '应用';
-
 	/// zh-CN: '导航栏'
 	String get navNavigation => '导航栏';
 
@@ -11371,6 +12136,9 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '默认清晰度'
 	String get vodQuality => '默认清晰度';
+
+	/// zh-CN: '自动'
+	String get vodQualityAuto => '自动';
 
 	/// zh-CN: '打开视频时想要的清晰度；高档位需要登录或大会员。'
 	String get vodQualityDesc => '打开视频时想要的清晰度；高档位需要登录或大会员。';
@@ -13355,9 +14123,6 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '只显示贵重礼物'
 	String get chatGiftsAboveTier => '只显示贵重礼物';
 
-	/// zh-CN: '会员进醒目留言'
-	String get superChatIncludesMembership => '会员进醒目留言';
-
 	/// zh-CN: '小窗大小'
 	String get floatWindowSize => '小窗大小';
 
@@ -13532,8 +14297,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '设备身份已重置'
 	String get hongguoDeviceResetDone => '设备身份已重置';
 
-	/// zh-CN: '日志'
-	String get navLogs => '日志';
+	/// zh-CN: '日志设置'
+	String get navLogs => '日志设置';
 
 	/// zh-CN: '记录级别、文件轮转与存放位置。'
 	String get logPageDescription => '记录级别、文件轮转与存放位置。';
@@ -14882,6 +15647,15 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '筛选'
 	String get searchFilterTitle => '筛选';
 
+	/// zh-CN: '排序'
+	String get searchConditionSort => '排序';
+
+	/// zh-CN: '时长'
+	String get searchConditionDuration => '时长';
+
+	/// zh-CN: '身份'
+	String get searchConditionUser => '身份';
+
 	/// zh-CN: '粉丝'
 	String get fans => '粉丝';
 
@@ -15155,6 +15929,15 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '视频打开失败'
 	String get openFailed => '视频打开失败';
 
+	/// zh-CN: '该视频为充电专属视频，需要在 B 站为 UP 主充电后观看'
+	String get chargingOnly => '该视频为充电专属视频，需要在 B 站为 UP 主充电后观看';
+
+	/// zh-CN: '该内容有地区限制，当前地区无法观看'
+	String get areaLimited => '该内容有地区限制，当前地区无法观看';
+
+	/// zh-CN: '站方未提供该视频的播放资源，充电专属或地区限制的内容无法下载'
+	String get downloadRefused => '站方未提供该视频的播放资源，充电专属或地区限制的内容无法下载';
+
 	/// zh-CN: '这个稿件没有任何分P'
 	String get archiveNoParts => '这个稿件没有任何分P';
 
@@ -15193,6 +15976,9 @@ class Translations$vod$zh_CN {
 
 	/// zh-CN: '关闭后隐藏 UP 主、数据和简介。'
 	String get showDetailsDesc => '关闭后隐藏 UP 主、数据和简介。';
+
+	/// zh-CN: '信息栏'
+	String get infoColumn => '信息栏';
 
 	/// zh-CN: '卡片显示项'
 	String get cardElements => '卡片显示项';
@@ -15269,6 +16055,15 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '追番'
 	String get personalFollowing => '追番';
 
+	/// zh-CN: '关注的UP主'
+	String get personalUploaders => '关注的UP主';
+
+	/// zh-CN: '还没有关注的 UP 主'
+	String get uploadersEmptyTitle => '还没有关注的 UP 主';
+
+	/// zh-CN: '在视频页或 UP 主主页点关注，他们会出现在这里。'
+	String get uploadersEmptyDescription => '在视频页或 UP 主主页点关注，他们会出现在这里。';
+
 	/// zh-CN: '番剧'
 	String get followingBangumi => '番剧';
 
@@ -15296,6 +16091,15 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '这一条没有移除，稍后再试'
 	String get toViewRemoveFailed => '这一条没有移除，稍后再试';
 
+	/// zh-CN: '稍后再看'
+	String get toViewAdd => '稍后再看';
+
+	/// zh-CN: '已加入稍后再看'
+	String get toViewAddAdded => '已加入稍后再看';
+
+	/// zh-CN: '加入稍后再看失败，请重试'
+	String get toViewAddFailed => '加入稍后再看失败，请重试';
+
 	/// zh-CN: '还没有追番'
 	String get followingEmptyTitle => '还没有追番';
 
@@ -15310,6 +16114,9 @@ class Translations$vod$zh_CN {
 
 	/// zh-CN: '最新'
 	String get commentsNew => '最新';
+
+	/// zh-CN: '共 {count:int} 条'
+	String commentsCount({required int count}) => '共 ${count} 条';
 
 	/// zh-CN: '还没有评论。'
 	String get commentsEmpty => '还没有评论。';
@@ -15328,12 +16135,6 @@ class Translations$vod$zh_CN {
 
 	/// zh-CN: '看过的视频会出现在这里，并保留上次的播放位置。'
 	String get historyEmptyDescription => '看过的视频会出现在这里，并保留上次的播放位置。';
-
-	/// zh-CN: '已看完'
-	String get historyCompleted => '已看完';
-
-	/// zh-CN: '{position} / {total}'
-	String historyProgress({required Object position, required Object total}) => '${position} / ${total}';
 
 	/// zh-CN: '从历史中移除'
 	String get historyRemove => '从历史中移除';
@@ -15524,104 +16325,1106 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '该画质为音视频分离的流，暂不支持下载，换一档画质试试'
 	String get downloadSourceSeparated => '该画质为音视频分离的流，暂不支持下载，换一档画质试试';
 
-	/// zh-CN: '本地视频'
-	String get local => '本地视频';
-
-	/// zh-CN: '添加文件夹，把设备上的视频收进书架。'
-	String get localHint => '添加文件夹，把设备上的视频收进书架。';
-
-	/// zh-CN: '{count: int} 个视频 · {size: String}'
-	String localFiles({required int count, required String size}) => '${count} 个视频 · ${size}';
-
-	/// zh-CN: '{count: int} 个文件夹'
-	String localFolders({required int count}) => '${count} 个文件夹';
-
-	/// zh-CN: '全部文件夹'
-	String get localAllFolders => '全部文件夹';
-
 	/// zh-CN: '下载目录'
 	String get localDownloadDirectory => '下载目录';
 
-	/// zh-CN: '添加文件夹'
-	String get localAddFolder => '添加文件夹';
+	/// zh-CN: '一键三连'
+	String get actionTriple => '一键三连';
 
-	/// zh-CN: '重新扫描'
-	String get localRescan => '重新扫描';
+	/// zh-CN: '长按一键三连'
+	String get tripleHint => '长按一键三连';
 
-	/// zh-CN: '移除文件夹'
-	String get localRemoveFolder => '移除文件夹';
+	/// zh-CN: '一键三连？'
+	String get tripleConfirmTitle => '一键三连？';
 
-	/// zh-CN: '只把这个文件夹移出书架，文件仍留在磁盘上。'
-	String get localRemoveFolderDesc => '只把这个文件夹移出书架，文件仍留在磁盘上。';
+	/// zh-CN: '点赞、投 2 枚硬币，并收藏到默认收藏夹。'
+	String get tripleConfirmDesc => '点赞、投 2 枚硬币，并收藏到默认收藏夹。';
 
-	/// zh-CN: '还没有视频'
-	String get localEmptyTitle => '还没有视频';
+	/// zh-CN: '三连完成'
+	String get tripleDone => '三连完成';
 
-	/// zh-CN: '添加一个文件夹，扫描设备上的视频文件。'
-	String get localEmptyDescription => '添加一个文件夹，扫描设备上的视频文件。';
+	/// zh-CN: '成功'
+	String get triplePartDone => '成功';
 
-	/// zh-CN: '扫描失败'
-	String get localFailed => '扫描失败';
+	/// zh-CN: '未完成'
+	String get triplePartFailed => '未完成';
 
-	/// zh-CN: '排序'
-	String get localSort => '排序';
+	/// zh-CN: '投币'
+	String get coinTitle => '投币';
 
-	/// zh-CN: '最近修改'
-	String get localSortRecent => '最近修改';
+	/// zh-CN: '投 1 枚'
+	String get coinOne => '投 1 枚';
 
-	/// zh-CN: '按名称'
-	String get localSortName => '按名称';
+	/// zh-CN: '投 2 枚'
+	String get coinTwo => '投 2 枚';
 
-	/// zh-CN: '按大小'
-	String get localSortSize => '按大小';
+	/// zh-CN: '同时点赞'
+	String get coinAlsoLike => '同时点赞';
 
-	/// zh-CN: '选择'
-	String get localSelect => '选择';
+	/// zh-CN: '剩余硬币 {count: String}'
+	String coinBalance({required String count}) => '剩余硬币 ${count}';
 
-	/// zh-CN: '退出选择'
-	String get localSelectCancel => '退出选择';
+	/// zh-CN: '硬币余额暂不可用'
+	String get coinBalanceUnknown => '硬币余额暂不可用';
 
-	/// zh-CN: '单选'
-	String get localSelectSingle => '单选';
+	/// zh-CN: '已投 {count: int} 枚'
+	String coinGiven({required int count}) => '已投 ${count} 枚';
 
-	/// zh-CN: '区间'
-	String get localSelectRange => '区间';
+	/// zh-CN: '确认投币'
+	String get coinConfirm => '确认投币';
 
-	/// zh-CN: '已选 {count: int} 个'
-	String localSelectCount({required int count}) => '已选 ${count} 个';
+	/// zh-CN: '投币成功'
+	String get coinDone => '投币成功';
 
-	/// zh-CN: '全选'
-	String get localSelectAll => '全选';
+	/// zh-CN: '投币没有完成'
+	String get coinFailed => '投币没有完成';
 
-	/// zh-CN: '取消全选'
-	String get localSelectClear => '取消全选';
+	/// zh-CN: '这个视频最多投 2 枚，你已经投满了。'
+	String get coinLimitReached => '这个视频最多投 2 枚，你已经投满了。';
 
-	/// zh-CN: '播放全部'
-	String get localPlayAll => '播放全部';
+	/// zh-CN: '硬币不足'
+	String get coinNotEnough => '硬币不足';
 
-	/// zh-CN: '播放选中'
-	String get localPlaySelected => '播放选中';
+	/// zh-CN: '不能给自己的视频投币'
+	String get coinOwnVideo => '不能给自己的视频投币';
 
-	/// zh-CN: '删除 {count: int} 个视频文件？'
-	String localDeleteConfirmTitle({required int count}) => '删除 ${count} 个视频文件？';
+	/// zh-CN: '投币数量不合法'
+	String get coinInvalidCount => '投币数量不合法';
 
-	/// zh-CN: '这些文件会从磁盘删除，无法撤销。'
-	String get localDeleteConfirmDesc => '这些文件会从磁盘删除，无法撤销。';
+	/// zh-CN: '操作太快了，稍后再试'
+	String get coinTooFast => '操作太快了，稍后再试';
 
-	/// zh-CN: '已删除 {count: int} 个文件'
-	String localDeleteDone({required int count}) => '已删除 ${count} 个文件';
+	/// zh-CN: '今天的投币次数已达上限'
+	String get coinDailyLimit => '今天的投币次数已达上限';
 
-	/// zh-CN: '文件未能删除'
-	String get localDeleteFailed => '文件未能删除';
+	/// zh-CN: '收藏到'
+	String get favPickerTitle => '收藏到';
 
-	/// zh-CN: '打开所在文件夹'
-	String get localReveal => '打开所在文件夹';
+	/// zh-CN: '还没有收藏夹'
+	String get favPickerEmpty => '还没有收藏夹';
 
-	/// zh-CN: '复制路径'
-	String get localCopyPath => '复制路径';
+	/// zh-CN: '先去 B 站创建一个收藏夹，再回来收藏。'
+	String get favPickerEmptyDesc => '先去 B 站创建一个收藏夹，再回来收藏。';
 
-	/// zh-CN: '播放'
-	String get localPlay => '播放';
+	/// zh-CN: '收藏夹没有加载出来'
+	String get favPickerFailed => '收藏夹没有加载出来';
+
+	/// zh-CN: '收藏夹没有更新'
+	String get favPickerFailedToast => '收藏夹没有更新';
+
+	/// zh-CN: '保存'
+	String get favPickerConfirm => '保存';
+
+	/// zh-CN: '收藏夹已更新'
+	String get favPickerDone => '收藏夹已更新';
+
+	/// zh-CN: '默认'
+	String get favPickerDefault => '默认';
+
+	/// zh-CN: '{count: int} 个内容'
+	String favPickerCount({required int count}) => '${count} 个内容';
+
+	/// zh-CN: '收藏夹数量或容量已达上限'
+	String get favFolderLimit => '收藏夹数量或容量已达上限';
+
+	/// zh-CN: 'B 站的风险控制拦下了这次操作，请稍后再试'
+	String get actionRiskControl => 'B 站的风险控制拦下了这次操作，请稍后再试';
+
+	/// zh-CN: 'B 站登录已失效，请重新登录'
+	String get actionNeedLogin => 'B 站登录已失效，请重新登录';
+
+	/// zh-CN: '已在稍后再看'
+	String get inWatchLater => '已在稍后再看';
+
+	/// zh-CN: '已从稍后再看移除'
+	String get toViewRemoveDone => '已从稍后再看移除';
+
+	/// zh-CN: '登录 Bilibili'
+	String get signInToActTitle => '登录 Bilibili';
+
+	/// zh-CN: '登录后才能点赞、投币和收藏到 B 站的收藏夹。'
+	String get signInToAct => '登录后才能点赞、投币和收藏到 B 站的收藏夹。';
+
+	/// zh-CN: '评论区已关闭'
+	String get commentClosed => '评论区已关闭';
+
+	/// zh-CN: 'B 站要求先完成验证才能评论，请到网页端验证后再试'
+	String get commentCaptcha => 'B 站要求先完成验证才能评论，请到网页端验证后再试';
+
+	/// zh-CN: '评论里有不能发表的内容，改一下再试'
+	String get commentSensitive => '评论里有不能发表的内容，改一下再试';
+
+	/// zh-CN: '评论最多 1000 字'
+	String get commentTooLong => '评论最多 1000 字';
+
+	/// zh-CN: 'UP 主已把你加入黑名单，无法评论'
+	String get commentBlacklisted => 'UP 主已把你加入黑名单，无法评论';
+
+	/// zh-CN: '不能重复发表相同的评论'
+	String get commentDuplicate => '不能重复发表相同的评论';
+
+	/// zh-CN: '发表得太快了，休息一下再试'
+	String get commentTooFrequent => '发表得太快了，休息一下再试';
+
+	/// zh-CN: '购买课程后才能评论'
+	String get commentPurchaseRequired => '购买课程后才能评论';
+
+	/// zh-CN: '说点什么吧'
+	String get commentInputHint => '说点什么吧';
+
+	/// zh-CN: '回复 {name}'
+	String commentReplyTo({required Object name}) => '回复 ${name}';
+
+	/// zh-CN: '发送'
+	String get commentSend => '发送';
+
+	/// zh-CN: '评论已发表'
+	String get commentPosted => '评论已发表';
+
+	/// zh-CN: '评论没有发表'
+	String get commentPostFailed => '评论没有发表';
+
+	/// zh-CN: '评论已删除'
+	String get commentDeleted => '评论已删除';
+
+	/// zh-CN: '删除这条评论？'
+	String get commentDeleteConfirmTitle => '删除这条评论？';
+
+	/// zh-CN: '删除后不可恢复。'
+	String get commentDeleteConfirmDesc => '删除后不可恢复。';
+
+	/// zh-CN: '删除评论'
+	String get commentDelete => '删除评论';
+
+	/// zh-CN: '回复'
+	String get commentReply => '回复';
+
+	/// zh-CN: '共 {count: int} 条回复'
+	String commentReplyCount({required int count}) => '共 ${count} 条回复';
+
+	/// zh-CN: '收起回复'
+	String get commentCollapseReplies => '收起回复';
+
+	/// zh-CN: '点赞没有完成'
+	String get commentLikeFailed => '点赞没有完成';
+
+	/// zh-CN: '回复没有加载出来'
+	String get commentRepliesFailed => '回复没有加载出来';
+
+	/// zh-CN: '还没有回复'
+	String get commentRepliesEmpty => '还没有回复';
+
+	/// zh-CN: 'UP主觉得很赞'
+	String get commentUpLiked => 'UP主觉得很赞';
+
+	/// zh-CN: '置顶'
+	String get commentPinned => '置顶';
+
+	/// zh-CN: '登录后才能发表评论'
+	String get commentSignInToPost => '登录后才能发表评论';
+
+	/// zh-CN: '我'
+	String get commentMe => '我';
+
+	/// zh-CN: '已取消回复'
+	String get commentCancelled => '已取消回复';
+
+	/// zh-CN: '{count: int}/1000'
+	String commentCountLeft({required int count}) => '${count}/1000';
+
+	/// zh-CN: '第 {index: int} 张，共 {total: int} 张'
+	String pictureNumber({required int index, required int total}) => '第 ${index} 张，共 ${total} 张';
+
+	/// zh-CN: '图片没有加载出来'
+	String get pictureFailed => '图片没有加载出来';
+
+	/// zh-CN: '复制图片链接'
+	String get copyPictureLink => '复制图片链接';
+
+	/// zh-CN: '视频总结'
+	String get aiSummaryTitle => '视频总结';
+
+	/// zh-CN: '提纲 {count: int} 条，展开查看'
+	String aiSummaryOutlineCount({required int count}) => '提纲 ${count} 条，展开查看';
+
+	/// zh-CN: '显示视频总结'
+	String get showAiSummary => '显示视频总结';
+
+	/// zh-CN: 'B 站为视频生成的总结和提纲，显示在评论上方；需要网页登录。'
+	String get showAiSummaryDesc => 'B 站为视频生成的总结和提纲，显示在评论上方；需要网页登录。';
+
+	/// zh-CN: '{count} 人在看'
+	String watchingNow({required Object count}) => '${count} 人在看';
+
+	/// zh-CN: '分区'
+	String get partitionTitle => '分区';
+
+	/// zh-CN: '全部'
+	String get partitionAny => '全部';
+
+	/// zh-CN: '{name} 的二级分区'
+	String partitionSubzones({required Object name}) => '${name} 的二级分区';
+
+	/// zh-CN: '整个{name}'
+	String partitionWhole({required Object name}) => '整个${name}';
+
+	/// zh-CN: '全部用户'
+	String get userTypeAny => '全部用户';
+
+	/// zh-CN: 'UP 主'
+	String get userTypeUploader => 'UP 主';
+
+	/// zh-CN: '普通用户'
+	String get userTypeMember => '普通用户';
+
+	/// zh-CN: '认证用户'
+	String get userTypeVerified => '认证用户';
+
+	/// zh-CN: '默认排序'
+	String get userOrderDefault => '默认排序';
+
+	/// zh-CN: '粉丝数从高到低'
+	String get userOrderFansDesc => '粉丝数从高到低';
+
+	/// zh-CN: '粉丝数从低到高'
+	String get userOrderFansAsc => '粉丝数从低到高';
+
+	/// zh-CN: '等级从高到低'
+	String get userOrderLevelDesc => '等级从高到低';
+
+	/// zh-CN: '等级从低到高'
+	String get userOrderLevelAsc => '等级从低到高';
+
+	/// zh-CN: 'B 站热搜'
+	String get hotSearchTitle => 'B 站热搜';
+
+	/// zh-CN: '重置'
+	String get pgcFilterReset => '重置';
+
+	/// zh-CN: '应用'
+	String get pgcFilterApply => '应用';
+
+	/// zh-CN: '系列'
+	String get seriesTitle => '系列';
+
+	/// zh-CN: '最新发布'
+	String get spaceOrderPubdate => '最新发布';
+
+	/// zh-CN: '最多播放'
+	String get spaceOrderClick => '最多播放';
+
+	/// zh-CN: '最多收藏'
+	String get spaceOrderStow => '最多收藏';
+
+	/// zh-CN: '搜索 TA 的视频'
+	String get spaceSearchHint => '搜索 TA 的视频';
+
+	/// zh-CN: 'TA 还没有投稿「{keyword}」相关的视频'
+	String spaceSearchEmpty({required Object keyword}) => 'TA 还没有投稿「${keyword}」相关的视频';
+
+	/// zh-CN: '关注'
+	String get followingFigure => '关注';
+
+	/// zh-CN: '获赞'
+	String get likesFigure => '获赞';
+
+	/// zh-CN: '动画'
+	String get p1 => '动画';
+
+	/// zh-CN: 'MAD·AMV'
+	String get p24 => 'MAD·AMV';
+
+	/// zh-CN: 'MMD·3D'
+	String get p25 => 'MMD·3D';
+
+	/// zh-CN: '同人·手书'
+	String get p47 => '同人·手书';
+
+	/// zh-CN: '配音'
+	String get p257 => '配音';
+
+	/// zh-CN: '手办·模玩'
+	String get p210 => '手办·模玩';
+
+	/// zh-CN: '特摄'
+	String get p86 => '特摄';
+
+	/// zh-CN: '动漫杂谈'
+	String get p253 => '动漫杂谈';
+
+	/// zh-CN: '综合'
+	String get p27 => '综合';
+
+	/// zh-CN: '番剧'
+	String get p13 => '番剧';
+
+	/// zh-CN: '资讯'
+	String get p51 => '资讯';
+
+	/// zh-CN: '官方延伸'
+	String get p152 => '官方延伸';
+
+	/// zh-CN: '完结动画'
+	String get p32 => '完结动画';
+
+	/// zh-CN: '连载动画'
+	String get p33 => '连载动画';
+
+	/// zh-CN: '国创'
+	String get p167 => '国创';
+
+	/// zh-CN: '国产动画'
+	String get p153 => '国产动画';
+
+	/// zh-CN: '国产原创相关'
+	String get p168 => '国产原创相关';
+
+	/// zh-CN: '布袋戏'
+	String get p169 => '布袋戏';
+
+	/// zh-CN: '资讯'
+	String get p170 => '资讯';
+
+	/// zh-CN: '动态漫·广播剧'
+	String get p195 => '动态漫·广播剧';
+
+	/// zh-CN: '音乐'
+	String get p3 => '音乐';
+
+	/// zh-CN: '原创音乐'
+	String get p28 => '原创音乐';
+
+	/// zh-CN: '音乐现场'
+	String get p29 => '音乐现场';
+
+	/// zh-CN: '翻唱'
+	String get p31 => '翻唱';
+
+	/// zh-CN: '演奏'
+	String get p59 => '演奏';
+
+	/// zh-CN: '乐评盘点'
+	String get p243 => '乐评盘点';
+
+	/// zh-CN: 'VOCALOID·UTAU'
+	String get p30 => 'VOCALOID·UTAU';
+
+	/// zh-CN: 'MV'
+	String get p193 => 'MV';
+
+	/// zh-CN: '音乐粉丝饭拍'
+	String get p266 => '音乐粉丝饭拍';
+
+	/// zh-CN: 'AI音乐'
+	String get p265 => 'AI音乐';
+
+	/// zh-CN: '电台'
+	String get p267 => '电台';
+
+	/// zh-CN: '音乐教学'
+	String get p244 => '音乐教学';
+
+	/// zh-CN: '音乐综合'
+	String get p130 => '音乐综合';
+
+	/// zh-CN: '舞蹈'
+	String get p129 => '舞蹈';
+
+	/// zh-CN: '宅舞'
+	String get p20 => '宅舞';
+
+	/// zh-CN: '街舞'
+	String get p198 => '街舞';
+
+	/// zh-CN: '明星舞蹈'
+	String get p199 => '明星舞蹈';
+
+	/// zh-CN: '国风舞蹈'
+	String get p200 => '国风舞蹈';
+
+	/// zh-CN: '颜值·网红舞'
+	String get p255 => '颜值·网红舞';
+
+	/// zh-CN: '舞蹈综合'
+	String get p154 => '舞蹈综合';
+
+	/// zh-CN: '舞蹈教程'
+	String get p156 => '舞蹈教程';
+
+	/// zh-CN: '游戏'
+	String get p4 => '游戏';
+
+	/// zh-CN: '单机游戏'
+	String get p17 => '单机游戏';
+
+	/// zh-CN: '电子竞技'
+	String get p171 => '电子竞技';
+
+	/// zh-CN: '手机游戏'
+	String get p172 => '手机游戏';
+
+	/// zh-CN: '网络游戏'
+	String get p65 => '网络游戏';
+
+	/// zh-CN: '桌游棋牌'
+	String get p173 => '桌游棋牌';
+
+	/// zh-CN: 'GMV'
+	String get p121 => 'GMV';
+
+	/// zh-CN: '音游'
+	String get p136 => '音游';
+
+	/// zh-CN: 'Mugen'
+	String get p19 => 'Mugen';
+
+	/// zh-CN: '知识'
+	String get p36 => '知识';
+
+	/// zh-CN: '科学科普'
+	String get p201 => '科学科普';
+
+	/// zh-CN: '社科·法律·心理'
+	String get p124 => '社科·法律·心理';
+
+	/// zh-CN: '人文历史'
+	String get p228 => '人文历史';
+
+	/// zh-CN: '财经商业'
+	String get p207 => '财经商业';
+
+	/// zh-CN: '校园学习'
+	String get p208 => '校园学习';
+
+	/// zh-CN: '职业职场'
+	String get p209 => '职业职场';
+
+	/// zh-CN: '设计·创意'
+	String get p229 => '设计·创意';
+
+	/// zh-CN: '野生技术协会'
+	String get p122 => '野生技术协会';
+
+	/// zh-CN: '科技'
+	String get p188 => '科技';
+
+	/// zh-CN: '数码'
+	String get p95 => '数码';
+
+	/// zh-CN: '软件应用'
+	String get p230 => '软件应用';
+
+	/// zh-CN: '计算机技术'
+	String get p231 => '计算机技术';
+
+	/// zh-CN: '科工机械'
+	String get p232 => '科工机械';
+
+	/// zh-CN: '极客DIY'
+	String get p233 => '极客DIY';
+
+	/// zh-CN: '运动'
+	String get p234 => '运动';
+
+	/// zh-CN: '篮球'
+	String get p235 => '篮球';
+
+	/// zh-CN: '足球'
+	String get p249 => '足球';
+
+	/// zh-CN: '健身'
+	String get p164 => '健身';
+
+	/// zh-CN: '竞技体育'
+	String get p236 => '竞技体育';
+
+	/// zh-CN: '运动文化'
+	String get p237 => '运动文化';
+
+	/// zh-CN: '运动综合'
+	String get p238 => '运动综合';
+
+	/// zh-CN: '汽车'
+	String get p223 => '汽车';
+
+	/// zh-CN: '汽车知识科普'
+	String get p258 => '汽车知识科普';
+
+	/// zh-CN: '购车攻略'
+	String get p227 => '购车攻略';
+
+	/// zh-CN: '新能源车'
+	String get p247 => '新能源车';
+
+	/// zh-CN: '赛车'
+	String get p245 => '赛车';
+
+	/// zh-CN: '改装玩车'
+	String get p246 => '改装玩车';
+
+	/// zh-CN: '摩托车'
+	String get p240 => '摩托车';
+
+	/// zh-CN: '房车'
+	String get p248 => '房车';
+
+	/// zh-CN: '汽车生活'
+	String get p176 => '汽车生活';
+
+	/// zh-CN: '生活'
+	String get p160 => '生活';
+
+	/// zh-CN: '搞笑'
+	String get p138 => '搞笑';
+
+	/// zh-CN: '亲子'
+	String get p254 => '亲子';
+
+	/// zh-CN: '出行'
+	String get p250 => '出行';
+
+	/// zh-CN: '三农'
+	String get p251 => '三农';
+
+	/// zh-CN: '家居房产'
+	String get p239 => '家居房产';
+
+	/// zh-CN: '手工'
+	String get p161 => '手工';
+
+	/// zh-CN: '绘画'
+	String get p162 => '绘画';
+
+	/// zh-CN: '日常'
+	String get p21 => '日常';
+
+	/// zh-CN: '美食'
+	String get p211 => '美食';
+
+	/// zh-CN: '美食制作'
+	String get p76 => '美食制作';
+
+	/// zh-CN: '美食侦探'
+	String get p212 => '美食侦探';
+
+	/// zh-CN: '美食测评'
+	String get p213 => '美食测评';
+
+	/// zh-CN: '田园美食'
+	String get p214 => '田园美食';
+
+	/// zh-CN: '美食记录'
+	String get p215 => '美食记录';
+
+	/// zh-CN: '动物圈'
+	String get p217 => '动物圈';
+
+	/// zh-CN: '喵星人'
+	String get p218 => '喵星人';
+
+	/// zh-CN: '汪星人'
+	String get p219 => '汪星人';
+
+	/// zh-CN: '小宠异宠'
+	String get p222 => '小宠异宠';
+
+	/// zh-CN: '野生动物'
+	String get p221 => '野生动物';
+
+	/// zh-CN: '动物二创'
+	String get p220 => '动物二创';
+
+	/// zh-CN: '动物综合'
+	String get p75 => '动物综合';
+
+	/// zh-CN: '鬼畜'
+	String get p119 => '鬼畜';
+
+	/// zh-CN: '鬼畜调教'
+	String get p22 => '鬼畜调教';
+
+	/// zh-CN: '音MAD'
+	String get p26 => '音MAD';
+
+	/// zh-CN: '人力VOCALOID'
+	String get p126 => '人力VOCALOID';
+
+	/// zh-CN: '鬼畜剧场'
+	String get p216 => '鬼畜剧场';
+
+	/// zh-CN: '教程演示'
+	String get p127 => '教程演示';
+
+	/// zh-CN: '时尚'
+	String get p155 => '时尚';
+
+	/// zh-CN: '美妆护肤'
+	String get p157 => '美妆护肤';
+
+	/// zh-CN: '仿妆cos'
+	String get p252 => '仿妆cos';
+
+	/// zh-CN: '穿搭'
+	String get p158 => '穿搭';
+
+	/// zh-CN: '时尚潮流'
+	String get p159 => '时尚潮流';
+
+	/// zh-CN: '资讯'
+	String get p202 => '资讯';
+
+	/// zh-CN: '热点'
+	String get p203 => '热点';
+
+	/// zh-CN: '环球'
+	String get p204 => '环球';
+
+	/// zh-CN: '社会'
+	String get p205 => '社会';
+
+	/// zh-CN: '综合'
+	String get p206 => '综合';
+
+	/// zh-CN: '娱乐'
+	String get p5 => '娱乐';
+
+	/// zh-CN: '娱乐杂谈'
+	String get p241 => '娱乐杂谈';
+
+	/// zh-CN: 'CP安利'
+	String get p262 => 'CP安利';
+
+	/// zh-CN: '颜值安利'
+	String get p263 => '颜值安利';
+
+	/// zh-CN: '娱乐粉丝创作'
+	String get p242 => '娱乐粉丝创作';
+
+	/// zh-CN: '娱乐资讯'
+	String get p264 => '娱乐资讯';
+
+	/// zh-CN: '明星综合'
+	String get p137 => '明星综合';
+
+	/// zh-CN: '综艺'
+	String get p71 => '综艺';
+
+	/// zh-CN: '影视'
+	String get p181 => '影视';
+
+	/// zh-CN: '影视杂谈'
+	String get p182 => '影视杂谈';
+
+	/// zh-CN: '影视剪辑'
+	String get p183 => '影视剪辑';
+
+	/// zh-CN: '影视整活'
+	String get p260 => '影视整活';
+
+	/// zh-CN: 'AI影像'
+	String get p259 => 'AI影像';
+
+	/// zh-CN: '预告·资讯'
+	String get p184 => '预告·资讯';
+
+	/// zh-CN: '小剧场'
+	String get p85 => '小剧场';
+
+	/// zh-CN: '短片'
+	String get p256 => '短片';
+
+	/// zh-CN: '影视综合'
+	String get p261 => '影视综合';
+
+	/// zh-CN: '纪录片'
+	String get p177 => '纪录片';
+
+	/// zh-CN: '人文·历史'
+	String get p37 => '人文·历史';
+
+	/// zh-CN: '科学·探索·自然'
+	String get p178 => '科学·探索·自然';
+
+	/// zh-CN: '军事'
+	String get p179 => '军事';
+
+	/// zh-CN: '社会·美食·旅行'
+	String get p180 => '社会·美食·旅行';
+
+	/// zh-CN: '电影'
+	String get p23 => '电影';
+
+	/// zh-CN: '华语电影'
+	String get p147 => '华语电影';
+
+	/// zh-CN: '欧美电影'
+	String get p145 => '欧美电影';
+
+	/// zh-CN: '日本电影'
+	String get p146 => '日本电影';
+
+	/// zh-CN: '其他国家'
+	String get p83 => '其他国家';
+
+	/// zh-CN: '电视剧'
+	String get p11 => '电视剧';
+
+	/// zh-CN: '国产剧'
+	String get p185 => '国产剧';
+
+	/// zh-CN: '海外剧'
+	String get p187 => '海外剧';
+
+	/// zh-CN: '推荐'
+	String get regionWhole => '推荐';
+
+	/// zh-CN: '入站必刷'
+	String get preciousTitle => '入站必刷';
+
+	/// zh-CN: '动态详情'
+	String get dynamicDetailTitle => '动态详情';
+
+	/// zh-CN: '转发'
+	String get dynamicForward => '转发';
+
+	/// zh-CN: '{count: int} 张图片'
+	String dynamicPictureCount({required int count}) => '${count} 张图片';
+
+	/// zh-CN: '查看详情'
+	String get dynamicOpenTarget => '查看详情';
+
+	/// zh-CN: '筛选'
+	String get pgcFilterTitle => '筛选';
+
+	/// zh-CN: '已筛选'
+	String get pgcFiltered => '已筛选';
+
+	/// zh-CN: '清除筛选'
+	String get pgcFilterClear => '清除筛选';
+
+	/// zh-CN: '索引'
+	String get pgcIndexTitle => '索引';
+
+	/// zh-CN: '时间表'
+	String get timelineTitle => '时间表';
+
+	/// zh-CN: '版本'
+	String get pgcVersionTitle => '版本';
+
+	/// zh-CN: '全部版本'
+	String get pgcVersionAny => '全部版本';
+
+	/// zh-CN: '正片'
+	String get pgcVersionFeature => '正片';
+
+	/// zh-CN: '电影'
+	String get pgcVersionMovie => '电影';
+
+	/// zh-CN: '其他'
+	String get pgcVersionOther => '其他';
+
+	/// zh-CN: '地区'
+	String get pgcAreaTitle => '地区';
+
+	/// zh-CN: '全部地区'
+	String get pgcAreaAny => '全部地区';
+
+	/// zh-CN: '中国大陆'
+	String get pgcAreaChinaMainland => '中国大陆';
+
+	/// zh-CN: '日本'
+	String get pgcAreaJapan => '日本';
+
+	/// zh-CN: '美国'
+	String get pgcAreaUsa => '美国';
+
+	/// zh-CN: '英国'
+	String get pgcAreaUk => '英国';
+
+	/// zh-CN: '中国香港'
+	String get pgcAreaHongKong => '中国香港';
+
+	/// zh-CN: '中国台湾'
+	String get pgcAreaTaiwan => '中国台湾';
+
+	/// zh-CN: '韩国'
+	String get pgcAreaKorea => '韩国';
+
+	/// zh-CN: '法国'
+	String get pgcAreaFrance => '法国';
+
+	/// zh-CN: '泰国'
+	String get pgcAreaThailand => '泰国';
+
+	/// zh-CN: '西班牙'
+	String get pgcAreaSpain => '西班牙';
+
+	/// zh-CN: '俄罗斯'
+	String get pgcAreaRussia => '俄罗斯';
+
+	/// zh-CN: '德国'
+	String get pgcAreaGermany => '德国';
+
+	/// zh-CN: '其他'
+	String get pgcAreaOther => '其他';
+
+	/// zh-CN: '印度'
+	String get pgcAreaIndia => '印度';
+
+	/// zh-CN: '意大利'
+	String get pgcAreaItaly => '意大利';
+
+	/// zh-CN: '澳大利亚'
+	String get pgcAreaAustralia => '澳大利亚';
+
+	/// zh-CN: '配音'
+	String get pgcLanguageTitle => '配音';
+
+	/// zh-CN: '全部'
+	String get pgcLanguageAny => '全部';
+
+	/// zh-CN: '原声'
+	String get pgcLanguageOriginal => '原声';
+
+	/// zh-CN: '中文配音'
+	String get pgcLanguageChinese => '中文配音';
+
+	/// zh-CN: '完结状态'
+	String get pgcFinishTitle => '完结状态';
+
+	/// zh-CN: '全部'
+	String get pgcFinishAny => '全部';
+
+	/// zh-CN: '完结'
+	String get pgcFinishDone => '完结';
+
+	/// zh-CN: '连载'
+	String get pgcFinishAiring => '连载';
+
+	/// zh-CN: '付费'
+	String get pgcPayTitle => '付费';
+
+	/// zh-CN: '全部'
+	String get pgcPayAny => '全部';
+
+	/// zh-CN: '免费'
+	String get pgcPayFree => '免费';
+
+	/// zh-CN: '付费'
+	String get pgcPayPaid => '付费';
+
+	/// zh-CN: '大会员'
+	String get pgcPayVip => '大会员';
+
+	/// zh-CN: '更新时间'
+	String get pgcOrderUpdate => '更新时间';
+
+	/// zh-CN: '弹幕数量'
+	String get pgcOrderDanmaku => '弹幕数量';
+
+	/// zh-CN: '播放数量'
+	String get pgcOrderPlay => '播放数量';
+
+	/// zh-CN: '追剧人数'
+	String get pgcOrderFollow => '追剧人数';
+
+	/// zh-CN: '最高评分'
+	String get pgcOrderScore => '最高评分';
+
+	/// zh-CN: '开播时间'
+	String get pgcOrderStart => '开播时间';
+
+	/// zh-CN: '上映时间'
+	String get pgcOrderRelease => '上映时间';
+
+	/// zh-CN: '排序方向'
+	String get pgcSortTitle => '排序方向';
+
+	/// zh-CN: '从高到低'
+	String get pgcSortDesc => '从高到低';
+
+	/// zh-CN: '从低到高'
+	String get pgcSortAsc => '从低到高';
+
+	/// zh-CN: '没有符合条件的剧集'
+	String get pgcIndexEmpty => '没有符合条件的剧集';
+
+	/// zh-CN: '时间表没有加载出来'
+	String get timelineFailed => '时间表没有加载出来';
+
+	/// zh-CN: '这个分类没有时间表'
+	String get timelineEmpty => '这个分类没有时间表';
+
+	/// zh-CN: '这一天没有更新'
+	String get timelineEmptyDay => '这一天没有更新';
+
+	/// zh-CN: '已更新'
+	String get timelineAired => '已更新';
+
+	/// zh-CN: '待更新'
+	String get timelinePending => '待更新';
+
+	/// zh-CN: '延期'
+	String get timelineDelayed => '延期';
+
+	/// zh-CN: '未命名'
+	String get timelineUntitled => '未命名';
+
+	/// zh-CN: '{month: int}-{day: int}'
+	String timelineDayChip({required int month, required int day}) => '${month}-${day}';
+
+	/// zh-CN: '周一'
+	String get weekday1 => '周一';
+
+	/// zh-CN: '周二'
+	String get weekday2 => '周二';
+
+	/// zh-CN: '周三'
+	String get weekday3 => '周三';
+
+	/// zh-CN: '周四'
+	String get weekday4 => '周四';
+
+	/// zh-CN: '周五'
+	String get weekday5 => '周五';
+
+	/// zh-CN: '周六'
+	String get weekday6 => '周六';
+
+	/// zh-CN: '周日'
+	String get weekday7 => '周日';
+
+	/// zh-CN: '演员'
+	String get seasonCast => '演员';
+
+	/// zh-CN: '制作信息'
+	String get seasonStaff => '制作信息';
+
+	/// zh-CN: '预告 · 花絮'
+	String get seasonExtras => '预告 · 花絮';
+
+	/// zh-CN: '下载全部'
+	String get downloadAllPartsShort => '下载全部';
+
+	/// zh-CN: '跳转'
+	String get partsJumpShort => '跳转';
+
+	/// zh-CN: '大会员专享'
+	String get qualityMembersOnly => '大会员专享';
+
+	/// zh-CN: '本机书签'
+	String get localBookmark => '本机书签';
+
+	/// zh-CN: '加入本机书签'
+	String get localBookmarkAdd => '加入本机书签';
+
+	/// zh-CN: '移出本机书签'
+	String get localBookmarkRemove => '移出本机书签';
+
+	/// zh-CN: 'B站收藏夹'
+	String get biliFavFolder => 'B站收藏夹';
+
+	/// zh-CN: '网页登录'
+	String get signInWeb => '网页登录';
+
+	/// zh-CN: 'App 扫码登录'
+	String get signInAppQr => 'App 扫码登录';
+
+	/// zh-CN: '选择一种登录方式，登录后即可使用点赞、投币、收藏与弹幕。'
+	String get signInChooseHint => '选择一种登录方式，登录后即可使用点赞、投币、收藏与弹幕。';
+
+	/// zh-CN: '详情·评论'
+	String get detailDoor => '详情·评论';
+
+	/// zh-CN: '系列换季'
+	String get seriesSwitch => '系列换季';
+
+	/// zh-CN: '本机历史'
+	String get localHistory => '本机历史';
+
+	/// zh-CN: '平台历史'
+	String get platformHistory => '平台历史';
+
+	/// zh-CN: '清空本机观看历史'
+	String get clearHistoryConfirmTitle => '清空本机观看历史';
+
+	/// zh-CN: '将删除本机保存的全部播放进度与历史记录，且不可恢复。确定继续吗？'
+	String get clearHistoryConfirmDesc => '将删除本机保存的全部播放进度与历史记录，且不可恢复。确定继续吗？';
+
+	/// zh-CN: '选集下载'
+	String get batchDownload => '选集下载';
+
+	/// zh-CN: '已选 {count: int} 项'
+	String selectedCount({required int count}) => '已选 ${count} 项';
+
+	/// zh-CN: '下载所选'
+	String get downloadSelected => '下载所选';
+
+	/// zh-CN: '筛选 ({count: int})'
+	String filterWithCount({required int count}) => '筛选 (${count})';
+
+	/// zh-CN: '重置筛选'
+	String get resetFilters => '重置筛选';
+
+	/// zh-CN: 'UP 主空间'
+	String get upSpaceTitle => 'UP 主空间';
+
+	/// zh-CN: '复制链接'
+	String get copyLink => '复制链接';
+
+	/// zh-CN: 'UP 主页'
+	String get upHome => 'UP 主页';
+
+	/// zh-CN: '确定取消关注该 UP 主吗？'
+	String get followUpConfirmGeneric => '确定取消关注该 UP 主吗？';
+
+	/// zh-CN: '剧集范围：{scope}'
+	String followingScope({required Object scope}) => '剧集范围：${scope}';
+
+	/// zh-CN: '主页'
+	String get spaceHome => '主页';
+
+	/// zh-CN: '投稿'
+	String get spaceUploads => '投稿';
+
+	/// zh-CN: '合集和系列'
+	String get spaceCollectionsSeries => '合集和系列';
+
+	/// zh-CN: '追番追剧'
+	String get spaceBangumi => '追番追剧';
+
+	/// zh-CN: '查看全部'
+	String get spaceViewAll => '查看全部';
+
+	/// zh-CN: '最近投稿'
+	String get spaceRecentUploads => '最近投稿';
+
+	/// zh-CN: '影视'
+	String get spaceBangumiCinema => '影视';
+
+	/// zh-CN: 'TA 还没有发布动态'
+	String get spaceDynamicsEmptyTitle => 'TA 还没有发布动态';
+
+	/// zh-CN: 'TA 的动态会出现在这里。'
+	String get spaceDynamicsEmptyDescription => 'TA 的动态会出现在这里。';
+
+	/// zh-CN: '还没有公开的收藏夹'
+	String get spaceFavouritesEmptyTitle => '还没有公开的收藏夹';
+
+	/// zh-CN: 'TA 公开的收藏夹会出现在这里。'
+	String get spaceFavouritesEmptyDescription => 'TA 公开的收藏夹会出现在这里。';
+
+	/// zh-CN: '收藏夹没有加载出来'
+	String get spaceFavouritesFailed => '收藏夹没有加载出来';
+
+	/// zh-CN: '还没有追番追剧'
+	String get spaceBangumiEmptyTitle => '还没有追番追剧';
+
+	/// zh-CN: 'TA 追的番剧和剧会出现在这里。'
+	String get spaceBangumiEmptyDescription => 'TA 追的番剧和剧会出现在这里。';
+
+	/// zh-CN: '追番追剧没有加载出来'
+	String get spaceBangumiFailed => '追番追剧没有加载出来';
 }
 
 // Path: wallpaper
@@ -17063,7 +18866,88 @@ extension on Translations {
 			'bilimusic.stageLyrics' => '歌词',
 			'bilimusic.stageRelated' => '相关推荐',
 			'bilimusic.playlistGoneDesc' => '它可能已被删除或设为私密，稍后再来看看。',
+			'bilimusic.likeLocal' => '喜欢',
+			'bilimusic.unlikeLocal' => '取消喜欢',
+			'bilimusic.likeLocalAdded' => '已加入本机「我喜欢的」',
+			'bilimusic.likeLocalRemoved' => '已移出本机「我喜欢的」',
+			'bilimusic.biliFavFolderAction' => '收藏到 B站收藏夹',
+			'bilimusic.localLibrarySection' => '本机喜欢与歌单',
+			'bilimusic.biliPlatformActions' => 'B站互动',
+			'bilimusic.loginGuideTitle' => '登录 Bilibili 账号',
+			'bilimusic.loginGuideDesc' => '登录后可点赞、投币、收藏到 B站收藏夹、关注 UP 主并发表评论。支持手机扫码登录。',
+			'bilimusic.loginWithQr' => '扫码登录',
+			'bilimusic.loginWithWeb' => '网页登录',
+			'bilimusic.loginToFollow' => '登录后关注',
+			'bilimusic.loginToComment' => '登录后参与讨论',
+			'bilimusic.loginToInteract' => '登录后互动',
+			'bilimusic.workDetail' => '作品详情',
+			'bilimusic.playThisPart' => '播放本集',
+			'bilimusic.playThisPartHint' => '加入当前队列播放本集',
+			'bilimusic.playAllParts' => '全部连播',
+			'bilimusic.playAllPartsHint' => '替换当前队列，连播全部分 P',
+			'bilimusic.openStagePlayer' => '沉浸播放页',
+			'bilimusic.openFullVideoPage' => '查看视频完整播放页',
+			'bilimusic.uploaderHome' => 'UP 主主页',
+			'bilimusic.introAndChapters' => '简介与章节',
+			'bilimusic.introLabel' => '简介',
+			'bilimusic.chapters' => '章节',
+			'bilimusic.copyLink' => '复制链接',
+			'bilimusic.shareLinkCopied' => '分享链接已复制',
+			'bilimusic.shareNow' => '系统分享',
+			'bilimusic.downloadPart' => '下载本集',
+			'bilimusic.downloadFailedDetail' => '未能读取作品分 P 信息，操作已取消',
+			'bilimusic.relatedShort' => '相关',
+			'bilimusic.playFromHere' => '从这里播放',
+			'bilimusic.nowPlayingPart' => ({required int index, required int total}) => '第 ${index} / ${total} 首',
+			'bilimusic.playAudioPreviewHint' => '点击播放本集音频（不跳转播放页）',
+			'bilimusic.inlinePreviewPlaying' => '正在播放本集音频',
+			'bilimusic.searchPageSummary' => ({required int page, required int pages, required int total}) => '第 ${page}/${pages} 页 · 共 ${total} 条',
+			'bilimusic.searchPartitionMusic' => '仅音乐分区',
+			'bilimusic.searchPartitionAll' => '全部分区',
+			'bilimusic.orderDm' => '弹幕最多',
+			'bilimusic.continueListening' => '继续聆听',
+			'bilimusic.subtitleAndLyric' => '字幕与歌词',
+			'bilimusic.subtitleOffPure' => '纯歌词（不用 B站字幕）',
+			'bilimusic.subtitleOffNone' => '关闭歌词显示',
+			'bilimusic.lyricSourceCurrent' => '当前歌词源',
+			'bilimusic.lyricRematch' => '重新匹配歌词',
+			'bilimusic.lyricLoading' => '正在获取字幕 / 匹配歌词…',
+			'bilimusic.lyricLoginUnlock' => '登录 B站解锁更多字幕',
+			'bilimusic.lyricPickTrack' => '选择字幕轨',
+			'bilimusic.lyricManualTitle' => '手动匹配歌词',
+			'bilimusic.lyricTitleLabel' => '歌名',
+			'bilimusic.lyricArtistLabel' => '歌手',
+			'bilimusic.lyricMatchNotFound' => '没有找到匹配的歌词，换个歌名或歌手试试',
+			'bilimusic.lyricOffsetValue' => ({required int ms}) => '偏移 ${ms} ms',
+			'bilimusic.rewindSeconds' => ({required int seconds}) => '快退 ${seconds} 秒',
+			'bilimusic.forwardSeconds' => ({required int seconds}) => '快进 ${seconds} 秒',
+			'bilimusic.qualitySwitching' => '正在切换音质…',
+			'bilimusic.qualityAvailableHint' => '可选档位来自当前分 P 实际返回的音轨',
+			'bilimusic.localEngineBadge' => '本地音乐',
+			'bilimusic.organizeMode' => '整理顺序',
+			'bilimusic.importLoadedToLocal' => ({required int count}) => '导入已加载 ${count} 首到歌单',
+			'bilimusic.downloadLoadedCount' => ({required int count}) => '下载已加载 ${count} 首',
+			'bilimusic.loadAllRemaining' => '拉取全部剩余分页',
+			'bilimusic.loadingAllPages' => ({required int count}) => '正在拉取剩余分页（已加载 ${count} 首）…',
+			'bilimusic.localFoldersTab' => '文件夹',
+			'bilimusic.localRemoveFolder' => '移除文件夹',
+			'bilimusic.localSearchHint' => '搜索本地歌曲…',
+			'bilimusic.localOpenFolder' => '打开所在文件夹',
+			'bilimusic.eqBandLow' => '低频段 (31–500Hz)',
+			'bilimusic.eqBandHigh' => '高频段 (1k–16kHz)',
+			'bilimusic.eqFullCurve' => '完整均衡器与音效链',
+			'bilimusic.eqOpenGlobalCenter' => '打开全局音效中心（已开启跟随）',
+			'bilimusic.eqBandAdjustHint' => '拖动频点上下调节增益，点下方滑杆精调',
+			'bilimusic.searchVideoHint' => '搜索 B 站音乐视频、歌名或 BV 号',
+			'bilimusic.settingsPreferDashSafeDesc' => '开启时优先 DASH 独立音轨；关闭时优先合流地址。无音轨时自动改选独立音轨，绝不播放无声视频流。',
+			'bilimusic.playLoaded' => '播放已加载',
+			'bilimusic.loadedPartialCount' => ({required int count}) => '已加载 ${count} 首（还有更多分页）',
+			'bilimusic.multiSelect' => '多选',
+			'bilimusic.selectedCountLabel' => ({required int count}) => '已选 ${count} 首',
+			'bilimusic.playSelected' => '播放所选',
+			'bilimusic.playMergeQueueHint' => '并入当前队列播放（不清空原队列）',
 			'common.appTitle' => 'Pure Live',
+			'common.windowCaption' => ({required Object name, required Object app}) => '${name} — ${app}',
 			'common.audienceWan' => '万',
 			'common.audienceYi' => '亿',
 			'common.empty' => '这里还没有内容',
@@ -17094,6 +18978,7 @@ extension on Translations {
 			'common.layout' => '切换排版',
 			'common.layoutName' => '排版',
 			'common.filter' => '筛选',
+			'common.filterCurrentList' => '筛选当前列表',
 			'common.platformName' => '平台',
 			'common.stageStyleToggle' => '切换封面样式',
 			'common.layoutGrid' => '卡片排版',
@@ -17292,7 +19177,7 @@ extension on Translations {
 			'history.limitInvalid' => '请输入大于 0 的整数。',
 			'history.refresh' => '刷新',
 			'history.refreshFailed' => ({required int count}) => '${count} 条记录刷新失败',
-			'hongguo.navRank' => '榜单',
+			'hongguo.navRank' => '排行榜',
 			'hongguo.navSearch' => '搜索',
 			'hongguo.genreShortPlay' => '短剧',
 			'hongguo.genreComicSeries' => '漫剧',
@@ -17331,12 +19216,12 @@ extension on Translations {
 			'hongguo.boardComic' => '漫剧榜',
 			'hongguo.boardAi' => 'AI剧榜',
 			'hongguo.navHome' => '首页',
-			'hongguo.navFind' => '找剧',
+			'hongguo.navFind' => '剧场',
 			'hongguo.navLatest' => '新剧',
 			'hongguo.navFavorites' => '收藏',
 			'hongguo.navHistory' => '观看历史',
 			'hongguo.navReservations' => '账户预约',
-			'hongguo.navAccount' => '账户',
+			'hongguo.navAccount' => '我的',
 			'hongguo.homeTabAll' => '推荐',
 			'hongguo.localTab' => '本机',
 			'hongguo.accountTab' => '账户',
@@ -17353,6 +19238,8 @@ extension on Translations {
 			'hongguo.historyRemoveDesc' => '只删除这部剧的观看进度',
 			'hongguo.historyManage' => '管理',
 			'hongguo.historyManageDone' => '完成',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.historyManageDelete' => '删除选中的记录',
 			'hongguo.historyManageDeleteCount' => ({required Object count}) => '删除选中（${count}）',
 			'hongguo.resumeAt' => '续播',
@@ -17435,8 +19322,6 @@ extension on Translations {
 			'hongguo.filter' => '筛选',
 			'hongguo.filterPanelTitle' => '筛选条件',
 			'hongguo.filterDone' => '完成',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.accountIdValue' => ({required Object id}) => '红果号：${id}',
 			'hongguo.copyAccountId' => '复制',
 			'hongguo.copied' => '已复制',
@@ -17626,9 +19511,132 @@ extension on Translations {
 			'hongguo.totalEpisodes' => ({required int count}) => '全 ${count} 集',
 			'hongguo.maskedPhoneFallback' => '你的手机',
 			'hongguo.cloudFavoriteSaveFailed' => '加入账户收藏失败，请稍后再试',
+			'hongguo.qualityBestCapped' => '自动最佳（不超过 1080P）',
+			'hongguo.cloudFavoriteAdd' => '加入账户收藏',
+			'hongguo.cloudFavoriteRemove' => '移出账户收藏',
+			'hongguo.cloudFavoriteAddedDone' => '已加入账户收藏',
+			'hongguo.cloudFavoriteRemovedDone' => '已移出账户收藏',
+			'hongguo.cloudFavoriteRemoveFailed' => '移出账户收藏失败，请稍后再试',
+			'hongguo.accountFavoriteMenu' => '账户收藏',
+			'hongguo.loginGateTitle' => '登录红果账户',
+			'hongguo.signInNow' => '立即登录',
+			'hongguo.localFavoritesLabel' => '本机收藏',
+			'hongguo.sourceLocalCount' => ({required Object count}) => '本机 ${count}',
+			'hongguo.sourceCloudCount' => ({required Object count}) => '云端 ${count}',
+			'hongguo.resumeHereMark' => '看到此',
+			'hongguo.playingNowMark' => '播放中',
+			'hongguo.watchedEstimateHint' => '按最近观看集推算，跳看可能造成中间集标记偏差',
+			'hongguo.continueEpisodeNumber' => ({required Object index}) => '继续观看 · 第 ${index} 集',
+			'hongguo.playFirstEpisodeNow' => ({required Object index}) => '立即播放 · 第 ${index} 集',
+			'hongguo.watchFromStartThis' => '从头看本集',
+			'hongguo.historyEpisodeClock' => ({required Object index, required Object time}) => '第 ${index} 集 · ${time}',
+			'hongguo.resumePlayVerb' => '续播',
+			'hongguo.historyFilterWatching' => '在看',
+			'hongguo.historyFilterSeriesDone' => '已看完(整部)',
+			'hongguo.accountHistoryEmptyCloud' => '云端还没有观看历史',
+			'hongguo.accountFavoritesEmptyCloud' => '账户收藏还是空的',
+			'hongguo.emptyFavoritesTitle' => '还没有本机收藏',
+			'hongguo.emptyHistoryTitle' => '还没有观看历史',
+			'hongguo.goFindDrama' => '去找剧',
+			'hongguo.clearFilterAction' => '清除筛选',
+			'hongguo.viewAllCount' => ({required Object count}) => '查看全部 (${count})',
+			'hongguo.filterHitCount' => ({required Object count}) => '本页命中 ${count} 条',
+			'hongguo.onlineSearchHintBar' => '在全部结果中搜索',
+			'hongguo.reserveSubmittedPending' => '已提交预约，待列表确认',
+			'hongguo.reserveLoginRequired' => '登录后可预约',
+			'hongguo.reserveLoginAction' => '去登录',
+			'hongguo.reservationAppOnlyNote' => '未上线预约条目：可在红果 App 查看上线进度与管理预约',
+			'hongguo.openSeriesDetailVerb' => '查看剧集详情',
+			'hongguo.downloadEpisodeLastSeen' => ({required Object index}) => '下载第 ${index} 集（上次看到）',
+			'hongguo.downloadEpisodeFirst' => '下载第 1 集',
+			'hongguo.downloadSelectedCount' => ({required Object count}) => '下载选中 (${count})',
+			'hongguo.batchDownloadSummary' => ({required Object queued, required Object duplicate, required Object failed}) => '已加入队列 ${queued} 集 · 重复 ${duplicate} 集 · 失败 ${failed} 集',
+			'hongguo.episodesDownloadVerb' => '选集下载',
+			'hongguo.selectedCountSimple' => ({required Object count}) => '已选 ${count} 集',
+			'hongguo.sortOrderToggle' => '正序 / 倒序',
+			'hongguo.metaChildDisabledHint' => '受信息区总开关控制',
+			'hongguo.hoverPreviewSwitch' => '桌面悬停试播预览',
+			'hongguo.hoverPreviewSwitchDesc' => '鼠标在海报卡上停留片刻时静音试播第一集',
+			'hongguo.cardSampleRankMode' => '预览榜单字段样例',
+			'hongguo.cardSamplePlainCaption' => '普通列表样例：含剧名、集数与分类；评分、名次、标签仅特定接口下发',
+			'hongguo.cardSampleRankCaption' => '榜单字段样例：评分、名次、角标与追剧数仅榜单接口下发，普通页自动隐藏',
+			'hongguo.globalLayoutPrefCaption' => '全局排版偏好：同时作用于红果各浏览页',
+			'hongguo.resetDefaultsDone' => '已恢复默认设置',
+			'hongguo.homeModeFeed' => '沉浸流',
+			'hongguo.homeModeWall' => '海报墙',
+			'hongguo.feedLandscapeFullscreen' => '全屏横屏观看',
+			'hongguo.feedPlayNextEpisode' => ({required Object index}) => '播放第 ${index} 集',
+			'hongguo.timeJustNow' => '刚刚',
+			'hongguo.timeMinutesAgo' => ({required Object count}) => '${count} 分钟前',
+			'hongguo.timeHoursAgo' => ({required Object count}) => '${count} 小时前',
+			'hongguo.timeDaysAgo' => ({required Object count}) => '${count} 天前',
+			'hongguo.likeCountReadonly' => ({required Object count}) => '赞 ${count}',
+			'hongguo.reviewTotalText' => ({required Object total}) => '共 ${total} 条剧评',
+			'hongguo.reviewFirstPageOnlyNote' => ({required Object shown}) => '源页仅展示前 ${shown} 条，按红果公开页排序',
+			'hongguo.reviewsReadonlyNote' => '红果评论与剧评为只读同步',
+			'hongguo.episodeCommentsTab' => ({required Object index}) => '第 ${index} 集评论',
+			'hongguo.seriesReviewsTab' => '全剧剧评',
+			'hongguo.pickCommentEpisode' => '切换评论剧集',
+			'hongguo.nextEpisodeCountdownTitle' => ({required Object index}) => '即将播放第 ${index} 集',
+			'hongguo.playNowVerb' => '立即播放',
+			'hongguo.cancelAutoplayVerb' => '取消连播',
+			'hongguo.autoPlayNextLabel' => '自动连播下一集',
+			'hongguo.selectEpisodesPanel' => '选择剧集',
+			'hongguo.backToDetailVerb' => '返回详情',
+			'hongguo.replayCurrentEpisodeTitle' => '重新播放本集？',
+			'hongguo.replayCurrentEpisodeBody' => '本集正在播放，将从第 0 秒重新播放。',
+			'hongguo.replayFromStartVerb' => '重播本集',
+			'hongguo.webSourceTier' => '网站源',
+			'hongguo.webSourceSingleTier' => '网站源（单档）',
+			'hongguo.qualityLadderOnlyReal' => '仅列出当前流真实下发的档位',
+			'hongguo.downloadFileCleaned' => '文件已清理',
+			'hongguo.redownloadVerb' => '重新下载',
+			'hongguo.playAllEpisodesVerb' => '播放全部',
+			'hongguo.feedDetailEntry' => '详情与选集',
+			'hongguo.reservationPreviewOpen' => '查看预约预览',
+			'hongguo.reloadCurrentEpisode' => '重新加载当前集',
+			'hongguo.activeFilterCount' => ({required Object count}) => '${count} 个条件',
+			'hongguo.cloudSourceLabel' => '云端',
+			'hongguo.sortAscendingLabel' => '正序',
+			'hongguo.introLabel' => '简介',
+			'hongguo.feedSelectEpisodes' => '选集',
+			'hongguo.feedAiNotice' => '内容由 AI 生成',
+			'hongguo.feedDislike' => '不感兴趣',
+			'hongguo.feedDislikeDone' => ({required Object title}) => '已隐藏《${title}》',
+			'hongguo.feedDislikeUndo' => '撤销',
+			'hongguo.feedCommentsCount' => ({required Object count}) => '${count} 条评论',
+			'hongguo.feedSpeedDefaultTitle' => '默认倍速',
+			'hongguo.feedSpeedDefaultDesc' => '新打开的剧集按这个倍速播放。',
+			'hongguo.feedFitTitle' => '画幅设置',
+			'hongguo.feedDanmakuSettingsTitle' => '弹幕设置',
+			'hongguo.feedDownloadEpisode' => '下载本集',
+			'hongguo.feedDownloadSeries' => '下载整剧',
+			'hongguo.feedDetailPage' => '详情页',
+			'hongguo.feedHomeFormTitle' => '首页形态',
+			'hongguo.feedHomeFormDesc' => '沉浸流一次一部全屏播放；海报墙按网格浏览。',
+			'hongguo.theaterReservations' => '预约',
+			'hongguo.mineTapToSignIn' => '点击登录',
+			'hongguo.mineHistory' => '历史',
+			'hongguo.mineAppearance' => '外观',
+			'hongguo.mineSettings' => '红果设置',
+			'hongguo.detailSeasonsLine' => ({required Object count}) => '更新至 ${count} 季',
+			'hongguo.detailCollectCount' => '收藏量',
+			'hongguo.theaterTabFind' => '找剧',
+			'hongguo.theaterRankBannerTitle' => '红果热播榜',
+			'hongguo.mineCloudRefresh' => '刷新云端',
+			'hongguo.mineCheckFavorites' => '检查收藏更新',
+			'hongguo.mineSignInHint' => '登录后同步收藏、历史与预约',
 			'huya.home' => '首页',
 			'huya.channels' => '频道',
 			'huya.rank' => '排行榜',
+			'huya.personal' => '个人',
+			'huya.personalFavourites' => '收藏',
+			'huya.personalFollowing' => '关注',
+			'huya.favouritesEmptyTitle' => '还没有收藏的视频',
+			'huya.favouritesEmptyDescription' => '在视频页点收藏，视频会出现在这里。',
+			'huya.favouritesRemove' => '取消收藏',
+			'huya.followingEmptyTitle' => '还没有关注的 UP 主',
+			'huya.followingEmptyDescription' => '在视频页或 UP 主主页点关注，他们会出现在这里。',
 			'huya.searchHint' => '搜索虎牙视频',
 			'huya.orderHot' => '最热',
 			'huya.orderNew' => '最新',
@@ -17683,6 +19691,22 @@ extension on Translations {
 			'huya.exchangeFailed' => '换一批没有成功',
 			'huya.listingFailed' => '专区列表读取失败',
 			'huya.filterNoMatch' => '没有匹配的视频',
+			'huya.hlsDownloadUnsupported' => 'HLS 直播流不支持离线下载，请选择 MP4 回放',
+			'huya.comments' => '评论',
+			'huya.copyLink' => '复制链接',
+			'huya.upHome' => 'UP 主页',
+			'huya.personalSpace' => '个人空间',
+			'huya.downloadSettings' => '下载设置',
+			'huya.watchLive' => '正在直播，点击进入直播间',
+			'huya.linkCopied' => '链接已复制',
+			'huya.opening' => '正在打开视频…',
+			'huya.saveVideo' => '收藏',
+			'huya.savedVideo' => '已收藏',
+			'huya.saveAdded' => '已加入收藏',
+			'huya.saveRemoved' => '已取消收藏',
+			'huya.saveFailed' => '收藏更改未保存，请重试',
+			'huya.savedRemoveFailed' => '移出失败',
+			'huya.share' => '分享',
 			'iptv.tabAll' => '全部',
 			'iptv.live' => '直播',
 			'iptv.sourceLabel' => '来源',
@@ -17728,6 +19752,8 @@ extension on Translations {
 			'iptv.sourceUseGuide' => '使用此节目单',
 			'iptv.sourceUpdateFailed' => '更新失败，请重试',
 			'iptv.sourcesDeletePlaylistDesc' => ({required Object name, required int channels}) => '删除“${name}”？其中的 ${channels} 个频道也会一并移除。',
+			_ => null,
+		} ?? switch (path) {
 			'iptv.sourcesDeleteFavourites' => ({required int count}) => '其中 ${count} 个已收藏的频道也会一并移除。',
 			'iptv.sourcesDeleteGuideDesc' => ({required Object name}) => '删除节目单“${name}”？频道和播放列表会保留。',
 			'iptv.customUserAgent' => 'User-Agent',
@@ -17949,8 +19975,6 @@ extension on Translations {
 			'iptv.importLinkHint' => 'GitHub 页面链接会自动换成原始文件地址，并走你设置的 GitHub 加速。',
 			'iptv.importFileFormats' => '支持 .m3u .m3u8 .txt；UTF-8、GBK、UTF-16 编码自动识别',
 			'iptv.importGuideFileFormats' => '支持 .xml .xml.gz .json',
-			_ => null,
-		} ?? switch (path) {
 			'iptv.importFileAction' => '选择文件',
 			'iptv.importPreviewAction' => '预览',
 			'iptv.importCommitAction' => ({required int count}) => '导入 ${count} 个频道',
@@ -18242,6 +20266,8 @@ extension on Translations {
 			'music.mineRecent' => '最近播放',
 			'music.mineEmptyTitle' => '还没有歌曲',
 			'music.mineEmptyDescription' => '收藏或播放过的歌曲会出现在这里。',
+			_ => null,
+		} ?? switch (path) {
 			'music.removeSong' => '移除',
 			'music.chartsFailed' => '榜单加载失败',
 			'music.queueEmpty' => '队列为空',
@@ -18463,8 +20489,6 @@ extension on Translations {
 			'music.sleepOff' => '关闭',
 			'music.sleepMinutes' => ({required Object count}) => '${count} 分钟',
 			'music.sleepAfterCurrent' => '播完当前歌曲',
-			_ => null,
-		} ?? switch (path) {
 			'music.sleepRemaining' => ({required Object value}) => '${value} 后暂停',
 			'music.lyricOffset' => '歌词延迟',
 			'music.lyricOffsetDesc' => '正值让歌词更晚出现。',
@@ -18756,6 +20780,8 @@ extension on Translations {
 			'music.syncStatusHint' => '连接后拉取服务端歌单并推送本地改动。',
 			'music.syncAuthorized' => ({required Object name}) => '已获得服务器授权（${name}）',
 			'music.syncErrorNotSyncService' => '不是 lx-music 同步服务',
+			_ => null,
+		} ?? switch (path) {
 			'music.syncErrorNotConnected' => '未连接到同步服务',
 			'music.syncErrorPortBusy' => '端口被占用或不可用',
 			'music.syncErrorAuth' => '认证失败',
@@ -18977,8 +21003,6 @@ extension on Translations {
 			'music.sortRelevance' => '相关度',
 			'music.folderUp' => '上一级',
 			'music.folderCounts' => ({required Object tracks, required Object folders}) => '${tracks} 首 · ${folders} 个文件夹',
-			_ => null,
-		} ?? switch (path) {
 			'music.allAlbums' => '全部专辑',
 			'music.yearUnknown' => '未知年份',
 			'music.albumsLoadFailed' => '专辑加载失败',
@@ -19007,6 +21031,36 @@ extension on Translations {
 			'music.greetingEvening' => '晚上好',
 			'music.greetingNight' => '夜深了',
 			'music.discoverToday' => '今日为你推荐',
+			'music.localSourceName' => '本地音乐',
+			'music.switchToSource' => ({required Object name}) => '切换到 ${name}',
+			'music.capabilitySwitchHint' => '当前音源不支持此功能，可切换到以下音源继续使用：',
+			'music.albumSearchUnsupportedTitle' => '当前音源不支持专辑搜索',
+			'music.artistSearchUnsupportedTitle' => '当前音源不支持艺人搜索',
+			'music.artistWorksSearch' => '搜索作品',
+			'music.artistWorksSearchHint' => ({required Object source}) => '${source} 的歌手以作品搜索结果展示',
+			'music.addToQueueEnd' => '加入队列末尾',
+			'music.addedToQueueEnd' => '已加入队列末尾',
+			'music.openFileLocation' => '所在文件夹',
+			'music.dislikesManage' => '管理不喜欢列表',
+			'music.dislikesListEmpty' => '还没有不喜欢规则',
+			'music.dislikesListEmptyDesc' => '在歌曲菜单里标记「不喜欢」后会出现在这里，可单条移除。',
+			'music.dislikesLegacyRule' => ({required Object key}) => '已屏蔽规则 ${key}',
+			'music.shuffleOnce' => '随机打乱播放',
+			'music.copyName' => '复制名称',
+			'music.similarUnsupportedTitle' => '该音源不支持相似歌曲',
+			'music.similarUnsupportedDesc' => '相似歌曲需要音源提供推荐接口，你可以直接搜索这首歌曲。',
+			'music.searchThisSong' => '去搜索该曲',
+			'music.eqBandGroupLow' => '低频段',
+			'music.eqBandGroupHigh' => '高频段',
+			'music.eqTargetEngineHint' => '音效与均衡器作用于本窗口的音乐播放',
+			'music.uiSpectrumStyleNeedsOn' => '开启频谱后生效（柱状、圆形或波形）',
+			'music.vinylStyleName' => '黑胶',
+			'music.likesCountText' => ({required Object count}) => '${count} 赞',
+			'music.collapseReplies' => '收起回复',
+			'music.localFileOpen' => '打开文件',
+			'music.exportTrackJson' => '导出歌曲 JSON',
+			'music.filterAll' => '全部',
+			'music.playHotSongs' => '播放热门歌曲',
 			'navigation.home' => '首页',
 			'navigation.live' => '直播',
 			'navigation.channels' => '频道',
@@ -19101,6 +21155,11 @@ extension on Translations {
 			'player.renditionGone' => '当前清晰度已不再提供，请换一档',
 			'player.seekRecoveryStuck' => '进度跳转没有得到回应，请重试',
 			'player.videoReplaced' => '已经换到别的视频了',
+			'player.shortcutSeekBack' => '后退',
+			'player.shortcutSeekForward' => '快进',
+			'player.shortcutSpeedDown' => '减速播放',
+			'player.shortcutSpeedUp' => '加速播放',
+			'player.shortcutWindowFullscreen' => '窗口全屏',
 			'popular.allPlatforms' => '全部平台',
 			'popular.allPlatformsHint' => '点一个直接切过去；在「平台显示」里隐藏和排序。',
 			'popular.page' => ({required int page, required int total}) => '第 ${page} 页，共 ${total} 页',
@@ -19235,6 +21294,8 @@ extension on Translations {
 			'recorder.deleteSelected' => '删除选中',
 			'recorder.deleteTakeTitle' => ({required String name}) => '删除「${name}」？',
 			'recorder.deleteTakeBody' => ({required int count}) => '删除 ${count} 个录像：文件与同目录的分段、弹幕一起删掉；录制任务记录保留，会标成文件已删除。',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.deleteBlocked' => '正在录制或合并的录像不能删',
 			'recorder.deletedToast' => ({required int count}) => '已删除 ${count} 个录像',
 			'recorder.columnCount' => '数量',
@@ -19491,8 +21552,6 @@ extension on Translations {
 			'room.startedAt' => ({required Object time}) => '${time} 开播',
 			'room.danmakuList' => '弹幕',
 			'room.danmakuListTitle' => '弹幕列表',
-			_ => null,
-		} ?? switch (path) {
 			'room.danmakuListEmpty' => '这条录播还没有弹幕',
 			'room.block' => '屏蔽',
 			'room.openExternal' => '在平台打开',
@@ -19576,6 +21635,7 @@ extension on Translations {
 			'room.bilibiliGuestNames' => '当前以访客身份连接，B 站弹幕不会显示完整昵称',
 			'room.bilibiliLoginExpired' => 'B 站登录似乎已失效：昵称全部被打码，请重新登录',
 			'room.danmakuConnectFailed' => ({required Object reason}) => '弹幕连接失败（${reason}），直播画面不受影响',
+			'room.danmakuConnectFailedToast' => '弹幕连接失败，直播画面不受影响',
 			'room.chatCookieExpired' => '登录用的 Cookie 似乎已失效，弹幕没连上；请到账号页重新填写',
 			'room.autoRoomSwitched' => ({required Object name}) => '当前房间不可看，已自动换到 ${name} 的直播间',
 			'room.autoRoomSwitchStopped' => '关注列表里没有能自动换的直播间了',
@@ -19748,8 +21808,9 @@ extension on Translations {
 			'settings.navQuality' => '画质',
 			'settings.navAudio' => '音频与音量',
 			'settings.navPicture' => '画面与浮窗',
+			_ => null,
+		} ?? switch (path) {
 			'settings.navFloatingWindow' => '小窗与画中画',
-			'settings.groupData' => '数据',
 			'settings.groupAbout' => '关于',
 			'settings.generalDescription' => '浏览、窗口与启动设置。',
 			'settings.appearanceDescription' => '主题、字体与配色。',
@@ -20005,8 +22066,6 @@ extension on Translations {
 			'settings.danmakuFixedGroup' => '固定弹幕',
 			'settings.danmakuFont' => '弹幕字体',
 			'settings.danmakuFontDescription' => '仅用于画面弹幕，聊天列表沿用界面字体。',
-			_ => null,
-		} ?? switch (path) {
 			'settings.danmakuFontManagerDescription' => 'MiSans 内置，也可换弹幕字体。',
 			'settings.styleAdvanced' => '高级设置',
 			'settings.styleFontSize' => '大小',
@@ -20230,7 +22289,6 @@ extension on Translations {
 			'settings.preferPlatformNone' => '未设置',
 			'settings.preferPlatformFilterHint' => '搜索平台',
 			'settings.preferPlatformFilterEmpty' => '没有匹配的平台',
-			'settings.groupApp' => '应用',
 			'settings.navNavigation' => '导航栏',
 			'settings.navRefresh' => '自动刷新',
 			'settings.navProxy' => '网络代理',
@@ -20264,6 +22322,8 @@ extension on Translations {
 			'settings.musicPlaybackDescription' => '音源、音质与播放行为。',
 			'settings.navMusicSources' => '自定义源',
 			'settings.musicSourcesDescription' => '导入并管理 lx 风格的自定义音源脚本。',
+			_ => null,
+		} ?? switch (path) {
 			'settings.navMusicDownload' => '下载',
 			'settings.musicDownloadDescription' => '下载目录、文件格式、命名与标签处理。',
 			'settings.navMusicLyric' => '歌词',
@@ -20277,6 +22337,7 @@ extension on Translations {
 			'settings.musicEqDescription' => '音效总开关、预设与均衡器。',
 			'settings.musicDesktopLyricDescription' => '悬浮歌词的开关、锁定、字号、颜色与对齐。',
 			'settings.vodQuality' => '默认清晰度',
+			'settings.vodQualityAuto' => '自动',
 			'settings.vodQualityDesc' => '打开视频时想要的清晰度；高档位需要登录或大会员。',
 			'settings.vodQuality720' => '720P',
 			'settings.vodQuality1080' => '1080P',
@@ -20519,8 +22580,6 @@ extension on Translations {
 			'settings.backgroundPlay' => '后台播放',
 			'settings.backgroundPlayDesc' => '离开应用后继续出声。',
 			'settings.asmrSleepMode' => 'ASMR 睡眠模式',
-			_ => null,
-		} ?? switch (path) {
 			'settings.asmrSleepModeDesc' => '进直播间自动切音频，到时暂停（Android）。',
 			'settings.asmrSleepTimer' => 'ASMR 睡眠时长',
 			'settings.asmrSleepTimerDesc' => '音频模式自动停止的分钟数。',
@@ -20777,6 +22836,8 @@ extension on Translations {
 			'settings.keepScreenOnDesc' => '播放时屏幕不休眠，暂停后恢复。',
 			'settings.controlsAutoHide' => '控制条自动隐藏',
 			'settings.controlsAutoHideDesc' => '播放时空闲这么久后隐藏控制条。',
+			_ => null,
+		} ?? switch (path) {
 			'settings.controlsAutoHideValue' => ({required int count}) => '${count} 秒',
 			'settings.controlsAutoHideAlways' => '常显',
 			'settings.navAudience' => '观众指标',
@@ -20940,7 +23001,6 @@ extension on Translations {
 			'settings.pauseOnPipClose' => '关闭画中画时暂停',
 			'settings.pauseOnPipCloseDesc' => '关小窗即暂停，回应用继续。',
 			'settings.chatGiftsAboveTier' => '只显示贵重礼物',
-			'settings.superChatIncludesMembership' => '会员进醒目留言',
 			'settings.floatWindowSize' => '小窗大小',
 			'settings.floatWindowSizeDesc' => '悬浮窗基础大小；拖动缩放按横竖屏分别记住。',
 			'settings.floatWindowSmall' => '小',
@@ -20999,7 +23059,7 @@ extension on Translations {
 			'settings.hongguoDeviceReset' => '重置设备身份',
 			'settings.hongguoDeviceResetDesc' => '忘记匿名设备身份，下次播放重新注册。',
 			'settings.hongguoDeviceResetDone' => '设备身份已重置',
-			'settings.navLogs' => '日志',
+			'settings.navLogs' => '日志设置',
 			'settings.logPageDescription' => '记录级别、文件轮转与存放位置。',
 			'settings.logLevel' => '记录级别',
 			'settings.logLevelDesc' => '低于此级别的日志不产生。',
@@ -21033,8 +23093,6 @@ extension on Translations {
 			'settings.storageFolderWallpapers' => '壁纸',
 			'settings.storageFolderVideoWallpapers' => '视频壁纸',
 			'settings.storageFolderLyrics' => '歌词',
-			_ => null,
-		} ?? switch (path) {
 			'settings.storageFolderUpdates' => '更新包',
 			'settings.storageFolderBackgrounds' => '壁纸素材',
 			'settings.storageFolderFonts' => '字体',
@@ -21292,6 +23350,8 @@ extension on Translations {
 			'shield.rulesEnabled' => ({required int enabled, required int total}) => '启用 ${enabled}/${total} 项',
 			'shield.entriesCount' => ({required int count}) => '${count} 条',
 			'shield.usersCount' => ({required int count}) => '${count} 人',
+			_ => null,
+		} ?? switch (path) {
 			'shield.rulesTab' => '规则',
 			'shield.openSettings' => '完整设置',
 			'shield.searchHint' => '筛选已屏蔽条目',
@@ -21439,6 +23499,9 @@ extension on Translations {
 			'vod.searchKindCinema' => '影视',
 			'vod.searchKindUser' => '用户',
 			'vod.searchFilterTitle' => '筛选',
+			'vod.searchConditionSort' => '排序',
+			'vod.searchConditionDuration' => '时长',
+			'vod.searchConditionUser' => '身份',
 			'vod.fans' => '粉丝',
 			'vod.videoCount' => '视频',
 			'vod.refresh' => '刷新',
@@ -21530,6 +23593,9 @@ extension on Translations {
 			'vod.previewOpenMember' => '开通大会员',
 			'vod.opening' => '正在打开视频…',
 			'vod.openFailed' => '视频打开失败',
+			'vod.chargingOnly' => '该视频为充电专属视频，需要在 B 站为 UP 主充电后观看',
+			'vod.areaLimited' => '该内容有地区限制，当前地区无法观看',
+			'vod.downloadRefused' => '站方未提供该视频的播放资源，充电专属或地区限制的内容无法下载',
 			'vod.archiveNoParts' => '这个稿件没有任何分P',
 			'vod.up' => 'UP主',
 			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
@@ -21543,12 +23609,11 @@ extension on Translations {
 			'vod.finishRelated' => '播放相关推荐',
 			'vod.showDetails' => '显示视频详情',
 			'vod.showDetailsDesc' => '关闭后隐藏 UP 主、数据和简介。',
+			'vod.infoColumn' => '信息栏',
 			'vod.cardElements' => '卡片显示项',
 			'vod.cardPlays' => '播放量',
 			'vod.cardDanmaku' => '弹幕数',
 			'vod.cardDuration' => '时长',
-			_ => null,
-		} ?? switch (path) {
 			'vod.cardUploader' => 'UP 主',
 			'vod.cardAvatar' => 'UP 主头像',
 			'vod.cardSeasonState' => '更新状态',
@@ -21570,6 +23635,9 @@ extension on Translations {
 			'vod.shortcutSpeedUp' => '加速播放',
 			'vod.shortcutWindowFullscreen' => '窗口全屏',
 			'vod.personalFollowing' => '追番',
+			'vod.personalUploaders' => '关注的UP主',
+			'vod.uploadersEmptyTitle' => '还没有关注的 UP 主',
+			'vod.uploadersEmptyDescription' => '在视频页或 UP 主主页点关注，他们会出现在这里。',
 			'vod.followingBangumi' => '番剧',
 			'vod.followingCinema' => '影视',
 			'vod.personalCount' => ({required Object count}) => '共 ${count} 个',
@@ -21579,19 +23647,21 @@ extension on Translations {
 			'vod.toViewEmptyDescription' => '在 Bilibili 上标记「稍后再看」的视频会出现在这里。',
 			'vod.toViewRemove' => '从稍后再看移除',
 			'vod.toViewRemoveFailed' => '这一条没有移除，稍后再试',
+			'vod.toViewAdd' => '稍后再看',
+			'vod.toViewAddAdded' => '已加入稍后再看',
+			'vod.toViewAddFailed' => '加入稍后再看失败，请重试',
 			'vod.followingEmptyTitle' => '还没有追番',
 			'vod.followingEmptyDescription' => '在 Bilibili 上追的番剧和影视会出现在这里。',
 			'vod.comments' => '评论',
 			'vod.commentsHot' => '最热',
 			'vod.commentsNew' => '最新',
+			'vod.commentsCount' => ({required int count}) => '共 ${count} 条',
 			'vod.commentsEmpty' => '还没有评论。',
 			'vod.commentsFailed' => '评论没有加载出来',
 			'vod.relatedFailed' => '相关视频没有加载出来',
 			'vod.commentsReplies' => ({required Object count}) => '${count} 条回复',
 			'vod.historyEmptyTitle' => '还没有观看记录',
 			'vod.historyEmptyDescription' => '看过的视频会出现在这里，并保留上次的播放位置。',
-			'vod.historyCompleted' => '已看完',
-			'vod.historyProgress' => ({required Object position, required Object total}) => '${position} / ${total}',
 			'vod.historyRemove' => '从历史中移除',
 			'vod.historyRemoveConfirmDesc' => '删除后不可恢复，确定从观看记录中删除这条记录吗？',
 			'vod.today' => '今天',
@@ -21655,39 +23725,375 @@ extension on Translations {
 			'vod.playerActionFailed' => '播放操作没有完成，请重试',
 			'vod.subtitleFailed' => '字幕加载失败',
 			'vod.downloadSourceSeparated' => '该画质为音视频分离的流，暂不支持下载，换一档画质试试',
-			'vod.local' => '本地视频',
-			'vod.localHint' => '添加文件夹，把设备上的视频收进书架。',
-			'vod.localFiles' => ({required int count, required String size}) => '${count} 个视频 · ${size}',
-			'vod.localFolders' => ({required int count}) => '${count} 个文件夹',
-			'vod.localAllFolders' => '全部文件夹',
 			'vod.localDownloadDirectory' => '下载目录',
-			'vod.localAddFolder' => '添加文件夹',
-			'vod.localRescan' => '重新扫描',
-			'vod.localRemoveFolder' => '移除文件夹',
-			'vod.localRemoveFolderDesc' => '只把这个文件夹移出书架，文件仍留在磁盘上。',
-			'vod.localEmptyTitle' => '还没有视频',
-			'vod.localEmptyDescription' => '添加一个文件夹，扫描设备上的视频文件。',
-			'vod.localFailed' => '扫描失败',
-			'vod.localSort' => '排序',
-			'vod.localSortRecent' => '最近修改',
-			'vod.localSortName' => '按名称',
-			'vod.localSortSize' => '按大小',
-			'vod.localSelect' => '选择',
-			'vod.localSelectCancel' => '退出选择',
-			'vod.localSelectSingle' => '单选',
-			'vod.localSelectRange' => '区间',
-			'vod.localSelectCount' => ({required int count}) => '已选 ${count} 个',
-			'vod.localSelectAll' => '全选',
-			'vod.localSelectClear' => '取消全选',
-			'vod.localPlayAll' => '播放全部',
-			'vod.localPlaySelected' => '播放选中',
-			'vod.localDeleteConfirmTitle' => ({required int count}) => '删除 ${count} 个视频文件？',
-			'vod.localDeleteConfirmDesc' => '这些文件会从磁盘删除，无法撤销。',
-			'vod.localDeleteDone' => ({required int count}) => '已删除 ${count} 个文件',
-			'vod.localDeleteFailed' => '文件未能删除',
-			'vod.localReveal' => '打开所在文件夹',
-			'vod.localCopyPath' => '复制路径',
-			'vod.localPlay' => '播放',
+			'vod.actionTriple' => '一键三连',
+			'vod.tripleHint' => '长按一键三连',
+			'vod.tripleConfirmTitle' => '一键三连？',
+			'vod.tripleConfirmDesc' => '点赞、投 2 枚硬币，并收藏到默认收藏夹。',
+			'vod.tripleDone' => '三连完成',
+			'vod.triplePartDone' => '成功',
+			'vod.triplePartFailed' => '未完成',
+			'vod.coinTitle' => '投币',
+			'vod.coinOne' => '投 1 枚',
+			'vod.coinTwo' => '投 2 枚',
+			'vod.coinAlsoLike' => '同时点赞',
+			'vod.coinBalance' => ({required String count}) => '剩余硬币 ${count}',
+			'vod.coinBalanceUnknown' => '硬币余额暂不可用',
+			'vod.coinGiven' => ({required int count}) => '已投 ${count} 枚',
+			'vod.coinConfirm' => '确认投币',
+			'vod.coinDone' => '投币成功',
+			'vod.coinFailed' => '投币没有完成',
+			'vod.coinLimitReached' => '这个视频最多投 2 枚，你已经投满了。',
+			'vod.coinNotEnough' => '硬币不足',
+			'vod.coinOwnVideo' => '不能给自己的视频投币',
+			'vod.coinInvalidCount' => '投币数量不合法',
+			'vod.coinTooFast' => '操作太快了，稍后再试',
+			'vod.coinDailyLimit' => '今天的投币次数已达上限',
+			'vod.favPickerTitle' => '收藏到',
+			'vod.favPickerEmpty' => '还没有收藏夹',
+			'vod.favPickerEmptyDesc' => '先去 B 站创建一个收藏夹，再回来收藏。',
+			'vod.favPickerFailed' => '收藏夹没有加载出来',
+			'vod.favPickerFailedToast' => '收藏夹没有更新',
+			'vod.favPickerConfirm' => '保存',
+			'vod.favPickerDone' => '收藏夹已更新',
+			'vod.favPickerDefault' => '默认',
+			'vod.favPickerCount' => ({required int count}) => '${count} 个内容',
+			'vod.favFolderLimit' => '收藏夹数量或容量已达上限',
+			'vod.actionRiskControl' => 'B 站的风险控制拦下了这次操作，请稍后再试',
+			'vod.actionNeedLogin' => 'B 站登录已失效，请重新登录',
+			'vod.inWatchLater' => '已在稍后再看',
+			'vod.toViewRemoveDone' => '已从稍后再看移除',
+			'vod.signInToActTitle' => '登录 Bilibili',
+			'vod.signInToAct' => '登录后才能点赞、投币和收藏到 B 站的收藏夹。',
+			'vod.commentClosed' => '评论区已关闭',
+			'vod.commentCaptcha' => 'B 站要求先完成验证才能评论，请到网页端验证后再试',
+			'vod.commentSensitive' => '评论里有不能发表的内容，改一下再试',
+			'vod.commentTooLong' => '评论最多 1000 字',
+			'vod.commentBlacklisted' => 'UP 主已把你加入黑名单，无法评论',
+			'vod.commentDuplicate' => '不能重复发表相同的评论',
+			'vod.commentTooFrequent' => '发表得太快了，休息一下再试',
+			'vod.commentPurchaseRequired' => '购买课程后才能评论',
+			'vod.commentInputHint' => '说点什么吧',
+			'vod.commentReplyTo' => ({required Object name}) => '回复 ${name}',
+			'vod.commentSend' => '发送',
+			'vod.commentPosted' => '评论已发表',
+			'vod.commentPostFailed' => '评论没有发表',
+			'vod.commentDeleted' => '评论已删除',
+			'vod.commentDeleteConfirmTitle' => '删除这条评论？',
+			'vod.commentDeleteConfirmDesc' => '删除后不可恢复。',
+			'vod.commentDelete' => '删除评论',
+			'vod.commentReply' => '回复',
+			'vod.commentReplyCount' => ({required int count}) => '共 ${count} 条回复',
+			'vod.commentCollapseReplies' => '收起回复',
+			'vod.commentLikeFailed' => '点赞没有完成',
+			'vod.commentRepliesFailed' => '回复没有加载出来',
+			'vod.commentRepliesEmpty' => '还没有回复',
+			'vod.commentUpLiked' => 'UP主觉得很赞',
+			'vod.commentPinned' => '置顶',
+			'vod.commentSignInToPost' => '登录后才能发表评论',
+			'vod.commentMe' => '我',
+			'vod.commentCancelled' => '已取消回复',
+			'vod.commentCountLeft' => ({required int count}) => '${count}/1000',
+			'vod.pictureNumber' => ({required int index, required int total}) => '第 ${index} 张，共 ${total} 张',
+			'vod.pictureFailed' => '图片没有加载出来',
+			'vod.copyPictureLink' => '复制图片链接',
+			'vod.aiSummaryTitle' => '视频总结',
+			'vod.aiSummaryOutlineCount' => ({required int count}) => '提纲 ${count} 条，展开查看',
+			'vod.showAiSummary' => '显示视频总结',
+			'vod.showAiSummaryDesc' => 'B 站为视频生成的总结和提纲，显示在评论上方；需要网页登录。',
+			'vod.watchingNow' => ({required Object count}) => '${count} 人在看',
+			'vod.partitionTitle' => '分区',
+			'vod.partitionAny' => '全部',
+			'vod.partitionSubzones' => ({required Object name}) => '${name} 的二级分区',
+			'vod.partitionWhole' => ({required Object name}) => '整个${name}',
+			'vod.userTypeAny' => '全部用户',
+			'vod.userTypeUploader' => 'UP 主',
+			'vod.userTypeMember' => '普通用户',
+			'vod.userTypeVerified' => '认证用户',
+			'vod.userOrderDefault' => '默认排序',
+			'vod.userOrderFansDesc' => '粉丝数从高到低',
+			'vod.userOrderFansAsc' => '粉丝数从低到高',
+			'vod.userOrderLevelDesc' => '等级从高到低',
+			'vod.userOrderLevelAsc' => '等级从低到高',
+			'vod.hotSearchTitle' => 'B 站热搜',
+			'vod.pgcFilterReset' => '重置',
+			'vod.pgcFilterApply' => '应用',
+			'vod.seriesTitle' => '系列',
+			'vod.spaceOrderPubdate' => '最新发布',
+			'vod.spaceOrderClick' => '最多播放',
+			'vod.spaceOrderStow' => '最多收藏',
+			'vod.spaceSearchHint' => '搜索 TA 的视频',
+			'vod.spaceSearchEmpty' => ({required Object keyword}) => 'TA 还没有投稿「${keyword}」相关的视频',
+			'vod.followingFigure' => '关注',
+			'vod.likesFigure' => '获赞',
+			'vod.p1' => '动画',
+			'vod.p24' => 'MAD·AMV',
+			'vod.p25' => 'MMD·3D',
+			'vod.p47' => '同人·手书',
+			'vod.p257' => '配音',
+			'vod.p210' => '手办·模玩',
+			'vod.p86' => '特摄',
+			'vod.p253' => '动漫杂谈',
+			'vod.p27' => '综合',
+			'vod.p13' => '番剧',
+			'vod.p51' => '资讯',
+			'vod.p152' => '官方延伸',
+			'vod.p32' => '完结动画',
+			'vod.p33' => '连载动画',
+			'vod.p167' => '国创',
+			'vod.p153' => '国产动画',
+			'vod.p168' => '国产原创相关',
+			'vod.p169' => '布袋戏',
+			'vod.p170' => '资讯',
+			'vod.p195' => '动态漫·广播剧',
+			'vod.p3' => '音乐',
+			'vod.p28' => '原创音乐',
+			'vod.p29' => '音乐现场',
+			'vod.p31' => '翻唱',
+			'vod.p59' => '演奏',
+			'vod.p243' => '乐评盘点',
+			'vod.p30' => 'VOCALOID·UTAU',
+			'vod.p193' => 'MV',
+			'vod.p266' => '音乐粉丝饭拍',
+			'vod.p265' => 'AI音乐',
+			'vod.p267' => '电台',
+			'vod.p244' => '音乐教学',
+			'vod.p130' => '音乐综合',
+			'vod.p129' => '舞蹈',
+			'vod.p20' => '宅舞',
+			'vod.p198' => '街舞',
+			'vod.p199' => '明星舞蹈',
+			'vod.p200' => '国风舞蹈',
+			_ => null,
+		} ?? switch (path) {
+			'vod.p255' => '颜值·网红舞',
+			'vod.p154' => '舞蹈综合',
+			'vod.p156' => '舞蹈教程',
+			'vod.p4' => '游戏',
+			'vod.p17' => '单机游戏',
+			'vod.p171' => '电子竞技',
+			'vod.p172' => '手机游戏',
+			'vod.p65' => '网络游戏',
+			'vod.p173' => '桌游棋牌',
+			'vod.p121' => 'GMV',
+			'vod.p136' => '音游',
+			'vod.p19' => 'Mugen',
+			'vod.p36' => '知识',
+			'vod.p201' => '科学科普',
+			'vod.p124' => '社科·法律·心理',
+			'vod.p228' => '人文历史',
+			'vod.p207' => '财经商业',
+			'vod.p208' => '校园学习',
+			'vod.p209' => '职业职场',
+			'vod.p229' => '设计·创意',
+			'vod.p122' => '野生技术协会',
+			'vod.p188' => '科技',
+			'vod.p95' => '数码',
+			'vod.p230' => '软件应用',
+			'vod.p231' => '计算机技术',
+			'vod.p232' => '科工机械',
+			'vod.p233' => '极客DIY',
+			'vod.p234' => '运动',
+			'vod.p235' => '篮球',
+			'vod.p249' => '足球',
+			'vod.p164' => '健身',
+			'vod.p236' => '竞技体育',
+			'vod.p237' => '运动文化',
+			'vod.p238' => '运动综合',
+			'vod.p223' => '汽车',
+			'vod.p258' => '汽车知识科普',
+			'vod.p227' => '购车攻略',
+			'vod.p247' => '新能源车',
+			'vod.p245' => '赛车',
+			'vod.p246' => '改装玩车',
+			'vod.p240' => '摩托车',
+			'vod.p248' => '房车',
+			'vod.p176' => '汽车生活',
+			'vod.p160' => '生活',
+			'vod.p138' => '搞笑',
+			'vod.p254' => '亲子',
+			'vod.p250' => '出行',
+			'vod.p251' => '三农',
+			'vod.p239' => '家居房产',
+			'vod.p161' => '手工',
+			'vod.p162' => '绘画',
+			'vod.p21' => '日常',
+			'vod.p211' => '美食',
+			'vod.p76' => '美食制作',
+			'vod.p212' => '美食侦探',
+			'vod.p213' => '美食测评',
+			'vod.p214' => '田园美食',
+			'vod.p215' => '美食记录',
+			'vod.p217' => '动物圈',
+			'vod.p218' => '喵星人',
+			'vod.p219' => '汪星人',
+			'vod.p222' => '小宠异宠',
+			'vod.p221' => '野生动物',
+			'vod.p220' => '动物二创',
+			'vod.p75' => '动物综合',
+			'vod.p119' => '鬼畜',
+			'vod.p22' => '鬼畜调教',
+			'vod.p26' => '音MAD',
+			'vod.p126' => '人力VOCALOID',
+			'vod.p216' => '鬼畜剧场',
+			'vod.p127' => '教程演示',
+			'vod.p155' => '时尚',
+			'vod.p157' => '美妆护肤',
+			'vod.p252' => '仿妆cos',
+			'vod.p158' => '穿搭',
+			'vod.p159' => '时尚潮流',
+			'vod.p202' => '资讯',
+			'vod.p203' => '热点',
+			'vod.p204' => '环球',
+			'vod.p205' => '社会',
+			'vod.p206' => '综合',
+			'vod.p5' => '娱乐',
+			'vod.p241' => '娱乐杂谈',
+			'vod.p262' => 'CP安利',
+			'vod.p263' => '颜值安利',
+			'vod.p242' => '娱乐粉丝创作',
+			'vod.p264' => '娱乐资讯',
+			'vod.p137' => '明星综合',
+			'vod.p71' => '综艺',
+			'vod.p181' => '影视',
+			'vod.p182' => '影视杂谈',
+			'vod.p183' => '影视剪辑',
+			'vod.p260' => '影视整活',
+			'vod.p259' => 'AI影像',
+			'vod.p184' => '预告·资讯',
+			'vod.p85' => '小剧场',
+			'vod.p256' => '短片',
+			'vod.p261' => '影视综合',
+			'vod.p177' => '纪录片',
+			'vod.p37' => '人文·历史',
+			'vod.p178' => '科学·探索·自然',
+			'vod.p179' => '军事',
+			'vod.p180' => '社会·美食·旅行',
+			'vod.p23' => '电影',
+			'vod.p147' => '华语电影',
+			'vod.p145' => '欧美电影',
+			'vod.p146' => '日本电影',
+			'vod.p83' => '其他国家',
+			'vod.p11' => '电视剧',
+			'vod.p185' => '国产剧',
+			'vod.p187' => '海外剧',
+			'vod.regionWhole' => '推荐',
+			'vod.preciousTitle' => '入站必刷',
+			'vod.dynamicDetailTitle' => '动态详情',
+			'vod.dynamicForward' => '转发',
+			'vod.dynamicPictureCount' => ({required int count}) => '${count} 张图片',
+			'vod.dynamicOpenTarget' => '查看详情',
+			'vod.pgcFilterTitle' => '筛选',
+			'vod.pgcFiltered' => '已筛选',
+			'vod.pgcFilterClear' => '清除筛选',
+			'vod.pgcIndexTitle' => '索引',
+			'vod.timelineTitle' => '时间表',
+			'vod.pgcVersionTitle' => '版本',
+			'vod.pgcVersionAny' => '全部版本',
+			'vod.pgcVersionFeature' => '正片',
+			'vod.pgcVersionMovie' => '电影',
+			'vod.pgcVersionOther' => '其他',
+			'vod.pgcAreaTitle' => '地区',
+			'vod.pgcAreaAny' => '全部地区',
+			'vod.pgcAreaChinaMainland' => '中国大陆',
+			'vod.pgcAreaJapan' => '日本',
+			'vod.pgcAreaUsa' => '美国',
+			'vod.pgcAreaUk' => '英国',
+			'vod.pgcAreaHongKong' => '中国香港',
+			'vod.pgcAreaTaiwan' => '中国台湾',
+			'vod.pgcAreaKorea' => '韩国',
+			'vod.pgcAreaFrance' => '法国',
+			'vod.pgcAreaThailand' => '泰国',
+			'vod.pgcAreaSpain' => '西班牙',
+			'vod.pgcAreaRussia' => '俄罗斯',
+			'vod.pgcAreaGermany' => '德国',
+			'vod.pgcAreaOther' => '其他',
+			'vod.pgcAreaIndia' => '印度',
+			'vod.pgcAreaItaly' => '意大利',
+			'vod.pgcAreaAustralia' => '澳大利亚',
+			'vod.pgcLanguageTitle' => '配音',
+			'vod.pgcLanguageAny' => '全部',
+			'vod.pgcLanguageOriginal' => '原声',
+			'vod.pgcLanguageChinese' => '中文配音',
+			'vod.pgcFinishTitle' => '完结状态',
+			'vod.pgcFinishAny' => '全部',
+			'vod.pgcFinishDone' => '完结',
+			'vod.pgcFinishAiring' => '连载',
+			'vod.pgcPayTitle' => '付费',
+			'vod.pgcPayAny' => '全部',
+			'vod.pgcPayFree' => '免费',
+			'vod.pgcPayPaid' => '付费',
+			'vod.pgcPayVip' => '大会员',
+			'vod.pgcOrderUpdate' => '更新时间',
+			'vod.pgcOrderDanmaku' => '弹幕数量',
+			'vod.pgcOrderPlay' => '播放数量',
+			'vod.pgcOrderFollow' => '追剧人数',
+			'vod.pgcOrderScore' => '最高评分',
+			'vod.pgcOrderStart' => '开播时间',
+			'vod.pgcOrderRelease' => '上映时间',
+			'vod.pgcSortTitle' => '排序方向',
+			'vod.pgcSortDesc' => '从高到低',
+			'vod.pgcSortAsc' => '从低到高',
+			'vod.pgcIndexEmpty' => '没有符合条件的剧集',
+			'vod.timelineFailed' => '时间表没有加载出来',
+			'vod.timelineEmpty' => '这个分类没有时间表',
+			'vod.timelineEmptyDay' => '这一天没有更新',
+			'vod.timelineAired' => '已更新',
+			'vod.timelinePending' => '待更新',
+			'vod.timelineDelayed' => '延期',
+			'vod.timelineUntitled' => '未命名',
+			'vod.timelineDayChip' => ({required int month, required int day}) => '${month}-${day}',
+			'vod.weekday1' => '周一',
+			'vod.weekday2' => '周二',
+			'vod.weekday3' => '周三',
+			'vod.weekday4' => '周四',
+			'vod.weekday5' => '周五',
+			'vod.weekday6' => '周六',
+			'vod.weekday7' => '周日',
+			'vod.seasonCast' => '演员',
+			'vod.seasonStaff' => '制作信息',
+			'vod.seasonExtras' => '预告 · 花絮',
+			'vod.downloadAllPartsShort' => '下载全部',
+			'vod.partsJumpShort' => '跳转',
+			'vod.qualityMembersOnly' => '大会员专享',
+			'vod.localBookmark' => '本机书签',
+			'vod.localBookmarkAdd' => '加入本机书签',
+			'vod.localBookmarkRemove' => '移出本机书签',
+			'vod.biliFavFolder' => 'B站收藏夹',
+			'vod.signInWeb' => '网页登录',
+			'vod.signInAppQr' => 'App 扫码登录',
+			'vod.signInChooseHint' => '选择一种登录方式，登录后即可使用点赞、投币、收藏与弹幕。',
+			'vod.detailDoor' => '详情·评论',
+			'vod.seriesSwitch' => '系列换季',
+			'vod.localHistory' => '本机历史',
+			'vod.platformHistory' => '平台历史',
+			'vod.clearHistoryConfirmTitle' => '清空本机观看历史',
+			'vod.clearHistoryConfirmDesc' => '将删除本机保存的全部播放进度与历史记录，且不可恢复。确定继续吗？',
+			'vod.batchDownload' => '选集下载',
+			'vod.selectedCount' => ({required int count}) => '已选 ${count} 项',
+			'vod.downloadSelected' => '下载所选',
+			'vod.filterWithCount' => ({required int count}) => '筛选 (${count})',
+			'vod.resetFilters' => '重置筛选',
+			'vod.upSpaceTitle' => 'UP 主空间',
+			'vod.copyLink' => '复制链接',
+			'vod.upHome' => 'UP 主页',
+			'vod.followUpConfirmGeneric' => '确定取消关注该 UP 主吗？',
+			'vod.followingScope' => ({required Object scope}) => '剧集范围：${scope}',
+			'vod.spaceHome' => '主页',
+			'vod.spaceUploads' => '投稿',
+			'vod.spaceCollectionsSeries' => '合集和系列',
+			'vod.spaceBangumi' => '追番追剧',
+			'vod.spaceViewAll' => '查看全部',
+			'vod.spaceRecentUploads' => '最近投稿',
+			'vod.spaceBangumiCinema' => '影视',
+			'vod.spaceDynamicsEmptyTitle' => 'TA 还没有发布动态',
+			'vod.spaceDynamicsEmptyDescription' => 'TA 的动态会出现在这里。',
+			'vod.spaceFavouritesEmptyTitle' => '还没有公开的收藏夹',
+			'vod.spaceFavouritesEmptyDescription' => 'TA 公开的收藏夹会出现在这里。',
+			'vod.spaceFavouritesFailed' => '收藏夹没有加载出来',
+			'vod.spaceBangumiEmptyTitle' => '还没有追番追剧',
+			'vod.spaceBangumiEmptyDescription' => 'TA 追的番剧和剧会出现在这里。',
+			'vod.spaceBangumiFailed' => '追番追剧没有加载出来',
 			'wallpaper.title' => '随机图源',
 			'wallpaper.description' => '按分组从公开随机接口取图，预览后再应用。',
 			'wallpaper.sourceCount' => ({required Object count}) => '${count} 个来源',

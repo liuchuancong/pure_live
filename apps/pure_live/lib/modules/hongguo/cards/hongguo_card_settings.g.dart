@@ -58,7 +58,7 @@ final class HongguoCardSettingsControllerProvider
 }
 
 String _$hongguoCardSettingsControllerHash() =>
-    r'008f3be2cc47ff81faa0cd4f3ea6009bc1e019a6';
+    r'6add92a63b4c84413a5a19be92b0f8f3e792cbce';
 
 /// Owns the series card's visibility under `interface.hongguoCard`.
 ///

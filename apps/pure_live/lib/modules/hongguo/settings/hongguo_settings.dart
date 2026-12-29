@@ -36,7 +36,7 @@ enum HongguoQualityChoice {
 
   /// The choice's short name.
   String label(Translations t) => switch (this) {
-    HongguoQualityChoice.best => t.settings.hongguoQualityBest,
+    HongguoQualityChoice.best => t.hongguo.qualityBestCapped,
     HongguoQualityChoice.p1080 => t.settings.hongguoQuality1080,
     HongguoQualityChoice.p720 => t.settings.hongguoQuality720,
     HongguoQualityChoice.p540 => t.settings.hongguoQuality540,

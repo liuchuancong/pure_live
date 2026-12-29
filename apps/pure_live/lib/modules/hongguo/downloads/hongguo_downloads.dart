@@ -537,6 +537,24 @@ final class HongguoDownloadsController extends _$HongguoDownloadsController {
     }
   }
 
+  /// Re-downloads a finished row whose file was cleaned off disk: `download`
+  /// treats an existing `done` row as a duplicate, so the stale record leaves
+  /// first (its `.part` or absent file is not deleted) and the episode queues
+  /// fresh with its original naming and ceiling.
+  Future<HongguoDownloadResult> redownload(HongguoDownloadItem task) async {
+    await remove(task.id);
+    return await download(
+      vid: task.id,
+      seriesId: task.seriesId,
+      title: task.title,
+      part: task.part,
+      index: task.index,
+      parts: task.parts,
+      maxHeight: task.maxHeight,
+      cover: task.cover,
+    );
+  }
+
   Future<void> pause(String id) async {
     final item = _items.where((row) => row.id == id).firstOrNull;
     if (item == null || _dropping.contains(id) || _pendingDrops.contains(id) || _stops[id] == _HongguoStop.drop) {

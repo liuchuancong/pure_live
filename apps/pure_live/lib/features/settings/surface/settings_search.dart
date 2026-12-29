@@ -324,11 +324,6 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
     _hit(SettingsSection.danmakuDisplay, s.pipDanmakuScale, 'pip compact danmaku scale factor 小窗 画中画 弹幕 比例 缩放'),
     _hit(SettingsSection.danmakuDisplay, s.styleReset, 'reset default 恢复默认 弹幕'),
     _hit(SettingsSection.danmakuDisplay, s.miniDanmakuVisible, 'pip danmaku 小窗 弹幕 画中画'),
-    _hit(
-      SettingsSection.danmakuDisplay,
-      s.danmakuDisplayMode,
-      'danmaku display mode overlay bottom scrolling list 弹幕 显示方式 滚动 覆盖 底部 小窗 画中画',
-    ),
     // Kernel.
     _hit(SettingsSection.kernel, s.engineTitle, 'player kernel engine mpv ijk better_player exo 播放内核 引擎 切换播放器'),
     _hit(SettingsSection.kernel, s.hardwareDecoding, 'hardware decoder hwdec gpu 硬件解码'),
@@ -809,6 +804,8 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
     // Hongguo: the station's rendition and the decoder notes learned on this
     // machine.
     _hit(SettingsSection.hongguo, s.hongguoQuality, 'hongguo quality rendition 红果 清晰度 画质'),
+    _hit(SettingsSection.hongguo, t.hongguo.feedSpeedDefaultTitle, 'hongguo default speed rate playback 红果 默认 倍速 速度'),
+    _hit(SettingsSection.hongguoInterface, t.hongguo.feedHomeFormTitle, 'hongguo home feed wall immersive 红果 首页 形态 沉浸流 海报墙'),
     _hit(SettingsSection.hongguo, t.hongguo.decoderLessons, 'hongguo decoder codec failure 红果 解码 能力 记录'),
     _hit(SettingsSection.accounts, t.account.webLoginTitle, 'bilibili account login web 账号 登录 网页'),
     _hit(
