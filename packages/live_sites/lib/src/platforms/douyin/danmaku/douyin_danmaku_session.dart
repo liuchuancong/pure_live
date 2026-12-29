@@ -165,7 +165,7 @@ final class DouyinDanmakuSession implements LiveDanmakuSession {
     );
     _socket = socket;
     if (await socket.start()) return null;
-    return LiveSiteError.network(siteId: douyinSiteId, message: 'danmaku connect failed on $endpoint');
+    return LiveSiteError.network(siteId: douyinSiteId, message: 'danmaku connect failed on ${endpoint.host}');
   }
 
   void _onFrame(Object frame) {

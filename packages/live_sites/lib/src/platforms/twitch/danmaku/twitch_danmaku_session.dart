@@ -180,7 +180,7 @@ final class TwitchDanmakuSession implements LiveDanmakuSession {
     );
     _socket = socket;
     if (await socket.start()) return null;
-    return LiveSiteError.network(siteId: twitchSiteId, message: 'danmaku connect failed on ${socket.uri}');
+    return LiveSiteError.network(siteId: twitchSiteId, message: 'danmaku connect failed on ${socket.uri.host}');
   }
 
   /// The IRC login and join of one connection: Twitch confirms nothing, so an

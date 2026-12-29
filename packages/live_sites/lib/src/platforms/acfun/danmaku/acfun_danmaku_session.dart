@@ -203,7 +203,7 @@ final class AcfunDanmakuSession implements LiveDanmakuSession {
     );
     _socket = socket;
     if (!await socket.start()) {
-      return LiveSiteError.network(siteId: acfunSiteId, message: 'danmaku connect failed on ${socket.uri}');
+      return LiveSiteError.network(siteId: acfunSiteId, message: 'danmaku connect failed on ${socket.uri.host}');
     }
     _opens += 1;
     _heartbeats = 0;

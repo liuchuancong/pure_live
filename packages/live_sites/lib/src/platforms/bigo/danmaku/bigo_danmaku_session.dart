@@ -189,7 +189,7 @@ final class BigoDanmakuSession implements LiveDanmakuSession {
     );
     _socket = socket;
     if (!await socket.start()) {
-      return LiveSiteError.network(siteId: bigoSiteId, message: 'danmaku connect failed on ${socket.uri}');
+      return LiveSiteError.network(siteId: bigoSiteId, message: 'danmaku connect failed on ${socket.uri.host}');
     }
     return null;
   }

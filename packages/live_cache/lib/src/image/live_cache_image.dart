@@ -204,6 +204,14 @@ final class _CacheImageCompleter extends ImageStreamCompleter {
   ImageStreamListener? _forwarder;
   bool _forwarding = false;
 
+  /// Pins the animation completer against the framework's own disposal rule
+  /// — a stream everyone has left and no handle holds is disposed — because
+  /// this class's own detach is exactly that departure: the next watcher
+  /// must still find an attachable stream underneath. The handle pins the
+  /// stream, not the frames; with no listeners the animation still holds
+  /// its next frame instead of decoding on.
+  ImageStreamCompleterHandle? _keepAlive;
+
   /// Draws one decoded image, replacing any earlier frame sequence.
   void emitStatic(ImageInfo info) {
     _stopAnimation();
@@ -221,11 +229,13 @@ final class _CacheImageCompleter extends ImageStreamCompleter {
   /// Starts a multi-frame sequence, replacing any earlier one.
   void play(ui.Codec codec) {
     _stopAnimation();
-    _animation = MultiFrameImageStreamCompleter(
+    final animation = MultiFrameImageStreamCompleter(
       codec: Future<ui.Codec>.syncValue(codec),
       scale: scale,
       debugLabel: debugLabel,
     );
+    _animation = animation;
+    _keepAlive = animation.keepAlive();
     _forwarder = ImageStreamListener((info, synchronousCall) => setImage(info));
     if (hasListeners) {
       _attach();
@@ -259,6 +269,15 @@ final class _CacheImageCompleter extends ImageStreamCompleter {
     }
   }
 
+  @override
+  @mustCallSuper
+  void onDisposed() {
+    // The cache evicted this completer: the pinned animation and its handle
+    // leave with it, or the codec outlives every reader of the entry.
+    _stopAnimation();
+    super.onDisposed();
+  }
+
   void _attach() {
     final animation = _animation;
     final forwarder = _forwarder;
@@ -280,6 +299,12 @@ final class _CacheImageCompleter extends ImageStreamCompleter {
   }
 
   void _stopAnimation() {
+    // The handle goes first: its own release asks the pinned stream to
+    // dispose if nobody watches, and the detach below is exactly that
+    // departure — a handle dropped after the fact would trip the handle's
+    // own never-after-disposal check.
+    _keepAlive?.dispose();
+    _keepAlive = null;
     _detach();
     _animation = null;
     _forwarder = null;

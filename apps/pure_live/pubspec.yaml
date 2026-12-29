@@ -56,7 +56,7 @@ dependencies:
   flutter_svg: ^2.5.1 # SVG 图片渲染
   lucide_icons_flutter: ^4.0.5 # Lucide 图标库
   material_ui: ^1.13.0 # Material 组件库（Flutter 3.47 起替代 package:flutter/material.dart）
-  flame_barrage: ^0.0.11 # 飞行弹幕渲染（media_core_danmaku 的火焰宿主）
+  flame_barrage: ^0.0.12 # 飞行弹幕渲染（media_core_danmaku 的火焰宿主）
   flutter_lyric: ^4.1.0 # 高性能 Canvas 歌词渲染（逐字高亮/景深模糊/预设动效）
   palette_generator_plus: ^1.0.0 # 背景取色（文字明暗决策）
   pretty_qr_code: ^3.6.0 # 生成二维码

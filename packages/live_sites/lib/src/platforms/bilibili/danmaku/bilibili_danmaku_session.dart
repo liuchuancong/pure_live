@@ -181,7 +181,7 @@ final class BilibiliDanmakuSession implements LiveDanmakuSession {
     );
     _socket = socket;
     if (!await socket.start()) {
-      return LiveSiteError.network(siteId: bilibiliSiteId, message: 'danmaku connect failed on $endpoint');
+      return LiveSiteError.network(siteId: bilibiliSiteId, message: 'danmaku connect failed on ${endpoint.host}');
     }
     _joined = false;
     _join = Timer(BilibiliDanmakuProtocol.joinTimeout, () {

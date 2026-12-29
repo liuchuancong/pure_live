@@ -217,7 +217,7 @@ final class ChzzkDanmakuSession extends DanmakuSessionBase {
     );
     _socket = socket;
     if (!await socket.start()) {
-      return LiveSiteError.network(siteId: chzzkSiteId, message: 'danmaku connect failed on $endpoint');
+      return LiveSiteError.network(siteId: chzzkSiteId, message: 'danmaku connect failed on ${endpoint.host}');
     }
     run.armJoinTimeout(ChzzkDanmakuCodec.joinTimeout, () {
       _scheduleReconnect(run, 'join timed out');

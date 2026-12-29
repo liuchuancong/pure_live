@@ -237,10 +237,44 @@ final class AcfunSite implements LiveSite {
     return AcfunRoomParser.roomDetail(response.text, authorId: id, status: response.status);
   }
 
+  /// How long one room's `detail` answer is shared. One open reads the room
+  /// once for the page and once more per capability — the qualities and the
+  /// lines each pull a whole `detail` — and a fallback sweep replays the
+  /// pair again: without the memo a single open sends three `live/info` and
+  /// three `startPlay` for the same room. The signed URLs outlive the
+  /// window by minutes; a refresh reads `info` and never this memo.
+  static const Duration _detailLifetime = Duration(seconds: 5);
+  final Map<String, ({Future<LiveRoom> detail, DateTime at})> _details = {};
+
   /// The room with its broadcast and danmaku arguments: `live/info`, then
   /// `startPlay` when it says live. `startPlay` decides the restriction, and
-  /// the start time comes from `live/info` else from it.
-  Future<LiveRoom> detail(String roomId) async {
+  /// the start time comes from `live/info` else from it. Answers are shared
+  /// for [_detailLifetime], concurrent callers included, so the qualities
+  /// and the lines of one open stand on one read (the playback contract's
+  /// own words); a failed read leaves nothing behind.
+  Future<LiveRoom> detail(String roomId) {
+    final id = authorId(roomId);
+    final at = now();
+    final memo = _details[id];
+    if (memo != null) {
+      if (at.isBefore(memo.at.add(_detailLifetime))) return memo.detail;
+      _details.remove(id);
+    }
+    final future = _detail(roomId);
+    _details[id] = (detail: future, at: at);
+    unawaited(
+      future.then(
+        (_) {},
+        onError: (Object _) {
+          final stale = _details[id];
+          if (stale != null && identical(stale.detail, future)) _details.remove(id);
+        },
+      ),
+    );
+    return future;
+  }
+
+  Future<LiveRoom> _detail(String roomId) async {
     final room = await info(roomId);
     if (!room.broadcast.isLiveNow) return room;
     final play = await startPlay(room.roomId);

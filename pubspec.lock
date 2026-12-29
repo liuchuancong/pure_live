@@ -1037,10 +1037,10 @@ packages:
     dependency: transitive
     description:
       name: flame_barrage
-      sha256: "6fb000faf01678188d224e9db7119f22a3c7589550f929014e5ba1d48164a357"
+      sha256: "55fc918aedcf0518c7b10ad5c3f98ebb9258d7acf891846a020d0021f6dae688"
       url: "https://pub.dev"
     source: hosted
-    version: "0.0.11"
+    version: "0.0.12"
   flutter:
     dependency: transitive
     description: flutter
