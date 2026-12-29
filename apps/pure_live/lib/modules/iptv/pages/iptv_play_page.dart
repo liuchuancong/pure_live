@@ -1050,24 +1050,67 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
   void _toggleGuideBoard() {
     final channel = _channel;
     if (channel == null) return;
-    void sheet() => unawaited(
-      showIptvGuide(context, channel: channel, catchup: _catchup, onCatchup: _playCatchup, onBackToLive: _open),
-    );
+    final verdict = _guideDockVerdict();
+    if (!verdict.stacked && !verdict.sidebar) {
+      unawaited(
+        showIptvGuide(context, channel: channel, catchup: _catchup, onCatchup: _playCatchup, onBackToLive: _open),
+      );
+      return;
+    }
+    setState(() {
+      if (verdict.stacked) {
+        _stackedGuideOpen = !verdict.up;
+      } else {
+        _guideSidebarOpen = !verdict.up;
+      }
+    });
+  }
+
+  /// The guide's docked verdict at this moment: which board the width has
+  /// chosen — the phone's under-stage one or the docked sidebar — and
+  /// whether either stands up right now. The layout, the head capsule and
+  /// the taps all read the same facts, asked at each one's own moment, so
+  /// a fold can never disagree with what is on the screen.
+  ({bool stacked, bool sidebar, bool up}) _guideDockVerdict() {
     final tv = ref.read(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
     if (tv || _presentationMode != PresentationMode.normal) {
-      sheet();
-      return;
+      return (stacked: false, sidebar: false, up: false);
     }
     final width = AdaptiveLayoutScope.of(context).area.size.width;
     if (!widget.embedded && width < 680) {
-      setState(() => _stackedGuideOpen = !(_stackedGuideOpen ?? true));
-      return;
+      return (stacked: true, sidebar: false, up: _stackedGuideOpen ?? true);
     }
     if (width >= 720) {
-      setState(() => _guideSidebarOpen = !(_guideSidebarOpen ?? (!widget.embedded && width >= 1040)));
+      return (stacked: false, sidebar: true, up: _guideSidebarOpen ?? (!widget.embedded && width >= 1040));
+    }
+    return (stacked: false, sidebar: false, up: false);
+  }
+
+  /// The picture's blank tap: a docked guide takes it as its fold — the
+  /// door that opened the board stays for the way back — and with nothing
+  /// docked the tap wakes the chrome. The zapper keeps its own catcher
+  /// under its panel; a locked picture answers neither.
+  void _foldBlank() {
+    if (_locked) {
+      _wake();
       return;
     }
-    sheet();
+    if (_zapperOpen) {
+      _closeZapper();
+      return;
+    }
+    final verdict = _guideDockVerdict();
+    if (!verdict.up) {
+      _wake();
+      return;
+    }
+    setState(() {
+      if (verdict.stacked) {
+        _stackedGuideOpen = false;
+      } else {
+        _guideSidebarOpen = false;
+      }
+    });
   }
 
   void _revealPointer() {
@@ -1342,52 +1385,80 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
   /// The zapper as a layer standing on [foot] pixels of chrome: over a stage
   /// the panel's bottom edge sits on the transport's own top edge; over the
   /// stacked phone page it runs to the page's floor, its transport being up
-  /// on the picture's own edge with no row below it to keep clear of.
+  /// on the picture's own edge with no row below it to keep clear of. The
+  /// blank around the panel folds it: a catcher spans the same band — it
+  /// stops at the foot line, so the transport's buttons stay alive — and
+  /// sits under the panel, whose own surface answers first.
   Widget _zapperOverlay(BuildContext context, IptvChannel channel, {required double foot}) {
-    return PositionedDirectional(
-      start: 0,
-      top: 0,
-      bottom: foot,
-      child: LayoutBuilder(
-        builder: (context, stage) {
-          final width = math.min<double>(720, stage.maxWidth * .92);
-          return Padding(
-            padding: const EdgeInsets.all(DsSpace.s8),
-            child: SizedBox(
-              width: width - DsSpace.s8 * 2,
-              child: IptvZapper(
-                channel: channel,
-                onPlayChannel: (next) {
-                  _closeZapper();
-                  if (next.id == _channel?.id) {
-                    // The same channel: a replay goes back to the live
-                    // stream, live stays live.
-                    if (_catchup != null) unawaited(_open());
-                    return;
-                  }
-                  _openChannel(next);
-                },
-                onCatchup: (next, programme) async {
-                  _closeZapper();
-                  await _replayOn(next, programme);
-                },
-                onClose: () => unawaited(_leave()),
-              ),
-            ),
-          );
-        },
-      ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PositionedDirectional(
+          start: 0,
+          top: 0,
+          end: 0,
+          bottom: foot,
+          child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _closeZapper, child: const SizedBox.expand()),
+        ),
+        PositionedDirectional(
+          start: 0,
+          top: 0,
+          bottom: foot,
+          child: LayoutBuilder(
+            builder: (context, stage) {
+              final width = math.min<double>(720, stage.maxWidth * .92);
+              return Padding(
+                padding: const EdgeInsets.all(DsSpace.s8),
+                child: SizedBox(
+                  width: width - DsSpace.s8 * 2,
+                  child: IptvZapper(
+                    channel: channel,
+                    onPlayChannel: (next) {
+                      _closeZapper();
+                      if (next.id == _channel?.id) {
+                        // The same channel: a replay goes back to the live
+                        // stream, live stays live.
+                        if (_catchup != null) unawaited(_open());
+                        return;
+                      }
+                      _openChannel(next);
+                    },
+                    onCatchup: (next, programme) async {
+                      _closeZapper();
+                      await _replayOn(next, programme);
+                    },
+                    onClose: () => unawaited(_leave()),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
-  /// One way out for the header, the system and Escape. The zapper and a
-  /// presentation this page owns are layers above the route: each back press
-  /// closes one. An embedded pane never pops its host, and hands the list its
-  /// focus once the final layer is gone.
+  /// One way out for the header, the system and Escape. The zapper, a
+  /// docked guide board and a presentation this page owns are layers above
+  /// the route: each back press closes one. An embedded pane never pops its
+  /// host, and hands the list its focus once the final layer is gone.
   Future<void> _leave() async {
     if (!mounted) return;
     if (_zapperOpen) {
       _closeZapper();
+      return;
+    }
+    // A docked guide board folds before the route leaves: the back key
+    // takes one layer at a time, the same order the blank tap reads.
+    final verdict = _guideDockVerdict();
+    if (verdict.up) {
+      setState(() {
+        if (verdict.stacked) {
+          _stackedGuideOpen = false;
+        } else {
+          _guideSidebarOpen = false;
+        }
+      });
       return;
     }
     final handle = _handle;
@@ -2176,8 +2247,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     // therefore stands the zapper down.
     final zapperRidesPage = stackedMobile && !tv;
     final stackedGuideOpen = _stackedGuideOpen ?? true;
-    final boardBesidePicture =
-        (canDockSidebar && sidebarOpen) || (stackedMobile && stackedGuideOpen);
+    final boardBesidePicture = (canDockSidebar && sidebarOpen) || (stackedMobile && stackedGuideOpen);
     final subtitle = replay != null
         ? (badge: t.iptv.playingCatchup, text: replay.title, accent: true)
         : !browse.showProgrammeLine || boardBesidePicture
@@ -2477,6 +2547,10 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                             visible: _barVisible,
                             width: constraints.maxWidth,
                             control: control,
+                            // The room's solid window, in full: the flat bars,
+                            // and the way back an explicit arrow leading the
+                            // top-left corner — not the pip glyph in a pod.
+                            solid: true,
                             onRestore: () => unawaited(_leave()),
                             onClose: _closeChannel,
                             onWake: _wake,
@@ -2792,7 +2866,9 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                                           },
                                           child: GestureDetector(
                                             behavior: HitTestBehavior.opaque,
-                                            onTap: _wake,
+                                            // The blank's single tap folds a panel
+                                            // before it wakes the chrome.
+                                            onTap: _foldBlank,
                                             // A double click is the fullscreen toggle,
                                             // the reference's click on the picture; the
                                             // tap alone keeps naming the channel's info.
@@ -3402,9 +3478,9 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                               ),
                             if (_barVisible && _openPanel == 'aspect')
                               PlayerPanelHost(
-                              anchorKey: _aspectAnchor,
-                              barKey: _barAnchor,
-                              width: kPlayerPanelChoiceWidth,
+                                anchorKey: _aspectAnchor,
+                                barKey: _barAnchor,
+                                width: kPlayerPanelChoiceWidth,
                                 child: PlayerOverlayPanel(
                                   title: t.iptv.aspectLabel,
                                   children: [

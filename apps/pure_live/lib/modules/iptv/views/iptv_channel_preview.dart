@@ -258,6 +258,9 @@ final class _IptvChannelPreviewVideoState extends ConsumerState<IptvChannelPrevi
             preset: ref.read(modulePlayerPresetsProvider)[PlayerModuleScope.iptv],
           ),
         ),
+        // The viewer's own engine answers the glance: the preview kernel
+        // carries the room kernel's registry, so the pick selects instead
+        // of refusing.
         preferredBackend: ref.read(playerKernelBackendProvider).id,
       );
     } on Object {

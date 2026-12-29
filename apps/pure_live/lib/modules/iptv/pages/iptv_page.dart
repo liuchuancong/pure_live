@@ -10,6 +10,7 @@ import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:media_core/media_core.dart' show PresentationMode;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_inline_search.dart' show showPageInlineSearch;
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/iptv/browse/iptv_browse_settings.dart'
@@ -104,11 +105,23 @@ final class _IptvPageState extends ConsumerState<IptvPage> {
     super.dispose();
   }
 
-  /// The reference's Ctrl+F: the toolbar's search field takes the keyboard.
+  /// The reference's Ctrl+F: the head's search takes the keyboard — its own
+  /// field where the shell shows one, its panel where it does not. The TV's
+  /// toolbar field is the page's own, so there the focus stays.
   void _focusSearch() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _searchFocus.requestFocus();
-    });
+    if (ref.read(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _searchFocus.requestFocus();
+      });
+      return;
+    }
+    final t = context.t;
+    unawaited(
+      showPageInlineSearch(
+        context,
+        search: (hint: t.iptv.searchChannels, take: (word) => ref.read(iptvSearchHandoffProvider.notifier).hand(word)),
+      ),
+    );
   }
 
   @override
@@ -460,9 +473,12 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
   }
 }
 
-/// The channel list pane's head row: the scope tabs and the name search.
-/// The playlist picker and the sync verbs live in the page's top-left source
-/// row; this line is the list's own two controls and nothing else.
+/// The channel list pane's head row: the scope tabs leading, the groups chip
+/// and the order closing the line's end. The name search lives in the shell's
+/// head — its field where one shows, its Ctrl+K panel where one does not —
+/// and a TV build keeps the page's own field. The playlist picker and the
+/// sync verbs live in the page's top-left source row; this line is the list's
+/// own controls and nothing else.
 final class _ChannelsToolbar extends ConsumerWidget {
   const _ChannelsToolbar({required this.channels, required this.search, required this.searchFocus, this.groupsEntry});
 
@@ -508,12 +524,12 @@ final class _ChannelsToolbar extends ConsumerWidget {
         child: Text(order == IptvChannelOrder.name ? t.iptv.sortByName : t.iptv.sortDefault),
       ),
     );
-    // A TV build reads the field as text until OK: a live search field would
-    // eat the remote's arrows for caret moves. The other form factors keep
-    // the search field's own shape — its magnifier and clear — the sources
-    // page's same swap; the bare text field read as a filter box, not a
-    // search.
-    final field = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv
+    // The head's search owns the word on every non-TV surface — its field at
+    // the top, or its Ctrl+K panel — and a second field read as the page
+    // disagreeing with itself. A TV build keeps the field: no head carries a
+    // search there, and a TV reads the field as text until OK (a live field
+    // would eat the remote's arrows for caret moves).
+    final Widget? field = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv
         ? TvInputField(
             controller: search,
             focusNode: searchFocus,
@@ -521,13 +537,7 @@ final class _ChannelsToolbar extends ConsumerWidget {
             semanticLabel: t.iptv.searchChannels,
             onChanged: (value) => ref.read(iptvChannelsProvider.notifier).setQuery(value),
           )
-        : DsSearchField(
-            controller: search,
-            focusNode: searchFocus,
-            placeholder: t.iptv.searchChannels,
-            semanticLabel: t.iptv.searchChannels,
-            onChanged: (value) => ref.read(iptvChannelsProvider.notifier).setQuery(value),
-          );
+        : null;
     return LayoutBuilder(
       builder: (context, constraints) {
         // Large accessibility text makes the three intrinsic segments exceed
@@ -541,21 +551,9 @@ final class _ChannelsToolbar extends ConsumerWidget {
             children: [
               scope,
               const Spacer(),
-              if (groupsEntry == null)
-                SizedBox(width: 200, child: field)
-              else ...[
-                // The search caps at 200 and the groups chip keeps the
-                // line's end; a loose Flexible is what makes the cap real —
-                // a tight Expanded would enforce the full leftover width
-                // over it, and a hard SizedBox would fight the chip on the
-                // narrow end of the band.
-                Flexible(
-                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 200), child: field),
-                ),
-                groupsEntry!,
-              ],
-              // The order closes the line, beside the field it orders — not
-              // beside the tabs, where it read as a third tab.
+              if (field case final field?) SizedBox(width: 200, child: field),
+              ?groupsEntry,
+              // The groups chip and the order close the line's end.
               orderButton,
             ],
           );
@@ -572,27 +570,25 @@ final class _ChannelsToolbar extends ConsumerWidget {
           spacing: DsSpace.s8,
           children: [
             // The scope alone on its line, the way a tab row reads; the
-            // list's controls (the search and the order) share the line
+            // list's controls (the groups chip and the order) share the line
             // under it. The order button used to ride the tabs' end, where
             // it read as a third tab and sat off their baseline.
             scope,
             if (sharesLine)
-              // The search and the groups chip share the second line: two
-              // filters of the same list, not two stray rows. The order
-              // closes the line, beside the field it orders.
               Row(
                 spacing: DsSpace.s8,
                 children: [
-                  Expanded(child: field),
+                  if (field case final field?) Expanded(child: field) else const Spacer(),
                   if (groupsEntry case final entry?) Flexible(child: entry),
                   orderButton,
                 ],
               )
             else ...[
-              field,
+              ?field,
               Row(
                 spacing: DsSpace.s8,
                 children: [
+                  const Spacer(),
                   if (groupsEntry case final entry?) Flexible(child: entry),
                   orderButton,
                 ],
