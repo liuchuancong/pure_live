@@ -59,5 +59,10 @@
   "renditionNone": "这个视频没有可播放的清晰度",
   "renditionGone": "当前清晰度已不再提供，请换一档",
   "seekRecoveryStuck": "进度跳转没有得到回应，请重试",
-  "videoReplaced": "已经换到别的视频了"
+  "videoReplaced": "已经换到别的视频了",
+  "shortcutSeekBack": "后退",
+  "shortcutSeekForward": "快进",
+  "shortcutSpeedDown": "减速播放",
+  "shortcutSpeedUp": "加速播放",
+  "shortcutWindowFullscreen": "窗口全屏"
 }

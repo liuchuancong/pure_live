@@ -59,5 +59,10 @@
   "renditionNone": "This video has no playable quality",
   "renditionGone": "The quality you were watching is no longer offered; pick another",
   "seekRecoveryStuck": "The seek never got its answer; try again",
-  "videoReplaced": "Another video has taken its place"
+  "videoReplaced": "Another video has taken its place",
+  "shortcutSeekBack": "Seek back",
+  "shortcutSeekForward": "Seek forward",
+  "shortcutSpeedDown": "Slower",
+  "shortcutSpeedUp": "Faster",
+  "shortcutWindowFullscreen": "Windowed fullscreen"
 }
