@@ -30,11 +30,11 @@ final routeObserverProvider = RouteObserverProvider._();
 final class RouteObserverProvider
     extends
         $FunctionalProvider<
-          RouteObserver<ModalRoute<void>>,
-          RouteObserver<ModalRoute<void>>,
-          RouteObserver<ModalRoute<void>>
+          AppRouteObserver,
+          AppRouteObserver,
+          AppRouteObserver
         >
-    with $Provider<RouteObserver<ModalRoute<void>>> {
+    with $Provider<AppRouteObserver> {
   /// The observer a window's router installs and its route-aware pages
   /// subscribe to.
   ///
@@ -58,27 +58,24 @@ final class RouteObserverProvider
 
   @$internal
   @override
-  $ProviderElement<RouteObserver<ModalRoute<void>>> $createElement(
-    $ProviderPointer pointer,
-  ) => $ProviderElement(pointer);
+  $ProviderElement<AppRouteObserver> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
 
   @override
-  RouteObserver<ModalRoute<void>> create(Ref ref) {
+  AppRouteObserver create(Ref ref) {
     return routeObserver(ref);
   }
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(RouteObserver<ModalRoute<void>> value) {
+  Override overrideWithValue(AppRouteObserver value) {
     return $ProviderOverride(
       origin: this,
-      providerOverride: $SyncValueProvider<RouteObserver<ModalRoute<void>>>(
-        value,
-      ),
+      providerOverride: $SyncValueProvider<AppRouteObserver>(value),
     );
   }
 }
 
-String _$routeObserverHash() => r'8a140576712c4c055d4a3133b12a4701081de63b';
+String _$routeObserverHash() => r'fdea64e52150ec17649c14671d7cfc43cb37c97d';
 
 /// The bookkeeper behind the shared-element flights (`PlSharedElementSource`
 /// stage from it, targets read it, the observer drives it). One per window,

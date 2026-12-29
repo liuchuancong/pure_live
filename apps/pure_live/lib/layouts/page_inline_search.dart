@@ -29,6 +29,7 @@ PageInlineSearch? pageInlineSearch(
   AppModule module,
   NavigationItem page, {
   required void Function(NavigationItem page) openPage,
+  void Function(String word)? openOnlineSearch,
 }) {
   switch (module) {
     case AppModule.live:
@@ -70,31 +71,29 @@ PageInlineSearch? pageInlineSearch(
       if (!searchable.contains(page)) return null;
       return (hint: t.iptv.searchChannels, take: (word) => ref.read(iptvSearchHandoffProvider.notifier).hand(word));
     case AppModule.vod:
-      // The list pages narrow their own loaded content in place; the
-      // search page (with its own field) and the live-room page stand
-      // without a slot.
-      const filterable = {
-        NavigationItem.vod,
-        NavigationItem.vodRegions,
-        NavigationItem.vodRankings,
-        NavigationItem.vodPgc,
-        NavigationItem.vodPersonal,
-        NavigationItem.vodDownloads,
-        NavigationItem.vodLocal,
-      };
-      if (!filterable.contains(page)) return null;
-      return (hint: t.vod.searchHint, take: (word) => ref.read(inlineFilterProvider(page).notifier).search(word));
+      // Browsing pages send the shell search to the online VOD search route
+      // (carrying ?q=); local management pages narrow their own loaded list
+      // and say so in the hint rather than promising online search.
+      const onlinePages = {NavigationItem.vod, NavigationItem.vodRegions, NavigationItem.vodRankings, NavigationItem.vodPgc};
+      const localPages = {NavigationItem.vodPersonal, NavigationItem.vodDownloads};
+      if (onlinePages.contains(page)) {
+        final online = openOnlineSearch;
+        if (online != null) return (hint: t.vod.searchHint, take: online);
+        return (hint: t.vod.searchHint, take: (word) => ref.read(inlineFilterProvider(page).notifier).search(word));
+      }
+      if (!localPages.contains(page)) return null;
+      return (hint: t.common.filterCurrentList, take: (word) => ref.read(inlineFilterProvider(page).notifier).search(word));
     case AppModule.huya:
-      // The video station's three views share the one grid, and each reads
-      // its own slot: written to the home's alone, a word typed over 专区
-      // or 排行 narrowed nothing on the page it was typed on and waited on
-      // the home wall instead. The downloads page keeps its own, as before.
-      const videoViews = {NavigationItem.huyaHome, NavigationItem.huyaChannels, NavigationItem.huyaRank};
-      if (page == NavigationItem.huyaDownloads) {
+      const onlineViews = {NavigationItem.huyaHome, NavigationItem.huyaChannels, NavigationItem.huyaRank};
+      if (onlineViews.contains(page)) {
+        final online = openOnlineSearch;
+        if (online != null) return (hint: t.huya.searchHint, take: online);
         return (hint: t.huya.searchHint, take: (word) => ref.read(inlineFilterProvider(page).notifier).search(word));
       }
-      if (!videoViews.contains(page)) return null;
-      return (hint: t.huya.searchHint, take: (word) => ref.read(inlineFilterProvider(page).notifier).search(word));
+      if (page == NavigationItem.huyaDownloads) {
+        return (hint: t.common.filterCurrentList, take: (word) => ref.read(inlineFilterProvider(page).notifier).search(word));
+      }
+      return null;
     case AppModule.music:
       // The search surface carries its own field — the discover page's
       // embedded bar, the library's field under its own — so the toolbar's
@@ -122,16 +121,23 @@ PageInlineSearch? pageInlineSearch(
         },
       );
     case AppModule.hongguo:
-      // The shelves narrow their own loaded series in place.
-      const filterable = {
+      // Browsing pages search online (the feed does not read inlineFilter, so
+      // filtering locally there showed a box that did nothing); the owned
+      // shelves narrow their own loaded series and label it as such.
+      const onlinePages = {
         NavigationItem.hongguoHome,
         NavigationItem.hongguoFind,
+        NavigationItem.hongguoLatest,
         NavigationItem.hongguoRank,
-        NavigationItem.hongguoFavorites,
-        NavigationItem.hongguoHistory,
       };
-      if (!filterable.contains(page)) return null;
-      return (hint: t.hongguo.searchHint, take: (word) => ref.read(inlineFilterProvider(page).notifier).search(word));
+      const shelfPages = {NavigationItem.hongguoFavorites, NavigationItem.hongguoHistory};
+      if (onlinePages.contains(page)) {
+        final online = openOnlineSearch;
+        if (online != null) return (hint: t.hongguo.searchHint, take: online);
+        return (hint: t.hongguo.searchHint, take: (word) => ref.read(inlineFilterProvider(page).notifier).search(word));
+      }
+      if (!shelfPages.contains(page)) return null;
+      return (hint: t.common.filterCurrentList, take: (word) => ref.read(inlineFilterProvider(page).notifier).search(word));
   }
 }
 

@@ -9,10 +9,11 @@ import 'package:media_core_live/media_core_live.dart';
 import 'package:media_core_media_kit/media_core_media_kit.dart' hide PlayerConfiguration;
 import 'package:media_core_mediasession/media_core_mediasession.dart' show mediaSessionArtUriKey, mediaSessionArtistKey;
 import 'package:media_core_mpv_audio/media_core_mpv_audio.dart' show MpvAudioAdapterFactory;
-import 'package:pure_live/app/providers/navigation/module/module_providers.dart' show SelectedModuleController, SelectedModuleControllerProvider, selectedModuleProvider;
-import 'package:pure_live/app/providers/window/presentation/presentation_providers.dart' show presentationDriverProvider;
-import 'package:pure_live/features/settings/playback/tuning/better_player_tuning.dart'
-    show betterPlayerTuningProvider;
+import 'package:pure_live/app/providers/navigation/module/module_providers.dart'
+    show SelectedModuleController, SelectedModuleControllerProvider, selectedModuleProvider;
+import 'package:pure_live/app/providers/window/presentation/presentation_providers.dart'
+    show presentationDriverProvider;
+import 'package:pure_live/features/settings/playback/tuning/better_player_tuning.dart' show betterPlayerTuningProvider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'player_providers.g.dart';
@@ -27,9 +28,6 @@ part 'player_providers.g.dart';
 /// kernel is disposed with every handle it owns, so no player survives the
 /// sandbox wall, and the incoming module starts a fresh one.
 @Riverpod(keepAlive: true, dependencies: [SelectedModuleController])
-
-
-
 PlayerKernel playerKernel(Ref ref) => createPlayerKernel(ref);
 
 /// The Better Player registration carrying the kernel page's tunables.
@@ -42,12 +40,17 @@ PlayerKernel playerKernel(Ref ref) => createPlayerKernel(ref);
 BetterPlayerAdapterFactory betterPlayerAdapterFactory(Ref ref) {
   final tuning = ref.read(betterPlayerTuningProvider);
   return BetterPlayerAdapterFactory(
-    configuration: PlayerConfiguration(rotation: tuning.rotation.toDouble()),
+    // A custom configuration replaces the adapter's default whole, and the
+    // default is what keeps the engine's own controls off — the app draws
+    // its chrome over the picture, and the native bar above it read as a
+    // second player. Carry the switch explicitly.
+    configuration: PlayerConfiguration(
+      rotation: tuning.rotation.toDouble(),
+      controlsConfiguration: const PlayerControlsConfiguration(showControls: false),
+    ),
     configureDataSource: (source, dataSource) => dataSource.copyWith(
       bufferingConfiguration: ref.read(betterPlayerTuningProvider).buffering.configuration,
-      cacheConfiguration: ref.read(betterPlayerTuningProvider).cache
-          ? const CacheConfiguration(useCache: true)
-          : null,
+      cacheConfiguration: ref.read(betterPlayerTuningProvider).cache ? const CacheConfiguration(useCache: true) : null,
     ),
   );
 }
@@ -104,7 +107,6 @@ void primePlayerEngine() => MediaKitPlayerAdapter.ensureInitialized();
 /// watched. No pool, no recovery either: a preview that failed has a cover
 /// to fall back to, and the next hover starts fresh.
 @Riverpod(keepAlive: true, dependencies: [SelectedModuleController])
-
 PlayerKernel previewKernel(Ref ref) => createPreviewKernel(ref);
 
 /// Builds one window's preview kernel.
@@ -112,9 +114,20 @@ PlayerKernel createPreviewKernel(Ref ref) {
   // One kernel per module, the room kernel's own lifecycle: leaving the
   // module disposes it with every preview it might still hold.
   ref.watch(selectedModuleProvider);
-  final kernel = PlayerKernel(
-    options: const KernelOptions(autoAttachAudio: false, enablePool: false, enableRecovery: false),
-  )..registerBackend(const MediaKitAdapterFactory().registration());
+  // The same registry the room kernel carries: a preview names the viewer's
+  // own engine and the registry answers with it, so the glance plays on the
+  // engine the page would open. No pool, no recovery, no media session —
+  // those stay the room kernel's alone.
+  final kernel =
+      PlayerKernel(options: const KernelOptions(autoAttachAudio: false, enablePool: false, enableRecovery: false))
+        ..registerBackend(const MediaKitAdapterFactory().registration())
+        ..registerBackend(const MpvAudioAdapterFactory().registration());
+  if (!kIsWeb) {
+    if (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS) {
+      kernel.registerBackend(const FlvLzcPlayerAdapterFactory().registration());
+    }
+    kernel.registerBackend(betterPlayerAdapterFactory(ref).registration());
+  }
   ref.onDispose(() => unawaited(kernel.dispose()));
   return kernel;
 }
@@ -142,11 +155,11 @@ PlayerKernel floatingVideoKernel(Ref ref) {
     if (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS) {
       kernel.registerBackend(const FlvLzcPlayerAdapterFactory().registration());
     }
-      kernel.registerBackend(betterPlayerAdapterFactory(ref).registration());
-    }
-    ref.onDispose(() => unawaited(kernel.dispose()));
-    return kernel;
+    kernel.registerBackend(betterPlayerAdapterFactory(ref).registration());
   }
+  ref.onDispose(() => unawaited(kernel.dispose()));
+  return kernel;
+}
 
 /// One live playback controller per open room: the kernel's single-slot
 /// live orchestration (line × engine sweeps, watchdogs, recovery) over
@@ -321,7 +334,6 @@ final class RoomPlaybackStandby {
 /// The app's one [RoomPlaybackStandby] (one per provider scope, so tests
 /// never share one).
 @Riverpod(keepAlive: true, dependencies: [SelectedModuleController])
-
 RoomPlaybackStandby roomPlaybackStandby(Ref ref) => createRoomPlaybackStandby(ref);
 
 /// Builds one window's parked-playback slot.

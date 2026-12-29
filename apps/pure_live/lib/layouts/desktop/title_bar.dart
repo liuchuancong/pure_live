@@ -67,6 +67,8 @@ final class WindowTitleBar extends ConsumerWidget {
             final trail = constraints.maxWidth >= LiveWindow.form;
             return Row(
               children: [
+                if (WindowChromeState.insetTrafficLights)
+                  const SizedBox(width: WindowChromeState.trafficLightInsetWidth),
                 _SidebarToggleButton(expanded: expanded, onPressed: onToggleSidebar),
                 if (trail) ...[
                   DsTooltip(
@@ -197,13 +199,17 @@ final class WindowCaptionBar extends ConsumerWidget {
     final host = ref.watch(desktopWindowHostProvider);
     final wallpaper = BackgroundActiveScope.isActiveOf(context);
     final pageTitle = title?.trim() ?? '';
-    final caption = pageTitle.isEmpty ? t.common.appTitle : '$pageTitle — ${t.common.appTitle}';
+    final caption = pageTitle.isEmpty
+        ? t.common.appTitle
+        : t.common.windowCaption(name: pageTitle, app: t.common.appTitle);
     return ColoredBox(
       color: wallpaper ? colors.surface.withValues(alpha: 0.86) : colors.surface,
       child: SizedBox(
         height: kTitleBarHeight,
         child: Row(
           children: [
+            if (WindowChromeState.insetTrafficLights)
+              const SizedBox(width: WindowChromeState.trafficLightInsetWidth),
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,

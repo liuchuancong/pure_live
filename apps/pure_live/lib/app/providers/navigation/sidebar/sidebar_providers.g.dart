@@ -53,7 +53,7 @@ final class SidebarControllerProvider
   }
 }
 
-String _$sidebarControllerHash() => r'09772b16ecd74e8e63c891a56663683453fcce50';
+String _$sidebarControllerHash() => r'07b13daa9f5ba019f92fd60e40ce4d56c23b046c';
 
 /// Owns the desktop sidebar's expanded state and width. The window width
 /// is not this controller's business: the desktop layout's caller folds

@@ -101,6 +101,39 @@ abstract final class RouteNames {
   /// (the reference's PlayDetail).
   static const String musicPlayer = '/music/player';
 
+  /// One online playlist opened as a pushed detail page (sourceId, id, optional title).
+  static const String musicPlaylist = '/music/playlist/:sourceId/:id';
+
+  static String musicPlaylistFor({
+    required String sourceId,
+    required String playlistId,
+    String? title,
+  }) {
+    final query = Uri(queryParameters: {if (title != null && title.isNotEmpty) 'title': title}).query;
+    return '/music/playlist/${Uri.encodeComponent(sourceId)}/${Uri.encodeComponent(playlistId)}'
+        '${query.isEmpty ? '' : '?$query'}';
+  }
+
+  /// One BiliMusic work's detail page (cover, parts, UP, interactions, comments).
+  static const String biliMusicVideo = '/bilimusic/video/:bvid';
+
+  static String biliMusicVideoFor(String bvid, {int? page}) {
+    final query = Uri(queryParameters: {if (page != null && page > 1) 'p': '$page'}).query;
+    return '/bilimusic/video/${Uri.encodeComponent(bvid)}${query.isEmpty ? '' : '?$query'}';
+  }
+
+  /// The location of a Bilibili video, with its part index (`?p=`) when given.
+  static String vodVideoFor(String bvid, {int? part}) {
+    final query = Uri(queryParameters: {if (part != null && part > 1) 'p': '$part'}).query;
+    return '/vod/${Uri.encodeComponent(bvid)}${query.isEmpty ? '' : '?$query'}';
+  }
+
+  /// The location of a PGC season's page, landing on [episodeId] when given.
+  static String vodSeasonFor(int seasonId, {int? episodeId}) {
+    final query = Uri(queryParameters: {if (episodeId != null && episodeId > 0) 'ep': '$episodeId'}).query;
+    return '/vod/season/$seasonId${query.isEmpty ? '' : '?$query'}';
+  }
+
   /// The BiliMusic module's player, pushed above the shell.
   static const String biliMusicPlayer = '/bilimusic/player';
 
@@ -194,15 +227,20 @@ abstract final class RouteNames {
 
   /// The location of the hongguo player for [seriesId], at [vid] and
   /// [resumeSeconds] when the caller chose them.
-  static String hongguoPlayerFor(String seriesId, {String? vid, double? resumeSeconds}) {
+  static String hongguoPlayerFor(String seriesId, {String? vid, double? resumeSeconds, int? index}) {
     final query = Uri(
       queryParameters: {
         if (vid != null && vid.isNotEmpty) 'vid': vid,
         if (resumeSeconds != null && resumeSeconds > 5) 'resume': '${resumeSeconds.round()}',
+        if (index != null && index > 0) 'index': '$index',
       },
     ).query;
     return '/hongguo/series/${Uri.encodeComponent(seriesId)}/play${query.isEmpty ? '' : '?$query'}';
   }
+
+  /// The location of one hongguo series' detail page.
+  static String hongguoSeriesFor(String seriesId) =>
+      '/hongguo/series/${Uri.encodeComponent(seriesId)}';
 
   /// The settings branch.
   static const String settings = '/settings';

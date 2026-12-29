@@ -18,7 +18,7 @@ import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/providers.dart';
 import 'package:pure_live/app/routing/navigation/root_navigator.dart' show rootNavigatorKey;
 import 'package:pure_live/app/routing/navigation/route_observer.dart'
-    show plFlightCoordinatorProvider, plFlightObserverProvider, routeObserverProvider;
+    show AppRouteObserver, plFlightCoordinatorProvider, plFlightObserverProvider, routeObserverProvider;
 import 'package:pure_live/app/routing/router/app_router.dart' show PopularRoute, appRouterProvider, buildAppRouter;
 import 'package:pure_live/app/windows/chrome/window_chrome.dart' show WindowTopResizeBand;
 import 'package:pure_live/app/windows/context/app_window_context.dart' show AppWindowContext, appWindowContextProvider;
@@ -109,7 +109,7 @@ final class _AppWindowRootState extends State<AppWindowRoot> {
         // One observer per window: a navigator observer can belong to a single
         // navigator, and every window has its own. The shared-element flight
         // bookkeeper and its observer ride the same rule.
-        routeObserverProvider.overrideWith((ref) => RouteObserver<ModalRoute<void>>()),
+        routeObserverProvider.overrideWith((ref) => AppRouteObserver()),
         plFlightCoordinatorProvider.overrideWith((ref) {
           final coordinator = PlFlightCoordinator();
           ref.onDispose(coordinator.dispose);

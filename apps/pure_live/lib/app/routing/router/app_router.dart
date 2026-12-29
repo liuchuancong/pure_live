@@ -18,7 +18,8 @@ import 'package:pure_live/app/windows/chrome/window_chrome.dart' show WindowChro
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/layouts.dart';
-import 'package:pure_live/modules/bilimusic/bilimusic.dart' show BiliMusicPlayerPage, BiliMusicPlaylistPage;
+import 'package:pure_live/modules/bilimusic/bilimusic.dart'
+    show BiliMusicPlayerPage, BiliMusicPlaylistPage, BiliMusicVideoPage;
 import 'package:pure_live/modules/hongguo/hongguo.dart'
     show HongguoPage, HongguoPlayerPage, HongguoSeriesPage, HongguoView;
 import 'package:pure_live/modules/huya/huya.dart' show HuyaSearchPage, HuyaUploaderPage, HuyaVideoPlayerPage;
@@ -45,6 +46,7 @@ import 'package:pure_live/modules/music/music.dart'
         MusicEffectsPage,
         MusicPage,
         MusicPlayerPage,
+        MusicPlaylistDetailPage,
         MusicSimilarPage,
         MusicView;
 import 'package:pure_live/modules/vod/vod.dart';
@@ -314,7 +316,11 @@ final class _SettingsSectionScreen extends ConsumerWidget {
               formFactor: ref.read(platformRuntimeProvider).environment.runtime.formFactor,
               desktopProfile: ref.read(deviceProfileProvider).isDesktop,
             )) {
-          ref.read(settingsSectionOpenProvider.notifier).setOpen(false);
+          if (ref.read(settingsChildOriginProvider) != null) {
+            closeSettingsSection(ref);
+          } else {
+            ref.read(settingsSectionOpenProvider.notifier).setOpen(false);
+          }
         }
       },
       child: _SettingsSubpage(
@@ -482,13 +488,23 @@ final class RoomRoute extends GoRouteData with $RoomRoute, PlSharedAxisRoute {
     };
     return Consumer(
       builder: (context, ref, _) {
-        final liveTitle = ref.watch(roomProvider.select((value) => (value.room?.content.title ?? '').trim()));
+        // The caption carries whose stream this is — the anchor's name,
+        // stable across a visit — while the stream title (a changing
+        // sentence) lives in the room's own topbar right below: one fact per
+        // line, nothing said twice.
+        final live = ref.watch(roomProvider.select((value) => value.room));
+        final anchor = (live?.anchor?.name ?? seed?.anchor?.name ?? '').trim();
+        final liveTitle = (live?.content.title ?? '').trim();
         final seedTitle = (seed?.content.title ?? '').trim();
-        final title = liveTitle.isNotEmpty ? liveTitle : seedTitle;
+        final title = anchor.isNotEmpty
+            ? anchor
+            : liveTitle.isNotEmpty
+            ? liveTitle
+            : seedTitle;
         return _PlayerWindowChrome(
           // The room page draws its own solid 44 px topbar under the window's
           // caption strip, so the route keeps the strip visible for windowed
-          // rooms and carries the room's title there.
+          // rooms and carries the anchor there.
           title: title.isEmpty ? null : title,
           child: RoomPage(platform: platform, roomId: roomId, room: seed),
         );
@@ -642,58 +658,57 @@ GoRouter buildAppRouter({
           state,
         ),
       ),
-      // The four stations' search pages: a deep link lands on one already
-      // answering its `?q=`, the live branch's /search without the branch —
-      // the menu entries still swap the content area in place.
+      // Push routes over the shell keep the outer WindowChromeFrame permanently
+      // disabled in its fixed slot: each page owns ONE top bar (ModuleRouteChrome
+      // for detail/search pages, StageTopBar for dark player stages), so a strip
+      // never stacks above another bar and fullscreen swaps never change depth.
       GoRoute(
         path: RouteNames.vodSearch,
-        pageBuilder: (context, state) {
-          final width = MediaQuery.sizeOf(context).width;
-          return plSharedAxisPage(
-            WindowChromeFrame(
-              child: PageLayoutScope(
-                layout: PageLayoutFacts.resolve(areaWidth: width, windowWidth: width),
-                child: VodSearchPage(initialWord: state.uri.queryParameters['q']),
-              ),
-            ),
-            state,
-          );
-        },
+        pageBuilder: (context, state) => plSharedAxisPage(
+          WindowChromeFrame(
+            enabled: false,
+            child: VodSearchPage(initialWord: state.uri.queryParameters['q'], standalone: true),
+          ),
+          state,
+        ),
       ),
       GoRoute(
         path: RouteNames.huyaSearch,
-        pageBuilder: (context, state) {
-          final width = MediaQuery.sizeOf(context).width;
-          return plSharedAxisPage(
-            WindowChromeFrame(
-              child: PageLayoutScope(
-                layout: PageLayoutFacts.resolve(areaWidth: width, windowWidth: width),
-                child: HuyaSearchPage(initialWord: state.uri.queryParameters['q']),
-              ),
-            ),
-            state,
-          );
-        },
+        pageBuilder: (context, state) => plSharedAxisPage(
+          WindowChromeFrame(
+            enabled: false,
+            child: HuyaSearchPage(initialWord: state.uri.queryParameters['q'], standalone: true),
+          ),
+          state,
+        ),
       ),
       GoRoute(
         path: RouteNames.musicSearch,
-        pageBuilder: (context, state) =>
-            plSharedAxisPage(WindowChromeFrame(child: MusicPage(initialSearch: state.uri.queryParameters['q'])), state),
+        pageBuilder: (context, state) => plSharedAxisPage(
+          WindowChromeFrame(
+            enabled: false,
+            child: MusicPage(
+              initialSearch: state.uri.queryParameters['q'],
+              initialSource: state.uri.queryParameters['source'],
+              standalone: true,
+            ),
+          ),
+          state,
+        ),
       ),
       GoRoute(
         path: RouteNames.hongguoSearch,
-        pageBuilder: (context, state) {
-          final width = MediaQuery.sizeOf(context).width;
-          return plSharedAxisPage(
-            WindowChromeFrame(
-              child: PageLayoutScope(
-                layout: PageLayoutFacts.resolve(areaWidth: width, windowWidth: width),
-                child: HongguoPage(view: HongguoView.search, initialSearch: state.uri.queryParameters['q']),
-              ),
+        pageBuilder: (context, state) => plSharedAxisPage(
+          WindowChromeFrame(
+            enabled: false,
+            child: HongguoPage(
+              view: HongguoView.search,
+              initialSearch: state.uri.queryParameters['q'],
+              standalone: true,
             ),
-            state,
-          );
-        },
+          ),
+          state,
+        ),
       ),
       // The video station's cards push one archive's page; the route is
       // written by hand rather than generated, so a cards-only change never
@@ -701,8 +716,12 @@ GoRouter buildAppRouter({
       GoRoute(
         path: RouteNames.vodSeason,
         pageBuilder: (context, state) => plSharedAxisPage(
-          _PlayerWindowChrome(
-            child: VodSeasonPage(seasonId: int.tryParse(state.pathParameters['seasonId'] ?? '') ?? 0),
+          WindowChromeFrame(
+            enabled: false,
+            child: VodSeasonPage(
+              seasonId: int.tryParse(state.pathParameters['seasonId'] ?? '') ?? 0,
+              initialEpisodeId: int.tryParse(state.uri.queryParameters['ep'] ?? ''),
+            ),
           ),
           state,
         ),
@@ -710,49 +729,85 @@ GoRouter buildAppRouter({
       GoRoute(
         path: RouteNames.vodVideo,
         pageBuilder: (context, state) => plSharedAxisPage(
+          // The video page's theatre is laid out like the room's: the app's
+          // own caption strip stands above it, the page's dark bar rides the
+          // stage column alone, and a presentation that fills the window
+          // hides the strip (the page's own caption takes over) exactly as
+          // the system caption would.
           _PlayerWindowChrome(
-            // The video page draws its own header bar (the room theater bar's
-            // arrangement: identity, follow, tools and the window's buttons in
-            // one strip), so the generic caption strip would be a second bar.
-            drawsOwnChrome: true,
-            child: VodVideoPage(bvid: state.pathParameters['bvid']!),
+            child: VodVideoPage(
+              bvid: state.pathParameters['bvid']!,
+              initialPart: int.tryParse(state.uri.queryParameters['p'] ?? ''),
+              initialCid: int.tryParse(state.uri.queryParameters['cid'] ?? ''),
+            ),
           ),
           state,
         ),
       ),
-      // The Huya site's own pages: one video (the picture, its gestures and
-      // the station's rail beside it) and one uploader's list.
       GoRoute(
         path: RouteNames.huyaVideo,
-        pageBuilder: (context, state) =>
-            plSharedAxisPage(_PlayerWindowChrome(child: HuyaVideoPlayerPage(id: state.pathParameters['vid']!)), state),
+        pageBuilder: (context, state) => plSharedAxisPage(
+          WindowChromeFrame(enabled: false, child: HuyaVideoPlayerPage(id: state.pathParameters['vid']!)),
+          state,
+        ),
       ),
       GoRoute(
         path: RouteNames.huyaUploader,
-        pageBuilder: (context, state) =>
-            plSharedAxisPage(WindowChromeFrame(child: HuyaUploaderPage(uid: state.pathParameters['uid']!)), state),
+        pageBuilder: (context, state) => plSharedAxisPage(
+          WindowChromeFrame(enabled: false, child: HuyaUploaderPage(uid: state.pathParameters['uid']!)),
+          state,
+        ),
       ),
-      // One Bilibili uploader's space: a live room's anchor door opens it,
-      // the same hand-written shape the Huya uploader's route keeps.
       GoRoute(
         path: RouteNames.vodUploader,
-        pageBuilder: (context, state) =>
-            plSharedAxisPage(WindowChromeFrame(child: VodUploaderPage(mid: state.pathParameters['mid']!)), state),
+        pageBuilder: (context, state) => plSharedAxisPage(
+          WindowChromeFrame(enabled: false, child: VodUploaderPage(mid: state.pathParameters['mid']!)),
+          state,
+        ),
       ),
       GoRoute(
         path: RouteNames.musicPlayer,
         pageBuilder: (context, state) =>
-            plSharedAxisPage(const _PlayerWindowChrome(drawsOwnChrome: true, child: MusicPlayerPage()), state),
+            plSharedAxisPage(const WindowChromeFrame(enabled: false, child: MusicPlayerPage()), state),
       ),
       GoRoute(
         path: RouteNames.biliMusicPlayer,
         pageBuilder: (context, state) =>
-            plSharedAxisPage(const _PlayerWindowChrome(drawsOwnChrome: true, child: BiliMusicPlayerPage()), state),
+            plSharedAxisPage(const WindowChromeFrame(enabled: false, child: BiliMusicPlayerPage()), state),
+      ),
+      GoRoute(
+        path: RouteNames.biliMusicVideo,
+        pageBuilder: (context, state) => plSharedAxisPage(
+          WindowChromeFrame(
+            enabled: false,
+            child: BiliMusicVideoPage(
+              bvid: state.pathParameters['bvid']!,
+              initialPage: int.tryParse(state.uri.queryParameters['p'] ?? ''),
+            ),
+          ),
+          state,
+        ),
       ),
       GoRoute(
         path: RouteNames.biliMusicPlaylist,
-        pageBuilder: (context, state) =>
-            plSharedAxisPage(WindowChromeFrame(child: BiliMusicPlaylistPage(id: state.pathParameters['id']!)), state),
+        pageBuilder: (context, state) => plSharedAxisPage(
+          WindowChromeFrame(enabled: false, child: BiliMusicPlaylistPage(id: state.pathParameters['id']!)),
+          state,
+        ),
+      ),
+      GoRoute(
+        path: RouteNames.musicPlaylist,
+        pageBuilder: (context, state) => plSharedAxisPage(
+          WindowChromeFrame(
+            enabled: false,
+            child: MusicPlaylistDetailPage(
+              sourceId: state.pathParameters['sourceId']!,
+              playlistId: state.pathParameters['id']!,
+              title: state.uri.queryParameters['title'],
+            ),
+          ),
+          state,
+        ),
       ),
       // A creator's replay catalog, opened by an offline room: the room's
       // ownership callbacks ride in as the extra and never serialize.
@@ -793,14 +848,14 @@ GoRouter buildAppRouter({
       // shows, under its own header so a pushed visit keeps its back.
       GoRoute(
         path: RouteNames.musicEffects,
-        pageBuilder: (context, state) => plSharedAxisPage(const WindowChromeFrame(child: MusicEffectsPage()), state),
+        pageBuilder: (context, state) =>
+            plSharedAxisPage(const WindowChromeFrame(enabled: false, child: MusicEffectsPage()), state),
       ),
-      // The music module's album and artist pages: a song's own lines and an
-      // artist's album cards open them, and each keeps its own back.
       GoRoute(
         path: RouteNames.musicAlbum,
         pageBuilder: (context, state) => plSharedAxisPage(
           WindowChromeFrame(
+            enabled: false,
             child: MusicAlbumPage(
               sourceId: state.pathParameters['sourceId']!,
               albumId: state.pathParameters['albumId']!,
@@ -813,6 +868,7 @@ GoRouter buildAppRouter({
         path: RouteNames.musicArtist,
         pageBuilder: (context, state) => plSharedAxisPage(
           WindowChromeFrame(
+            enabled: false,
             child: MusicArtistPage(
               sourceId: state.pathParameters['sourceId']!,
               name: state.pathParameters['artist']!,
@@ -822,12 +878,11 @@ GoRouter buildAppRouter({
           state,
         ),
       ),
-      // One artist's 全部专辑 wall: the artist page's album rail opens it,
-      // and the visit keeps its own back.
       GoRoute(
         path: RouteNames.musicArtistAlbums,
         pageBuilder: (context, state) => plSharedAxisPage(
           WindowChromeFrame(
+            enabled: false,
             child: MusicArtistAlbumsPage(
               sourceId: state.pathParameters['sourceId']!,
               name: state.pathParameters['artist']!,
@@ -837,12 +892,11 @@ GoRouter buildAppRouter({
           state,
         ),
       ),
-      // The similar-songs page: the player's more menu opens it for the track
-      // on the stage, and each visit keeps its own back.
       GoRoute(
         path: RouteNames.musicSimilar,
         pageBuilder: (context, state) => plSharedAxisPage(
           WindowChromeFrame(
+            enabled: false,
             child: MusicSimilarPage(
               sourceId: state.pathParameters['sourceId']!,
               trackId: state.pathParameters['trackId']!,
@@ -854,8 +908,6 @@ GoRouter buildAppRouter({
           state,
         ),
       ),
-      // The library's own shelves — a local album, artist, genre or folder,
-      // or a smart list's live answer — each keeping its own back.
       GoRoute(
         path: RouteNames.musicCollection,
         pageBuilder: (context, state) {
@@ -863,9 +915,10 @@ GoRouter buildAppRouter({
           final key = state.uri.queryParameters['key'] ?? '';
           final Widget page;
           if (target == null || key.isEmpty) {
-            page = const WindowChromeFrame(child: MusicPage(view: MusicView.local));
+            page = const WindowChromeFrame(enabled: false, child: MusicPage(view: MusicView.local, standalone: true));
           } else {
             page = WindowChromeFrame(
+              enabled: false,
               child: MusicCollectionPage(target: target, groupKey: key),
             );
           }
@@ -875,18 +928,20 @@ GoRouter buildAppRouter({
       GoRoute(
         path: RouteNames.hongguoSeries,
         pageBuilder: (context, state) => plSharedAxisPage(
-          _PlayerWindowChrome(child: HongguoSeriesPage(seriesId: state.pathParameters['seriesId']!)),
+          WindowChromeFrame(enabled: false, child: HongguoSeriesPage(seriesId: state.pathParameters['seriesId']!)),
           state,
         ),
       ),
       GoRoute(
         path: RouteNames.hongguoPlayer,
         pageBuilder: (context, state) => plSharedAxisPage(
-          _PlayerWindowChrome(
+          WindowChromeFrame(
+            enabled: false,
             child: HongguoPlayerPage(
               seriesId: state.pathParameters['seriesId']!,
               episodeVid: state.uri.queryParameters['vid'],
               resumeSeconds: double.tryParse(state.uri.queryParameters['resume'] ?? ''),
+              episodeIndex: int.tryParse(state.uri.queryParameters['index'] ?? ''),
             ),
           ),
           state,

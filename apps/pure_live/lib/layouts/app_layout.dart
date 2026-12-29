@@ -179,15 +179,80 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
     );
   }
 
+  late final ShellSelectionBridge _shellBridge = ref.read(shellSelectionBridgeProvider);
+  late final ShellItemSelector _bridgeSelector = _selectFromBridge;
+
+  static bool _belongsToModule(AppModule module, NavigationItem item) {
+    final nav = navigationOf(module);
+    return item == NavigationItem.settings ||
+        item == nav.landing ||
+        nav.detached.contains(item) ||
+        nav.menu.any((block) => block.contains(item));
+  }
+
   @override
   void initState() {
     super.initState();
     final module = ref.read(selectedModuleProvider);
     final landing = defaultNavigationItemFor(module);
+    final selected = ref.read(selectedNavItemProvider);
+    final initial = _belongsToModule(module, selected) ? selected : landing;
     _trail
       ..clear()
-      ..add(landing);
-    _lastAppItem = landing;
+      ..add(initial);
+    _cursor = 0;
+    _lastAppItem = initial;
+    _shellBridge.attach(_bridgeSelector);
+  }
+
+  @override
+  void dispose() {
+    _shellBridge.detach(_bridgeSelector);
+    super.dispose();
+  }
+
+  /// One entry point for external callers (`openModuleLanding`, module deep
+  /// links, search handoffs) so the module, selection, settings state,
+  /// sidebar fold and destination trail all move together.
+  void _selectFromBridge(AppModule targetModule, NavigationItem requested) {
+    final target = resolveModuleNavItem(targetModule, requested);
+    final previousModule = ref.read(selectedModuleProvider);
+    if (targetModule == AppModule.iptv && previousModule != AppModule.iptv) {
+      _iptvContentKey = GlobalKey();
+    } else if (previousModule == AppModule.iptv && targetModule != AppModule.iptv) {
+      _iptvContentKey = GlobalKey();
+    }
+    final nav = navigationOf(targetModule);
+    ref.read(selectedModuleProvider.notifier).select(targetModule);
+    ref.read(selectedNavItemProvider.notifier).select(target);
+    ref.read(settingsCategoryProvider.notifier).ensureWithin(nav.settingsGroups);
+    ref.read(settingsSectionProvider.notifier).ensureWithin(nav.settingsSections);
+    if (target != NavigationItem.settings) {
+      ref.read(settingsSectionOpenProvider.notifier).setOpen(false);
+    }
+    final homeMenu = ref.read(navMenuProvider);
+    final visible = targetModule == AppModule.live &&
+            kHomeMenuItems.contains(target) &&
+            !homeMenu.contains(target) &&
+            homeMenu.isNotEmpty
+        ? homeMenu.first
+        : target;
+    setState(() {
+      _moduleGeneration++;
+      _trail
+        ..clear()
+        ..add(visible);
+      _cursor = 0;
+      _lastAppItem = visible;
+      _activation++;
+    });
+    _sidebarForModule(targetModule);
+    if (targetModule == AppModule.live) {
+      final branch = _branchIndexOf(visible);
+      if (branch != null) {
+        widget.shell.goBranch(branch, initialLocation: branch == widget.shell.currentIndex);
+      }
+    }
   }
 
   /// A module owns its destination trail: crossing modules drops the previous
@@ -539,19 +604,28 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
     // the lists, the local library, downloads, the effects page — the way the
     // reference's bar follows the viewer; the bar itself is empty until a
     // song is on air, and it takes the module's settings pages too.
+    // The shell's glass bar raises MediaQuery.padding.bottom for scrollables;
+    // fixed-height mini bars must read the device's real viewPadding instead
+    // or they draw an 80px opaque slab under themselves on tab pages.
+    Widget withoutGlassPadding(Widget bar) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        padding: MediaQuery.of(context).padding.copyWith(bottom: MediaQuery.viewPaddingOf(context).bottom),
+      ),
+      child: bar,
+    );
     final shownContent = switch (module) {
       AppModule.music => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(child: swapped),
-          const MusicNowPlayingBar(),
+          withoutGlassPadding(const MusicNowPlayingBar()),
         ],
       ),
       AppModule.biliMusic => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(child: swapped),
-          const BiliMusicNowPlayingBar(),
+          withoutGlassPadding(const BiliMusicNowPlayingBar()),
         ],
       ),
       _ => swapped,

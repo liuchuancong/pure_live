@@ -5,6 +5,7 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:dpad/dpad.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
@@ -17,17 +18,11 @@ import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_inline_search.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/layouts/tv/tv_page_shell.dart' show TvPageShell;
-import 'package:pure_live/modules/bilimusic/playback/bilimusic_playback.dart' show biliMusicSearchHandoffProvider;
-import 'package:pure_live/modules/iptv/library/iptv_controller.dart' show iptvSearchHandoffProvider;
 import 'package:pure_live/modules/live/areas/areas/areas_controller.dart' show areasInlineSearchProvider;
 import 'package:pure_live/modules/live/favorites/search/favorites_inline_search.dart'
     show favoritesInlineSearchProvider;
-import 'package:pure_live/modules/live/history/history.dart' show historySearchHandoffProvider;
-import 'package:pure_live/modules/live/multiview/multiview.dart' show multiviewSearchHandoffProvider;
 import 'package:pure_live/modules/live/popular/popular_controller.dart' show popularInlineSearchProvider;
-import 'package:pure_live/modules/live/recorder/recorder.dart' show recorderSearchHandoffProvider;
 import 'package:pure_live/modules/live/toolbox/toolbox_page.dart' show LogsSettingsButton;
-import 'package:pure_live/modules/music/browse/search/music_search.dart' show musicSearchHandoffProvider;
 import 'package:pure_live/shared/shared.dart';
 
 // No `show` clause: a wrapped import is what the save-time import organizer
@@ -297,9 +292,10 @@ final class _AppShellState extends ConsumerState<AppShell> {
     });
   }
 
-  /// Drops every page's inline word: the three live slots' filters, the
-  /// vod/huya/hongguo list filters, and any handoff word still waiting for
-  /// a page that never came.
+  /// Drops every page's local inline filter word. Search handoffs are NOT
+  /// touched here: they belong to the destination search page, which consumes
+  /// them itself once mounted (taking them from the shell's postFrame dropped
+  /// music/biliMusic handoffs before their pages could read them).
   void _clearInlineSearches() {
     ref.read(popularInlineSearchProvider.notifier).clear();
     ref.read(areasInlineSearchProvider.notifier).clear();
@@ -311,7 +307,6 @@ final class _AppShellState extends ConsumerState<AppShell> {
       NavigationItem.vodPgc,
       NavigationItem.vodPersonal,
       NavigationItem.vodDownloads,
-      NavigationItem.vodLocal,
       NavigationItem.huyaHome,
       NavigationItem.huyaDownloads,
       NavigationItem.hongguoHome,
@@ -322,12 +317,6 @@ final class _AppShellState extends ConsumerState<AppShell> {
     ]) {
       ref.read(inlineFilterProvider(page).notifier).clear();
     }
-    ref.read(historySearchHandoffProvider.notifier).take();
-    ref.read(recorderSearchHandoffProvider.notifier).take();
-    ref.read(multiviewSearchHandoffProvider.notifier).take();
-    ref.read(iptvSearchHandoffProvider.notifier).take();
-    ref.read(musicSearchHandoffProvider.notifier).take();
-    ref.read(biliMusicSearchHandoffProvider.notifier).take();
   }
 
   /// The toolbar search of the page being browsed — its hint and where the word
@@ -337,7 +326,22 @@ final class _AppShellState extends ConsumerState<AppShell> {
     // to narrow.
     final page = widget.menuValue;
     if (page is! NavigationItem) return null;
-    return pageInlineSearch(ref, t, widget.module, page, openPage: widget.onMenu);
+    final onlineRoute = switch (widget.module) {
+      AppModule.vod => RouteNames.vodSearch,
+      AppModule.huya => RouteNames.huyaSearch,
+      AppModule.hongguo => RouteNames.hongguoSearch,
+      _ => null,
+    };
+    return pageInlineSearch(
+      ref,
+      t,
+      widget.module,
+      page,
+      openPage: widget.onMenu,
+      openOnlineSearch: onlineRoute == null
+          ? null
+          : (word) => unawaited(context.push('$onlineRoute?q=${Uri.encodeComponent(word)}')),
+    );
   }
 
   /// One entry of either menu as the same sidebar row: a module destination or

@@ -3,7 +3,6 @@ import 'package:built_value/built_value.dart';
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart' hide Builder; // Builder resolves to built_value's in the part file.
-
 import 'package:pure_live/app/theme/fonts/font_defaults.dart';
 
 part 'theme_settings.g.dart';
@@ -33,7 +32,7 @@ abstract class AppThemeSettings implements Built<AppThemeSettings, AppThemeSetti
       ..cornerStyle = DsCornerStyle.standard
       ..selectionStyle = DsSelectionStyle.soft
       ..autoClashRule = true
-      ..motion = const DsMotion()
+      ..motion = const DsMotion(toastDuration: Duration(seconds: 3))
       ..extensions = ListBuilder<DsThemeExtension<dynamic>>();
   }
 

@@ -26,6 +26,13 @@ abstract final class WindowChromeState {
   /// its own traffic lights inset in the app's bar, so the app does not add
   /// a second set.
   static bool get drawsCaptionControls => mode == ChromeMode.selfDrawn;
+
+  /// Whether macOS parks its traffic lights inside the strip's leading edge.
+  /// A bar that replaces the strip leaves [trafficLightInsetWidth] empty there.
+  static bool get insetTrafficLights => mode == ChromeMode.insetSystemButtons;
+
+  /// The leading band reserved for macOS traffic lights (ChromePlan inset).
+  static const double trafficLightInsetWidth = 78;
 }
 
 /// The draggable band of a window that draws its own caption: press and move

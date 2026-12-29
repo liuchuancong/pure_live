@@ -2,8 +2,6 @@ import 'dart:async' show unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:flutter/gestures.dart' show kTouchSlop;
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/l10n/translations.dart';
@@ -168,12 +166,18 @@ final class PageHeadActionsOverflow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final direct = actions.take(maxDirect).toList();
-    final overflow = actions.skip(maxDirect).toList();
+    // Only HeadVerb squares belong in a head's direct slots and ⋮ menu rows.
+    // Plain widgets a page hands up keep their own shape inline rather than
+    // being stretched into full-width rows inside the panel.
+    final inlineOthers = actions.where((a) => a is! HeadVerb).toList();
+    final headVerbs = actions.whereType<HeadVerb>().toList();
+    final direct = headVerbs.take(maxDirect).toList();
+    final overflow = headVerbs.skip(maxDirect).toList();
     return Row(
       mainAxisSize: MainAxisSize.min,
       spacing: DsSpace.s8,
       children: [
+        ...inlineOthers,
         if (direct.isNotEmpty)
           Flexible(
             child: SingleChildScrollView(
@@ -193,19 +197,10 @@ final class PageHeadActionsOverflow extends StatelessWidget {
                 showAppPanel<void>(
                   context: context,
                   builder: (_) => AppPanel(
-                    // No words in the header — the rows name themselves, and the
-                    // close button is the only chrome — the way the reference's
-                    // panel wears none. The sheet hugs its rows instead of holding
-                    // a page-height floor: a two-row menu floored at the panel's
-                    // old minimum was a white slab with the rows marooned at its
-                    // top.
                     title: const SizedBox.shrink(),
                     semanticLabel: t.common.more,
                     minChildHeight: 0,
                     child: DsListSection(
-                      // The panel is the surface already: the section keeps the
-                      // rows and their hairline, not a second card with its own
-                      // fill, shadows and inset under the same two words.
                       style: const DsListSectionStyle(
                         background: Color(0x00000000),
                         shadows: [],
@@ -214,22 +209,16 @@ final class PageHeadActionsOverflow extends StatelessWidget {
                       ),
                       children: [
                         for (final action in overflow)
-                          if (action is HeadVerb)
-                            DsListRow(
-                              leading: DsIcon(action.icon),
-                              title: Text(action.label),
-                              onPressed: action.onPressed == null
-                                  ? null
-                                  : () {
-                                      // The panel rides the root navigator; the
-                                      // page-side context sits in a shell branch,
-                                      // whose stack has nothing to pop.
-                                      Navigator.of(context, rootNavigator: true).pop();
-                                      action.onPressed!();
-                                    },
-                            )
-                          else
-                            _OverflowAction(child: action),
+                          DsListRow(
+                            leading: DsIcon(action.icon),
+                            title: Text(action.label),
+                            onPressed: action.onPressed == null
+                                ? null
+                                : () {
+                                    Navigator.of(context, rootNavigator: true).pop();
+                                    action.onPressed!();
+                                  },
+                          ),
                       ],
                     ),
                   ),
@@ -239,65 +228,6 @@ final class PageHeadActionsOverflow extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-final class _OverflowAction extends StatefulWidget {
-  const _OverflowAction({required this.child});
-
-  final Widget child;
-
-  @override
-  State<_OverflowAction> createState() => _OverflowActionState();
-}
-
-final class _OverflowActionState extends State<_OverflowAction> {
-  /// Where the current press started; null between presses.
-  Offset? _pressOrigin;
-
-  bool get _enabled => widget.child is! DsButton || (widget.child as DsButton).onPressed != null;
-
-  void _dismiss(BuildContext context) {
-    if (!_enabled) return;
-    final route = ModalRoute.of(context);
-    final navigator = Navigator.of(context, rootNavigator: true);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (route?.isActive != true) return;
-      if (route!.isCurrent) {
-        navigator.pop();
-      } else {
-        navigator.removeRoute(route);
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Listener(
-      onPointerDown: (event) => _pressOrigin = event.localPosition,
-      onPointerUp: (event) {
-        final origin = _pressOrigin;
-        _pressOrigin = null;
-        // A drag that ends over the row is the panel scrolling, not a pick:
-        // only a pointer that stayed within the tap slop closes the panel,
-        // so a scroll through the rows leaves it open.
-        if (origin != null && (event.localPosition - origin).distance <= kTouchSlop) {
-          _dismiss(context);
-        }
-      },
-      child: Focus(
-        canRequestFocus: false,
-        onKeyEvent: (_, event) {
-          final enter = event.logicalKey == LogicalKeyboardKey.enter;
-          final space = event.logicalKey == LogicalKeyboardKey.space;
-          if ((event is KeyDownEvent && enter) || (event is KeyUpEvent && (enter || space))) {
-            _dismiss(context);
-          }
-          return KeyEventResult.ignored;
-        },
-        child: SizedBox(width: double.infinity, child: widget.child),
-      ),
     );
   }
 }
