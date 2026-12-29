@@ -2,10 +2,21 @@ import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:pure_live/modules/music/library/library/music_library.dart' show musicTrackKey;
 import 'package:pure_live/modules/music/sources/browse/music_browse_source.dart' show musicCapabilityOf;
 import 'package:pure_live/modules/music/sources/comment/music_comment_source.dart' show MusicCommentsSource;
-import 'package:pure_live/modules/music/sources/registry/music_source.dart' show musicSourceProvider;
+import 'package:pure_live/modules/music/sources/registry/music_source.dart' show musicSourceListProvider;
+import 'package:pure_live/shared/network/failure_text.dart' show networkFailureText;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'music_comments.g.dart';
+
+/// The read-only comment capability of [sourceId], or null when that platform
+/// has no comment endpoint — gates every comment button and request on the
+/// track's own platform rather than the global default source.
+MusicCommentsSource? musicCommentsSourceIn(List<audio.MusicSource> sources, String sourceId) {
+  for (final source in sources) {
+    if (source.id == sourceId) return musicCapabilityOf<MusicCommentsSource>(source);
+  }
+  return null;
+}
 
 /// One comment under a song — the reference's 评论.
 final class MusicComment {
@@ -168,7 +179,7 @@ final class MusicCommentsController extends _$MusicCommentsController {
         page: page == 1 ? 0 : state.page,
         hasMore: state.hasMore,
         loading: false,
-        error: '$failure',
+        error: networkFailureText(failure),
       );
     }
   }
@@ -178,11 +189,13 @@ final class MusicCommentsController extends _$MusicCommentsController {
     required bool hot,
     required int page,
   }) async {
-    final source = ref.read(musicSourceProvider);
-    final comments = musicCapabilityOf<MusicCommentsSource>(source);
+    // Comments belong to the song's own platform, never the default source:
+    // a NetEase song played while Kuwo is default must not ask Kuwo's feed.
+    final sources = ref.read(musicSourceListProvider);
+    final comments = musicCommentsSourceIn(sources, track.sourceId);
     if (comments != null) {
       return await comments.comments(track, hot: hot, page: page, pageSize: hot ? _hotPageSize : _pageSize);
     }
-    throw StateError('${source.id} has no comment channel');
+    throw StateError('${track.sourceId} has no comment channel');
   }
 }

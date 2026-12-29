@@ -60,8 +60,14 @@ double musicBannerHeightFor(double width) {
   return math.min(_kBannerMaxHeight, math.max(_kBannerMinHeight, width * _kBannerShare));
 }
 
-/// The slide dots' own band under the picture.
-const double _kDotsHeight = DsSpace.s12 + DsSpace.s6;
+/// The slide dots' own band under the picture (12 top gap + 20 hit row).
+const double _kDotsHeight = DsSpace.s12 + 20;
+
+/// Banner picture height including the viewer's text scale, so a 1.3x font
+/// never overflows the fixed-height band. Used by both slide and skeleton.
+double musicBannerLayoutHeight(BuildContext context, double width, bool wide) {
+  return math.max(musicBannerHeightFor(width), MediaQuery.textScalerOf(context).scale(wide ? 204.0 : 184.0));
+}
 
 /// The landing page's opening lists: the source's own recommend feed, or —
 /// for a source that answers that feed with an empty page (kuwo does) — the
@@ -193,7 +199,7 @@ final class _MusicDiscoverBannerState extends State<MusicDiscoverBanner> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
-                  height: musicBannerHeightFor(width),
+                  height: musicBannerLayoutHeight(context, width, wide),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(theme.radii.card),
                     child: PageView.builder(
@@ -216,22 +222,28 @@ final class _MusicDiscoverBannerState extends State<MusicDiscoverBanner> {
                       spacing: DsSpace.s6,
                       children: [
                         for (final (index, _) in slides.indexed)
-                          Semantics(
-                            button: true,
-                            selected: index == _index,
-                            label: context.t.music.discoverBannerSlide(count: index + 1),
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () =>
-                                  _pages.animateToPage(index, duration: motion.moveDuration, curve: motion.moveCurve),
-                              child: AnimatedContainer(
-                                duration: motion.toneDuration,
-                                curve: motion.toneCurve,
-                                width: index == _index ? DsSpace.s16 : DsSpace.s6,
-                                height: DsSpace.s6,
-                                decoration: BoxDecoration(
-                                  color: index == _index ? colors.accent : colors.textSubtle.withValues(alpha: 0.45),
-                                  borderRadius: BorderRadius.circular(DsRadii.pill),
+                          DsPressable(
+                            onPressed: () =>
+                                _pages.animateToPage(index, duration: motion.moveDuration, curve: motion.moveCurve),
+                            semanticLabel: context.t.music.discoverBannerSlide(count: index + 1),
+                            minTapTarget: 20,
+                            builder: (context, states, _) => DsFocusRing(
+                              focused: states.contains(WidgetState.focused),
+                              borderRadius: BorderRadius.circular(DsRadii.pill),
+                              child: SizedBox(
+                                width: index == _index ? DsSpace.s24 : DsSpace.s20,
+                                height: 20,
+                                child: Center(
+                                  child: AnimatedContainer(
+                                    duration: motion.toneDuration,
+                                    curve: motion.toneCurve,
+                                    width: index == _index ? DsSpace.s16 : DsSpace.s6,
+                                    height: DsSpace.s6,
+                                    decoration: BoxDecoration(
+                                      color: index == _index ? colors.accent : colors.textSubtle.withValues(alpha: 0.45),
+                                      borderRadius: BorderRadius.circular(DsRadii.pill),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -257,10 +269,14 @@ final class _BannerPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
-      builder: (context, constraints) => SizedBox(
-        height: musicBannerHeightFor(constraints.maxWidth) + _kDotsHeight,
-        child: const DsSkeleton.block(height: double.infinity),
-      ),
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final wide = width >= LiveWindow.expanded;
+        return SizedBox(
+          height: musicBannerLayoutHeight(context, width, wide) + _kDotsHeight,
+          child: const DsSkeleton.block(height: double.infinity),
+        );
+      },
     );
   }
 }

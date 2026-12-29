@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:typed_data' show Uint8List;
 
 import 'package:desen_ui/desen_ui.dart';
@@ -7,8 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/library/catalog/music_catalog.dart';
 import 'package:pure_live/modules/music/library/local/music_local.dart' show musicLocalCoverProvider;
+import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/widgets/music_cover_card.dart';
 import 'package:pure_live/shared/images/app_image_cache.dart' show cachedImage;
-import 'package:pure_live/shared/music/music_cover_card.dart' show MusicCoverCard;
 
 /// The library's catalog card — the shape the local view's 专辑/艺人/流派
 /// shelves fill.
@@ -56,6 +58,12 @@ final class MusicCatalogCard extends ConsumerWidget {
       metadata: t.music.songsCount(count: group.tracks.length),
       bare: true,
       onOpen: onOpen,
+      onPlay: group.tracks.isEmpty
+          ? null
+          : () {
+              final player = ref.read(musicPlayerProvider.notifier);
+              unawaited(player.playAll(group.tracks));
+            },
       cover: _CardArt(group: group),
     );
   }

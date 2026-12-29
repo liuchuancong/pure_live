@@ -3,8 +3,8 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:pure_live/app/app.dart' show RouteNames;
+import 'package:pure_live/app/navigation/shell_navigation.dart' show pushFromOverlay;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/pages/music_settings_pane.dart' show MusicEqPane;
 import 'package:pure_live/modules/music/playback/eq/config/music_eq_config.dart';
@@ -209,11 +209,9 @@ final class MusicEqQuickSheet extends ConsumerWidget {
         // The whole room, one link away.
         DsButton(
           variant: DsButtonVariant.secondary,
+          size: DsSize.sm,
           leading: const DsIcon(DsIcons.slidersVertical, size: 16),
-          onPressed: () {
-            Navigator.of(context).pop();
-            unawaited(context.push(RouteNames.musicEffects));
-          },
+          onPressed: () => pushFromOverlay(context, RouteNames.musicEffects),
           child: Text(t.music.eqCenter),
         ),
       ],

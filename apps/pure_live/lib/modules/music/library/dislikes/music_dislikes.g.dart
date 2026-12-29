@@ -51,7 +51,7 @@ final class MusicDislikesControllerProvider
 }
 
 String _$musicDislikesControllerHash() =>
-    r'd6d6be1894053092dbc6461c2a2bab6379796e7f';
+    r'47b0d130bc3f79b26b6e196c221bfa88cd671d72';
 
 /// The reference's 不喜欢规则, reduced to what this module can honour: a song
 /// that is disliked is skipped when the queue reaches it, every time, until

@@ -29,8 +29,7 @@ import 'package:pure_live/modules/music/views/music_chart_card.dart' show MusicC
 import 'package:pure_live/modules/music/views/music_discover_banner.dart'
     show MusicDiscoverBannerFeed, watchMusicHomePlaylists;
 import 'package:pure_live/modules/music/views/music_playlist_card.dart' show MusicPlaylistCard, musicPlaylistInfoHeight;
-import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart'
-    show MusicAlbumCard, MusicBrowseLoading, MusicToolAction;
+import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicAlbumCard, MusicToolAction;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart' show MusicArtwork;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart' show AdaptiveLayoutScope;
 import 'package:pure_live/shared/shared.dart'
@@ -126,7 +125,7 @@ final class _MusicDiscoverViewState extends ConsumerState<MusicDiscoverView> {
         key: const PageStorageKey('music-discovery'),
         slivers: [
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s20, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s20, inset, DsSpace.s24),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -192,12 +191,9 @@ final class _MusicDiscoverViewState extends ConsumerState<MusicDiscoverView> {
                   ),
                   const SizedBox(height: DsSpace.s16),
                   _DiscoverCharts(onOpen: widget.onOpenChart),
-                  const SizedBox(height: DsSpace.s32),
                   _DiscoverNewAlbums(shelfKey: _newAlbumsKey),
-                  const SizedBox(height: DsSpace.s32),
                   const _DiscoverNew(),
                   if (recent.isNotEmpty) ...[
-                    const SizedBox(height: DsSpace.s32),
                     const _DiscoverArtists(),
                     const SizedBox(height: DsSpace.s32),
                     MusicSectionHead(
@@ -231,18 +227,49 @@ final class _MusicDiscoverViewState extends ConsumerState<MusicDiscoverView> {
 /// scrolls.
 const EdgeInsets kDiscoverShelfThumbLane = EdgeInsets.only(bottom: DsSpace.s12);
 
+/// Fixed-height cover skeleton that fills its box without overflowing it.
+Widget _wallSkeleton(double height) {
+  return SizedBox(
+    height: height,
+    child: Row(
+      spacing: DsSpace.s16,
+      children: [
+        for (var i = 0; i < 4; i++)
+          const Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: DsSpace.s16),
+              child: DsSkeleton.block(width: double.infinity, height: double.infinity),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
 /// A song rail's loading face: the shelf's name over a band of skeleton rows
 /// as tall as the tiles will be, so the page does not jump when they land.
 Widget _railPlaceholder(BuildContext context, {required String title, required String hint, required double tile}) {
+  final infoH = musicPlaylistInfoHeight(context);
   return Column(
     key: const ValueKey('rail-loading'),
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       MusicSectionHead(title: title, hint: hint),
       const SizedBox(height: DsSpace.s12),
-      SizedBox(
-        height: tile + AdaptiveLayoutScope.textScalerOf(context).scale(60) + kDiscoverShelfThumbLane.bottom,
-        child: const MusicBrowseLoading(),
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = _shelfColumns(constraints.maxWidth);
+          return SizedBox(
+            height: tile + infoH,
+            child: Row(
+              spacing: _kShelfGap,
+              children: [
+                for (var i = 0; i < columns; i++)
+                  const Expanded(child: DsSkeleton.block(width: double.infinity, height: double.infinity)),
+              ],
+            ),
+          );
+        },
       ),
     ],
   );
@@ -373,8 +400,8 @@ final class _DiscoverQuickEntries extends ConsumerWidget {
   final VoidCallback onPlaza;
 
   /// The disc's side, and the glyph inside it.
-  static const double _discSide = 56;
-  static const double _discGlyph = 24;
+  static const double _discSide = 46;
+  static const double _discGlyph = 22;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -523,7 +550,7 @@ final class _DiscoverPlaylists extends ConsumerWidget {
         // the page does not jump when the covers land.
         final placeholderHeight = _rows * (cardWidth + musicPlaylistInfoHeight(context)) + DsSpace.s20;
         return answer.when(
-          loading: () => SizedBox(height: placeholderHeight, child: const MusicBrowseLoading()),
+          loading: () => _wallSkeleton(placeholderHeight),
           // Both feeds are asked again: the wall shows whichever of the two
           // the source answers, and a retry that re-asks one leaves the
           // other's stale page standing.
@@ -769,7 +796,7 @@ final class _DiscoverCharts extends ConsumerWidget {
         // with their names — so the page does not jump when the boards land.
         final placeholderHeight = MusicChartWall.rowHeightFor(context, width);
         return catalogs.when(
-          loading: () => SizedBox(height: placeholderHeight, child: const MusicBrowseLoading()),
+          loading: () => _wallSkeleton(placeholderHeight),
           error: (error, _) => _ShelfFailure(onRetry: () => ref.invalidate(musicCatalogsProvider)),
           data: (boards) {
             if (boards.isEmpty) {
@@ -801,26 +828,29 @@ final class _DiscoverNewAlbums extends ConsumerWidget {
     final sourceId = ref.watch(musicSourceProvider.select((source) => source.id));
     return KeyedSubtree(
       key: shelfKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          MusicSectionHead(title: t.music.discoverNewAlbums, hint: t.music.discoverNewAlbumsSubtitle),
-          const SizedBox(height: DsSpace.s12),
-          DsEdgeFadeScrollView(
-            padding: kDiscoverShelfThumbLane,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: DsSpace.s16,
-              children: [
-                for (final album in albums)
-                  MusicAlbumCard(
-                    album: album,
-                    onPressed: () => unawaited(context.push(RouteNames.musicAlbumFor(sourceId, album.id))),
-                  ),
-              ],
+      child: Padding(
+        padding: const EdgeInsets.only(top: DsSpace.s32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MusicSectionHead(title: t.music.discoverNewAlbums, hint: t.music.discoverNewAlbumsSubtitle),
+            const SizedBox(height: DsSpace.s12),
+            DsEdgeFadeScrollView(
+              padding: kDiscoverShelfThumbLane,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: DsSpace.s16,
+                children: [
+                  for (final album in albums)
+                    MusicAlbumCard(
+                      album: album,
+                      onPressed: () => unawaited(context.push(RouteNames.musicAlbumFor(sourceId, album.id))),
+                    ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -889,38 +919,43 @@ final class _NewSongsBoard extends ConsumerWidget {
         final columns = _shelfColumns(constraints.maxWidth);
         final tile = (constraints.maxWidth - _kShelfGap * (columns - 1)) / columns;
         return answer.when(
-          loading: () =>
-              _railPlaceholder(context, title: t.music.discoverNew, hint: t.music.discoverNewSubtitle, tile: tile),
-          error: (error, _) => _ShelfFailure(onRetry: () => ref.invalidate(musicCatalogItemsProvider(board))),
+          loading: () => Padding(
+            padding: const EdgeInsets.only(top: DsSpace.s32),
+            child: _railPlaceholder(context, title: t.music.discoverNew, hint: t.music.discoverNewSubtitle, tile: tile),
+          ),
+          error: (error, _) => const SizedBox.shrink(),
           data: (page) {
             final songs = page.items;
             if (songs.isEmpty) return const SizedBox.shrink();
             final player = ref.read(musicPlayerProvider.notifier);
-            return Column(
-              key: const ValueKey('new-songs'),
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                MusicSectionHead(title: t.music.discoverNew, hint: t.music.discoverNewSubtitle),
-                const SizedBox(height: DsSpace.s12),
-                DsEdgeFadeScrollView(
-                  padding: kDiscoverShelfThumbLane,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: _kShelfGap,
-                    children: [
-                      for (final (index, track) in songs.take(_songs).indexed)
-                        SizedBox(
-                          width: tile,
-                          child: _SongTile(
-                            track: track,
-                            icon: DsIcons.music,
-                            onPlay: () => unawaited(player.playAll(songs, index: index)),
+            return Padding(
+              padding: const EdgeInsets.only(top: DsSpace.s32),
+              child: Column(
+                key: const ValueKey('new-songs'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  MusicSectionHead(title: t.music.discoverNew, hint: t.music.discoverNewSubtitle),
+                  const SizedBox(height: DsSpace.s12),
+                  DsEdgeFadeScrollView(
+                    padding: kDiscoverShelfThumbLane,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: _kShelfGap,
+                      children: [
+                        for (final (index, track) in songs.take(_songs).indexed)
+                          SizedBox(
+                            width: tile,
+                            child: _SongTile(
+                              track: track,
+                              icon: DsIcons.music,
+                              onPlay: () => unawaited(player.playAll(songs, index: index)),
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             );
           },
         );
@@ -944,20 +979,23 @@ final class _DiscoverArtists extends ConsumerWidget {
       data: (found) {
         if (found.isEmpty) return const SizedBox.shrink();
         final sourceId = ref.watch(musicSourceProvider.select((source) => source.id));
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            MusicSectionHead(title: t.music.discoverArtists, hint: t.music.discoverArtistsSubtitle),
-            const SizedBox(height: DsSpace.s12),
-            DsEdgeFadeScrollView(
-              padding: kDiscoverShelfThumbLane,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: DsSpace.s20,
-                children: [for (final artist in found) _ArtistTile(artist: artist, sourceId: sourceId)],
+        return Padding(
+          padding: const EdgeInsets.only(top: DsSpace.s32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              MusicSectionHead(title: t.music.discoverArtists, hint: t.music.discoverArtistsSubtitle),
+              const SizedBox(height: DsSpace.s12),
+              DsEdgeFadeScrollView(
+                padding: kDiscoverShelfThumbLane,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: DsSpace.s20,
+                  children: [for (final artist in found) _ArtistTile(artist: artist, sourceId: sourceId)],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );

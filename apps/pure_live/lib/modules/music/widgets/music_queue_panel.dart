@@ -1,6 +1,5 @@
 import 'dart:async' show unawaited;
 import 'dart:io' show File;
-import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -18,21 +17,35 @@ import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/shared.dart' show PlMotion;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
-/// The play queue: the panel beside the player and the sheet the bar's queue
-/// button raises. It walks to the playing row once per song and empties from
-/// its own header, so the list is managed where it is shown.
-///
-/// The list is split at the playhead: 已播放 above it — collapsed by default,
-/// most recent first — and 接下来播放 from it on, the part the viewer still
-/// rearranges. A song whose local file vanished, or one the engine already
-/// refused, keeps its row but says so beside its title.
-///
-/// The header carries the queue's own tools: a filter box that cuts both
-/// groups as one types, a jump back to the song on air, the batch cleanups
-/// (已播放, 失效的) and 存为歌单 — because a queue the viewer shaped by
-/// dragging is a playlist the moment they want to keep it.
+sealed class _QueueEntry {
+  const _QueueEntry(this.key);
+  final ValueKey<String> key;
+}
+
+final class _QueueHeaderEntry extends _QueueEntry {
+  const _QueueHeaderEntry(super.key, this.caption, {this.expanded, this.onToggle});
+  final String caption;
+  final bool? expanded;
+  final VoidCallback? onToggle;
+}
+
+final class _QueueItemEntry extends _QueueEntry {
+  _QueueItemEntry(this.queueIndex, this.inUpNext) : super(ValueKey<String>('queue-slot-$queueIndex'));
+  final int queueIndex;
+  final bool inUpNext;
+}
+
+final class _QueueMoreEntry extends _QueueEntry {
+  const _QueueMoreEntry(super.key, this.label, this.onPressed);
+  final String label;
+  final VoidCallback onPressed;
+}
+
+/// The play queue on one lazy `DsReorderableList` filling its host panel's
+/// `Expanded` room (no fixed `clamp(320,...)` list height — short landscape
+/// sheets keep their list). `defaultHandles: false` and each draggable row's
+/// handle sits in the song row's measured handle slot counted in `rowW`.
 final class MusicQueuePanel extends ConsumerStatefulWidget {
-  /// The queue panel.
   const MusicQueuePanel({super.key});
 
   @override
@@ -40,31 +53,17 @@ final class MusicQueuePanel extends ConsumerStatefulWidget {
 }
 
 final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
-  /// How many rows a group draws before offering the rest; a queue of several
-  /// hundred opens quickly and says how much it still holds.
   static const int _kGroupPage = 100;
 
-  /// The playing row's mark: a queue some hundreds long arrives where the
-  /// song is, not at its head.
   final GlobalKey _playingKey = GlobalKey();
-
-  /// The song the panel last walked to; a new song moves the view again.
   String? _locatedFor;
-
-  /// Whether the played group is open; it starts closed so the panel opens on
-  /// the song on air.
   bool _playedExpanded = false;
   int _upNextShown = _kGroupPage;
   int _playedShown = _kGroupPage;
 
-  /// What the filter box holds, matched against title, artist and album.
   final TextEditingController _filter = TextEditingController();
   String _query = '';
-
-  /// Queue entries whose local file is gone, keyed like the dislikes.
   Set<String> _missingFiles = const <String>{};
-
-  /// The local paths [_missingFiles] was measured for.
   String _measuredPaths = '';
 
   @override
@@ -82,30 +81,20 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
     final (track, queueLength, index, mode) = ref.watch(
       musicPlayerProvider.select((state) => (state.track, state.queueLength, state.index, state.mode)),
     );
-    // A reorder keeps the track, its index and the length, so the engine's
-    // snapshot compares equal to the last one; the revision is the only sign
-    // that the order changed.
     ref.watch(musicQueueRevisionProvider);
     final failed = ref.watch(musicFailedTracksProvider);
     final controller = ref.read(musicPlayerProvider.notifier);
     final favourites = ref.watch(musicFavouritesProvider);
     final favouriteController = ref.read(musicFavouritesProvider.notifier);
     if (queueLength == 0 || track == null) {
-      return Center(
-        child: DsEmptyState(icon: const DsIcon(DsIcons.listMusic), title: Text(t.music.queueEmpty)),
-      );
+      return Center(child: DsEmptyState(icon: const DsIcon(DsIcons.listMusic), title: Text(t.music.queueEmpty)));
     }
     final queue = controller.queue();
     _ensureFileCheck(queue);
-    // The queue positions in play order: list order, or the shuffle the engine
-    // materialized, so 已播放 means "already played" rather than "earlier in
-    // the list" while shuffled.
     final order = controller.playOrder();
     final cursor = order.indexOf(index);
     final played = cursor > 0 ? order.sublist(0, cursor).reversed.toList(growable: false) : const <int>[];
     final upNext = cursor >= 0 ? order.sublist(cursor) : order;
-    // The filter cuts both groups as one: a keyword keeps the rows whose
-    // song, people or record match, and a count says what survived.
     final filter = _query.trim().toLowerCase();
     bool matches(int queueIndex) {
       if (filter.isEmpty) return true;
@@ -116,32 +105,117 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
     }
 
     final shownPlayed = [
-      for (final queueIndex in played)
-        if (matches(queueIndex)) queueIndex,
+      for (final q in played)
+        if (matches(q)) q,
     ];
     final shownUpNext = [
-      for (final queueIndex in upNext)
-        if (matches(queueIndex)) queueIndex,
+      for (final q in upNext)
+        if (matches(q)) q,
     ];
-    // 打开即定位, and follow the song the queue steps onto: the panel walks
-    // to the playing row once per song, not on every rebuild. A new song also
-    // puts the two groups back to their first page. While a filter is up the
-    // walk stands down — the viewer asked for a view, not a chase.
+    final filtered = filter.isNotEmpty;
+    final canReorder = mode != audio.PlayMode.random && !filtered;
+
     final trackKey = musicTrackKey(track);
     if (filter.isEmpty && trackKey != _locatedFor && index >= 0 && index < queue.length) {
       _locatedFor = trackKey;
       _upNextShown = _kGroupPage;
       _playedShown = _kGroupPage;
-      // The walk is the panel's own: a playhead beyond the built rows — the
-      // viewer inside an open played group — is left there, not announced.
       WidgetsBinding.instance.addPostFrameCallback((_) => _revealPlaying(announce: false));
     }
-    // The queue's own measure: how long the list still runs, the reference's
-    // line under the panel's title.
-    final total = queue.fold(Duration.zero, (sum, song) => sum + (song.duration ?? Duration.zero));
-    final filtered = filter.isNotEmpty;
 
-    Widget row(int queueIndex, {required bool inUpNext}) {
+    final total = queue.fold<Duration>(Duration.zero, (sum, song) => sum + (song.duration ?? Duration.zero));
+    final failureKeys = {for (final key in failed) key};
+    final unavailableCount = [
+      for (final q in upNext)
+        if (_missingFiles.contains(musicTrackKey(queue[q])) || failureKeys.contains(musicTrackKey(queue[q]))) q,
+    ].length;
+
+    final entries = <_QueueEntry>[];
+    if (played.isNotEmpty) {
+      entries.add(
+        _QueueHeaderEntry(
+          const ValueKey<String>('queue-head-played'),
+          filtered
+              ? '${t.music.queuePlayed} · ${t.music.queueFilteredOf(total: played.length, shown: shownPlayed.length)}'
+              : '${t.music.queuePlayed} · ${t.music.songsCount(count: shownPlayed.length)}',
+          expanded: _playedExpanded,
+          onToggle: () {
+            final opening = !_playedExpanded;
+            setState(() => _playedExpanded = opening);
+            if (!opening) {
+              WidgetsBinding.instance.addPostFrameCallback((_) => _revealPlaying(announce: false));
+            }
+          },
+        ),
+      );
+      if (_playedExpanded) {
+        final slice = shownPlayed.take(_playedShown).toList(growable: false);
+        for (final q in slice) {
+          entries.add(_QueueItemEntry(q, false));
+        }
+        if (shownPlayed.length > _playedShown) {
+          entries.add(
+            _QueueMoreEntry(
+              const ValueKey<String>('queue-more-played'),
+              t.music.queueShowMore(count: shownPlayed.length - _playedShown),
+              () => setState(() => _playedShown += _kGroupPage),
+            ),
+          );
+        }
+      }
+    }
+    entries.add(
+      _QueueHeaderEntry(
+        const ValueKey<String>('queue-head-upnext'),
+        filtered
+            ? '${t.music.queueUpNext} · ${t.music.queueFilteredOf(total: upNext.length, shown: shownUpNext.length)}'
+            : '${t.music.queueUpNext} · ${t.music.songsCount(count: shownUpNext.length)}',
+      ),
+    );
+    for (final q in shownUpNext.take(_upNextShown)) {
+      entries.add(_QueueItemEntry(q, true));
+    }
+    if (shownUpNext.length > _upNextShown) {
+      entries.add(
+        _QueueMoreEntry(
+          const ValueKey<String>('queue-more-upnext'),
+          t.music.queueShowMore(count: shownUpNext.length - _upNextShown),
+          () => setState(() => _upNextShown += _kGroupPage),
+        ),
+      );
+    }
+
+    void handleReorder(int from, int to) {
+      if (!canReorder || from < 0 || to < 0 || from >= entries.length || to >= entries.length || from == to) return;
+      final moved = entries[from];
+      if (moved is! _QueueItemEntry || !moved.inUpNext) return;
+      final next = [...entries];
+      final item = next.removeAt(from);
+      next.insert(to, item);
+      final upNextAfter = <int>[
+        for (final e in next)
+          if (e is _QueueItemEntry && e.inUpNext) e.queueIndex,
+      ];
+      final upNextBefore = <int>[
+        for (final e in entries)
+          if (e is _QueueItemEntry && e.inUpNext) e.queueIndex,
+      ];
+      if (upNextBefore.isEmpty || upNextAfter.length != upNextBefore.length) return;
+      final newUpPos = upNextAfter.indexOf(moved.queueIndex);
+      if (newUpPos < 0) return;
+      // Non-shuffled order is identity, so upNext queue positions are contiguous.
+      final base = upNextBefore.first;
+      final targetQueueIndex = base + newUpPos;
+      if (targetQueueIndex != moved.queueIndex) {
+        unawaited(controller.moveInQueue(moved.queueIndex, targetQueueIndex));
+      }
+    }
+
+    Widget itemWidget(_QueueItemEntry entry) {
+      final queueIndex = entry.queueIndex;
+      if (queueIndex < 0 || queueIndex >= queue.length) {
+        return SizedBox.shrink(key: ValueKey<String>('queue-invalid-${entry.key}'));
+      }
       final song = queue[queueIndex];
       final key = musicTrackKey(song);
       final unavailable = _missingFiles.contains(key)
@@ -150,158 +224,76 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
           ? t.music.queueUnplayable
           : null;
       final playing = queueIndex == index;
-      // The drag grip rides inside the row's hover actions, so the resting
-      // queue reads as a list of songs, not a rack of handles. Only the
-      // reorderable group carries one — and only when reordering is on at
-      // all (a shuffled or filtered queue does not reorder).
-      final reorderable = mode != audio.PlayMode.random && !filtered;
-      // The slot key rides on the subtree the list copies onto its item
-      // wrapper, so it must stay a ValueKey — a GlobalKey here would be
-      // mounted twice (wrapper and content) and throw every frame. The
-      // locator for the song on air therefore sits one level down, where
-      // only one widget ever carries it.
-      Widget buildRow() => MusicSongRow(
+      final reorderableRow = canReorder && entry.inUpNext;
+      final row = MusicSongRow(
+        key: entry.key,
         track: song,
         playing: playing,
         favourite: favourites.contains(song),
         unavailableReason: unavailable,
-        trailingHandle: inUpNext && reorderable ? const DsReorderableHandle() : null,
+        trailingHandle: reorderableRow ? const DsReorderableHandle() : null,
         onPlay: () => unawaited(controller.playAt(queueIndex)),
         onFavourite: () => unawaited(favouriteController.toggle(song)),
-        onPlayNext: inUpNext && !playing ? () => unawaited(controller.playNextFromQueue(queueIndex)) : null,
+        onPlayNext: entry.inUpNext && !playing ? () => unawaited(controller.playNextFromQueue(queueIndex)) : null,
+        hidePlayNext: playing,
         onRemove: () => unawaited(controller.removeAt(queueIndex)),
         onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, song)),
-        onDownload: () => unawaited(downloadTrackWithToast(context, ref, song)),
+        onDownload: song.isLocal ? null : () => unawaited(downloadTrackWithToast(context, ref, song)),
+        allowDownload: !song.isLocal,
+        onToggleSource: song.isLocal ? null : () => unawaited(showToggleSourceDialog(context, ref, song)),
       );
-      return KeyedSubtree(
-        key: ValueKey<String>('queue-slot-$queueIndex'),
-        child: playing ? KeyedSubtree(key: _playingKey, child: buildRow()) : buildRow(),
-      );
+      return playing ? KeyedSubtree(key: _playingKey, child: row) : row;
     }
 
-    Widget groupHeader(String label, int count, {bool expanded = true, VoidCallback? onToggle, bool showCount = true}) {
-      // Under a filter the label already carries “筛出 x/y” — a shown-count
-      // on top of it reads the same figure twice.
-      final caption = showCount ? '$label · ${t.music.songsCount(count: count)}' : label;
-      final content = Row(
-        spacing: DsSpace.s4,
-        children: [
-          Flexible(
-            child: Text(
-              caption,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.typography.label.copyWith(color: colors.textMuted),
-            ),
-          ),
-          if (onToggle != null)
-            DsIcon(expanded ? DsIcons.chevronUp : DsIcons.chevronDown, size: 14, color: colors.textSubtle),
-        ],
-      );
-      if (onToggle == null) {
-        return Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, DsSpace.s4, DsSpace.s8, 0),
-          child: content,
-        );
-      }
-      return DsPressable(
-        onPressed: onToggle,
-        semanticLabel: caption,
-        expanded: expanded,
-        builder: (context, states, child) {
-          final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-          return DsFocusRing(
-            focused: states.contains(WidgetState.focused),
-            borderRadius: BorderRadius.circular(theme.radii.card),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s4),
-              decoration: DsBoxDecoration(
-                color: lit ? colors.hover : null,
-                borderRadius: BorderRadius.circular(theme.radii.card),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s4,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, DsSpace.s4, DsSpace.s4, 0),
+          child: Row(
+            spacing: DsSpace.s4,
+            children: [
+              Expanded(
+                child: Text(
+                  [t.music.songsCount(count: queueLength), if (total > Duration.zero) musicDurationText(total)].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                ),
               ),
-              child: child,
-            ),
-          );
-        },
-        child: content,
-      );
-    }
-
-    Widget showMore(int remaining, VoidCallback onPressed) => Padding(
-      padding: const EdgeInsets.only(top: DsSpace.s4, right: DsSpace.s8),
-      child: Center(
-        child: DsButton(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.sm,
-          onPressed: onPressed,
-          child: Text(t.music.queueShowMore(count: remaining)),
-        ),
-      ),
-    );
-
-    // The header's tool row: the queue's measure, then the verbs that shape
-    // it — the filter, the jump, the cleanups, the save-as-playlist.
-    Widget tools() {
-      final failureKeys = {for (final key in failed) key};
-      final playedCount = played.length;
-      final unavailableCount = [
-        for (final queueIndex in upNext)
-          if (_missingFiles.contains(musicTrackKey(queue[queueIndex])) ||
-              failureKeys.contains(musicTrackKey(queue[queueIndex])))
-            queueIndex,
-      ].length;
-      return Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, DsSpace.s4, DsSpace.s8, 0),
-        child: Row(
-          spacing: DsSpace.s4,
-          children: [
-            Expanded(
-              child: Text(
-                [
-                  // The panel's title already names the queue; the line is
-                  // its measure alone.
-                  t.music.songsCount(count: queueLength),
-                  if (total > Duration.zero) musicDurationText(total),
-                ].join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.caption.copyWith(color: colors.textSubtle),
+              DsTooltip(
+                excludeFromSemantics: true,
+                message: musicPlayModeLabel(t, mode),
+                child: DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  semanticLabel: musicPlayModeLabel(t, mode),
+                  onPressed: controller.cycleMode,
+                  icon: DsIcon(musicPlayModeIcon(mode), size: 16),
+                ),
               ),
-            ),
-            // Three bare glyphs read as noise until a hover names them; the
-            // tooltips speak the same words the screen-reader labels carry.
-            DsTooltip(
-              excludeFromSemantics: true,
-              message: t.music.queueLocate,
-              child: DsButton.icon(
+              DsButton.icon(
                 variant: DsButtonVariant.ghost,
                 size: DsSize.sm,
                 semanticLabel: t.music.queueLocate,
                 onPressed: _revealPlaying,
                 icon: const DsIcon(DsIcons.locateFixed, size: 16),
               ),
-            ),
-            DsTooltip(
-              excludeFromSemantics: true,
-              message: t.music.queueSaveAsPlaylist,
-              child: DsButton.icon(
+              DsButton.icon(
                 variant: DsButtonVariant.ghost,
                 size: DsSize.sm,
                 semanticLabel: t.music.queueSaveAsPlaylist,
                 onPressed: () => unawaited(_saveQueueAsPlaylist(context, queue)),
                 icon: const DsIcon(DsIcons.bookPlus, size: 16),
               ),
-            ),
-            DsTooltip(
-              excludeFromSemantics: true,
-              message: t.music.queueCleanup,
-              child: DsMenuAnchor(
+              DsMenuAnchor(
                 semanticLabel: t.music.queueCleanup,
                 align: DsAlign.end,
                 items: [
                   DsMenuItem(
-                    label: Text(t.music.queueClearPlayed(count: playedCount)),
-                    onPressed: playedCount == 0 ? null : () => unawaited(controller.removeIndices(played)),
+                    label: Text(t.music.queueClearPlayed(count: played.length)),
+                    onPressed: played.isEmpty ? null : () => unawaited(controller.removeIndices(played)),
                   ),
                   DsMenuItem(
                     label: Text(t.music.queueClearUnavailable(count: unavailableCount)),
@@ -309,16 +301,14 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
                         ? null
                         : () => unawaited(
                             controller.removeIndices([
-                              for (final queueIndex in upNext)
-                                if (_missingFiles.contains(musicTrackKey(queue[queueIndex])) ||
-                                    failureKeys.contains(musicTrackKey(queue[queueIndex])))
-                                  queueIndex,
+                              for (final q in upNext)
+                                if (_missingFiles.contains(musicTrackKey(queue[q])) ||
+                                    failureKeys.contains(musicTrackKey(queue[q])))
+                                  q,
                             ]),
                           ),
                   ),
                   const DsMenuDivider(),
-                  // The queue cannot be brought back, so the ask comes first —
-                  // the same confirm the old trash button made.
                   DsMenuItem(
                     label: Text(t.music.clearQueue),
                     destructive: true,
@@ -333,28 +323,15 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
                   icon: const DsIcon(DsIcons.broom, size: 16),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      );
-    }
-
-    // The card fill is the host's — the queue draws its rows on it.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DsSpace.s4,
-      children: [
-        tools(),
-        // The on-air strip: a slim highlight of what is playing — the same
-        // measure as the rows under it — and a door to the player stage.
         Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, DsSpace.s4, DsSpace.s8, 0),
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, DsSpace.s4, DsSpace.s4, 0),
           child: MusicOnAirStrip(track: track),
         ),
         Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, 0, DsSpace.s8, 0),
-          // The TV shape off a remote: a live search field would eat the
-          // remote's arrows for caret moves (the bilimusic queue's rule).
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, 0, DsSpace.s4, 0),
           child: tv
               ? TvInputField(
                   controller: _filter,
@@ -386,85 +363,67 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
                     description: Text(t.music.queueFilterEmptyDesc),
                   ),
                 )
-              : ListView(
-                  children: [
-                    if (played.isNotEmpty) ...[
-                      Padding(
-                        padding: const EdgeInsets.only(right: DsSpace.s8),
-                        child: groupHeader(
-                          filtered
-                              ? '${t.music.queuePlayed} · ${t.music.queueFilteredOf(total: played.length, shown: shownPlayed.length)}'
-                              : t.music.queuePlayed,
-                          shownPlayed.length,
-                          showCount: !filtered,
-                          expanded: _playedExpanded,
-                          onToggle: () {
-                            // Opening the group shows its songs, the latest
-                            // first — what follows them steps down out of
-                            // sight, the way any opened group pushes what
-                            // stands under it. Closing it brings the
-                            // playhead back.
-                            final opening = !_playedExpanded;
-                            setState(() => _playedExpanded = opening);
-                            if (!opening) {
-                              WidgetsBinding.instance.addPostFrameCallback((_) => _revealPlaying(announce: false));
-                            }
-                          },
+              : DsReorderableList(
+                  itemCount: entries.length,
+                  defaultHandles: false,
+                  padding: EdgeInsets.zero,
+                  onReorder: canReorder ? handleReorder : null,
+                  itemBuilder: (context, position) {
+                    final entry = entries[position];
+                    return switch (entry) {
+                      _QueueHeaderEntry() => KeyedSubtree(
+                        key: entry.key,
+                        child: _headerTile(entry.caption, entry.expanded, entry.onToggle, colors, theme),
+                      ),
+                      _QueueMoreEntry(:final label, :final onPressed) => Padding(
+                        key: entry.key,
+                        padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
+                        child: Center(
+                          child: DsButton(
+                            variant: DsButtonVariant.ghost,
+                            size: DsSize.sm,
+                            onPressed: onPressed,
+                            child: Text(label),
+                          ),
                         ),
                       ),
-                      if (_playedExpanded)
-                        DsListSection(
-                          children: [
-                            for (final queueIndex in shownPlayed.take(_playedShown)) row(queueIndex, inUpNext: false),
-                            if (shownPlayed.length > _playedShown)
-                              showMore(
-                                shownPlayed.length - _playedShown,
-                                () => setState(() => _playedShown += _kGroupPage),
-                              ),
-                          ],
-                        ),
-                    ],
-                    Padding(
-                      padding: const EdgeInsets.only(right: DsSpace.s8),
-                      child: groupHeader(
-                        filtered
-                            ? '${t.music.queueUpNext} · ${t.music.queueFilteredOf(total: upNext.length, shown: shownUpNext.length)}'
-                            : t.music.queueUpNext,
-                        shownUpNext.length,
-                        showCount: !filtered,
-                      ),
-                    ),
-                    DsListSection(
-                      children: [
-                        // The up-next rows reorder by dragging — a handle at each
-                        // row's end on a pointer, a long press on touch. The engine
-                        // keeps the song on air playing wherever it lands. A
-                        // shuffled queue plays a permutation, not the list order,
-                        // so its rows are not draggable — but 下一首播放 still
-                        // promotes, the move rebuilding the shuffle with the song
-                        // on air at its head.
-                        DsReorderableList(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          padding: EdgeInsets.zero,
-                          // The grip is drawn inside each row's hover actions
-                          // ([MusicSongRow.trailingHandle]), so the list
-                          // adds none of its own permanent ones.
-                          defaultHandles: false,
-                          itemCount: math.min(_upNextShown, shownUpNext.length),
-                          onReorder: mode == audio.PlayMode.random || filtered
-                              ? null
-                              : (from, to) => unawaited(controller.moveInQueue(shownUpNext[from], shownUpNext[to])),
-                          itemBuilder: (context, position) => row(shownUpNext[position], inUpNext: true),
-                        ),
-                      ],
-                    ),
-                    if (shownUpNext.length > _upNextShown)
-                      showMore(shownUpNext.length - _upNextShown, () => setState(() => _upNextShown += _kGroupPage)),
-                  ],
+                      _QueueItemEntry() => itemWidget(entry),
+                    };
+                  },
                 ),
         ),
       ],
+    );
+  }
+
+  Widget _headerTile(String caption, bool? expanded, VoidCallback? onToggle, DsColors colors, DsThemeData theme) {
+    final content = Row(
+      children: [
+        Expanded(
+          child: Text(
+            caption,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.typography.caption.copyWith(color: colors.textMuted, fontWeight: FontWeight.w600),
+          ),
+        ),
+        if (expanded != null) DsIcon(expanded ? DsIcons.chevronUp : DsIcons.chevronDown, size: 14, color: colors.textSubtle),
+      ],
+    );
+    if (onToggle == null) {
+      return Padding(padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s6), child: content);
+    }
+    return DsPressable(
+      onPressed: onToggle,
+      semanticLabel: caption,
+      expanded: expanded,
+      builder: (context, states, _) => DecoratedBox(
+        decoration: DsBoxDecoration(
+          color: states.contains(WidgetState.hovered) ? colors.hover : null,
+          borderRadius: BorderRadius.circular(theme.radii.card),
+        ),
+        child: Padding(padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s6), child: content),
+      ),
     );
   }
 
@@ -482,33 +441,28 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
     unawaited(controller.clearQueue());
   }
 
-  /// Shelves the queue as a named playlist — the save-as dialog asks for the
-  /// name, the playlists controller does the write, and a toast says what
-  /// landed. Every queue entry joins, duplicates skipped, in play order.
   Future<void> _saveQueueAsPlaylist(BuildContext context, List<audio.MusicTrack> queue) async {
     final t = context.t;
     if (queue.isEmpty) return;
     final field = TextEditingController();
     final name = await showAppDialog<String>(
       context: context,
-      builder: (context) => AppDialog(
+      builder: (dialogContext) => AppDialog(
         title: Text(t.music.queueSaveAsPlaylist),
         description: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s8,
           children: [
-            Text(t.music.queueSaveAsPlaylistDesc(count: queue.length), style: DsTheme.of(context).typography.caption),
+            Text(t.music.queueSaveAsPlaylistDesc(count: queue.length), style: DsTheme.of(dialogContext).typography.caption),
             TvInputField(controller: field, autofocus: true, semanticLabel: t.music.playlistName),
           ],
         ),
         actions: [
           DsButton(
             variant: DsButtonVariant.secondary,
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.of(dialogContext).pop(),
             child: Text(t.common.cancel),
           ),
-          // Confirm waits for a name: a blank confirm closes the dialog
-          // without saving anything (the tag editor's empty-name rule).
           ListenableBuilder(
             listenable: field,
             builder: (context, _) => DsButton(
@@ -530,28 +484,13 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
     }
     final added = await playlists.addTracks(created.id, queue);
     if (!context.mounted) return;
-    // The playlist was created empty a line ago, so zero writes cannot mean
-    // “already there” — only the store refusing. Saying “name exists” would
-    // both misreport the failure and hide it.
-    if (added > 0) {
-      showDsToast(
-        context: context,
-        title: t.music.queueSavedAsPlaylist(name: name, count: added),
-        status: DsStatus.success,
-      );
-    } else {
-      showDsToast(context: context, title: t.music.queueSaveFailed, status: DsStatus.danger);
-    }
+    showDsToast(
+      context: context,
+      title: added > 0 ? t.music.queueSavedAsPlaylist(name: name, count: added) : t.music.queueSaveFailed,
+      status: added > 0 ? DsStatus.success : DsStatus.danger,
+    );
   }
 
-  /// Walks the list to the song on air, once the frame laid it out. A
-  /// filter that hides the playing row leaves nothing to walk to — the
-  /// press says so instead of doing nothing.
-  ///
-  /// The list builds only what stands near the viewport: with the played
-  /// group open and long, the playhead's whole section lies beyond the rows
-  /// it built. A press folds that group — the panel's opening shape — and
-  /// looks again; the panel's own walks leave the viewer where they are.
   void _revealPlaying({bool announce = true}) {
     final keyContext = _playingKey.currentContext;
     if (keyContext != null) {
@@ -576,12 +515,9 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
     );
   }
 
-  /// Measures which of the queue's local files still exist, once per set of
-  /// paths: a queue of streamed songs costs nothing, and a file deleted while
-  /// the panel is open shows on the next measurement.
   void _ensureFileCheck(List<audio.MusicTrack> queue) {
     final paths = [for (final song in queue) ?song.localPath];
-    final signature = paths.join('\u0000');
+    final signature = paths.join(String.fromCharCode(0));
     if (signature == _measuredPaths) return;
     _measuredPaths = signature;
     if (paths.isEmpty) {
@@ -593,19 +529,14 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
 
   Future<void> _measureFiles(List<audio.MusicTrack> queue, String signature) async {
     final missing = <String>{};
-    // A snapshot, not the engine's live queue view: the walk suspends per
-    // file, and a row removed (or a sweep) mid-walk would throw the
-    // iterator's ConcurrentModificationError out of an unawaited future.
     for (final song in List<audio.MusicTrack>.of(queue)) {
       final path = song.localPath;
       if (path == null) continue;
       try {
-        // A local library runs to hundreds of files; the check stays off the
-        // frame rather than probing each one synchronously.
+        // Local existence check is best-effort and only annotates rows.
         // ignore: avoid_slow_async_io
         if (!await File(path).exists()) missing.add(musicTrackKey(song));
       } on Object {
-        // A path the platform cannot even ask about counts as gone.
         missing.add(musicTrackKey(song));
       }
     }

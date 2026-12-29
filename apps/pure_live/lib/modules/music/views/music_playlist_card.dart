@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 
 import 'package:custom_refresh_indicator/custom_refresh_indicator.dart';
 import 'package:desen_ui/desen_ui.dart';
@@ -10,60 +11,54 @@ import 'package:pure_live/app/app.dart' show browseSettingsProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/library/playlists/music_playlists.dart';
 import 'package:pure_live/modules/music/sources/models/online_playlist_models.dart';
-import 'package:pure_live/shared/shared.dart';
+import 'package:pure_live/modules/music/widgets/music_cover_card.dart';
+import 'package:pure_live/shared/grids/card_grid.dart';
+import 'package:pure_live/shared/grids/room_cover_chip.dart' show RoomCoverChip;
+import 'package:pure_live/shared/images/app_image_cache.dart' show cachedImage;
+import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
+import 'package:pure_live/shared/utils/audience_format.dart';
+import 'package:pure_live/shared/widgets/cover_fallback.dart';
+import 'package:pure_live/shared/widgets/pull_to_refresh.dart' show buildDsRefreshIndicator;
 
 /// The widest a playlist card gets before the grid takes another column, and
-/// the narrowest one may get: a record at shelf size, never a thumbnail.
+/// the narrowest one may get.
 const double kMusicPlaylistCardMaxWidth = 236;
 const double kMusicPlaylistCardMinWidth = 150;
 
-/// The information block under a playlist card's cover: the name in two lines
-/// and, on a list browsed from the source, its creator under them. The measure
-/// the station poster cards use for a name plus one listing line — so the cover
-/// keeps the rest of the tile, every card of a wall ends at the same line
-/// whatever the column width, and the two lines cannot spill over the block.
+/// Base information block height under a square playlist card.
 const double kMusicPlaylistInfoHeight = 82;
 
-/// The information block's designed height, grown with system text so the
-/// cover and the grid agree on how much room the name and creator need.
-double musicPlaylistInfoHeight(BuildContext context) {
-  final scaled = AdaptiveLayoutScope.textScalerOf(context).scale(kMusicPlaylistInfoHeight);
-  return scaled < kMusicPlaylistInfoHeight ? kMusicPlaylistInfoHeight : scaled;
-}
+/// The information block's height grown with system text — one formula shared
+/// by the card and the wall's grid extent so neither ever overflows.
+double musicPlaylistInfoHeight(BuildContext context) =>
+    musicCoverCardInfoExtent(context, base: kMusicPlaylistInfoHeight);
 
-/// One playlist as a card: the cover leads — a record set straight on the
-/// page, rounded at every corner, the song count in a capsule over its foot
-/// and, browsed from the source, its play count in an ear at the other corner
-/// — and the name sits beneath it in two lines, the creator's own name under
-/// that. A list without a cover of its own draws the module's mark, not its
-/// title: the block underneath is where the name lives, and a card is not a
-/// place to say it twice.
+/// One playlist as a square-cover card: 1:1 art (or 2×2 mosaic), at most one
+/// top-start badge, the wired play disc (when [onPlay] is given), and a
+/// two-line title + one metadata line under it that grows with text scale.
 final class MusicPlaylistCard extends StatelessWidget {
-  /// A card for the viewer's own list — its cover is the mosaic of the first
-  /// few records it holds, instead of leaving every personal playlist as a
-  /// blank placeholder tile.
-  MusicPlaylistCard.own({required MusicPlaylist playlist, this.onOpen, this.menuBuilder, super.key})
-    : title = playlist.name,
-      coverUrl = playlist.tracks.where((track) => track.coverUri != null).firstOrNull?.coverUri?.toString(),
-      mosaicUrls = [
-        for (final track in playlist.tracks)
-          if (track.coverUri != null) track.coverUri.toString(),
-      ],
-      creator = '',
-      plays = 0,
-      trackCount = playlist.tracks.length,
-      smart = false;
+  MusicPlaylistCard.own({
+    required MusicPlaylist playlist,
+    this.onOpen,
+    this.onPlay,
+    this.menuBuilder,
+    super.key,
+  }) : title = playlist.name,
+       coverUrl = playlist.tracks.where((track) => track.coverUri != null).firstOrNull?.coverUri?.toString(),
+       mosaicUrls = [
+         for (final track in playlist.tracks)
+           if (track.coverUri != null) track.coverUri.toString(),
+       ],
+       creator = '',
+       plays = 0,
+       trackCount = playlist.tracks.length,
+       smart = false;
 
-  /// A card for a smart list — a list that is a question rather than a
-  /// collection. Its cover is the mosaic of the songs it answers with today,
-  /// a wand capsule over the cover's foot says it is a rule and not a
-  /// hand-made list, and the capsule beside it carries the live count.
-  // A field-initializer body cannot read the parameter's fields, so this
-  // constructor is not const.
   MusicPlaylistCard.smart({
     required String name,
     required List<audio.MusicTrack> tracks,
     this.onOpen,
+    this.onPlay,
     this.menuBuilder,
     super.key,
   }) : title = name,
@@ -77,91 +72,65 @@ final class MusicPlaylistCard extends StatelessWidget {
        trackCount = tracks.length,
        smart = true;
 
-  /// A card for a playlist browsed from the source.
-  // A field-initializer body cannot read the parameter's fields, so this
-  // constructor is not const.
-  MusicPlaylistCard.online({required MusicPlaylistInfo info, this.onOpen, this.menuBuilder, super.key})
-    : title = info.name,
-      coverUrl = info.cover,
-      mosaicUrls = const [],
-      creator = info.author,
-      plays = info.playCount,
-      trackCount = info.trackCount,
-      smart = false;
+  MusicPlaylistCard.online({
+    required MusicPlaylistInfo info,
+    this.onOpen,
+    this.onPlay,
+    this.menuBuilder,
+    super.key,
+  }) : title = info.name,
+       coverUrl = info.cover,
+       mosaicUrls = const [],
+       creator = info.author,
+       plays = info.playCount,
+       trackCount = info.trackCount,
+       smart = false;
 
-  /// The playlist's display name.
   final String title;
-
-  /// The cover's address; null draws the fallback tile.
   final String? coverUrl;
-
-  /// The covers of the list's own leading records, in list order — the
-  /// mosaic's pieces. Empty for a list browsed from the source, whose cover
-  /// is one picture.
   final List<String> mosaicUrls;
-
-  /// The creator's name; empty on the viewer's own lists.
   final String creator;
-
-  /// How many times the list has been played; zero when the platform says no.
   final int plays;
-
-  /// How many tracks the playlist holds; the capsule over the cover.
   final int trackCount;
-
-  /// Whether the list is a smart one — rules, not a hand-made collection;
-  /// its card wears the wand capsule.
   final bool smart;
-
-  /// Fired when the card is opened.
   final VoidCallback? onOpen;
 
-  /// Builds the ⋮ in the cover's top-end corner; null leaves the corner to
-  /// the capsules.
+  /// Direct-play verb for the cover's play disc — separate from [onOpen].
+  final VoidCallback? onPlay;
   final WidgetBuilder? menuBuilder;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    // The play count is the ear on the cover's far corner, the reference
-    // players' mark — so the line under the name carries the creator alone.
-    final metadata = creator.isEmpty ? null : creator;
+    final topBadge = smart
+        ? RoomCoverChip(text: t.music.smartBadge, icon: DsIcons.wand, maxWidth: 96, compact: true)
+        : trackCount > 0
+        ? RoomCoverChip(text: t.music.songsCount(count: trackCount), icon: DsIcons.listMusic, maxWidth: 110, compact: true)
+        : null;
     return MusicCoverCard(
       title: title,
       imageUrl: coverUrl ?? '',
-      metadata: metadata,
+      infoExtent: kMusicPlaylistInfoHeight,
+      metadata: creator.isEmpty ? null : creator,
       bare: true,
       onOpen: onOpen,
+      onPlay: onPlay,
       menuBuilder: menuBuilder,
+      badge: topBadge,
       cover: mosaicUrls.length >= 4
           ? MusicMosaicCover(imageUrls: mosaicUrls, fallbackTitle: title)
-          // A smart list answering with nothing cover-bearing today still
-          // reads as a list of rules, not as an untitled tile.
           : smart && mosaicUrls.isEmpty
           ? const _WandCover()
           : null,
-      chips: [
-        if (smart) RoomCoverChip(text: t.music.smartBadge, icon: DsIcons.wand, maxWidth: 120, compact: true),
-        if (trackCount > 0)
-          RoomCoverChip(
-            text: t.music.songsCount(count: trackCount),
-            icon: DsIcons.listMusic,
-            maxWidth: 120,
-            compact: true,
-          ),
-      ],
       cornerChip: plays > 0
-          ? RoomCoverChip(text: AudienceFormat.format(plays), icon: DsIcons.play, maxWidth: 120, compact: true)
+          ? RoomCoverChip(text: AudienceFormat.format(plays), icon: DsIcons.play, maxWidth: 96, compact: true)
           : null,
     );
   }
 }
 
-/// How many of a list's own records a mosaic cover sets side by side.
 const int _kMosaicCovers = 4;
 
-/// The cover of a smart list that has no record art to show: the wand on a
-/// tint — the mark its rules give it, in the theme's own colours.
 final class _WandCover extends StatelessWidget {
   const _WandCover();
 
@@ -181,18 +150,11 @@ final class _WandCover extends StatelessWidget {
   }
 }
 
-/// The cover of a list the viewer made: the first four records' own art as a
-/// two-by-two mosaic, the reference players' own-list cover — a list shows
-/// what is in it before it is opened. Fewer than four covers leave the first
-/// one to fill the tile alone; none fall back to the card's own tile.
+/// Four covers in a 2×2 mosaic (fewer than four fills with the first).
 final class MusicMosaicCover extends StatelessWidget {
-  /// Sets the mosaic of [imageUrls].
   const MusicMosaicCover({required this.imageUrls, required this.fallbackTitle, super.key});
 
-  /// The records' covers, in list order.
   final List<String> imageUrls;
-
-  /// What the fallback tile names when no cover came.
   final String fallbackTitle;
 
   @override
@@ -203,32 +165,22 @@ final class MusicMosaicCover extends StatelessWidget {
       image: cachedImage(url, policy: ImageCachePolicies.albumCover),
       aspectRatio: 1,
       semanticLabel: fallbackTitle,
-      // A piece that fails leaves its quarter empty rather than a caption
-      // printed across the mosaic.
-      fallback: const SizedBox.expand(),
+      fallback: const ColoredBox(color: Color(0x14000000)),
     );
     if (urls.length < _kMosaicCovers) return cell(urls.first);
-    // Rows and columns rather than a nested grid: two cells by two cells,
-    // no delegate naming a column count.
     return Column(
       spacing: DsSpace.s3,
       children: [
         Expanded(
           child: Row(
             spacing: DsSpace.s3,
-            children: [
-              Expanded(child: cell(urls[0])),
-              Expanded(child: cell(urls[1])),
-            ],
+            children: [Expanded(child: cell(urls[0])), Expanded(child: cell(urls[1]))],
           ),
         ),
         Expanded(
           child: Row(
             spacing: DsSpace.s3,
-            children: [
-              Expanded(child: cell(urls[2])),
-              Expanded(child: cell(urls[3])),
-            ],
+            children: [Expanded(child: cell(urls[2])), Expanded(child: cell(urls[3]))],
           ),
         ),
       ],
@@ -236,15 +188,10 @@ final class MusicMosaicCover extends StatelessWidget {
   }
 }
 
-/// A playlist collection drawn as a wall of covers. Its gaps and columns are
-/// the browsing settings', not this module's own: the wall breathes the same
-/// air the home feed does.
-///
-/// The wall appends the source's next page as the viewer nears its end, at
-/// every width: a shelf of records is browsed by scrolling, and a numbered
-/// pager under a wall of covers read as a table of pages.
+/// A responsive square-cover wall with lazy tiles and paged append. Its
+/// `mainAxisExtent` equals `coverWidth + musicCoverCardInfoExtent(...)` — the
+/// exact height the card computes — so textScale 1.3–1.5 never overflows.
 final class MusicPlaylistGrid<T> extends ConsumerStatefulWidget {
-  /// A grid over [items].
   const MusicPlaylistGrid({
     required this.items,
     required this.itemBuilder,
@@ -258,34 +205,14 @@ final class MusicPlaylistGrid<T> extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// The items shown.
   final List<T> items;
-
-  /// Builds one card.
   final Widget Function(BuildContext context, T item) itemBuilder;
-
-  /// How many tiles stand before the first card — the page's own doors and
-  /// its lists of another kind (the 新建歌单 tile, the smart lists), laid out
-  /// as cards of the same wall.
   final int headCount;
-
-  /// Builds one of the tiles before the cards, by its place among the
-  /// `headCount`; null leaves the wall to its cards alone.
   final Widget Function(BuildContext context, int index)? headItemBuilder;
-
-  /// Whether a page is in flight: the footer row shows a spinner.
   final bool isLoading;
-
-  /// Whether another page may exist; [onLoadMore] fires near the end.
   final bool hasMore;
-
-  /// Fetches the next page.
   final Future<void> Function()? onLoadMore;
-
-  /// Reloads the first page when the viewer pulls the grid down.
   final Future<void> Function()? onRefresh;
-
-  /// The grid's outer padding; null keeps the window's gutter.
   final EdgeInsetsGeometry? padding;
 
   @override
@@ -293,26 +220,18 @@ final class MusicPlaylistGrid<T> extends ConsumerStatefulWidget {
 }
 
 final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T>> {
-  /// One ask in flight at a time: the scroll fires per frame while the
-  /// viewer moves.
   bool _asking = false;
-
-  /// How far from the wall's end the next page is asked for.
   static const double _loadMoreReach = 600;
 
-  /// Asks for the next page, once: the notification must be this wall's own
-  /// scroll (depth zero), and the viewer must be near its end.
   void _onScroll(ScrollNotification notification) {
     final onLoadMore = widget.onLoadMore;
     if (_asking || onLoadMore == null || !widget.hasMore || widget.isLoading) return;
     if (notification.depth != 0) return;
     if (notification.metrics.pixels < notification.metrics.maxScrollExtent - _loadMoreReach) return;
     _asking = true;
-    unawaited(
-      onLoadMore().whenComplete(() {
-        if (mounted) setState(() => _asking = false);
-      }),
-    );
+    unawaited(onLoadMore().whenComplete(() {
+      if (mounted) setState(() => _asking = false);
+    }));
   }
 
   @override
@@ -329,34 +248,21 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
         builder: (context, constraints) {
           final browse = ref.watch(browseSettingsProvider);
           final padding = feedGutter(context, custom: widget.padding, top: DsSpace.s8, bottom: DsSpace.s16);
-          final content = (constraints.maxWidth - padding.horizontal).clamp(0.0, double.infinity);
-          // The viewer's gaps, not this module's own: every feed that follows
-          // the browsing settings keeps its cards the same distance apart.
+          final content = math.max<double>(0, constraints.maxWidth - padding.horizontal);
           final spacing = browse.crossSpacing;
-          // One card's share of the row at [columns] columns.
-          double width(int columns) => (content - spacing * (columns - 1)) / columns;
-          // The count the wall has always taken on width alone: the fewest
-          // columns that keep a card within the wide measure, less one when
-          // that would leave a card narrower than the narrow one.
+          double width(int columns) => columns <= 0 ? content : (content - spacing * (columns - 1)) / columns;
+
           int columnsOfWidth() {
             var columns = 1;
-            while (width(columns) > kMusicPlaylistCardMaxWidth) {
+            while (columns < 12 && width(columns + 1) >= kMusicPlaylistCardMinWidth && width(columns) > kMusicPlaylistCardMaxWidth) {
               columns++;
             }
-            if (columns > 1 && width(columns) < kMusicPlaylistCardMinWidth) columns--;
-            return columns;
+            return columns < 1 ? 1 : columns;
           }
 
-          // The columns the wall takes under the viewer's settings: a phone —
-          // a row too narrow for two cards at the narrow measure — keeps the
-          // mobile column count directly, cards a little narrower for it;
-          // elsewhere the viewer's pin raises the width-derived count when it
-          // asks for more, and none leaves that count to say.
           var columns = columnsOfWidth();
           if (content <= 0) {
             columns = 1;
-          } else if (content < kMusicPlaylistCardMinWidth * 2 + spacing) {
-            columns = browse.phoneColumns;
           } else {
             columns = pinnedColumnsForWidth(
               content,
@@ -365,42 +271,38 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
               base: columns,
               minWidth: kMusicPlaylistCardMinWidth,
             );
+            if (content < 600) {
+              final maxByMin = math.max(1, ((content + spacing) / (136 + spacing)).floor());
+              final phoneBase = browse.phoneColumns.clamp(1, 4);
+              columns = math.min(phoneBase, maxByMin);
+            }
           }
+          columns = math.max(1, columns);
+          final infoExtent = musicPlaylistInfoHeight(context);
           final delegate = SliverGridDelegateWithMaxCrossAxisExtent(
             maxCrossAxisExtent: columnExtentForWidth(content, columns, spacing),
             mainAxisSpacing: browse.mainSpacing,
             crossAxisSpacing: spacing,
-            mainAxisExtent: width(columns) + musicPlaylistInfoHeight(context),
+            mainAxisExtent: math.max(0, width(columns)) + infoExtent,
           );
-          // The wall's own silhouette before the covers arrive: cover blocks,
-          // not a lone spinner in the first cell.
           if (widget.items.isEmpty && widget.isLoading && headCount == 0) {
             return GridView.builder(
               padding: padding,
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: delegate,
               itemCount: columns * 3,
-              itemBuilder: (context, index) => const DsSkeleton.block(width: double.infinity),
+              itemBuilder: (context, index) => const DsSkeleton.block(width: double.infinity, height: double.infinity),
             );
           }
           return GridView.builder(
             padding: padding,
-            // With the gesture on, a short grid still scrolls far enough to
-            // pull (the home feed's always-scrollable cards).
             physics: refresh == null ? null : const AlwaysScrollableScrollPhysics(),
             gridDelegate: delegate,
             itemCount: headCount + widget.items.length + (widget.isLoading && widget.hasMore ? 1 : 0),
             itemBuilder: (context, index) {
-              // The wall's last cell: a spinner while a page is in flight.
-              // The cell is a cover's own box, so the spinner sits in a
-              // short row at its foot rather than floating mid-tile.
               if (index == headCount + widget.items.length) {
-                return const Padding(
-                  padding: EdgeInsets.only(top: DsSpace.s24),
-                  child: DsSpinner(style: DsSpinnerStyle(size: 20)),
-                );
+                return const Center(child: DsSpinner(style: DsSpinnerStyle(size: 20)));
               }
-              // The wall's head tiles stand before the cards, as cards.
               if (index < headCount) return head!(context, index);
               return widget.itemBuilder(context, widget.items[index - headCount]);
             },
@@ -408,30 +310,24 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
         },
       ),
     );
-    // The house pull-to-refresh wraps the collection from outside, so the
-    // scroll notifications still reach the listener at depth zero.
     return refresh == null
         ? collection
         : CustomRefreshIndicator(onRefresh: refresh, builder: buildDsRefreshIndicator, child: collection);
   }
 }
 
-/// The ⋮ a page's own lists carry in the cover's corner: the room card's
-/// dark glass circle around a menu anchor.
+/// The dark glass `⋮` trigger in a cover's top-end corner.
 final class MusicCardMenuButton extends StatelessWidget {
-  /// Opens the page's menu for one card.
   const MusicCardMenuButton({required this.semanticLabel, required this.items, super.key});
 
-  /// The button's accessible name.
   final String semanticLabel;
-
-  /// The menu's entries.
   final List<DsMenuItem> items;
 
   @override
   Widget build(BuildContext context) {
     return DsMenuAnchor(
       semanticLabel: semanticLabel,
+      align: DsAlign.end,
       items: items,
       builder: (context, controller, _) => DsTooltip(
         excludeFromSemantics: true,

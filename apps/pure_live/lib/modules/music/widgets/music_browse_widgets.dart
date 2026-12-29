@@ -9,23 +9,18 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/music/library/library/music_library.dart' show musicFavouritesProvider, musicTrackKey;
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
-import 'package:pure_live/modules/music/playback/settings/music_playback_settings.dart'
-    show musicPlaybackSettingsProvider, musicSourceDisplayName;
 import 'package:pure_live/modules/music/sources/browse/music_browse_source.dart' show MusicAlbum;
-import 'package:pure_live/modules/music/sources/registry/music_source.dart' show musicSourceListProvider;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
+import 'package:pure_live/modules/music/widgets/music_track_menu.dart' show musicTrackSourceLabel;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
-import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/network/failure_text.dart' show networkFailureText;
 import 'package:pure_live/shared/shared.dart' show CoverFallback, SkeletonRows, cachedImage;
 
 /// The platform a browse page reads its data from, in the viewer's own
-/// wording — the alias choice applies here as it does in the lists.
-String musicBrowseSourceLabel(WidgetRef ref, Translations t, String sourceId) {
-  final source = ref.watch(musicSourceListProvider).where((entry) => entry.id == sourceId).firstOrNull;
-  if (source == null) return sourceId;
-  return musicSourceDisplayName(t, ref.watch(musicPlaybackSettingsProvider).sourceNameType, source.id, source.name);
-}
+/// wording — the alias choice applies here as it does in the lists, and a
+/// local file's `'local'` source id reads 本地音乐 rather than the raw key.
+String musicBrowseSourceLabel(WidgetRef ref, Translations t, String sourceId) =>
+    musicTrackSourceLabel(ref, t, sourceId);
 
 /// The header both browse pages share: the way back and the page's name.
 final class MusicBrowseHeader extends StatelessWidget {
@@ -93,7 +88,7 @@ final class MusicToolAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!available) return const SizedBox.shrink();
-    final largeText = AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 21;
     if (PageLayoutScope.isCompact(context) || largeText) {
       // The compact glyph drops the label the wide state shows, so the hover
       // tooltip carries the same words.
@@ -123,11 +118,18 @@ final class MusicToolAction extends StatelessWidget {
 /// empty album or artist that reads like the platform's own answer.
 final class MusicBrowseUnsupported extends StatelessWidget {
   /// The unsupported state with [title] and the platform's [sourceName].
-  const MusicBrowseUnsupported({required this.icon, required this.title, required this.sourceName, super.key});
+  const MusicBrowseUnsupported({
+    required this.icon,
+    required this.title,
+    required this.sourceName,
+    this.actions = const <Widget>[],
+    super.key,
+  });
 
   final DsIconData icon;
   final String title;
   final String sourceName;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -137,6 +139,7 @@ final class MusicBrowseUnsupported extends StatelessWidget {
         icon: DsIcon(icon),
         title: Text(title),
         description: Text(t.music.browseUnsupportedHint(source: sourceName)),
+        actions: actions,
       ),
     );
   }
@@ -177,7 +180,7 @@ final class MusicBrowseLoading extends StatelessWidget {
   Widget build(BuildContext context) => const Padding(
     padding: EdgeInsets.symmetric(horizontal: DsSpace.s16, vertical: DsSpace.s16),
     // The rows settle into song rows, whose leading art is a square sleeve.
-    child: SkeletonRows(leading: kMusicSongArtSide, squareLeading: true),
+    child: SkeletonRows(squareLeading: true),
   );
 }
 
@@ -240,8 +243,11 @@ final class MusicBrowseRow extends ConsumerWidget {
       onFavourite: () => unawaited(favouriteController.toggle(song)),
       onPlayNext: () => unawaited(player.playNext(song)),
       onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, song)),
-      onDownload: () => unawaited(downloadTrackWithToast(context, ref, song, listName: listName)),
-      onToggleSource: () => unawaited(showToggleSourceDialog(context, ref, song)),
+      onDownload: song.isLocal
+          ? null
+          : () => unawaited(downloadTrackWithToast(context, ref, song, listName: listName)),
+      allowDownload: !song.isLocal,
+      onToggleSource: song.isLocal ? null : () => unawaited(showToggleSourceDialog(context, ref, song)),
     );
   }
 }

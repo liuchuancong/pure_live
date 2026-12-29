@@ -106,6 +106,63 @@ final class MusicDislikesController extends _$MusicDislikesController {
     return disliked;
   });
 
+  /// Cached metadata for local dislike keys, keyed like [state].
+  Map<String, audio.MusicTrack> knownTracksByKey() {
+    _refreshRemoteRules();
+    return Map<String, audio.MusicTrack>.unmodifiable({
+      for (final entry in _dislikeTracks.entries)
+        if (state.contains(entry.key)) entry.key: entry.value,
+    });
+  }
+
+  /// The current LX `title@artist` remote rules.
+  List<String> remoteRulesList() {
+    _refreshRemoteRules();
+    return List<String>.unmodifiable(_remoteRules);
+  }
+
+  /// Removes one local rule by its `sourceId:id` key, and any matching LX
+  /// rule derived from its cached track.
+  Future<bool> removeLocalKey(String key) => serializeMusicLibraryWrite(() async {
+    _refreshRemoteRules();
+    final next = {...state}..remove(key);
+    final nextTracks = {..._dislikeTracks};
+    final removed = nextTracks.remove(key);
+    final nextRules = {..._remoteRules};
+    if (removed != null) {
+      final rule = _lxRule(removed);
+      if (rule != null) _removeRule(nextRules, removed);
+    }
+    if (!await _save(next, nextTracks, nextRules)) return false;
+    state = next;
+    _dislikeTracks = nextTracks;
+    _remoteRules = nextRules;
+    ref.read(musicLibraryMutationSinkProvider.notifier).notify(MusicLibraryMutationKind.dislikes);
+    return true;
+  });
+
+  /// Removes one remote `title@artist` rule and any matching local key.
+  Future<bool> removeRemoteRule(String rule) => serializeMusicLibraryWrite(() async {
+    _refreshRemoteRules();
+    final ruleKey = _ruleKey(rule);
+    final nextRules = {..._remoteRules}..removeWhere((entry) => _ruleKey(entry) == ruleKey);
+    final next = {...state};
+    final nextTracks = {..._dislikeTracks};
+    for (final key in next.toList()) {
+      final track = nextTracks[key];
+      if (track != null && _ruleKey(_lxRule(track) ?? '') == ruleKey) {
+        next.remove(key);
+        nextTracks.remove(key);
+      }
+    }
+    if (!await _save(next, nextTracks, nextRules)) return false;
+    state = next;
+    _dislikeTracks = nextTracks;
+    _remoteRules = nextRules;
+    ref.read(musicLibraryMutationSinkProvider.notifier).notify(MusicLibraryMutationKind.dislikes);
+    return true;
+  });
+
   /// Drops every local and remote rule.
   Future<bool> clear() => serializeMusicLibraryWrite(() async {
     _refreshRemoteRules();

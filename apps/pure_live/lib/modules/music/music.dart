@@ -24,6 +24,7 @@ export 'pages/music_artist_page.dart';
 export 'pages/music_collection_page.dart';
 export 'pages/music_eq_center_page.dart';
 export 'pages/music_player_page.dart';
+export 'pages/music_playlist_detail_page.dart';
 export 'pages/music_settings_pane.dart';
 export 'pages/music_similar_page.dart';
 export 'playback/hotkeys/music_hotkeys.dart';

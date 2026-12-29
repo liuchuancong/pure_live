@@ -3,8 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-
+import 'package:pure_live/app/navigation/shell_navigation.dart' show pushFromOverlay;
 import 'package:pure_live/app/routing/navigation/route_names.dart' show RouteNames;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/library/smart/music_smart_playlists.dart';
@@ -21,7 +20,7 @@ import 'package:pure_live/shared/widgets/app_panel.dart';
 
 /// Opens the smart list's page — the library's live answer to its rules.
 void openMusicSmartList(BuildContext context, {required String id}) {
-  unawaited(context.push(RouteNames.musicCollectionFor(kind: 'smart', key: id)));
+  pushFromOverlay(context, RouteNames.musicCollectionFor(kind: 'smart', key: id));
 }
 
 /// Asks for a smart playlist's name and rules — [existing] present edits that
@@ -185,107 +184,144 @@ final class _RuleLine extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    final controls = switch (rule.kind) {
-      MusicSmartRuleKind.text => <Widget>[
-        DsSelect<MusicSmartField>(
-          value: rule.field,
-          semanticLabel: t.music.smartFieldLabel,
-          options: [
-            DsSelectOption(value: MusicSmartField.title, label: t.music.smartFieldTitle),
-            DsSelectOption(value: MusicSmartField.artist, label: t.music.smartFieldArtist),
-            DsSelectOption(value: MusicSmartField.album, label: t.music.smartFieldAlbum),
-            DsSelectOption(value: MusicSmartField.genre, label: t.music.smartFieldGenre),
-          ],
-          onChanged: (field) {
-            if (field != null) onRule(MusicSmartRule(kind: rule.kind, field: field, text: rule.text));
-          },
-        ),
-        Expanded(
-          child: DsTextField(
-            initialValue: rule.text,
-            clearable: true,
-            placeholder: t.music.smartTextHint,
-            onChanged: (text) => onRule(MusicSmartRule(kind: rule.kind, field: rule.field, text: text)),
-          ),
-        ),
+    final kindSelect = DsSelect<MusicSmartRuleKind>(
+      value: rule.kind,
+      semanticLabel: t.music.smartKindLabel,
+      options: [
+        DsSelectOption(value: MusicSmartRuleKind.text, label: t.music.smartRuleText),
+        DsSelectOption(value: MusicSmartRuleKind.liked, label: t.music.smartRuleLiked),
+        DsSelectOption(value: MusicSmartRuleKind.duration, label: t.music.smartRuleDuration),
+        DsSelectOption(value: MusicSmartRuleKind.source, label: t.music.smartRuleSource),
       ],
-      MusicSmartRuleKind.liked => <Widget>[Expanded(child: Text(t.music.smartRuleLiked))],
-      MusicSmartRuleKind.duration => <Widget>[
-        DsSelect<int?>(
-          value: rule.minSeconds,
-          semanticLabel: t.music.smartDurationMin,
-          options: [
-            DsSelectOption<int?>(value: null, label: t.music.smartDurationAny),
-            for (final minutes in const [1, 2, 3, 4, 5])
-              DsSelectOption<int?>(value: minutes * 60, label: t.music.smartMinutes(count: minutes)),
-          ],
-          onChanged: (seconds) =>
-              onRule(MusicSmartRule(kind: rule.kind, minSeconds: seconds, maxSeconds: rule.maxSeconds)),
-        ),
-        DsSelect<int?>(
-          value: rule.maxSeconds,
-          semanticLabel: t.music.smartDurationMax,
-          options: [
-            DsSelectOption<int?>(value: null, label: t.music.smartDurationAny),
-            for (final minutes in const [2, 3, 4, 5, 6, 8, 10])
-              DsSelectOption<int?>(value: minutes * 60, label: t.music.smartMinutes(count: minutes)),
-          ],
-          onChanged: (seconds) =>
-              onRule(MusicSmartRule(kind: rule.kind, minSeconds: rule.minSeconds, maxSeconds: seconds)),
-        ),
+      onChanged: (kind) {
+        if (kind == null) return;
+        onRule(MusicSmartRule(
+          kind: kind,
+          field: rule.field,
+          text: kind == MusicSmartRuleKind.text ? rule.text : '',
+          minSeconds: kind == MusicSmartRuleKind.duration ? rule.minSeconds : null,
+          maxSeconds: kind == MusicSmartRuleKind.duration ? rule.maxSeconds : null,
+          sourceId: kind == MusicSmartRuleKind.source ? rule.sourceId : '',
+        ));
+      },
+    );
+    final removeButton = DsTooltip(
+      excludeFromSemantics: true,
+      message: t.music.smartRemoveRule,
+      child: DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: t.music.smartRemoveRule,
+        onPressed: onRemove,
+        icon: const DsIcon(DsIcons.trash2, size: 15),
+      ),
+    );
+    final textInput = DsTextField(
+      initialValue: rule.text,
+      clearable: true,
+      placeholder: t.music.smartTextHint,
+      onChanged: (text) => onRule(MusicSmartRule(kind: rule.kind, field: rule.field, text: text)),
+    );
+    final fieldSelect = DsSelect<MusicSmartField>(
+      value: rule.field,
+      semanticLabel: t.music.smartFieldLabel,
+      options: [
+        DsSelectOption(value: MusicSmartField.title, label: t.music.smartFieldTitle),
+        DsSelectOption(value: MusicSmartField.artist, label: t.music.smartFieldArtist),
+        DsSelectOption(value: MusicSmartField.album, label: t.music.smartFieldAlbum),
+        DsSelectOption(value: MusicSmartField.genre, label: t.music.smartFieldGenre),
       ],
-      MusicSmartRuleKind.source => <Widget>[
-        Expanded(
-          child: DsSelect<String>(
-            value: rule.sourceId,
-            semanticLabel: t.music.smartRuleSource,
-            options: [
-              for (final source in ref.watch(musicSourceListProvider))
-                DsSelectOption(value: source.id, label: musicBrowseSourceLabel(ref, t, source.id)),
+      onChanged: (field) {
+        if (field != null) onRule(MusicSmartRule(kind: rule.kind, field: field, text: rule.text));
+      },
+    );
+    final minDurationSelect = DsSelect<int?>(
+      value: rule.minSeconds,
+      semanticLabel: t.music.smartDurationMin,
+      options: [
+        DsSelectOption<int?>(value: null, label: t.music.smartDurationAny),
+        for (final minutes in const [1, 2, 3, 4, 5])
+          DsSelectOption<int?>(value: minutes * 60, label: t.music.smartMinutes(count: minutes)),
+      ],
+      onChanged: (seconds) => onRule(MusicSmartRule(kind: rule.kind, minSeconds: seconds, maxSeconds: rule.maxSeconds)),
+    );
+    final maxDurationSelect = DsSelect<int?>(
+      value: rule.maxSeconds,
+      semanticLabel: t.music.smartDurationMax,
+      options: [
+        DsSelectOption<int?>(value: null, label: t.music.smartDurationAny),
+        for (final minutes in const [2, 3, 4, 5, 6, 8, 10])
+          DsSelectOption<int?>(value: minutes * 60, label: t.music.smartMinutes(count: minutes)),
+      ],
+      onChanged: (seconds) =>
+          onRule(MusicSmartRule(kind: rule.kind, minSeconds: rule.minSeconds, maxSeconds: seconds)),
+    );
+    final sourceSelect = DsSelect<String>(
+      value: rule.sourceId,
+      semanticLabel: t.music.smartRuleSource,
+      options: [
+        for (final source in ref.watch(musicSourceListProvider))
+          DsSelectOption(value: source.id, label: musicBrowseSourceLabel(ref, t, source.id)),
+      ],
+      onChanged: (sourceId) => onRule(MusicSmartRule(kind: rule.kind, sourceId: sourceId ?? rule.sourceId)),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 460) {
+          // Narrow panel: stack controls at full width so no input is squeezed.
+          final bodyControls = switch (rule.kind) {
+            MusicSmartRuleKind.text => <Widget>[fieldSelect, textInput],
+            MusicSmartRuleKind.liked => <Widget>[Text(t.music.smartRuleLiked)],
+            MusicSmartRuleKind.duration => <Widget>[minDurationSelect, maxDurationSelect],
+            MusicSmartRuleKind.source => <Widget>[sourceSelect],
+          };
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s8,
+            children: [
+              Row(spacing: DsSpace.s8, children: [Expanded(child: kindSelect), removeButton]),
+              ...bodyControls,
             ],
-            onChanged: (sourceId) =>
-                onRule(MusicSmartRule(kind: rule.kind, sourceId: sourceId ?? rule.sourceId)),
+          );
+        }
+        return switch (rule.kind) {
+          MusicSmartRuleKind.text => Row(
+            spacing: DsSpace.s8,
+            children: [
+              SizedBox(width: 112, child: kindSelect),
+              SizedBox(width: 96, child: fieldSelect),
+              Expanded(child: textInput),
+              removeButton,
+            ],
           ),
-        ),
-      ],
-    };
-    return Row(
-      spacing: DsSpace.s8,
-      children: [
-        DsSelect<MusicSmartRuleKind>(
-          value: rule.kind,
-          semanticLabel: t.music.smartKindLabel,
-          options: [
-            DsSelectOption(value: MusicSmartRuleKind.text, label: t.music.smartRuleText),
-            DsSelectOption(value: MusicSmartRuleKind.liked, label: t.music.smartRuleLiked),
-            DsSelectOption(value: MusicSmartRuleKind.duration, label: t.music.smartRuleDuration),
-            DsSelectOption(value: MusicSmartRuleKind.source, label: t.music.smartRuleSource),
-          ],
-          onChanged: (kind) {
-            if (kind == null) return;
-            onRule(MusicSmartRule(
-              kind: kind,
-              field: rule.field,
-              text: kind == MusicSmartRuleKind.text ? rule.text : '',
-              minSeconds: kind == MusicSmartRuleKind.duration ? rule.minSeconds : null,
-              maxSeconds: kind == MusicSmartRuleKind.duration ? rule.maxSeconds : null,
-              sourceId: kind == MusicSmartRuleKind.source ? rule.sourceId : '',
-            ));
-          },
-        ),
-        ...controls,
-        DsTooltip(
-          excludeFromSemantics: true,
-          message: t.music.smartRemoveRule,
-          child: DsButton.icon(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            semanticLabel: t.music.smartRemoveRule,
-            onPressed: onRemove,
-            icon: const DsIcon(DsIcons.trash2, size: 15),
+          MusicSmartRuleKind.liked => Row(
+            spacing: DsSpace.s8,
+            children: [
+              SizedBox(width: 112, child: kindSelect),
+              Expanded(child: Text(t.music.smartRuleLiked)),
+              removeButton,
+            ],
           ),
-        ),
-      ],
+          MusicSmartRuleKind.duration => Row(
+            spacing: DsSpace.s8,
+            children: [
+              SizedBox(width: 112, child: kindSelect),
+              Expanded(child: minDurationSelect),
+              Expanded(child: maxDurationSelect),
+              removeButton,
+            ],
+          ),
+          MusicSmartRuleKind.source => Row(
+            spacing: DsSpace.s8,
+            children: [
+              SizedBox(width: 112, child: kindSelect),
+              Expanded(child: sourceSelect),
+              removeButton,
+            ],
+          ),
+        };
+      },
     );
   }
 }

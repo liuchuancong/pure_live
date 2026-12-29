@@ -60,7 +60,7 @@ final class MusicCommentsControllerProvider
 }
 
 String _$musicCommentsControllerHash() =>
-    r'4fc47ea502abbd57bc0ca5b3892537d1f6371e07';
+    r'83da17c9acce14362272778332ef5331325f61f6';
 
 /// One song's comments, hot first, then the newest — the reference's two
 /// comment tabs.

@@ -1381,6 +1381,27 @@ final class MusicPlayerController extends _$MusicPlayerController implements Mus
     });
   }
 
+  /// Appends [track] to the end of the queue without interrupting the song
+  /// on air; an empty queue starts playing it.
+  Future<void> addToQueueEnd(audio.MusicTrack track) => addManyToQueueEnd([track]);
+
+  /// Batch form of [addToQueueEnd]: appends [tracks] in list order to the
+  /// queue's tail, never stealing the current song's playback.
+  Future<void> addManyToQueueEnd(Iterable<audio.MusicTrack> tracks) async {
+    final incoming = List<audio.MusicTrack>.of(tracks);
+    if (incoming.isEmpty) return;
+    await _safeEngine(() async {
+      if (state.queueLength <= 0) {
+        await _audio.playTrack(incoming.first);
+        if (incoming.length > 1) await _audio.enqueueAll(incoming.sublist(1));
+        _holdSound();
+      } else {
+        await _audio.enqueueAll(incoming);
+      }
+    });
+    if (ref.mounted) await _saveQueue();
+  }
+
   /// The fade lengths this controller works with, read off the settings:
   /// the transition a song change takes, and the fixed breath a pause or a
   /// resume takes whenever any fade is on.

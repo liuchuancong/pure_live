@@ -6,13 +6,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart';
+import 'package:pure_live/modules/music/browse/music_lx_browse_providers.dart' show musicSourceByIdIn;
 import 'package:pure_live/modules/music/browse/swaps/music_source_swaps.dart' show musicSourceSwapsProvider;
 import 'package:pure_live/modules/music/library/downloads/music_downloads.dart';
 import 'package:pure_live/modules/music/library/playlists/music_playlists.dart';
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/playback/settings/music_playback_settings.dart'
     show musicPlaybackSettingsProvider, musicSourceDisplayName;
-import 'package:pure_live/modules/music/sources/registry/music_source.dart' show musicSourceListProvider;
+import 'package:pure_live/modules/music/sources/browse/music_browse_source.dart' show musicCapabilityOf;
+import 'package:pure_live/modules/music/sources/models/online_playlist_models.dart' show OnlinePlaylists;
+import 'package:pure_live/modules/music/sources/registry/music_source.dart'
+    show musicAllSourcesProvider, musicSourceListProvider;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// Asks for a playlist name and makes one; null when cancelled or blank.
@@ -141,11 +145,6 @@ Future<void> showAddToPlaylistDialog(
   );
 }
 
-/// The "create a new list" answer the picker pops — an identity, not a word:
-/// a user playlist genuinely named after the create action must not read as
-/// the create intent.
-final Object _createPlaylistChoice = Object();
-
 /// The picker both add-to-playlist paths share.
 Future<MusicPlaylist?> _choosePlaylist(
   BuildContext context,
@@ -154,66 +153,178 @@ Future<MusicPlaylist?> _choosePlaylist(
   String? excludeId,
   String? title,
 }) async {
-  final t = context.t;
-  final playlists = [
-    for (final playlist in ref.read(musicPlaylistsProvider))
-      if (playlist.id != excludeId) playlist,
-  ];
-  final choice =
-      listName ??
-      await showAppDialog<Object>(
-        context: context,
-        builder: (context) => AppDialog(
-          title: Text(title ?? t.music.addToPlaylist),
-          description: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+  if (listName != null) {
+    for (final playlist in ref.read(musicPlaylistsProvider)) {
+      if (playlist.name == listName && playlist.id != excludeId) return playlist;
+    }
+    return null;
+  }
+  final id = await showAppDialog<String>(
+    context: context,
+    builder: (context) => _PlaylistChooserDialog(title: title, excludeId: excludeId),
+  );
+  if (id == null || !context.mounted) return null;
+  return ref.read(musicPlaylistsProvider.notifier).find(id);
+}
+
+/// Playlist chooser with an always-visible inline "new playlist" input row
+/// (even when the viewer has zero playlists), a scrollable list of existing
+/// lists, and 取消 / 确定 in that order at the foot.
+final class _PlaylistChooserDialog extends ConsumerStatefulWidget {
+  const _PlaylistChooserDialog({this.title, this.excludeId});
+
+  final String? title;
+  final String? excludeId;
+
+  @override
+  ConsumerState<_PlaylistChooserDialog> createState() => _PlaylistChooserDialogState();
+}
+
+final class _PlaylistChooserDialogState extends ConsumerState<_PlaylistChooserDialog> {
+  final TextEditingController _newName = TextEditingController();
+  String? _selectedId;
+  bool _creating = false;
+
+  @override
+  void dispose() {
+    _newName.dispose();
+    super.dispose();
+  }
+
+  Future<void> _createAndPick() async {
+    final name = _newName.text.trim();
+    if (name.isEmpty || _creating) return;
+    setState(() => _creating = true);
+    final controller = ref.read(musicPlaylistsProvider.notifier);
+    final created = await controller.create(name);
+    if (!mounted) return;
+    if (created != null) {
+      Navigator.of(context).pop(created.id);
+      return;
+    }
+    setState(() => _creating = false);
+    final atLimit = ref.read(musicPlaylistsProvider).length >= kMusicPlaylistLimit;
+    showDsToast(
+      context: context,
+      title: atLimit ? context.t.music.playlistLimitReached : context.t.music.playlistWriteFailed,
+      status: atLimit ? DsStatus.warning : DsStatus.danger,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final maxListHeight = (MediaQuery.sizeOf(context).height * 0.38).clamp(120.0, 320.0);
+    final playlists = [
+      for (final playlist in ref.watch(musicPlaylistsProvider))
+        if (playlist.id != widget.excludeId) playlist,
+    ];
+    return AppDialog(
+      title: Text(widget.title ?? t.music.addToPlaylist),
+      description: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: DsSpace.s12,
+        children: [
+          // Always visible — never gated on playlists.isNotEmpty.
+          Row(
             spacing: DsSpace.s8,
             children: [
-              if (playlists.isEmpty)
-                Text(t.music.playlistsEmptyTitle, style: DsTheme.of(context).typography.body)
-              else
-                DsListSection(
+              Expanded(
+                child: TvInputField(
+                  controller: _newName,
+                  clearable: true,
+                  placeholder: t.music.playlistNameHint,
+                  semanticLabel: t.music.playlistCreate,
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) => unawaited(_createAndPick()),
+                ),
+              ),
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                loading: _creating,
+                onPressed: _newName.text.trim().isEmpty || _creating ? null : () => unawaited(_createAndPick()),
+                child: Text(t.music.playlistCreate),
+              ),
+            ],
+          ),
+          if (playlists.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: DsSpace.s8),
+              child: Text(
+                t.music.playlistsEmptyTitle,
+                style: DsTheme.of(context).typography.body.copyWith(color: DsTheme.colorsOf(context).textMuted),
+              ),
+            )
+          else
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxListHeight),
+              child: SingleChildScrollView(
+                child: DsListSection(
                   children: [
                     for (final playlist in playlists)
                       DsListRow(
                         leading: const DsIcon(DsIcons.listMusic),
-                        title: Text(playlist.name),
+                        title: Text(playlist.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                         description: Text(t.music.songsCount(count: playlist.tracks.length)),
-                        showChevron: true,
-                        onPressed: () => Navigator.of(context).pop(playlist.id),
+                        selected: _selectedId == playlist.id,
+                        onPressed: () => setState(() => _selectedId = playlist.id),
                       ),
                   ],
                 ),
-            ],
-          ),
-          actions: [
-            DsButton(
-              variant: DsButtonVariant.secondary,
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(t.common.cancel),
-            ),
-            if (playlists.isNotEmpty)
-              DsButton(
-                onPressed: () => Navigator.of(context).pop(_createPlaylistChoice),
-                child: Text(t.music.playlistCreate),
               ),
-          ],
+            ),
+        ],
+      ),
+      actions: [
+        DsButton(
+          variant: DsButtonVariant.secondary,
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(t.common.cancel),
         ),
-      );
-  if (choice == null || !context.mounted) return null;
-  if (identical(choice, _createPlaylistChoice)) {
-    return await showCreatePlaylistDialog(context, ref);
+        DsButton(
+          onPressed: _selectedId == null ? null : () => Navigator.of(context).pop(_selectedId),
+          child: Text(t.common.confirm),
+        ),
+      ],
+    );
   }
+}
 
-  // A pre-picked [listName] speaks in names — the dialog path above speaks in
-  // ids — so the pre-picked answer is resolved against the shelf by name.
-  if (listName != null) {
-    for (final playlist in ref.read(musicPlaylistsProvider)) {
-      if (playlist.name == listName) return playlist;
+/// Plays an online playlist straight from its cover play disc: fetches the
+/// platform's detail on [sourceId] and replaces the queue with its tracks.
+Future<void> playOnlinePlaylistById(
+  BuildContext context,
+  WidgetRef ref, {
+  required String sourceId,
+  required String playlistId,
+}) async {
+  final t = context.t;
+  try {
+    final source = musicSourceByIdIn(
+      ref.read(musicSourceListProvider),
+      ref.read(musicAllSourcesProvider),
+      sourceId,
+    );
+    final plaza = source == null ? null : musicCapabilityOf<OnlinePlaylists>(source);
+    if (plaza == null) {
+      if (context.mounted) {
+        showDsToast(context: context, title: t.music.onlineUnsupported, status: DsStatus.warning);
+      }
+      return;
     }
-    return null;
+    final (_, tracks) = await plaza.playlistDetail(playlistId);
+    if (!context.mounted) return;
+    if (tracks.isEmpty) {
+      showDsToast(context: context, title: t.music.onlineEmpty, status: DsStatus.warning);
+      return;
+    }
+    await ref.read(musicPlayerProvider.notifier).playAll(tracks);
+  } on Object {
+    if (context.mounted) {
+      showDsToast(context: context, title: t.music.onlineLoadFailed, status: DsStatus.danger);
+    }
   }
-  return ref.read(musicPlaylistsProvider.notifier).find(choice as String);
 }
 
 /// Downloads [track] and words what happened.

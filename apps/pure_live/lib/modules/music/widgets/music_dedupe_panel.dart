@@ -25,6 +25,8 @@ Future<void> showMusicDedupePanel(BuildContext context) {
     builder: (_) => AppPanel(
       title: Text(t.music.dedupeTitle),
       semanticLabel: t.music.dedupeTitle,
+      scrollable: false,
+      minChildHeight: 0,
       child: const MusicDedupePanel(),
     ),
   );

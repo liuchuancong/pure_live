@@ -325,7 +325,7 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
     // without changing it, and a slice that starts at a different row must not
     // inherit the full queue's reading offset (the plaza's own slot form).
     key: PageStorageKey('music-downloads-$_statusGroup-$_playableOnly-$_query'),
-    padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+    padding: EdgeInsets.fromLTRB(_inset, 0, _inset, DsSpace.s24),
     itemCount: shown.length,
     itemBuilder: (context, index) {
       final task = shown[index];

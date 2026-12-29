@@ -11,20 +11,60 @@ import 'package:pure_live/modules/music/lyric/settings/music_lyric_settings.dart
     show MusicLyricAlignment, MusicLyricsSettings, musicLyricsSettingsProvider;
 import 'package:pure_live/modules/music/playback/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/shared/lyric/pure_lyric_adapter.dart';
+import 'package:pure_live/shared/network/failure_text.dart' show networkFailureText;
+import 'package:pure_live/shared/player/overlay/on_video_colors.dart';
 
-/// The panel's internal lyric identity: platforms may reuse a track id.
 String? musicLyricTrackKey(audio.MusicTrack? track) => track == null ? null : '${track.sourceId}:${track.id}';
 
-/// The lyric panel powered by `flutter_lyric` 4.x Canvas rendering:
-/// true word-by-word karaoke sweep, Apple Music / Aurora / Cascade / Moss / Cinema
-/// presets, interlude countdown dots, distance depth blur, tap-to-seek, and
-/// drag-to-seek hairline selection. Unsynchronized plain-text lyrics fall back
-/// to a clean free-scrolling reader.
+/// Fills zero/unset line end times (`end == null` or `end <= start`, e.g. a
+/// plain-text LRC row carrying `end = 0`) with the next line's `start`, so
+/// `positionAt` and `flutter_lyric` line progress always have a real end.
+audio.LyricDocument normalizeMusicLyricDocument(audio.LyricDocument doc) {
+  if (doc.lines.isEmpty) return doc;
+  var changed = false;
+  final lines = <audio.LyricLine>[];
+  for (var i = 0; i < doc.lines.length; i++) {
+    final line = doc.lines[i];
+    final nextStart = i + 1 < doc.lines.length ? doc.lines[i + 1].start : null;
+    final end = line.end;
+    if (end == null || end <= line.start) {
+      if (nextStart != null && nextStart > line.start) {
+        changed = true;
+        lines.add(
+          audio.LyricLine(
+            start: line.start,
+            end: nextStart,
+            text: line.text,
+            translation: line.translation,
+            romanization: line.romanization,
+            words: line.words,
+          ),
+        );
+        continue;
+      }
+    }
+    lines.add(line);
+  }
+  if (!changed) return doc;
+  return audio.LyricDocument(
+    lines: List<audio.LyricLine>.unmodifiable(lines),
+    metadata: doc.metadata,
+    isSynchronized: doc.isSynchronized,
+    offset: doc.offset,
+    raw: doc.raw,
+    rawTranslation: doc.rawTranslation,
+    rawRomanization: doc.rawRomanization,
+    format: doc.format,
+  );
+}
+
+/// The lyric panel powered by `flutter_lyric`. All controller loading and
+/// document/position mutations run in post-frame or async callbacks — never
+/// synchronously inside `build`. While a new track's words load, the panel
+/// shows a spinner rather than flashing "no lyrics".
 final class MusicLyricsPanel extends ConsumerStatefulWidget {
   const MusicLyricsPanel({super.key, this.transparent = false});
 
-  /// Draws without the panel fill: the player's stage already carries the
-  /// blurred cover, and a grey card over it dulled the whole mode.
   final bool transparent;
 
   @override
@@ -37,42 +77,89 @@ final class MusicLyricsPanelState extends ConsumerState<MusicLyricsPanel> {
   audio.LyricDocument? _document;
   String? _loadedTrackKey;
   int _loadedOffset = 0;
-  int _loadedRevision = 0;
+  int _loadedRevision = -1;
   int _loadGeneration = 0;
-
-  /// Tracks which document + content-shaping settings were last loaded into
-  /// [_lyricController] so style-only tweaks never reload the document.
-  Object? _controllerDocSignature;
-
-  /// The read's refusal, shown with a retry instead of a spinner that would
-  /// never settle — the loader completes with an error when the lyric
-  /// endpoint refuses.
+  bool _loading = false;
   String? _failure;
+  Object? _controllerDocSignature;
+  bool _disposed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scheduleInitialLoad());
+  }
 
   @override
   void dispose() {
+    _disposed = true;
     _loadGeneration++;
     _lyricController.dispose();
     super.dispose();
   }
 
-  Future<void> _load(String trackKey) async {
+  void _scheduleInitialLoad() {
+    if (!mounted || _disposed) return;
+    final state = ref.read(musicPlayerProvider);
+    final key = (musicLyricTrackKey(state.track), state.lyricOffset.inMilliseconds, state.lyricRevision);
+    _loadedTrackKey = key.$1;
+    _loadedOffset = key.$2;
+    _loadedRevision = key.$3;
+    unawaited(_loadFor(key.$1, key.$2, key.$3));
+  }
+
+  void _scheduleTrackReload((String?, int, int) key) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _disposed) return;
+      _loadedTrackKey = key.$1;
+      _loadedOffset = key.$2;
+      _loadedRevision = key.$3;
+      unawaited(_loadFor(key.$1, key.$2, key.$3));
+    });
+  }
+
+  Future<void> _loadFor(String? trackKey, int offsetMs, int revision) async {
     final generation = ++_loadGeneration;
-    try {
-      final document = await ref.read(musicPlayerProvider.notifier).loadLyric();
-      if (!mounted || generation != _loadGeneration || trackKey != _loadedTrackKey) return;
+    if (!mounted || _disposed) return;
+    if (trackKey == null) {
+      _lyricController.clear();
       setState(() {
-        _document = document;
+        _document = null;
         _failure = null;
+        _loading = false;
         _controllerDocSignature = null;
       });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _failure = null;
+    });
+    try {
+      final raw = await ref.read(musicPlayerProvider.notifier).loadLyric();
+      if (!mounted || _disposed || generation != _loadGeneration) return;
+      final document = normalizeMusicLyricDocument(raw);
+      final settings = ref.read(musicLyricsSettingsProvider);
+      _applyDocumentToController(document, settings);
+      if (!mounted || _disposed || generation != _loadGeneration) return;
+      setState(() {
+        _document = document;
+        _loading = false;
+        _failure = null;
+      });
     } on Object catch (failure) {
-      if (!mounted || generation != _loadGeneration || trackKey != _loadedTrackKey) return;
-      setState(() => _failure = '$failure');
+      if (!mounted || _disposed || generation != _loadGeneration) return;
+      _lyricController.clear();
+      setState(() {
+        _document = null;
+        _failure = '$failure';
+        _loading = false;
+      });
     }
   }
 
-  void _syncControllerDocument(audio.LyricDocument? document, MusicLyricsSettings settings) {
+  void _applyDocumentToController(audio.LyricDocument? document, MusicLyricsSettings settings) {
+    if (!mounted || _disposed) return;
     final signature = (
       document,
       settings.showTranslation,
@@ -82,22 +169,29 @@ final class MusicLyricsPanelState extends ConsumerState<MusicLyricsPanel> {
     );
     if (signature == _controllerDocSignature) return;
     _controllerDocSignature = signature;
-
     if (document == null || document.isEmpty || !document.isSynchronized) {
       _lyricController.clear();
       return;
     }
-
     final flDoc = toFlutterLyricDocument(document, settings: settings);
+    final position = ref.read(musicPlayerProvider).position;
     _lyricController
       ..loadDocument(flDoc)
-      ..setPosition(ref.read(musicPlayerProvider).position);
+      ..setPosition(position);
+    unawaited(_lyricController.resumeFollow());
+  }
+
+  void _scheduleSettingsSync(audio.LyricDocument? document, MusicLyricsSettings settings) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _disposed || _loading) return;
+      _applyDocumentToController(_document ?? document, settings);
+    });
   }
 
   Future<void> _seekToPosition(Duration position) async {
     final clamped = position.isNegative ? Duration.zero : position;
     await ref.read(musicPlayerProvider.notifier).seek(clamped);
-    if (!mounted) return;
+    if (!mounted || _disposed) return;
     _lyricController.setPosition(clamped);
     unawaited(_lyricController.resumeFollow());
   }
@@ -109,7 +203,6 @@ final class MusicLyricsPanelState extends ConsumerState<MusicLyricsPanel> {
     final theme = DsTheme.of(context);
     final isTv = ref.watch(adaptiveDeviceProvider.select((device) => device.isTv));
 
-    // Only reload lyrics when track, viewer offset, or manual lyric override changes.
     final (trackKey, offset, revision) = ref.watch(
       musicPlayerProvider.select(
         (state) => (musicLyricTrackKey(state.track), state.lyricOffset.inMilliseconds, state.lyricRevision),
@@ -118,29 +211,25 @@ final class MusicLyricsPanelState extends ConsumerState<MusicLyricsPanel> {
     final settings = ref.watch(musicLyricsSettingsProvider);
 
     if (trackKey != _loadedTrackKey || offset != _loadedOffset || revision != _loadedRevision) {
-      _loadedTrackKey = trackKey;
-      _loadedOffset = offset;
-      _loadedRevision = revision;
-      _document = null;
-      _failure = null;
-      _controllerDocSignature = null;
-      _lyricController.clear();
-      if (trackKey != null) {
-        unawaited(_load(trackKey));
-      } else {
-        _loadGeneration++;
-      }
+      _scheduleTrackReload((trackKey, offset, revision));
     }
 
-    // Feed position ticks directly into LyricController without rebuilding this widget.
     ref.listen(musicPlayerProvider.select((state) => state.position), (_, next) {
       final loaded = _document;
       if (loaded == null || !loaded.isSynchronized || loaded.isEmpty) return;
       _lyricController.setPosition(next);
     });
 
-    final document = _document;
-    _syncControllerDocument(document, settings);
+    final docSig = (
+      _document,
+      settings.showTranslation,
+      settings.showRomanization,
+      settings.swapLyricSecondary,
+      settings.playWordLyrics,
+    );
+    if (docSig != _controllerDocSignature && !_loading) {
+      _scheduleSettingsSync(_document, settings);
+    }
 
     final onDarkStage = widget.transparent && theme.brightness == Brightness.dark;
     final preset = buildPureLyricPreset(
@@ -153,69 +242,78 @@ final class MusicLyricsPanelState extends ConsumerState<MusicLyricsPanel> {
       emptyBuilder: (context) => Center(child: DsEmptyState(title: Text(t.music.lyricsEmpty))),
     );
 
+    final document = _document;
+    final Widget content;
+    if (trackKey == null && document == null && !_loading) {
+      content = Center(child: DsEmptyState(title: Text(t.music.lyricsEmpty)));
+    } else if (_loading || (document == null && _failure == null)) {
+      // Loading state never flashes lyricsEmpty.
+      content = const Center(child: DsSpinner());
+    } else if (_failure != null && document == null) {
+      content = Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: DsSpace.s8,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
+              child: Text(
+                t.music.lyricLoadFailed(error: networkFailureText(_failure!)),
+                textAlign: TextAlign.center,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typography.caption.copyWith(color: colors.danger.text),
+              ),
+            ),
+            DsButton(
+              variant: DsButtonVariant.secondary,
+              size: DsSize.sm,
+              onPressed: trackKey == null
+                  ? null
+                  : () {
+                      unawaited(_loadFor(trackKey, _loadedOffset, _loadedRevision));
+                    },
+              child: Text(t.common.retry),
+            ),
+          ],
+        ),
+      );
+    } else if (document == null || document.isEmpty) {
+      content = Center(child: DsEmptyState(title: Text(t.music.lyricsEmpty)));
+    } else if (!document.isSynchronized) {
+      content = _UnsyncedLyricReader(document: document, settings: settings);
+    } else {
+      content = RepaintBoundary(
+        child: fl.LyricView(
+          controller: _lyricController,
+          preset: preset,
+          onLineTap: (details) => unawaited(_seekToPosition(details.seekPosition)),
+        ),
+      );
+    }
+
+    // lyricProgress is a non-interactive hairline underline inside the lyric
+    // area — never a second draggable seek bar alongside the bottom seek.
+    final lyricArea = Expanded(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          content,
+          if (settings.lyricProgress)
+            const PositionedDirectional(
+              start: DsSpace.s24,
+              end: DsSpace.s24,
+              bottom: DsSpace.s4,
+              child: IgnorePointer(child: SizedBox(height: 2, child: _LyricProgressUnderline())),
+            ),
+        ],
+      ),
+    );
+
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DsSpace.s8,
-      children: [
-        // No duration gate here: the outer build does not watch the player
-        // state, so a bar built before the metadata arrived would stay gone
-        // for the whole song. The inner Consumer hides itself while the
-        // duration is still zero.
-        if (settings.lyricProgress)
-          Consumer(
-            builder: (context, ref, _) {
-              final (position, duration) = ref.watch(
-                musicPlayerProvider.select((state) => (state.position, state.duration)),
-              );
-              if (duration <= Duration.zero) return const SizedBox.shrink();
-              return DsProgressBar(
-                value: (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0),
-                semanticLabel: t.music.lyricProgress,
-              );
-            },
-          ),
-        Expanded(
-          child: document == null
-              ? _failure != null
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: DsSpace.s8,
-                          children: [
-                            Text(
-                              // The concrete reason, like the comments tab's
-                              // failure: "no lyrics" and "the network broke"
-                              // must not wear one sentence. Capped so a long
-                              // engine error cannot push the retry out.
-                              t.music.lyricLoadFailed(error: _failure!),
-                              textAlign: TextAlign.center,
-                              maxLines: 4,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.typography.caption.copyWith(color: colors.danger.text),
-                            ),
-                            DsButton(
-                              variant: DsButtonVariant.secondary,
-                              size: DsSize.sm,
-                              onPressed: trackKey == null ? null : () => unawaited(_load(trackKey)),
-                              child: Text(t.common.retry),
-                            ),
-                          ],
-                        ),
-                      )
-                    : const Center(child: DsSpinner())
-              : document.isEmpty
-              ? Center(child: DsEmptyState(title: Text(t.music.lyricsEmpty)))
-              : !document.isSynchronized
-              ? _UnsyncedLyricReader(document: document, settings: settings)
-              : RepaintBoundary(
-                  child: fl.LyricView(
-                    controller: _lyricController,
-                    preset: preset,
-                    onLineTap: (details) => unawaited(_seekToPosition(details.seekPosition)),
-                  ),
-                ),
-        ),
-      ],
+      spacing: DsSpace.s4,
+      children: [lyricArea],
     );
 
     if (widget.transparent) return body;
@@ -227,8 +325,33 @@ final class MusicLyricsPanelState extends ConsumerState<MusicLyricsPanel> {
   }
 }
 
-/// Clean free-scrolling reader for plain-text (unsynchronized) lyrics where
-/// timestamps do not exist.
+/// Thin non-interactive progress line under the active lyric view.
+final class _LyricProgressUnderline extends ConsumerWidget {
+  const _LyricProgressUnderline();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (position, duration) = ref.watch(
+      musicPlayerProvider.select((s) => (s.position, s.duration)),
+    );
+    if (duration <= Duration.zero) return const SizedBox.shrink();
+    final value = (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0);
+    final onDark = DsTheme.of(context).brightness == Brightness.dark;
+    final fill = onDark ? OnVideoColors.foreground.withValues(alpha: 0.85) : DsTheme.colorsOf(context).accent;
+    final track = onDark ? OnVideoColors.track : DsTheme.colorsOf(context).border;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ColoredBox(color: track),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FractionallySizedBox(widthFactor: value, child: ColoredBox(color: fill)),
+        ),
+      ],
+    );
+  }
+}
+
 final class _UnsyncedLyricReader extends StatelessWidget {
   const _UnsyncedLyricReader({required this.document, required this.settings});
 

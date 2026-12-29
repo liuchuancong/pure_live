@@ -89,7 +89,10 @@ import 'package:pure_live/modules/music/sync/server/music_sync_server.dart'
         musicSyncServerStatusProvider;
 import 'package:pure_live/modules/music/sync/sync/music_sync.dart'
     show MusicSyncNote, MusicSyncStatus, kMusicSyncModes, musicSyncProvider;
+import 'package:pure_live/modules/music/widgets/music_dislikes_panel.dart' show showMusicDislikesPanel;
 import 'package:pure_live/modules/music/widgets/music_lyric_preview.dart';
+import 'package:pure_live/modules/music/widgets/music_lyric_quick_settings.dart'
+    show musicDesktopLyricSupportedProvider;
 import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart' show kMusicRates;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart' show musicLyricOffsetLabel;
 import 'package:pure_live/shared/motion/pl_motion.dart';
@@ -377,7 +380,9 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
               SettingsChoiceRow<MusicSpectrumStyle>(
                 leading: const DsIcon(DsIcons.chartColumn),
                 title: t.music.uiSpectrumStyle,
-                description: t.music.uiSpectrumStyleDesc,
+                description: ui.shows(MusicUiElement.spectrum)
+                    ? t.music.uiSpectrumStyleDesc
+                    : t.music.uiSpectrumStyleNeedsOn,
                 value: ui.spectrumStyle,
                 options: [
                   for (final style in MusicSpectrumStyle.values) DsSelectOption(value: style, label: style.label(t)),
@@ -494,6 +499,12 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                   onPressed: dislikes.isEmpty ? null : () => unawaited(_clearDislikes(context, ref)),
                   child: Text(t.music.dislikeRulesClear),
                 ),
+              ),
+              DsListRow(
+                leading: const DsIcon(DsIcons.listChecks),
+                title: Text(t.music.dislikesManage),
+                showChevron: true,
+                onPressed: () => unawaited(showMusicDislikesPanel(context)),
               ),
             ],
           ),
@@ -1412,7 +1423,12 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final sections = [SettingsSection.musicLyric, ...settingsChildrenOf(SettingsSection.musicLyric)];
+    final desktopSupported = ref.watch(musicDesktopLyricSupportedProvider).value ?? false;
+    final sections = [
+      for (final section in [SettingsSection.musicLyric, ...settingsChildrenOf(SettingsSection.musicLyric)])
+        if (section != SettingsSection.musicDesktopLyric || desktopSupported) section,
+    ];
+    final effectiveSection = desktopSupported ? _section : SettingsSection.musicLyric;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
@@ -1424,14 +1440,14 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: DsSegmentedControl<SettingsSection>(
-              value: _section,
+              value: effectiveSection,
               semanticLabel: t.settings.navMusicLyric,
               segments: [for (final section in sections) DsSegment(value: section, label: Text(section.label(t)))],
               onChanged: (value) => setState(() => _section = value),
             ),
           ),
         ),
-        if (_section == SettingsSection.musicDesktopLyric)
+        if (effectiveSection == SettingsSection.musicDesktopLyric)
           const _DesktopLyricSection()
         else
           _playerSection(context, ref),
