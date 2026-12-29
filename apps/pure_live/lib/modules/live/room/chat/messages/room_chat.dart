@@ -70,6 +70,23 @@ final class _RoomChatPanelState extends ConsumerState<RoomChatPanel> {
     _ => _ChatTab.danmaku,
   };
 
+  /// The unread badge's open door: this panel mounted is the viewer looking
+  /// at some chat (RoomChatUnreadController). Captured here so dispose needs
+  /// no ref.
+  late final RoomChatUnreadController _chatDoor = ref.read(roomChatUnreadProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _chatDoor.surfaceOpened();
+  }
+
+  @override
+  void dispose() {
+    _chatDoor.surfaceClosed();
+    super.dispose();
+  }
+
   /// The newest line the viewer had reached when they last left the chat tab.
   ///
   /// Measured by identity rather than by counting arrivals, because the feed is

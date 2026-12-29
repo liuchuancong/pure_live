@@ -235,11 +235,11 @@ final class CompactRoomChrome extends ConsumerWidget {
 }
 
 /// The shared small window's chrome with the room's verbs: the transport
-/// leading its bar, then mute, the flying layer's switch with the
-/// display-mode switch beside it, and the level — a frame copy, the capture
-/// and the audio mode — with the window's pin at the end where the host has
-/// one. [RoomPipBarPlan] and the chrome share the same pill measure and try
-/// controls in this order.
+/// leading its bar, then mute with its level beside it — one sound cluster —
+/// then the flying layer's switch with the display-mode switch beside it,
+/// and the frame copy, the capture and the audio mode, with the window's pin
+/// at the end where the host has one. [RoomPipBarPlan] and the chrome share
+/// the same pill measure and try controls in this order.
 final class _CompactChrome extends ConsumerWidget {
   const _CompactChrome({
     required this.plan,
@@ -438,12 +438,39 @@ final class _CompactChrome extends ConsumerWidget {
         if (plan.mute)
           PlayerPipVerb(
             child: PlayerBarButton(
-              iconAsset: muted ? 'assets/icons/volume-muted.svg' : 'assets/icons/volume.svg',
+              // The level's own glyph, the control bar's mapping.
+              icon: roomVolumeGlyph(muted: muted, volume: room.volume),
               label: muted ? t.player.unmute : t.player.mute,
               onPressed: () {
                 onWake();
                 unawaited(controller.setMuted(value: !muted));
               },
+            ),
+          ),
+        // The level rides its mute pill — one sound cluster, the way the
+        // room's own bar lays them. It still yields before the danmaku pair
+        // when the bar runs narrow (the plan's own order).
+        if (plan.volumeSlider && capture != null)
+          PlayerPipVerb(
+            extent: 88,
+            child: SizedBox(
+              width: 88,
+              child: DsSlider(
+                value: (room.volume * 100).clamp(0.0, 100.0),
+                max: 100,
+                // The control bar's own white: the small window's slider
+                // wears the same track and fill the room's does.
+                style: const DsSliderStyle(
+                  height: 24,
+                  trackHeight: 4,
+                  trackColor: OnVideoColors.track,
+                  fillColor: OnVideoColors.foreground,
+                  thumbColor: OnVideoColors.foreground,
+                  thumbSize: 12,
+                ),
+                onChanged: (value) => unawaited(controller.setVolume(value / 100)),
+                semanticLabel: t.player.volume,
+              ),
             ),
           ),
         if (plan.danmaku)
@@ -480,32 +507,6 @@ final class _CompactChrome extends ConsumerWidget {
                       ),
                 );
               },
-            ),
-          ),
-        // The level, the control bar's own slider: the mute pill alone
-        // names the sound without letting a small window's viewer trim it.
-        // It yields before the danmaku pair when the bar runs narrow.
-        if (plan.volumeSlider && capture != null)
-          PlayerPipVerb(
-            extent: 88,
-            child: SizedBox(
-              width: 88,
-              child: DsSlider(
-                value: (room.volume * 100).clamp(0.0, 100.0),
-                max: 100,
-                // The control bar's own white: the small window's slider
-                // wears the same track and fill the room's does.
-                style: const DsSliderStyle(
-                  height: 24,
-                  trackHeight: 4,
-                  trackColor: OnVideoColors.track,
-                  fillColor: OnVideoColors.foreground,
-                  thumbColor: OnVideoColors.foreground,
-                  thumbSize: 12,
-                ),
-                onChanged: (value) => unawaited(controller.setVolume(value / 100)),
-                semanticLabel: t.player.volume,
-              ),
             ),
           ),
       ],

@@ -2,7 +2,6 @@ import 'dart:async' show Timer;
 
 import 'package:live_sites/live_sites.dart';
 
-import 'package:pure_live/modules/live/room/chat/gifts/membership_cards.dart' show isMembershipCard;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'room_super_chats.g.dart';
@@ -17,8 +16,6 @@ RoomSuperChatState _empty() => (messages: const <LiveSuperChatMessage>[], loadin
 /// platform (or the membership card) says. The room controller feeds it;
 /// the super chat page reads only this.
 @Riverpod(keepAlive: true, name: 'roomSuperChatsProvider')
-
-
 final class RoomSuperChatController extends _$RoomSuperChatController {
   Timer? _expiry;
 
@@ -52,18 +49,6 @@ final class RoomSuperChatController extends _$RoomSuperChatController {
 
   /// Adds one live super chat or membership card.
   void add(LiveSuperChatMessage message) => _merge([message], loading: state.loading, clearError: false);
-
-  /// Takes the membership cards away when "上舰和开会员进醒目留言" goes off;
-  /// the platform's own super chats stay.
-  void removeMembershipCards() {
-    if (!state.messages.any(isMembershipCard)) return;
-    state = (
-      messages: List.unmodifiable(state.messages.where((message) => !isMembershipCard(message))),
-      loading: state.loading,
-      error: state.error,
-    );
-    _scheduleExpiry();
-  }
 
   void _merge(Iterable<LiveSuperChatMessage> incoming, {required bool loading, required bool clearError}) {
     final now = DateTime.now();

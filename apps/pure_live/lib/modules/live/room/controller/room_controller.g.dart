@@ -265,6 +265,130 @@ abstract class _$RoomChatNoticeController extends $Notifier<RoomChatNotice?> {
   }
 }
 
+/// The talk the room's chat doors have shut out: the count the chat door
+/// button and the theatre rail wear as their badge.
+///
+/// A mounted chat panel is an open door — the column, the theatre card, the
+/// landscape drawer and the fullscreen chat all mount one — so while a panel
+/// lives the viewer is looking at some chat and every arrival marks the feed
+/// read. With no panel alive, arrivals past the mark left at the last close
+/// are the badge. The counting follows the panel's own tab badge
+/// (room_chat.dart): an identity mark, and the honest fallback when the
+/// mark's row is gone.
+///
+/// `roomProvider` is a scoped provider, so this one declares it: the badge
+/// reads the room's identity, and the same scope rules as the room's own
+/// watchers apply.
+
+@ProviderFor(RoomChatUnreadController)
+final roomChatUnreadProvider = RoomChatUnreadControllerProvider._();
+
+/// The talk the room's chat doors have shut out: the count the chat door
+/// button and the theatre rail wear as their badge.
+///
+/// A mounted chat panel is an open door — the column, the theatre card, the
+/// landscape drawer and the fullscreen chat all mount one — so while a panel
+/// lives the viewer is looking at some chat and every arrival marks the feed
+/// read. With no panel alive, arrivals past the mark left at the last close
+/// are the badge. The counting follows the panel's own tab badge
+/// (room_chat.dart): an identity mark, and the honest fallback when the
+/// mark's row is gone.
+///
+/// `roomProvider` is a scoped provider, so this one declares it: the badge
+/// reads the room's identity, and the same scope rules as the room's own
+/// watchers apply.
+final class RoomChatUnreadControllerProvider
+    extends $NotifierProvider<RoomChatUnreadController, int> {
+  /// The talk the room's chat doors have shut out: the count the chat door
+  /// button and the theatre rail wear as their badge.
+  ///
+  /// A mounted chat panel is an open door — the column, the theatre card, the
+  /// landscape drawer and the fullscreen chat all mount one — so while a panel
+  /// lives the viewer is looking at some chat and every arrival marks the feed
+  /// read. With no panel alive, arrivals past the mark left at the last close
+  /// are the badge. The counting follows the panel's own tab badge
+  /// (room_chat.dart): an identity mark, and the honest fallback when the
+  /// mark's row is gone.
+  ///
+  /// `roomProvider` is a scoped provider, so this one declares it: the badge
+  /// reads the room's identity, and the same scope rules as the room's own
+  /// watchers apply.
+  RoomChatUnreadControllerProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'roomChatUnreadProvider',
+        isAutoDispose: false,
+        dependencies: <ProviderOrFamily>[roomProvider],
+        $allTransitiveDependencies: <ProviderOrFamily>{
+          RoomChatUnreadControllerProvider.$allTransitiveDependencies0,
+          RoomChatUnreadControllerProvider.$allTransitiveDependencies1,
+          RoomChatUnreadControllerProvider.$allTransitiveDependencies2,
+          RoomChatUnreadControllerProvider.$allTransitiveDependencies3,
+        },
+      );
+
+  static final $allTransitiveDependencies0 = roomProvider;
+  static final $allTransitiveDependencies1 =
+      RoomControllerProvider.$allTransitiveDependencies0;
+  static final $allTransitiveDependencies2 =
+      RoomControllerProvider.$allTransitiveDependencies1;
+  static final $allTransitiveDependencies3 =
+      RoomControllerProvider.$allTransitiveDependencies2;
+
+  @override
+  String debugGetCreateSourceHash() => _$roomChatUnreadControllerHash();
+
+  @$internal
+  @override
+  RoomChatUnreadController create() => RoomChatUnreadController();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(int value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<int>(value),
+    );
+  }
+}
+
+String _$roomChatUnreadControllerHash() =>
+    r'94d80910fc0f3a91219cb3a3633783a5ff505f00';
+
+/// The talk the room's chat doors have shut out: the count the chat door
+/// button and the theatre rail wear as their badge.
+///
+/// A mounted chat panel is an open door — the column, the theatre card, the
+/// landscape drawer and the fullscreen chat all mount one — so while a panel
+/// lives the viewer is looking at some chat and every arrival marks the feed
+/// read. With no panel alive, arrivals past the mark left at the last close
+/// are the badge. The counting follows the panel's own tab badge
+/// (room_chat.dart): an identity mark, and the honest fallback when the
+/// mark's row is gone.
+///
+/// `roomProvider` is a scoped provider, so this one declares it: the badge
+/// reads the room's identity, and the same scope rules as the room's own
+/// watchers apply.
+
+abstract class _$RoomChatUnreadController extends $Notifier<int> {
+  int build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<int, int>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<int, int>,
+              int,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// The last entry's timings.
 
 @ProviderFor(RoomOpenRecordController)
@@ -388,7 +512,7 @@ final class RoomControllerProvider
   }
 }
 
-String _$roomControllerHash() => r'd5f6814567e0bc9434637cb8a2169d37f2c19afc';
+String _$roomControllerHash() => r'2516d10edd6df9f107e2be012a483d4dca17af72';
 
 /// One open live room: its detail, its play plan, the playback over
 /// media_core's live controller, and the danmaku session beside it.

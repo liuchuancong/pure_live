@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flame_barrage/flame_barrage.dart';
@@ -921,7 +920,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                               // mode: the cover hides it instead of removing
                               // the view, so toggling never re-attaches the
                               // decoder or re-opens the stream.
-                              _AmbientPicture(
+                              PlayerAmbientPicture(
                                 player: player,
                                 art: widget.ambient && playback.fit == PlaybackFit.contain && !mini
                                     ? _ambientArtOf(roomInfo)
@@ -1675,6 +1674,9 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                                   Padding(
                                     padding: const EdgeInsets.fromLTRB(DsSpace.s12, 0, DsSpace.s12, DsSpace.s6),
                                     child: PlayerDanmakuQuickControls(
+                                      // The room owns the 贴底 choice: its
+                                      // strip is the only one the app draws.
+                                      showDisplayMode: true,
                                       onWake: _wake,
                                       onAdvanced: () {
                                         _closeDanmakuSettings();

@@ -11,12 +11,14 @@ import 'package:media_core/media_core.dart' show PresentationMode;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/browse/audience/audience_metric_provider.dart'
     show audienceFigureOf, audienceMetricProvider, audiencePolicyProvider;
+import 'package:pure_live/features/settings/danmaku/chat/chat_display_settings.dart' show chatCollapsedProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/favorites/repository/follow_repository.dart' show followsProvider;
 import 'package:pure_live/modules/live/room/controller/room_controller.dart';
 import 'package:pure_live/modules/live/room/identity/room_identity_bar.dart';
 import 'package:pure_live/modules/live/room/page/follow/room_follow.dart';
 import 'package:pure_live/modules/live/room/panels/room_panel.dart' show showRoomDetails;
+import 'package:pure_live/modules/live/room/player/switcher/room_switcher.dart' show roomSwitcherDockedProvider;
 import 'package:pure_live/shared/shared.dart' show AudienceFormat, avatarInitials, cachedImage;
 
 /// Dark room-chrome tokens from the live-player master design (Desen UI
@@ -86,7 +88,11 @@ final class RoomDockSpec {
   final bool phone;
   final bool tv;
 
-  bool get showVolumeSlider => !phone && !compact && !touch || (fullscreen && !phone);
+  /// The level slider rides the bar wherever a pointer drives it; the bar
+  /// plan's own width reading decides whether it fits — a window's compact
+  /// size class said no to bars of 900 px and more, which read as a long
+  /// strip with the level missing from it.
+  bool get showVolumeSlider => !phone && !touch || (fullscreen && !phone);
 }
 
 /// Resolves the dock for the device and window. Desktop standard is 60 px,
@@ -259,6 +265,7 @@ final class RoomTopBar extends ConsumerWidget {
     this.showPip = true,
     this.showMore = true,
     this.recordingAction,
+    this.showChat = false,
     this.height = 44,
     super.key,
   });
@@ -282,6 +289,10 @@ final class RoomTopBar extends ConsumerWidget {
   /// The room's recording control (idle disc / red dot + elapsed time),
   /// placed at the end of the action group before audio and PiP.
   final Widget? recordingAction;
+
+  /// The chat column's toggle: the door lives in the bar, so a folded chat
+  /// leaves no rail column beside the picture (the windowed workspace).
+  final bool showChat;
 
   Future<void> _togglePip(BuildContext context, WidgetRef ref) async {
     final t = context.t;
@@ -404,6 +415,7 @@ final class RoomTopBar extends ConsumerWidget {
                 ),
               if (showsSwitch)
                 RoomTopActionButton(icon: DsIcons.arrowLeftRight, label: t.room.switchRoom, onPressed: onSwitchRoom),
+              if (showChat) const RoomChatToggleAction(),
               if (showMore) RoomTopActionButton(icon: DsIcons.ellipsis, label: t.common.more, onPressed: onMore),
             ],
           ),
@@ -416,6 +428,61 @@ final class RoomTopBar extends ConsumerWidget {
 /// The narrowest windowed topbar that still carries the room-switch icon
 /// beside its title, audience and session verbs; below it More keeps it.
 const double _kTopBarSwitchFloor = 400;
+
+/// The topbar's chat door: the column's toggle with the doors-shut unread
+/// count at its corner. It lives in the bar so a folded chat leaves no rail
+/// column beside the picture — the bar is the fold's only affordance.
+final class RoomChatToggleAction extends ConsumerWidget {
+  const RoomChatToggleAction({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final collapsed = ref.watch(chatCollapsedProvider);
+    final unread = ref.watch(roomChatUnreadProvider);
+    return DsTooltip(
+      message: t.room.chatTitle,
+      excludeFromSemantics: true,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          RoomTopActionButton(
+            icon: collapsed ? DsIcons.panelRightOpen : DsIcons.panelRightClose,
+            label: t.room.chatTitle,
+            selected: !collapsed,
+            onPressed: () {
+              // The page's own toggle: the docked switcher yields either way.
+              ref.read(roomSwitcherDockedProvider.notifier).close();
+              unawaited(ref.read(chatCollapsedProvider.notifier).set(value: !collapsed));
+            },
+          ),
+          if (collapsed && unread > 0)
+            Positioned(
+              top: -2,
+              right: -4,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 16),
+                height: 15,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: RoomChrome.ink, borderRadius: BorderRadius.circular(DsRadii.pill)),
+                child: Text(
+                  unread > 99 ? '99+' : '$unread',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    height: 1.1,
+                    color: RoomChrome.sidebar,
+                    decoration: TextDecoration.none,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 /// One dock button: project SVG icons or Desen glyphs, with the design's
 /// hover / pressed / selected / open states over the dark sidebar dock.
@@ -847,7 +914,8 @@ final class RoomOverlayRoomBar extends ConsumerWidget {
 }
 
 /// The chat door floating at the top-right of fullscreen and landscape rooms:
-/// chat glyph, word, and the unread/total count badge.
+/// chat glyph, word, and the doors-shut unread count (nothing while the door
+/// stands open).
 final class RoomOverlayChatButton extends ConsumerWidget {
   const RoomOverlayChatButton({required this.onPressed, this.active = false, this.small = false, super.key});
 
@@ -858,7 +926,9 @@ final class RoomOverlayChatButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    final count = ref.watch(roomChatProvider.select((messages) => messages.length));
+    // The doors-shut count, not the feed's length: a busy room fills the
+    // feed to its cap, and a length badge would read 99+ forever.
+    final count = ref.watch(roomChatUnreadProvider);
     final badge = count > 99 ? '99+' : '$count';
     final height = small ? 34.0 : 40.0;
     final button = DsPressable(
@@ -907,7 +977,7 @@ final class RoomOverlayChatButton extends ConsumerWidget {
                   decoration: TextDecoration.none,
                 ),
               ),
-              if (count > 0)
+              if (!active && count > 0)
                 Container(
                   constraints: BoxConstraints(minWidth: small ? 17 : 18),
                   height: small ? 17 : 18,
@@ -1024,118 +1094,6 @@ final class RoomChatHeader extends ConsumerWidget {
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// The slim rail the theater workspace keeps when the chat column is folded:
-/// the way to unfold it, the chat mark with its count, and its vertical word.
-final class RoomChatRail extends ConsumerWidget {
-  const RoomChatRail({required this.onExpand, super.key});
-
-  final VoidCallback onExpand;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t;
-    final colors = DsTheme.colorsOf(context);
-    final count = ref.watch(roomChatProvider.select((messages) => messages.length));
-    final badge = count > 99 ? '99+' : '$count';
-    final word = t.room.chatTitle;
-    final vertical = word.split('').join('\n');
-    return Container(
-      width: 48,
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: BorderDirectional(start: BorderSide(color: colors.border)),
-      ),
-      padding: const EdgeInsets.only(top: 8),
-      child: Column(
-        spacing: 4,
-        children: [
-          DsTooltip(
-            message: t.room.expandChat,
-            excludeFromSemantics: true,
-            child: DsButton.icon(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              icon: const DsIcon(DsIcons.panelRightOpen, size: 16),
-              semanticLabel: t.room.expandChat,
-              onPressed: onExpand,
-            ),
-          ),
-          Container(width: 20, height: 1, color: colors.border),
-          DsTooltip(
-            message: t.room.chatTitle,
-            excludeFromSemantics: true,
-            child: SizedBox(
-              width: 32,
-              height: 32,
-              child: DsPressable(
-                semanticLabel: t.room.chatTitle,
-                onPressed: onExpand,
-                builder: (context, states, _) {
-                  final hot = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          color: hot ? colors.hover : null,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        alignment: Alignment.center,
-                        child: DsIcon(DsIcons.messageCircle, size: 16, color: colors.textMuted),
-                      ),
-                      if (count > 0)
-                        Positioned(
-                          top: -4,
-                          right: -5,
-                          child: Container(
-                            constraints: const BoxConstraints(minWidth: 17),
-                            height: 17,
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: colors.accent,
-                              borderRadius: BorderRadius.circular(DsRadii.pill),
-                              border: Border.all(color: colors.surface, width: 2),
-                            ),
-                            child: Text(
-                              badge,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                height: 1.1,
-                                color: colors.onAccent,
-                                decoration: TextDecoration.none,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
-          if (vertical.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                vertical,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.25,
-                  letterSpacing: 1,
-                  color: colors.textSubtle,
-                  decoration: TextDecoration.none,
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }

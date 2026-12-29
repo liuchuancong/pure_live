@@ -1997,8 +1997,12 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
       // The bar's own key: the anchored panels measure the bar they hang
       // over, not an inner row of it.
       key: _barAnchor,
-      // The family's one inset — the live bar's own shape, the shade's edge
-      // standing off the picture by the same measure on every replay page.
+      // The dock's solid slab under its hairline — the video page's own
+      // face — so the recording's bar reads as the stage's foot, the way
+      // the station's every player does.
+      solid: true,
+      // The family's one inset — the live bar's own shape, standing off the
+      // picture by the same measure on every replay page.
       padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2054,7 +2058,9 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                     // The bar's first control and a TV's landing focus: the
                     // remote reaches play before anything else.
                     PlayerBarButton(
-                      icon: playing ? DsIcons.pause : DsIcons.play,
+                      // The station's own play and pause drawings — the one
+                      // face every player's biggest button wears.
+                      iconAsset: playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
                       label: playing ? t.player.pause : t.player.play,
                       autofocus: tv,
                       onPressed: () {

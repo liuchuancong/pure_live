@@ -111,7 +111,7 @@ typedef RoomState = ({
   DateTime watchStartedAt,
 });
 
-RoomState _initial({bool audioOnly = false, bool muted = false, double volume = 0}) => (
+RoomState _initial({bool audioOnly = false, bool muted = false, double volume = 1}) => (
   room: null,
   qualities: const [],
   lines: const [],
@@ -904,6 +904,109 @@ final class RoomChatNoticeController extends _$RoomChatNoticeController {
   /// Takes it away: the viewer said they saw it, or a new connection proved the
   /// login good.
   void clear() => state = null;
+}
+
+/// The talk the room's chat doors have shut out: the count the chat door
+/// button and the theatre rail wear as their badge.
+///
+/// A mounted chat panel is an open door — the column, the theatre card, the
+/// landscape drawer and the fullscreen chat all mount one — so while a panel
+/// lives the viewer is looking at some chat and every arrival marks the feed
+/// read. With no panel alive, arrivals past the mark left at the last close
+/// are the badge. The counting follows the panel's own tab badge
+/// (room_chat.dart): an identity mark, and the honest fallback when the
+/// mark's row is gone.
+///
+/// `roomProvider` is a scoped provider, so this one declares it: the badge
+/// reads the room's identity, and the same scope rules as the room's own
+/// watchers apply.
+@Riverpod(keepAlive: true, name: 'roomChatUnreadProvider', dependencies: [RoomController])
+final class RoomChatUnreadController extends _$RoomChatUnreadController {
+  /// The line the viewer last had in front of them, by identity.
+  String? _mark;
+
+  /// The talk lines there were at the mark: a feed without ids counts by
+  /// length, which holds still only once the cap is full.
+  int _markCount = 0;
+
+  /// The live chat panels; none means every door is shut.
+  int _surfaces = 0;
+
+  /// The room the mark was taken on, so a room switch resets the badge.
+  String? _roomKey;
+
+  int _unread = 0;
+
+  @override
+  int build() {
+    final identity = ref.watch(roomProvider.select((state) => state.room?.ref.identityKey));
+    if (identity != _roomKey) {
+      _roomKey = identity;
+      _mark = null;
+      _markCount = 0;
+      _unread = 0;
+    }
+    ref.listen(roomChatProvider, (_, next) => _arrived(next));
+    return _unread;
+  }
+
+  /// A chat surface came up: catch the mark up at once — the viewer is
+  /// looking at some chat, so the badge is done.
+  void surfaceOpened() {
+    _surfaces++;
+    _markSeen();
+  }
+
+  /// The surface went away: where the viewer left is the next mark.
+  void surfaceClosed() {
+    _surfaces = _surfaces > 0 ? _surfaces - 1 : 0;
+    if (_surfaces == 0) _markSeen();
+  }
+
+  /// Moves the mark to the feed's newest line and clears the badge.
+  void _markSeen() {
+    final chat = ref.read(roomChatProvider);
+    _mark = chat.isEmpty ? null : chat.last.messageId;
+    _markCount = chat.where(_countable).length;
+    if (_unread == 0) return;
+    _unread = 0;
+    // A surface opens from a panel's initState, which runs inside the sheet's
+    // own build, and riverpod refuses a state write while the tree is
+    // building ("Tried to modify a provider while the widget tree was
+    // building"). The badge's clear waits a microtask: the frame's build is
+    // synchronous, so the write always lands after it.
+    scheduleMicrotask(() => state = 0);
+  }
+
+  void _arrived(List<LiveMessage> chat) {
+    if (_surfaces > 0) {
+      _markSeen();
+      return;
+    }
+    // A door shut on an empty feed counts from nothing: the arriving talk is
+    // all unread. Without ids the length difference stands in (right until
+    // the cap holds the length still).
+    final count = chat.where(_countable).length;
+    final unseen = _mark == null || _mark!.isEmpty
+        ? (count <= _markCount ? _unread : count)
+        : _after(chat, _mark!, fallback: _unread);
+    if (unseen == _unread) return;
+    _unread = unseen;
+    state = unseen;
+  }
+
+  /// The talk itself, not the gifts or the session's notices — the panel's
+  /// own badge counts the same lines.
+  static bool _countable(LiveMessage line) => line.type == LiveMessageType.chat;
+
+  static int _after(List<LiveMessage> chat, String mark, {required int fallback}) {
+    final index = chat.lastIndexWhere((line) => line.messageId == mark);
+    // The mark's row gone (filtered, retracted, or pushed out of the cap)
+    // says nothing about what arrived: the badge keeps what it said, the
+    // panel's own rule.
+    if (index < 0) return fallback;
+    return chat.skip(index + 1).where(_countable).length;
+  }
 }
 
 /// What one entry into a room cost, stage by stage: the numbers behind "this
@@ -1804,7 +1907,7 @@ final class RoomController extends _$RoomController {
     if (room != null) {
       ref.read(audioArbiterProvider.notifier).release(AudioOwner(AudioOwnerKind.live, room.ref.identityKey));
     }
-    state = _initial();
+    state = _initial(volume: _volume);
     _queueAutoSwitchSync();
     ref.read(roomChatProvider.notifier).clear();
     ref.read(roomShieldCountProvider.notifier).reset();
@@ -1850,7 +1953,7 @@ final class RoomController extends _$RoomController {
         if (leavingKey != null) {
           ref.read(audioArbiterProvider.notifier).release(AudioOwner(AudioOwnerKind.live, leavingKey));
         }
-        state = _initial();
+        state = _initial(volume: _volume);
         _queueAutoSwitchSync();
         ref.read(roomChatProvider.notifier).clear();
         ref.read(roomShieldCountProvider.notifier).reset();
@@ -1870,6 +1973,10 @@ final class RoomController extends _$RoomController {
     } on Object {
       // A preference the engine refused is not a playback failure.
     }
+    // The bars read the state, not the field: echo what the engine now
+    // plays at, so the slider's fill is the truth from the first frame —
+    // the reset paths' zero would otherwise read as a silent room.
+    if (identical(state.handle, handle)) state = _with();
   }
 
   /// Loops a replay's recording on [handle]: its end seeks back to zero and
@@ -2642,14 +2749,12 @@ final class RoomController extends _$RoomController {
         // with a way to try again after the hint has gone.
         _setChat(RoomChatStatus.failed, error: error.message);
         // A refused login names its own answer; the platform's diagnostic
-        // sentence only helps a viewer who can read a raw log line.
+        // sentence belongs in the column (the standing above), not in the
+        // hint — a viewer cannot read a raw endpoint, so the hint stays
+        // with the fact and the way it leaves them unaffected.
         ref
             .read(roomHintProvider.notifier)
-            .show(
-              error.cookieSuspect
-                  ? l10n.t.room.chatCookieExpired
-                  : l10n.t.room.danmakuConnectFailed(reason: error.message),
-            );
+            .show(error.cookieSuspect ? l10n.t.room.chatCookieExpired : l10n.t.room.danmakuConnectFailedToast);
         _armChatRetry(error, provider, room);
       }, (session) => _installDanmaku(session, room, epoch: epoch));
     } on Object catch (error) {

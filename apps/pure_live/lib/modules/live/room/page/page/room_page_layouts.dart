@@ -40,7 +40,6 @@ extension _RoomPageLayouts on _RoomPageState {
     final current = ref.watch(roomProvider.select((room) => room.room));
     final showSwitcher = docked && current != null;
     final showColumn = !collapsed || showSwitcher;
-    const railWidth = 48.0;
     return ColoredBox(
       color: kPlayerStageColor,
       child: SafeArea(
@@ -67,6 +66,7 @@ extension _RoomPageLayouts on _RoomPageState {
                                   maintainState: true,
                                   child: RoomTopBar(
                                     showTitle: showTitle,
+                                    showChat: true,
                                     onBack: onLeave,
                                     onMore: onMore,
                                     onSwitchRoom: current == null
@@ -97,24 +97,15 @@ extension _RoomPageLayouts on _RoomPageState {
                                     current: current,
                                     onClose: ref.read(roomSwitcherDockedProvider.notifier).close,
                                   )
-                                : Column(
+                                : const Column(
                                     children: [
-                                      RoomChatHeader(
-                                        onCollapse: () {
-                                          ref.read(roomSwitcherDockedProvider.notifier).close();
-                                          unawaited(ref.read(chatCollapsedProvider.notifier).set(value: true));
-                                        },
-                                      ),
-                                      const Expanded(child: RoomChatPanel()),
+                                      // The fold's affordance lives in the
+                                      // topbar's chat door (showChat above);
+                                      // the header keeps identity + follow.
+                                      RoomChatHeader(),
+                                      Expanded(child: RoomChatPanel()),
                                     ],
                                   ),
-                          ),
-                        )
-                      else
-                        SizedBox(
-                          width: railWidth,
-                          child: RoomChatRail(
-                            onExpand: () => unawaited(ref.read(chatCollapsedProvider.notifier).set(value: false)),
                           ),
                         ),
                     ],
@@ -123,7 +114,7 @@ extension _RoomPageLayouts on _RoomPageState {
                 PositionedDirectional(
                   top: 0,
                   bottom: 0,
-                  end: showColumn ? chatWidth + DsSpace.s8 : railWidth + DsSpace.s8,
+                  end: showColumn ? chatWidth + DsSpace.s8 : DsSpace.s8,
                   child: Center(child: _captureLockCluster(context)),
                 ),
               ],
@@ -524,6 +515,7 @@ extension _RoomPageLayouts on _RoomPageState {
           final drawerOpen = _landscapeChatOpen && width >= 540;
           final chatButton = RoomOverlayChatButton(
             small: true,
+            active: drawerOpen,
             onPressed: () => setState(() => _landscapeChatOpen = !_landscapeChatOpen),
           );
           final drawer = drawerOpen

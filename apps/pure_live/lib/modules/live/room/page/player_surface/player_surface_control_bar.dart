@@ -169,7 +169,9 @@ final class _ControlBarState extends ConsumerState<_ControlBar> {
                 size: spec.button,
                 iconSize: spec.icon,
                 focusRing: tv,
-                iconAsset: muted ? 'assets/icons/volume-muted.svg' : 'assets/icons/volume.svg',
+                // The glyph is the level, not one speaker for every state:
+                // silence crossed, then low, mid, high as it climbs.
+                icon: roomVolumeGlyph(muted: muted, volume: room.volume),
                 label: muted ? t.player.unmute : t.player.mute,
                 onPressed: () {
                   widget.onWake();
@@ -181,7 +183,7 @@ final class _ControlBarState extends ConsumerState<_ControlBar> {
             ? Padding(
                 padding: const EdgeInsetsDirectional.only(start: 2, end: 4),
                 child: SizedBox(
-                  width: 64,
+                  width: 88,
                   child: DsSlider(
                     value: (room.volume * 100).clamp(0.0, 100.0),
                     max: 100,
@@ -320,7 +322,9 @@ final class _DanmakuBarCluster extends ConsumerWidget {
           focusRing: focusRing,
           iconAsset: settings.danmakuVisible ? 'assets/icons/danmaku-on.svg' : 'assets/icons/danmaku-off.svg',
           label: settings.danmakuVisible ? t.common.danmakuOff : t.common.danmakuOn,
-          selected: settings.danmakuVisible,
+          // No selected wash: visible is the normal state, and the glyph
+          // already carries the switch — a wash here read as a mode the
+          // viewer had turned on.
           onPressed: () {
             onWake();
             unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuVisible(value: !settings.danmakuVisible));
@@ -348,6 +352,15 @@ final class _DanmakuBarCluster extends ConsumerWidget {
 /// once 24 of them are behind it.
 bool _swipeRestoresPanel({required double upward, required double velocity}) =>
     upward >= 64 || (velocity <= -850 && upward >= 24);
+
+/// The volume glyph for the player's own level: silence (muted or at zero)
+/// is the crossed speaker, then the sound grows — low, mid, high.
+DsIconData roomVolumeGlyph({required bool muted, required double volume}) {
+  if (muted || volume <= 0) return DsIcons.volumeX;
+  if (volume <= 1 / 3) return DsIcons.volume1;
+  if (volume <= 2 / 3) return DsIcons.volume;
+  return DsIcons.volume2;
+}
 
 /// The portrait full screen's bottom bar, or the strip that wakes it, taking
 /// the upward swipe back to the page's panel as well (the reference's
